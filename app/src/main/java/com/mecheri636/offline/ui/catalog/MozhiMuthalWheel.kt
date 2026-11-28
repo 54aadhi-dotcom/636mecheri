@@ -1,260 +1,61 @@
 package com.mecheri636.offline.ui.catalog
-
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import android.content.Context
+import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-
 enum class WheelFocusArea { LEFT_WHEEL, RIGHT_WHEEL, GRID }
 enum class PickerVisualMode { WHEEL, SHAPE }
-
-@Composable
-fun <T> MozhiMuthalWheelPanel(
-    items: List<T>,
-    isTamilMode: Boolean,
-    showShapeToggle: Boolean = true,
-    volumeKeyStepEnabled: Boolean = false,
-    onToggleVolumeKeyStep: ((Boolean) -> Unit)? = null,
-    volumeStepEvent: Pair<Int, Int> = 0 to 0,
-    tamilLabel: (T) -> String,
-    englishLabel: (T) -> String,
-    categoryCode: (T) -> String,
-    shapeCode: (T) -> String = { "ROUND" },
-    onFilteredChange: (List<T>) -> Unit,
-    onGridStep: (Int) -> Unit = {}
-) {
-    var pickerMode by remember { mutableStateOf(PickerVisualMode.WHEEL) }
-    var selectedLeft by remember(isTamilMode) { mutableStateOf(MozhiMuthalEngine.ALL_KEY) }
-    var selectedRight by remember(isTamilMode) { mutableStateOf(MozhiMuthalEngine.ALL_KEY) }
-    var selectedShape by remember { mutableStateOf(ProduceShape.ALL.code) }
-    var focusArea by remember { mutableStateOf(WheelFocusArea.LEFT_WHEEL) }
-
-    val leftEntries = remember(items, isTamilMode) {
-        if (isTamilMode) MozhiMuthalEngine.buildTamilLeftGroups(items, tamilLabel)
-        else MozhiMuthalEngine.buildEnglishLeftCategories(items, categoryCode)
-    }
-
-    LaunchedEffect(leftEntries) {
-        if (leftEntries.none { it.key == selectedLeft }) {
-            selectedLeft = MozhiMuthalEngine.ALL_KEY
-            selectedRight = MozhiMuthalEngine.ALL_KEY
-        }
-    }
-
-    val rightEntries = remember(items, isTamilMode, selectedLeft) {
-        if (isTamilMode) MozhiMuthalEngine.buildTamilRightLetters(items, selectedLeft, tamilLabel)
-        else MozhiMuthalEngine.buildEnglishRightLetters(items, selectedLeft, categoryCode, englishLabel)
-    }
-
-    LaunchedEffect(rightEntries) {
-        if (rightEntries.none { it.key == selectedRight }) {
-            selectedRight = MozhiMuthalEngine.ALL_KEY
-        }
-    }
-
-    val shapeCounts = remember(items) {
-        items.groupingBy(shapeCode).eachCount()
-    }
-
-    val filteredItems = remember(items, pickerMode, isTamilMode, selectedLeft, selectedRight, selectedShape) {
-        if (pickerMode == PickerVisualMode.SHAPE && showShapeToggle) {
-            if (selectedShape == ProduceShape.ALL.code) items
-            else items.filter { shapeCode(it) == selectedShape }
-        } else {
-            MozhiMuthalEngine.filterByWheel(
-                items = items,
-                isTamilMode = isTamilMode,
-                selectedLeft = selectedLeft,
-                selectedRight = selectedRight,
-                tamilLabel = tamilLabel,
-                englishLabel = englishLabel,
-                categoryCode = categoryCode
-            )
-        }
-    }
-
+@Composable fun <T> MozhiMuthalWheelPanel(items: List<T>, isTamilMode: Boolean, showShapeToggle: Boolean = true, volumeKeyStepEnabled: Boolean = false, onToggleVolumeKeyStep: ((Boolean) -> Unit)? = null, volumeStepEvent: Pair<Int, Int> = 0 to 0, tamilLabel: (T) -> String, englishLabel: (T) -> String, categoryCode: (T) -> String, shapeCode: (T) -> String = { "ROUND" }, onFilteredChange: (List<T>) -> Unit, onGridStep: (Int) -> Unit = {}, prefKey: String? = null, defaultExpanded: Boolean = true, onStatusToast: ((String) -> Unit)? = null) {
+    val ctx = LocalContext.current; val sp = remember(ctx) { ctx.getSharedPreferences("mecheri_ui_prefs", Context.MODE_PRIVATE) }
+    var isExpanded by remember(prefKey) { mutableStateOf(if (prefKey != null) sp.getBoolean(prefKey, defaultExpanded) else defaultExpanded) }
+    var wasVolOn by remember { mutableStateOf(false) }; val lVol by rememberUpdatedState(volumeKeyStepEnabled); val lTog by rememberUpdatedState(onToggleVolumeKeyStep)
+    DisposableEffect(Unit) { onDispose { if (lVol) lTog?.invoke(false) } }
+    fun setExp(o: Boolean) { if (isExpanded == o) return; isExpanded = o; if (prefKey != null) sp.edit().putBoolean(prefKey, o).apply(); if (!o && volumeKeyStepEnabled) { wasVolOn = true; onToggleVolumeKeyStep?.invoke(false); onStatusToast?.invoke("Vol paused while wheel hidden") } else if (o && wasVolOn) { wasVolOn = false; onToggleVolumeKeyStep?.invoke(true) } }
+    var pickerMode by remember { mutableStateOf(PickerVisualMode.WHEEL) }; var selectedLeft by remember(isTamilMode) { mutableStateOf(MozhiMuthalEngine.ALL_KEY) }; var selectedRight by remember(isTamilMode) { mutableStateOf(MozhiMuthalEngine.ALL_KEY) }; var selectedShape by remember { mutableStateOf(ProduceShape.ALL.code) }; var focusArea by remember { mutableStateOf(WheelFocusArea.LEFT_WHEEL) }
+    val leftEntries = remember(items, isTamilMode) { if (isTamilMode) MozhiMuthalEngine.buildTamilLeftGroups(items, tamilLabel) else MozhiMuthalEngine.buildEnglishLeftCategories(items, categoryCode) }
+    LaunchedEffect(leftEntries) { if (leftEntries.none { it.key == selectedLeft }) { selectedLeft = MozhiMuthalEngine.ALL_KEY; selectedRight = MozhiMuthalEngine.ALL_KEY } }
+    val rightEntries = remember(items, isTamilMode, selectedLeft) { if (isTamilMode) MozhiMuthalEngine.buildTamilRightLetters(items, selectedLeft, tamilLabel) else MozhiMuthalEngine.buildEnglishRightLetters(items, selectedLeft, categoryCode, englishLabel) }
+    LaunchedEffect(rightEntries) { if (rightEntries.none { it.key == selectedRight }) selectedRight = MozhiMuthalEngine.ALL_KEY }
+    val shapeCounts = remember(items) { items.groupingBy(shapeCode).eachCount() }
+    val filteredItems = remember(items, pickerMode, isTamilMode, selectedLeft, selectedRight, selectedShape) { if (pickerMode == PickerVisualMode.SHAPE && showShapeToggle) { if (selectedShape == ProduceShape.ALL.code) items else items.filter { shapeCode(it) == selectedShape } } else MozhiMuthalEngine.filterByWheel(items, isTamilMode, selectedLeft, selectedRight, tamilLabel, englishLabel, categoryCode) }
     LaunchedEffect(filteredItems) { onFilteredChange(filteredItems) }
-
-    fun stepFocused(delta: Int) {
-        when (focusArea) {
-            WheelFocusArea.LEFT_WHEEL -> {
-                val idx = leftEntries.indexOfFirst { it.key == selectedLeft }.coerceAtLeast(0)
-                val next = (idx + delta).coerceIn(0, (leftEntries.size - 1).coerceAtLeast(0))
-                val nextKey = leftEntries.getOrNull(next)?.key ?: MozhiMuthalEngine.ALL_KEY
-                if (nextKey != selectedLeft) {
-                    selectedLeft = nextKey
-                    selectedRight = MozhiMuthalEngine.ALL_KEY
-                }
+    fun stepFocused(d: Int) { when (focusArea) { WheelFocusArea.LEFT_WHEEL -> { val i = leftEntries.indexOfFirst { it.key == selectedLeft }.coerceAtLeast(0); val nk = leftEntries.getOrNull((i + d).coerceIn(0, (leftEntries.size - 1).coerceAtLeast(0)))?.key ?: MozhiMuthalEngine.ALL_KEY; if (nk != selectedLeft) { selectedLeft = nk; selectedRight = MozhiMuthalEngine.ALL_KEY } }; WheelFocusArea.RIGHT_WHEEL -> { val i = rightEntries.indexOfFirst { it.key == selectedRight }.coerceAtLeast(0); selectedRight = rightEntries.getOrNull((i + d).coerceIn(0, (rightEntries.size - 1).coerceAtLeast(0)))?.key ?: MozhiMuthalEngine.ALL_KEY }; WheelFocusArea.GRID -> onGridStep(d) } }
+    LaunchedEffect(volumeStepEvent) { if (isExpanded && volumeKeyStepEnabled && volumeStepEvent.first > 0 && volumeStepEvent.second != 0) stepFocused(volumeStepEvent.second) }
+    val hasF = selectedLeft != MozhiMuthalEngine.ALL_KEY || selectedRight != MozhiMuthalEngine.ALL_KEY || selectedShape != ProduceShape.ALL.code
+    val tag = when { pickerMode == PickerVisualMode.SHAPE && selectedShape != ProduceShape.ALL.code -> ProduceShape.values().firstOrNull { it.code == selectedShape }?.let { if (isTamilMode) it.labelTa else it.labelEn } ?: selectedShape; selectedLeft != MozhiMuthalEngine.ALL_KEY && selectedRight != MozhiMuthalEngine.ALL_KEY -> "$selectedLeft/$selectedRight"; selectedLeft != MozhiMuthalEngine.ALL_KEY -> selectedLeft; selectedRight != MozhiMuthalEngine.ALL_KEY -> selectedRight; else -> "" }
+    val togLbl = if (isExpanded) (if (isTamilMode) "▲ மறை" else "▲ Hide") else { val b = if (isTamilMode) "▼ சக்கரம்" else "▼ Wheel"; if (tag.isNotEmpty()) "$b • $tag (${filteredItems.size})" else "$b (${filteredItems.size})" }
+    Surface(tonalElevation = 1.dp, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp)) {
+        Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(isExpanded, { setExp(!isExpanded) }, { Text(togLbl, fontSize = 11.sp, maxLines = 1) })
+                if (showShapeToggle) FilterChip(pickerMode == PickerVisualMode.SHAPE, { pickerMode = if (pickerMode == PickerVisualMode.SHAPE) PickerVisualMode.WHEEL else PickerVisualMode.SHAPE; if (!isExpanded) setExp(true) }, { Text(if (isTamilMode) "வடிவம்" else "Shape", fontSize = 11.sp) }, leadingIcon = { ShapeCanvasIcon("ROUND", MaterialTheme.colorScheme.primary, 13.dp) })
+                if (onToggleVolumeKeyStep != null) FilterChip(volumeKeyStepEnabled, { if (!isExpanded && !volumeKeyStepEnabled) setExp(true); wasVolOn = false; onToggleVolumeKeyStep(!volumeKeyStepEnabled) }, { Text(if (volumeKeyStepEnabled) "Vol ON" else "Vol", fontSize = 11.sp) })
+                if (hasF) { Spacer(Modifier.width(8.dp)); AssistChip({ selectedLeft = MozhiMuthalEngine.ALL_KEY; selectedRight = MozhiMuthalEngine.ALL_KEY; selectedShape = ProduceShape.ALL.code }, { Text(if (isTamilMode) "✕ அனைத்" else "✕ All", fontSize = 11.sp) }) }
             }
-            WheelFocusArea.RIGHT_WHEEL -> {
-                val idx = rightEntries.indexOfFirst { it.key == selectedRight }.coerceAtLeast(0)
-                val next = (idx + delta).coerceIn(0, (rightEntries.size - 1).coerceAtLeast(0))
-                selectedRight = rightEntries.getOrNull(next)?.key ?: MozhiMuthalEngine.ALL_KEY
-            }
-            WheelFocusArea.GRID -> onGridStep(delta)
-        }
-    }
-
-    LaunchedEffect(volumeStepEvent) {
-        if (volumeKeyStepEnabled && volumeStepEvent.first > 0 && volumeStepEvent.second != 0) {
-            stepFocused(volumeStepEvent.second)
-        }
-    }
-
-    Surface(
-        tonalElevation = 1.dp,
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = pickerMode == PickerVisualMode.WHEEL,
-                        onClick = { pickerMode = PickerVisualMode.WHEEL },
-                        label = { Text(if (isTamilMode) "அ/A சக்கரம்" else "அ/A Wheel", fontSize = 12.sp) }
-                    )
-                    if (showShapeToggle) {
-                        FilterChip(
-                            selected = pickerMode == PickerVisualMode.SHAPE,
-                            onClick = { pickerMode = PickerVisualMode.SHAPE },
-                            leadingIcon = {
-                                ShapeCanvasIcon("ROUND", MaterialTheme.colorScheme.primary, size = 14.dp)
-                            },
-                            label = { Text(if (isTamilMode) "வடிவம்" else "Shape", fontSize = 12.sp) }
-                        )
+            if (isExpanded) {
+                if (pickerMode == PickerVisualMode.SHAPE && showShapeToggle) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ProduceShape.values().forEach { sh -> val c = if (sh == ProduceShape.ALL) items.size else (shapeCounts[sh.code] ?: 0); if (sh == ProduceShape.ALL || c > 0) { val a = selectedShape == sh.code; Surface(shape = RoundedCornerShape(10.dp), color = if (a) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, border = BorderStroke(if (a) 1.5.dp else 1.dp, if (a) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.clickable { selectedShape = sh.code }) { Column(Modifier.padding(horizontal = 9.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) { ShapeCanvasIcon(sh.code, MaterialTheme.colorScheme.primary, 20.dp); Text(if (isTamilMode) sh.labelTa else sh.labelEn, fontSize = 11.sp, fontWeight = if (a) FontWeight.Bold else FontWeight.Normal); Text("$c", fontSize = 10.sp) } } } }
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onToggleVolumeKeyStep != null) {
-                        FilterChip(
-                            selected = volumeKeyStepEnabled,
-                            onClick = { onToggleVolumeKeyStep(!volumeKeyStepEnabled) },
-                            label = { Text(if (volumeKeyStepEnabled) "Vol ON" else "Vol", fontSize = 11.sp) }
-                        )
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CompactRotaryWheel(if (isTamilMode) "வரிசை" else "Group", leftEntries, selectedLeft, focusArea == WheelFocusArea.LEFT_WHEEL, { focusArea = WheelFocusArea.LEFT_WHEEL }, { selectedLeft = it; selectedRight = MozhiMuthalEngine.ALL_KEY; focusArea = WheelFocusArea.LEFT_WHEEL }, Modifier.weight(1f))
+                        CompactRotaryWheel(if (isTamilMode) "எழுத்து" else "Letter", rightEntries, selectedRight, focusArea == WheelFocusArea.RIGHT_WHEEL, { focusArea = WheelFocusArea.RIGHT_WHEEL }, { selectedRight = it; focusArea = WheelFocusArea.RIGHT_WHEEL }, Modifier.weight(1f))
+                        CompactDPad(focusArea, { focusArea = when (focusArea) { WheelFocusArea.GRID -> WheelFocusArea.RIGHT_WHEEL; WheelFocusArea.RIGHT_WHEEL -> WheelFocusArea.LEFT_WHEEL; WheelFocusArea.LEFT_WHEEL -> WheelFocusArea.GRID } }, { focusArea = when (focusArea) { WheelFocusArea.LEFT_WHEEL -> WheelFocusArea.RIGHT_WHEEL; WheelFocusArea.RIGHT_WHEEL -> WheelFocusArea.GRID; WheelFocusArea.GRID -> WheelFocusArea.LEFT_WHEEL } }, { stepFocused(-1) }, { stepFocused(1) })
+                        if (isTamilMode && leftEntries.size > 3) TamilScrubberRail(leftEntries.filter { it.key != MozhiMuthalEngine.ALL_KEY }.map { it.key }, selectedLeft, { selectedLeft = it; selectedRight = MozhiMuthalEngine.ALL_KEY }, Modifier.height(108.dp))
                     }
-                    if (selectedLeft != MozhiMuthalEngine.ALL_KEY || selectedRight != MozhiMuthalEngine.ALL_KEY || selectedShape != ProduceShape.ALL.code) {
-                        TextButton(
-                            onClick = {
-                                selectedLeft = MozhiMuthalEngine.ALL_KEY
-                                selectedRight = MozhiMuthalEngine.ALL_KEY
-                                selectedShape = ProduceShape.ALL.code
-                            },
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                        ) { Text("All", fontSize = 12.sp) }
-                    }
-                }
-            }
-
-            if (pickerMode == PickerVisualMode.SHAPE && showShapeToggle) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ProduceShape.values().forEach { sh ->
-                        val count = if (sh == ProduceShape.ALL) items.size else (shapeCounts[sh.code] ?: 0)
-                        if (sh == ProduceShape.ALL || count > 0) {
-                            val active = selectedShape == sh.code
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    width = if (active) 1.5.dp else 1.dp,
-                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                modifier = Modifier.clickable { selectedShape = sh.code }
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    ShapeCanvasIcon(sh.code, MaterialTheme.colorScheme.primary, size = 22.dp)
-                                    Text(
-                                        text = if (isTamilMode) sh.labelTa else sh.labelEn,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                    Text("$count", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CompactRotaryWheel(
-                        title = if (isTamilMode) "வரிசை" else "Group",
-                        entries = leftEntries,
-                        selectedKey = selectedLeft,
-                        isFocused = focusArea == WheelFocusArea.LEFT_WHEEL,
-                        onFocus = { focusArea = WheelFocusArea.LEFT_WHEEL },
-                        onSelect = { key ->
-                            selectedLeft = key
-                            selectedRight = MozhiMuthalEngine.ALL_KEY
-                            focusArea = WheelFocusArea.LEFT_WHEEL
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    CompactRotaryWheel(
-                        title = if (isTamilMode) "எழுத்து" else "Letter",
-                        entries = rightEntries,
-                        selectedKey = selectedRight,
-                        isFocused = focusArea == WheelFocusArea.RIGHT_WHEEL,
-                        onFocus = { focusArea = WheelFocusArea.RIGHT_WHEEL },
-                        onSelect = { key ->
-                            selectedRight = key
-                            focusArea = WheelFocusArea.RIGHT_WHEEL
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    CompactDPad(
-                        focusArea = focusArea,
-                        onLeft = {
-                            focusArea = when (focusArea) {
-                                WheelFocusArea.GRID -> WheelFocusArea.RIGHT_WHEEL
-                                WheelFocusArea.RIGHT_WHEEL -> WheelFocusArea.LEFT_WHEEL
-                                WheelFocusArea.LEFT_WHEEL -> WheelFocusArea.GRID
-                            }
-                        },
-                        onRight = {
-                            focusArea = when (focusArea) {
-                                WheelFocusArea.LEFT_WHEEL -> WheelFocusArea.RIGHT_WHEEL
-                                WheelFocusArea.RIGHT_WHEEL -> WheelFocusArea.GRID
-                                WheelFocusArea.GRID -> WheelFocusArea.LEFT_WHEEL
-                            }
-                        },
-                        onUp = { stepFocused(-1) },
-                        onDown = { stepFocused(1) }
-                    )
                 }
             }
         }
