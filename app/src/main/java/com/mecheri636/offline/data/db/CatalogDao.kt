@@ -616,4 +616,102 @@ interface CatalogDao {
 
     @Query("SELECT * FROM master_products WHERE product_id >= 10001 AND is_archived = 0 ORDER BY product_id ASC")
     fun observeCustomProducts(): Flow<List<MasterProductEntity>>
+
+    @Query("SELECT * FROM master_products WHERE product_id >= 10001 ORDER BY is_archived ASC, product_id ASC")
+    fun observeAllCustomProducts(): Flow<List<MasterProductEntity>>
+
+    @Query("UPDATE buyer_saved_shops SET shop_name = :shopName WHERE shop_id = :shopId")
+    suspend fun updateBuyerSavedShopName(shopId: String, shopName: String)
+
+    @Query("DELETE FROM buyer_saved_shops WHERE shop_id = :shopId")
+    suspend fun deleteBuyerSavedShop(shopId: String)
+
+    @Transaction
+    suspend fun deleteSavedShopAndData(shopId: String) {
+        clearShopCart(shopId)
+        clearShopPrices(shopId)
+        deleteBuyerSavedShop(shopId)
+    }
+
+    @Query("""
+        SELECT t.product_id AS productId, SUM(t.w) AS score FROM (
+            SELECT DISTINCT i.order_id, i.product_id, 1 AS w
+            FROM seller_order_items i INNER JOIN master_products m ON m.product_id = i.product_id
+            WHERE i.product_id > 0 AND m.is_archived = 0 AND i.order_id IN (
+                SELECT order_id FROM seller_orders WHERE order_status != 'VOIDED' AND payment_status != 'VOID' ORDER BY order_id DESC LIMIT 500
+            )
+            UNION ALL
+            SELECT DISTINCT i.order_id, i.product_id, 1 AS w
+            FROM seller_order_items i INNER JOIN master_products m ON m.product_id = i.product_id
+            WHERE i.product_id > 0 AND m.is_archived = 0 AND i.order_id IN (
+                SELECT order_id FROM seller_orders WHERE order_status != 'VOIDED' AND payment_status != 'VOID' ORDER BY order_id DESC LIMIT 100
+            )
+        ) t GROUP BY t.product_id ORDER BY score DESC, t.product_id ASC
+    """)
+    suspend fun getRecencyWeightedSalesScores(): List<ProductSuggestionScore>
+
+    @Query("""
+        UPDATE seller_shop_items
+        SET stock_qty_milli = MAX(0, stock_qty_milli + :deltaMilli),
+            stock_status = CASE
+                WHEN MAX(0, stock_qty_milli + :deltaMilli) <= 0 THEN 0
+                WHEN MAX(0, stock_qty_milli + :deltaMilli) <= low_stock_milli THEN 2
+                ELSE 1
+            END,
+            updated_at = :now
+        WHERE product_id = :productId
+    """)
+    suspend fun adjustStockDelta(productId: Int, deltaMilli: Long, now: Long)
+
+    @Query("SELECT * FROM seller_stock_ledger ORDER BY created_at DESC LIMIT 120")
+    fun observeRecentStockLedger(): Flow<List<SellerStockLedgerEntity>>
+    @Query("SELECT * FROM seller_stock_ledger WHERE id = :id LIMIT 1")
+    suspend fun getStockLedgerById(id: Long): SellerStockLedgerEntity?
+    @Query("UPDATE seller_stock_ledger SET delta_milli = :deltaMilli, unit_cost_paise = :unitCostPaise, note = :note WHERE id = :id")
+    suspend fun updateStockLedgerEntry(id: Long, deltaMilli: Long, unitCostPaise: Long, note: String)
+    @Query("DELETE FROM seller_stock_ledger WHERE id = :id")
+    suspend fun deleteStockLedgerEntry(id: Long)
+
+    @Query("SELECT * FROM seller_waste_log WHERE id = :id LIMIT 1")
+    suspend fun getWasteById(id: Long): SellerWasteEntity?
+    @Query("UPDATE seller_waste_log SET wasted_qty_milli = :wastedMilli, loss_paise = :lossPaise, reason = :reason WHERE id = :id")
+    suspend fun updateWasteEntry(id: Long, wastedMilli: Long, lossPaise: Long, reason: String)
+    @Query("DELETE FROM seller_waste_log WHERE id = :id")
+    suspend fun deleteWasteEntry(id: Long)
+
+    @Query("SELECT * FROM seller_expenses WHERE id = :id LIMIT 1")
+    suspend fun getExpenseById(id: Long): SellerExpenseEntity?
+    @Query("UPDATE seller_expenses SET expense_type = :expenseType, amount_paise = :amountPaise, note = :note WHERE id = :id")
+    suspend fun updateExpenseEntry(id: Long, expenseType: String, amountPaise: Long, note: String)
+    @Query("DELETE FROM seller_expenses WHERE id = :id")
+    suspend fun deleteExpenseEntry(id: Long)
+
+    @Query("SELECT * FROM shop_expenses WHERE expense_id = :expenseId LIMIT 1")
+    suspend fun getShopExpenseById(expenseId: Long): ShopExpenseEntity?
+    @Query("UPDATE shop_expenses SET category = :category, amount_paise = :amountPaise, note = :note, is_cash = :isCash WHERE expense_id = :expenseId")
+    suspend fun updateShopExpense(expenseId: Long, category: String, amountPaise: Long, note: String, isCash: Boolean)
+    @Query("DELETE FROM shop_expenses WHERE expense_id = :expenseId")
+    suspend fun deleteShopExpense(expenseId: Long)
+
+    @Query("SELECT * FROM customer_udhaar WHERE customer_id = :id LIMIT 1")
+    suspend fun getUdhaarById(id: Long): CustomerUdhaarEntity?
+    @Query("UPDATE customer_udhaar SET alias = :alias, area_note = :area, balance_paise = :bal, risk_tag = :risk, updated_at = :now WHERE customer_id = :id")
+    suspend fun updateUdhaarCustomer(id: Long, alias: String, area: String, bal: Long, risk: String, now: Long)
+    @Query("DELETE FROM customer_udhaar WHERE customer_id = :id")
+    suspend fun deleteUdhaarCustomer(id: Long)
+
+    @Query("UPDATE seller_orders SET payment_mode = :mode, cash_paise = :cashP, upi_paise = :upiP, utr_last4 = :utr4, utr_note = :note WHERE order_id = :orderId")
+    suspend fun updateOrderPaymentAndNote(orderId: Long, mode: String, cashP: Long, upiP: Long, utr4: String, note: String)
+
+    @Query("SELECT * FROM cash_z_reports WHERE id = :id LIMIT 1")
+    suspend fun getCashZReportById(id: Long): CashZReportEntity?
+    @Query("UPDATE cash_z_reports SET counted_cash_paise = :countedP, variance_paise = :varP, note = :note WHERE id = :id")
+    suspend fun updateCashZReport(id: Long, countedP: Long, varP: Long, note: String)
+    @Query("DELETE FROM cash_z_reports WHERE id = :id")
+    suspend fun deleteCashZReport(id: Long)
+
+    @Query("UPDATE pos_drafts SET slot_id = :targetSlot, updated_at = :now WHERE id = :id")
+    suspend fun movePosDraftToSlot(id: Long, targetSlot: String, now: Long)
 }
+
+data class ProductSuggestionScore(val productId: Int, val score: Int)
