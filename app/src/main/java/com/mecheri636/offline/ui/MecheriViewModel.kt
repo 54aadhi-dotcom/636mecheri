@@ -62,6 +62,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val cartUndoLabel = _cartUndoLabel.asStateFlow()
     private var cartUndoSnapshot: Pair<String, List<BuyerCartItemEntity>>? = null
     private var cartUndoJob: Job? = null
+    private val _heldCartIds = MutableStateFlow(prefs.getStringSet("buyer_held_ids", emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet())
+    val heldCartIds = _heldCartIds.asStateFlow()
     private val _savedTemplates = MutableStateFlow<List<SavedShoppingTemplate>>(emptyList())
     val savedTemplates = _savedTemplates.asStateFlow()
     private val _sellerSuggestionScores = MutableStateFlow(mapOf(0 to 0).minus(0))
@@ -324,7 +326,9 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val sid = _selectedBuyerShopId.value?.takeIf { it.isNotBlank() && it != HOME_MARKET_SHOP_ID } ?: return null
         val c = activeBuyerCart.value; if (c.isEmpty()) return null
         val catMap = rawBuyerCatalog.value.associateBy { it.productId }
-        val avail = c.filter { catMap[it.productId]?.isEnabledInShop != false }.ifEmpty { c }
+        val held = _heldCartIds.value
+        val avail = c.filter { it.productId !in held && catMap[it.productId]?.isEnabledInShop != false }
+        if (avail.isEmpty()) return null
         val alias = buyerProfile.value?.buyerAlias?.ifBlank { "B636" } ?: "B636"
         val m = System.currentTimeMillis() / 60000L; val h = avail.sumOf { it.productId * 31 + it.qtyMilli.toInt() } and 0xFFFF
         return QrCodec.encodeBuyerCart(QrCodec.BuyerCartPayload(sid, alias, m, avail.map { QrCodec.CartLine(it.productId, it.qtyMilli) }, "${m}_$h"))
@@ -530,5 +534,54 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             listOf(o.receiptCode, fmt.format(Date(o.createdAt)), o.buyerAlias, o.paymentMode, o.orderStatus, "%.2f".format(Locale.US, o.totalPaise / 100.0), "%.2f".format(Locale.US, o.collectedPaise / 100.0), "%.2f".format(Locale.US, o.cashPaise / 100.0), "%.2f".format(Locale.US, o.upiPaise / 100.0), o.utrLast4)
         }
         return OfflineExportEngine.buildUtf8BomCsvBytes(headers, rows)
+    }
+    fun toggleHoldCartItem(productId: Int) {
+        val cur = _heldCartIds.value
+        val next = if (productId in cur) cur - productId else cur + productId
+        _heldCartIds.value = next
+        prefs.edit().putStringSet("buyer_held_ids", next.map { it.toString() }.toSet()).apply()
+        _statusMessage.value = if (productId in next) "Held for next visit (paused from QR)" else "Restored to Counter QR"
+    }
+    fun removeBuyerCartItemWithUndo(productId: Int) {
+        clearBundleUndoSnapshot(); val sid = activeBuyerShopKey()
+        val label = rawBuyerCatalog.value.firstOrNull { it.productId == productId }?.nameTa ?: "#$productId"
+        viewModelScope.launch {
+            val prior = dao.getCartForShopOnce(sid).ifEmpty { activeBuyerCart.value }
+            dao.removeCartItem(sid, productId)
+            if (prior.isNotEmpty()) { cartUndoJob?.cancel(); cartUndoSnapshot = sid to prior; _cartUndoLabel.value = "Removed $label"; cartUndoJob = viewModelScope.launch { delay(5000L); clearCartUndoSnapshot() } }
+        }
+    }
+    fun swapBuyerCartItem(oldId: Int, newId: Int, qtyMilli: Long, newPricePaise: Long) {
+        if (oldId == newId) return; clearBundleUndoSnapshot(); val sid = activeBuyerShopKey()
+        viewModelScope.launch {
+            val prior = dao.getCartForShopOnce(sid).ifEmpty { activeBuyerCart.value }
+            dao.removeCartItem(sid, oldId)
+            if (newId in _heldCartIds.value) toggleHoldCartItem(newId)
+            dao.upsertCartItem(BuyerCartItemEntity(sid, newId, qtyMilli.coerceAtLeast(1L), newPricePaise, System.currentTimeMillis()))
+            cartUndoJob?.cancel(); cartUndoSnapshot = sid to prior; _cartUndoLabel.value = "Swapped item"
+            cartUndoJob = viewModelScope.launch { delay(5000L); clearCartUndoSnapshot() }
+            _statusMessage.value = "Item swapped in cart."
+        }
+    }
+    private fun recalcPacking(sum: CounterPackingSummary, lines: List<CounterPackingLine>): CounterPackingSummary {
+        val ok = lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && it.qtyMilli > 0L }
+        return sum.copy(lines = lines, activeBillPaise = ok.sumOf { it.lineTotalPaise }, totalCogsPaise = ok.sumOf { it.lineCogsPaise }, unavailableCount = lines.count { it.status == LineStatus.SOLD_OUT_OR_HIDDEN }, clampedCount = lines.count { it.status == LineStatus.PARTIAL_CLAMPED })
+    }
+    fun addPackingLine(item: CatalogDisplayItem, qtyMilli: Long = if (item.unit == "kg") 500L else 1000L) {
+        val sum = _packingSummary.value ?: return; val q = qtyMilli.coerceAtLeast(1L)
+        val ex = sum.lines.firstOrNull { it.productId == item.productId }
+        val lines = if (ex != null) sum.lines.map { if (it.productId != item.productId) it else { val nq = it.qtyMilli + q; it.copy(qtyMilli = nq, liveUnitPricePaise = item.pricePaise, lineTotalPaise = SellerOperationsEngine.computeLinePaise(nq, item.pricePaise), lineCogsPaise = SellerOperationsEngine.computeLinePaise(nq, item.costPricePaise), status = LineStatus.OK) } }
+        else sum.lines + CounterPackingLine(item.productId, item.nameEn, item.nameTa, item.unit, q, item.pricePaise, SellerOperationsEngine.computeLinePaise(q, item.pricePaise), SellerOperationsEngine.computeLinePaise(q, item.costPricePaise), LineStatus.OK, q, item.stockQtyMilli)
+        _packingSummary.value = recalcPacking(sum, lines)
+    }
+    fun editPackingLine(productId: Int, newQtyMilli: Long, newUnitPricePaise: Long) {
+        val sum = _packingSummary.value ?: return; val costP = rawSellerCatalog.value.firstOrNull { it.productId == productId }?.costPricePaise ?: 0L
+        val q = newQtyMilli.coerceAtLeast(0L); val p = newUnitPricePaise.coerceAtLeast(0L)
+        val lines = sum.lines.map { if (it.productId != productId) it else if (q == 0L) it.copy(qtyMilli = 0L, liveUnitPricePaise = p, lineTotalPaise = 0L, lineCogsPaise = 0L, status = LineStatus.SOLD_OUT_OR_HIDDEN) else it.copy(qtyMilli = q, liveUnitPricePaise = p, lineTotalPaise = SellerOperationsEngine.computeLinePaise(q, p), lineCogsPaise = SellerOperationsEngine.computeLinePaise(q, costP), status = LineStatus.OK) }
+        _packingSummary.value = recalcPacking(sum, lines)
+    }
+    fun deletePackingLine(productId: Int) {
+        val sum = _packingSummary.value ?: return
+        _packingSummary.value = recalcPacking(sum, sum.lines.filterNot { it.productId == productId })
     }
 }

@@ -133,6 +133,7 @@ fun MecheriRootApp(
     val isLocked by vm.isLocked.collectAsStateWithLifecycle()
     val sellerScores by vm.sellerSuggestionScores.collectAsStateWithLifecycle()
     val buyerScores by vm.buyerSuggestionScores.collectAsStateWithLifecycle()
+    val heldCartIds by vm.heldCartIds.collectAsStateWithLifecycle()
     var scrollToTopTick by remember { mutableStateOf(0) }
     var vaultUnlocked by remember { mutableStateOf(false) }
     var lockRefresh by remember { mutableStateOf(0) }
@@ -215,7 +216,7 @@ fun MecheriRootApp(
                         if (adminLocked) AppLockGateScreen(vm.appLockManager, "Admin Unlock / நிர்வாக பூட்டு") { vm.unlockApp(); vaultUnlocked = true }
                         else AdminControlPanelScreen(featureConfig, customProducts, vm::applyShopPreset, vm::updateFeatureConfig, vm::resetFeatureDefaults, vm::upsertCustomPosItem, vm::archiveCustomPosItem, vm::buildDailySummaryPdfBytes, vm::buildShopQrPosterPdfBytes, vm::buildSalesCsvBytes)
                     }
-                    else if (packingSummary != null) SellerCounterPackingScreen(packingSummary!!, lastReceiptQr, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, { col, mode, c, u, rsn, utr -> vm.confirmCounterOrderPacked(col, mode, c, u, rsn, utr) }, { vm.clearPackingSession() })
+                    else if (packingSummary != null) SellerCounterPackingScreen(packingSummary!!, lastReceiptQr, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, { col, mode, c, u, rsn, utr -> vm.confirmCounterOrderPacked(col, mode, c, u, rsn, utr) }, { vm.clearPackingSession() }, rawSellerItems, sellerScores, customization.language != AppLanguage.ENGLISH, { it -> vm.addPackingLine(it) }, vm::editPackingLine, vm::deletePackingLine)
                     else if (posOpen) SellerSpeedPosScreen(prof.shopName, activePosSlot, slotCounts, activePosDrafts, rawSellerItems, udhaarList, eveningModeOn, clockDriftDetected, vm::selectPosSlot, vm::toggleEveningMode, { pId, qM, ovP -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP) }, { lbl, amtP -> vm.addPosMiscItem(activePosSlot, lbl, amtP) }, vm::removePosDraftRow, vm::clearPosDraftSlot, { al, ar, cb -> vm.addUdhaarCustomerImmediate(al, ar, cb) }, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, vm::completePosCheckout, { posOpen = false })
                     else when (selectedTab) {
                         0 -> Column(Modifier.fillMaxSize()) {
@@ -245,7 +246,7 @@ fun MecheriRootApp(
                                 MultiViewCatalogBrowser(vis, UserRole.BUYER, filter, customization, { _, _ -> }, { _, _ -> }, {}, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, { id -> vm.toggleBuyerHiddenProduct(id, true) }, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { _, _ -> }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick, bLbl, bOver, { selectedTab = 2 }, bUndoLbl, bUndoFn)
                             }
                         }
-                        2 -> BuyerCartAndQrScreen(activeShop?.shopName ?: "Home List", isHomeList, buyerCart, buyerCatMap, remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile) { vm.buildBuyerCartQr() }, buyerReceipts, buyerProfile, savedTemplates, { vm.clearActiveBuyerCart() }, { activeScanner = ActiveScanner.BUYER_SCAN_RECEIPT }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, vm::saveCurrentCartAsTemplate, vm::applySavedTemplate, vm::deleteSavedTemplate, vm::updateBuyerProfile, cartUndoLabel, { vm.undoLastCartAction() })
+                        2 -> BuyerCartAndQrScreen(activeShop?.shopName ?: "Home List", isHomeList, buyerCart, buyerCatMap, remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds) { vm.buildBuyerCartQr() }, buyerReceipts, buyerProfile, savedTemplates, { vm.clearActiveBuyerCart() }, { activeScanner = ActiveScanner.BUYER_SCAN_RECEIPT }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, vm::saveCurrentCartAsTemplate, vm::applySavedTemplate, vm::deleteSavedTemplate, vm::updateBuyerProfile, cartUndoLabel, { vm.undoLastCartAction() }, rawBuyerItems, buyerScores, heldCartIds, customization.language != AppLanguage.ENGLISH, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, vm::removeBuyerCartItemWithUndo, vm::toggleHoldCartItem, { o, n, q, p -> vm.swapBuyerCartItem(o, n, q, p) }, vm::renameSavedTemplate)
                     }
                 }
             }
