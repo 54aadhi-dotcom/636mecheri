@@ -117,6 +117,7 @@ fun MecheriRootApp(
     val rawBuyerItems by vm.rawBuyerCatalog.collectAsStateWithLifecycle()
     val buyerCart by vm.activeBuyerCart.collectAsStateWithLifecycle()
     val bundleUndoLabel by vm.bundleUndoLabel.collectAsStateWithLifecycle()
+    val cartUndoLabel by vm.cartUndoLabel.collectAsStateWithLifecycle()
     val savedTemplates by vm.savedTemplates.collectAsStateWithLifecycle()
     val buyerReceipts by vm.buyerReceipts.collectAsStateWithLifecycle()
     val profitReport by vm.profitReport.collectAsStateWithLifecycle()
@@ -237,7 +238,7 @@ fun MecheriRootApp(
                                 MultiViewCatalogBrowser(vis, UserRole.BUYER, filter, customization, { _, _ -> }, { _, _ -> }, {}, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, { id -> vm.toggleBuyerHiddenProduct(id, true) }, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent)
                             }
                         }
-                        2 -> BuyerCartAndQrScreen(activeShop?.shopName ?: "Home List", isHomeList, buyerCart, buyerCatMap, remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile) { vm.buildBuyerCartQr() }, buyerReceipts, buyerProfile, savedTemplates, { vm.clearActiveBuyerCart() }, { activeScanner = ActiveScanner.BUYER_SCAN_RECEIPT }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, vm::saveCurrentCartAsTemplate, vm::applySavedTemplate, vm::deleteSavedTemplate, vm::updateBuyerProfile)
+                        2 -> BuyerCartAndQrScreen(activeShop?.shopName ?: "Home List", isHomeList, buyerCart, buyerCatMap, remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile) { vm.buildBuyerCartQr() }, buyerReceipts, buyerProfile, savedTemplates, { vm.clearActiveBuyerCart() }, { activeScanner = ActiveScanner.BUYER_SCAN_RECEIPT }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, vm::saveCurrentCartAsTemplate, vm::applySavedTemplate, vm::deleteSavedTemplate, vm::updateBuyerProfile, cartUndoLabel, { vm.undoLastCartAction() })
                     }
                 }
             }

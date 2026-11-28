@@ -90,7 +90,9 @@ fun BuyerCartAndQrScreen(
     onSaveTemplate: (String) -> Unit,
     onApplyTemplate: (SavedShoppingTemplate) -> Unit,
     onDeleteTemplate: (String) -> Unit,
-    onSaveBuyerProfile: (String, Double) -> Unit
+    onSaveBuyerProfile: (String, Double) -> Unit,
+    cartUndoLabel: String? = null,
+    onUndoCart: () -> Unit = {}
 ) {
     val estTotal = remember(cartItems, catalogMap) { BuyerRecipeAndTemplates.computeUnifiedCartTotalPaise(cartItems, catalogMap) }
     val monthExp = remember(receipts) { BuyerRecipeAndTemplates.computeCurrentMonthExpenses(receipts) }
@@ -115,6 +117,16 @@ fun BuyerCartAndQrScreen(
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(if (isHomeList) "Pre-Shop Home List" else "Cart: $shopName", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 TextButton({ showProfileDlg = true }) { Text("Alias: ${buyerProfile?.buyerAlias ?: "B636"}") }
+            }
+        }
+        if (cartUndoLabel != null) {
+            item {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Text(cartUndoLabel, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onUndoCart) { Text("Undo / மீட்டெடு", fontWeight = FontWeight.Bold) }
+                    }
+                }
             }
         }
         if (cartItems.isEmpty()) {

@@ -56,6 +56,10 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val bundleUndoLabel = _bundleUndoLabel.asStateFlow()
     private var bundleUndoSnapshot: Pair<String, List<BuyerCartItemEntity>>? = null
     private var bundleUndoJob: Job? = null
+    private val _cartUndoLabel = MutableStateFlow<String?>(null)
+    val cartUndoLabel = _cartUndoLabel.asStateFlow()
+    private var cartUndoSnapshot: Pair<String, List<BuyerCartItemEntity>>? = null
+    private var cartUndoJob: Job? = null
     private val _savedTemplates = MutableStateFlow<List<SavedShoppingTemplate>>(emptyList())
     val savedTemplates = _savedTemplates.asStateFlow()
     private val st = SharingStarted.WhileSubscribed(5000)
@@ -234,7 +238,29 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val sid = activeBuyerShopKey()
         viewModelScope.launch { if (qtyM <= 0L) dao.removeCartItem(sid, id) else dao.upsertCartItem(BuyerCartItemEntity(sid, id, qtyM, priceP, System.currentTimeMillis())) }
     }
-    fun clearActiveBuyerCart() { clearBundleUndoSnapshot(); val sid = activeBuyerShopKey(); viewModelScope.launch { dao.clearShopCart(sid) } }
+    private fun clearCartUndoSnapshot() { cartUndoJob?.cancel(); cartUndoJob = null; cartUndoSnapshot = null; _cartUndoLabel.value = null }
+    fun clearActiveBuyerCart() {
+        clearBundleUndoSnapshot()
+        val sid = activeBuyerShopKey()
+        val visible = activeBuyerCart.value
+        viewModelScope.launch {
+            val prior = dao.getCartForShopOnce(sid).ifEmpty { visible }
+            val keys = (prior.map { it.shopId } + sid + if (sid == HOME_MARKET_SHOP_ID) "" else sid).distinct()
+            keys.forEach { dao.clearShopCart(it) }
+            if (prior.isNotEmpty()) {
+                cartUndoJob?.cancel(); cartUndoSnapshot = sid to prior
+                _cartUndoLabel.value = "Cleared ${prior.size} items"
+                _statusMessage.value = "Cart cleared (${prior.size} items)"
+                cartUndoJob = viewModelScope.launch { delay(5000L); clearCartUndoSnapshot() }
+            }
+        }
+    }
+    fun undoLastCartAction() = viewModelScope.launch {
+        val snap = cartUndoSnapshot ?: return@launch
+        clearCartUndoSnapshot()
+        dao.replaceShopCartSnapshot(snap.first, snap.second)
+        _statusMessage.value = "Restored ${snap.second.size} items"
+    }
     fun applyRecipeBundle(bundle: RecipeBundleDef) = viewModelScope.launch {
         val sid = activeBuyerShopKey(); val now = System.currentTimeMillis()
         val prior = dao.getCartForShopOnce(sid); val catMap = rawBuyerCatalog.value.associateBy { it.productId }
