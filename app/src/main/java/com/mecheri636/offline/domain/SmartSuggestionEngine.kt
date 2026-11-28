@@ -1,0 +1,47 @@
+package com.mecheri636.offline.domain
+
+import com.mecheri636.offline.data.db.*
+import com.mecheri636.offline.ui.screens.SavedShoppingTemplate
+
+object SmartSuggestionEngine {
+    val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 77, 79, 61, 5, 2, 66, 68, 71, 7)
+    private val stapleRank = DAY_1_STAPLE_IDS.withIndex().associate { it.value to it.index }
+    private val dupRx = Regex("([a-z])\\1+")
+    private val sepRx = Regex("[\\s\\-_.,/()]+")
+
+    fun normalizeTanglish(raw: String): String {
+        val s = raw.trim().lowercase().replace("aiy", "ay").replace("eiy", "ey").replace("zh", "l").replace("th", "t").replace("dh", "d")
+        return sepRx.replace(dupRx.replace(s, "$1"), "")
+    }
+
+    fun matchesQuery(item: CatalogDisplayItem, rawQuery: String): Boolean {
+        val q = rawQuery.trim()
+        if (q.isEmpty()) return true
+        if (item.nameEn.contains(q, true) || item.nameTa.contains(q, true) || item.searchKeywords.contains(q, true) || item.varietyTag.contains(q, true) || item.productId.toString() == q) return true
+        val nq = normalizeTanglish(q)
+        return nq.length >= 2 && normalizeTanglish("${item.nameEn} ${item.nameTa} ${item.searchKeywords} ${item.varietyTag}").contains(nq)
+    }
+
+    fun buildBuyerScores(shopId: String, catalog: List<CatalogDisplayItem>, receipts: List<BuyerReceiptEntity>, templates: List<SavedShoppingTemplate>): Map<Int, Int> {
+        val allowed = catalog.mapTo(HashSet()) { it.productId }
+        val scores = HashMap<Int, Int>()
+        templates.forEach { t -> t.items.forEach { (pid, _) -> if (pid in allowed) scores[pid] = (scores[pid] ?: 0) + 5 } }
+        receipts.take(100).forEach { r ->
+            val w = if (r.shopId == shopId) 3 else 1
+            catalog.forEach { c ->
+                if (r.itemsSummary.contains(c.nameTa, true) || r.itemsSummary.contains(c.nameEn.substringBefore(" ("), true)) scores[c.productId] = (scores[c.productId] ?: 0) + w
+            }
+        }
+        return scores
+    }
+
+    fun rankSuggestions(items: List<CatalogDisplayItem>, scores: Map<Int, Int>, rawQuery: String, limit: Int = 12): List<CatalogDisplayItem> {
+        val q = rawQuery.trim(); val nq = normalizeTanglish(q)
+        val pool = if (q.isEmpty()) items else items.filter { matchesQuery(it, q) }
+        return pool.sortedWith(
+            compareByDescending<CatalogDisplayItem> {
+                if (q.isNotEmpty() && (it.nameEn.startsWith(q, true) || it.nameTa.startsWith(q, true) || (nq.length >= 2 && normalizeTanglish(it.nameEn).startsWith(nq)))) 1 else 0
+            }.thenByDescending { scores[it.productId] ?: 0 }.thenBy { stapleRank[it.productId] ?: Int.MAX_VALUE }.thenBy { it.productId }
+        ).take(limit)
+    }
+}
