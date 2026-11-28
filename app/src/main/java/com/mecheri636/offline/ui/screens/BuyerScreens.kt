@@ -169,7 +169,7 @@ fun BuyerCartAndQrScreen(
     }
     if (showAddPicker) BuyerCartPickerDialog(if (isTamil) "பொருள் சேர்" else "Add Item to Cart", allBuyerItems, buyerScores, isTamil, { it -> val st = if (it.unit == "kg") 250L else 1000L; onSetCartQty(it.productId, it.buyerCartQtyMilli + st, it.pricePaise) }, { showAddPicker = false })
     swapTarget?.let { old -> BuyerCartPickerDialog(if (isTamil) "மாற்று பொருள் தேர்வு" else "Swap Substitute", allBuyerItems, buyerScores, isTamil, { nxt -> onSwapCartItem(old.productId, nxt.productId, old.qtyMilli, nxt.pricePaise) }, { swapTarget = null }) }
-    editTarget?.let { ci -> BuyerCartEditDialog(ci, catalogMap[ci.productId], { m -> onSetCartQty(ci.productId, m, catalogMap[ci.productId]?.pricePaise ?: ci.pricePaiseSnapshot) }, { editTarget = null }) }
+    editTarget?.let { ci -> BuyerCartEditDialog(ci, catalogMap[ci.productId], { m -> onSetCartQty(ci.productId, m, catalogMap[ci.productId]?.pricePaise ?: 0L) }, { editTarget = null }) }
     renameTarget?.let { old -> TemplateRenameDialog(old, { nn -> onRenameTemplate(old, nn) }, { renameTarget = null }) }
     if (showProfileDlg) {
         var aStr by remember(buyerProfile) { mutableStateOf(buyerProfile?.buyerAlias ?: "B636") }

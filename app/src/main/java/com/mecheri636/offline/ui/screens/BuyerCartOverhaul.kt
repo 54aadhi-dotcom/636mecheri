@@ -23,7 +23,7 @@ import kotlin.math.roundToLong
 ) {
     val unavail = prod != null && !prod.isEnabledInShop
     val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
-    val priceP = prod?.pricePaise ?: ci.pricePaiseSnapshot
+    val priceP = prod?.pricePaise ?: 0L
     val (lineTot, isBulk) = BuyerRecipeAndTemplates.computeEffectiveLinePaise(ci, prod)
     val presets = remember(unit) { if (unit == "kg") TouchPresets.WEIGHT_KG else TouchPresets.QTY_UNIT }
     var scrubPrev by remember { mutableStateOf<String?>(null) }
@@ -62,7 +62,7 @@ import kotlin.math.roundToLong
     }
 }
 @Composable internal fun BuyerCartEditDialog(ci: BuyerCartItemEntity, prod: CatalogDisplayItem?, onSaveQty: (Long) -> Unit, onDismiss: () -> Unit) {
-    val unit = prod?.unit ?: "kg"; val priceP = prod?.pricePaise ?: ci.pricePaiseSnapshot
+    val unit = prod?.unit ?: "kg"; val priceP = prod?.pricePaise ?: 0L
     var useGrams by remember { mutableStateOf(unit == "kg" && ci.qtyMilli < 1000L) }
     var qtyStr by remember { mutableStateOf(if (unit == "kg" && ci.qtyMilli < 1000L) "${ci.qtyMilli}" else "${ci.qtyMilli / 1000.0}") }
     var rsStr by remember { mutableStateOf("") }
