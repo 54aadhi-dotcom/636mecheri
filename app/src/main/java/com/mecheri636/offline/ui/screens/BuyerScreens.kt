@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mecheri636.offline.ui.catalog.*
 import com.mecheri636.offline.data.db.*
 import com.mecheri636.offline.qr.QrBitmapGenerator
 import com.mecheri636.offline.ui.catalog.CatalogFilterEngine
@@ -29,51 +31,36 @@ import java.util.Locale
 
 @Composable
 fun BuyerSavedShopsScreen(
-    shops: List<BuyerSavedShopEntity>,
-    selectedShopId: String?,
-    onSelectShop: (String) -> Unit,
-    onOpenHomeList: () -> Unit,
-    onScanNewShopQr: () -> Unit
+    shops: List<BuyerSavedShopEntity>, selectedShopId: String?, onSelectShop: (String) -> Unit,
+    onOpenHomeList: () -> Unit, onScanNewShopQr: () -> Unit,
+    onRenameShop: (String, String) -> Unit = { _, _ -> }, onDeleteShop: (String) -> Unit = {}
 ) {
-    val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
-    val now = remember(shops) { System.currentTimeMillis() }
-
-    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onScanNewShopQr, modifier = Modifier.fillMaxWidth()) {
-            Text("Scan Shop Live Price QR / கடை விலை QR ஸ்கேன்")
-        }
-        OutlinedButton(onClick = onOpenHomeList, modifier = Modifier.fillMaxWidth()) {
-            Text("Pre-Shop Home Market List (All 160) / வீட்டுப் பட்டியல்")
-        }
+    val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }; val now = remember(shops) { System.currentTimeMillis() }
+    var renameTarget by remember { mutableStateOf<BuyerSavedShopEntity?>(null) }; var deleteTarget by remember { mutableStateOf<BuyerSavedShopEntity?>(null) }
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onScanNewShopQr, Modifier.fillMaxWidth()) { Text("Scan Shop Live Price QR / கடை விலை QR ஸ்கேன்") }
+        OutlinedButton(onOpenHomeList, Modifier.fillMaxWidth()) { Text("Pre-Shop Home Market List (All 160) / வீட்டுப் பட்டியல்") }
         Text("My Saved Mecheri Shops / என் சேமித்த கடைகள் (${shops.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        if (shops.isEmpty()) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Text("Make your shopping list at home first using 'Home Market List (All 160)', then scan any shop's QR at the entrance to bind live prices offline!", modifier = Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall)
-            }
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(shops, key = { it.shopId }) { shop ->
-                    val isSelected = shop.shopId == selectedShopId
-                    val isFresh = (now - shop.lastSyncedAt) <= SAVINGS_FRESHNESS_MAX_MS
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth().clickable { onSelectShop(shop.shopId) },
-                        colors = CardDefaults.elevatedCardColors(containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                Text(shop.shopName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(if (isFresh) "Fresh <48h" else ">48h Old", style = MaterialTheme.typography.labelSmall, color = if (isFresh) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                            }
-                            Text("Shop ID: ${shop.shopId}  •  Synced: ${fmt.format(Date(shop.lastSyncedAt))}", style = MaterialTheme.typography.bodySmall)
-                            Text(if (isSelected) "Active Shop (Tap Browse)" else "Tap to select shop", style = MaterialTheme.typography.labelMedium)
+        if (shops.isEmpty()) Card(Modifier.fillMaxWidth()) { Text("Make your shopping list at home first using 'Home Market List (All 160)', then scan any shop's QR at the entrance!", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall) }
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(shops, key = { it.shopId }) { shop ->
+                val isSel = shop.shopId == selectedShopId; val isFresh = (now - shop.lastSyncedAt) <= SAVINGS_FRESHNESS_MAX_MS
+                ElevatedCard(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { deleteTarget = shop }).clickable { onSelectShop(shop.shopId) }, colors = CardDefaults.elevatedCardColors(containerColor = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(shop.shopName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(if (isFresh) "Fresh <48h" else ">48h Old", style = MaterialTheme.typography.labelSmall, color = if (isFresh) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
+                        Text("ID: ${shop.shopId} • Synced: ${fmt.format(Date(shop.lastSyncedAt))}", style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                            Text(if (isSel) "Active Shop (Tap Browse)" else "Tap to select", style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { OutlinedButton({ renameTarget = shop }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) { Text("✎ Rename", fontSize = 11.sp) }; TextButton({ deleteTarget = shop }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) { Text("✕", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) } }
                         }
                     }
                 }
             }
         }
     }
+    renameTarget?.let { sh -> var nm by remember(sh) { mutableStateOf(sh.shopName) }; AlertDialog({ renameTarget = null }, title = { Text("Rename Shop") }, text = { OutlinedTextField(nm, { nm = it }, label = { Text("Shop Name") }, singleLine = true) }, dismissButton = { TextButton({ renameTarget = null }) { Text("Cancel") } }, confirmButton = { Button({ if (nm.isNotBlank()) onRenameShop(sh.shopId, nm); renameTarget = null }) { Text("Save") } }) }
+    deleteTarget?.let { sh -> AlertDialog({ deleteTarget = null }, title = { Text("Remove ${sh.shopName}?") }, text = { Text("Removes saved shop price board & its cart items locally.") }, dismissButton = { TextButton({ deleteTarget = null }) { Text("Cancel") } }, confirmButton = { Button({ onDeleteShop(sh.shopId); deleteTarget = null }) { Text("Delete") } }) }
 }
-
 @Composable
 fun BuyerCartAndQrScreen(
     shopName: String, isHomeList: Boolean, cartItems: List<BuyerCartItemEntity>, catalogMap: Map<Int, CatalogDisplayItem>,

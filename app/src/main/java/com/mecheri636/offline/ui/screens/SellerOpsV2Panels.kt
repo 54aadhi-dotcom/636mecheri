@@ -1,91 +1,32 @@
 package com.mecheri636.offline.ui.screens
-
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.mecheri636.offline.data.db.CatalogDisplayItem
-import com.mecheri636.offline.data.db.SellerOrderEntity
+import com.mecheri636.offline.data.db.*
 import com.mecheri636.offline.ui.catalog.CatalogFilterEngine
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
-@Composable
-fun SellerOpsV2Container(
-    recentOrders: List<SellerOrderEntity>,
-    enabledItems: List<CatalogDisplayItem>,
-    onVoidOrder: (Long) -> Unit,
-    onUpdateMorningRate: (Int, Double, Double, Boolean) -> Unit,
-    opsHubContent: @Composable () -> Unit
-) {
+import java.util.*
+@Composable fun SellerOpsV2Container(recentOrders: List<SellerOrderEntity>, enabledItems: List<CatalogDisplayItem>, onVoidOrder: (Long) -> Unit, onUpdateMorningRate: (Int, Double, Double, Boolean) -> Unit, onEditOrderPayment: (Long, String, Double, Double, String, String) -> Unit = { _, _, _, _, _, _ -> }, opsHubContent: @Composable () -> Unit) {
     var pane by remember { mutableStateOf(0) }
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            FilterChip(pane == 0, { pane = 0 }, { Text("Ops Hub") })
-            FilterChip(pane == 1, { pane = 1 }, { Text("Bills / Void (${recentOrders.size})") })
-            FilterChip(pane == 2, { pane = 2 }, { Text("Morning ₹ (${enabledItems.size})") })
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (pane) {
-                0 -> opsHubContent()
-                1 -> SellerOrdersVoidPanel(recentOrders, onVoidOrder)
-                else -> MorningRateSweepPanel(enabledItems, onUpdateMorningRate)
-            }
-        }
-    }
+    Column(Modifier.fillMaxSize()) { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(pane == 0, { pane = 0 }, { Text("Ops Hub") }); FilterChip(pane == 1, { pane = 1 }, { Text("Bills / Void (${recentOrders.size})") }); FilterChip(pane == 2, { pane = 2 }, { Text("Morning ₹ (${enabledItems.size})") }) }; Box(Modifier.weight(1f).fillMaxWidth()) { when (pane) { 0 -> opsHubContent(); 1 -> SellerOrdersVoidPanel(recentOrders, onVoidOrder, onEditOrderPayment); else -> MorningRateSweepPanel(enabledItems, onUpdateMorningRate) } } }
 }
-
-@Composable
-private fun SellerOrdersVoidPanel(
-    orders: List<SellerOrderEntity>,
-    onVoidOrder: (Long) -> Unit
-) {
-    val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
-    var confirmOrder by remember { mutableStateOf<SellerOrderEntity?>(null) }
+@Composable private fun SellerOrdersVoidPanel(orders: List<SellerOrderEntity>, onVoidOrder: (Long) -> Unit, onEditOrderPayment: (Long, String, Double, Double, String, String) -> Unit) {
+    val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }; var confirmOrder by remember { mutableStateOf<SellerOrderEntity?>(null) }; var editOrder by remember { mutableStateOf<SellerOrderEntity?>(null) }
     LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (orders.isEmpty()) {
-            item { Card(Modifier.fillMaxWidth()) { Text("No bills recorded yet.", Modifier.padding(14.dp)) } }
-        }
-        items(orders, key = { it.orderId }) { o ->
-            val isVoid = o.orderStatus == "VOIDED" || o.paymentStatus == "VOID"
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${o.receiptCode} • ${o.paymentMode} (${o.buyerAlias})", fontWeight = FontWeight.Bold)
-                        Text("${fmt.format(Date(o.createdAt))} • ${CatalogFilterEngine.formatRs(o.totalPaise)}", style = MaterialTheme.typography.bodySmall)
-                        if (isVoid) Text("VOIDED / ரத்து", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
-                    }
-                    if (!isVoid) {
-                        OutlinedButton({ confirmOrder = o }) { Text("Void") }
-                    }
-                }
-            }
-        }
+        if (orders.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("No bills recorded yet.", Modifier.padding(14.dp)) } }
+        items(orders, key = { it.orderId }) { o -> val isVoid = o.orderStatus == "VOIDED" || o.paymentStatus == "VOID"; Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("${o.receiptCode} • ${o.paymentMode} (${o.buyerAlias})", fontWeight = FontWeight.Bold); Text("${fmt.format(Date(o.createdAt))} • ${CatalogFilterEngine.formatRs(o.totalPaise)}", style = MaterialTheme.typography.bodySmall); if (isVoid) Text("VOIDED / ரத்து", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall) }; if (!isVoid) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { OutlinedButton({ editOrder = o }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("✎ Pay") }; OutlinedButton({ confirmOrder = o }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("Void") } } } } }
     }
-    confirmOrder?.let { ord ->
-        AlertDialog(
-            onDismissRequest = { confirmOrder = null },
-            title = { Text("Void ${ord.receiptCode}?") },
-            text = { Text("Marks bill VOIDED and reverses stock & Udhaar safely inside one transaction.\n\nஇந்த பில்லை ரத்து செய்து இருப்பு & கடன் கணக்கை மீட்டெடுக்கவா?") },
-            dismissButton = { TextButton({ confirmOrder = null }) { Text("Cancel") } },
-            confirmButton = { Button({ onVoidOrder(ord.orderId); confirmOrder = null }) { Text("Void Bill") } }
-        )
-    }
+    editOrder?.let { ord -> EditOrderPaymentDialog(ord, { m, c, u, u4, n -> onEditOrderPayment(ord.orderId, m, c, u, u4, n) }) { editOrder = null } }
+    confirmOrder?.let { ord -> AlertDialog({ confirmOrder = null }, title = { Text("Void ${ord.receiptCode}?") }, text = { Text("Marks bill VOIDED and reverses stock & Udhaar safely inside one transaction.\n\nஇந்த பில்லை ரத்து செய்து இருப்பு & கடன் கணக்கை மீட்டெடுக்கவா?") }, dismissButton = { TextButton({ confirmOrder = null }) { Text("Cancel") } }, confirmButton = { Button({ onVoidOrder(ord.orderId); confirmOrder = null }) { Text("Void Bill") } }) }
 }
-
 @Composable
 private fun MorningRateSweepPanel(
     items: List<CatalogDisplayItem>,

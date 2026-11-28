@@ -192,83 +192,59 @@ fun SellerCounterPackingScreen(
 }
 @Composable
 fun SellerBusinessOpsScreen(
-    profit: DailyProfitReport,
-    enabledItems: List<CatalogDisplayItem>,
-    onAddExpense: (String, Double, String) -> Unit,
-    onAddWaste: (Int, Double, Double, String) -> Unit,
-    onAddStockInward: (Int, Double, Double, String) -> Unit
+    profit: DailyProfitReport, enabledItems: List<CatalogDisplayItem>,
+    onAddExpense: (String, Double, String) -> Unit, onAddWaste: (Int, Double, Double, String) -> Unit,
+    onAddStockInward: (Int, Double, Double, String) -> Unit, recentExpenses: List<SellerExpenseEntity> = emptyList(),
+    recentWaste: List<SellerWasteEntity> = emptyList(), recentStockLedger: List<SellerStockLedgerEntity> = emptyList(),
+    sellerScores: Map<Int, Int> = emptyMap(), isTamil: Boolean = true,
+    onEditExpense: (Long, String, Double, String) -> Unit = { _, _, _, _ -> }, onDeleteExpense: (Long) -> Unit = {},
+    onEditWaste: (Long, Double, Double, String) -> Unit = { _, _, _, _ -> }, onDeleteWaste: (Long) -> Unit = {},
+    onEditStockInward: (Long, Double, Double, String) -> Unit = { _, _, _, _ -> }, onDeleteStockInward: (Long) -> Unit = {}
 ) {
     var expAmt by remember { mutableStateOf("") }; var expNote by remember { mutableStateOf("") }; var expType by remember { mutableStateOf("MANDI") }
-    var wQty by remember { mutableStateOf("") }; var wLoss by remember { mutableStateOf("") }
-    var inQty by remember { mutableStateOf("") }; var inCost by remember { mutableStateOf("") }
-    var prodId by remember(enabledItems) { mutableStateOf(enabledItems.firstOrNull()?.productId ?: 1) }
-    var qSearch by remember { mutableStateOf("") }; var wPick by remember { mutableStateOf(false) }; var inPick by remember { mutableStateOf(false) }
-    val active = enabledItems.firstOrNull { it.productId == prodId } ?: enabledItems.firstOrNull()
-    val selId = active?.productId ?: 1; val pLbl = active?.let { "${it.nameEn} (#${it.productId})" } ?: "Item (#1)"
-    val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-    LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("True Offline Net Profit / நிகர லாபம்", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Orders: ${profit.completedOrders} | Billed: ${CatalogFilterEngine.formatRs(profit.originalBilledPaise)}")
-                    Text("Collected: ${CatalogFilterEngine.formatRs(profit.totalSalesPaise)}", fontWeight = FontWeight.SemiBold)
-                    Text("Cash: ${CatalogFilterEngine.formatRs(profit.cashPaise)} | UPI: ${CatalogFilterEngine.formatRs(profit.upiPaise)}", style = MaterialTheme.typography.bodySmall)
-                    if (profit.roundOffPaise > 0L) Text("RoundOff/Bargain: −${CatalogFilterEngine.formatRs(profit.roundOffPaise)}", style = MaterialTheme.typography.bodySmall)
-                    if (profit.shortFalsePayPaise > 0L) Text("Short/Fake UPI (${profit.shortFalsePayCount}): −${CatalogFilterEngine.formatRs(profit.shortFalsePayPaise)}", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                    if (profit.udhaarPendingPaise > 0L || profit.pendingPaymentCount > 0) Text("Udhaar/Pending (${profit.pendingPaymentCount}): ${CatalogFilterEngine.formatRs(profit.udhaarPendingPaise)}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    Text("COGS: −${CatalogFilterEngine.formatRs(profit.totalCogsPaise)} | Exp: −${CatalogFilterEngine.formatRs(profit.totalExpensesPaise)} | Waste: −${CatalogFilterEngine.formatRs(profit.totalWasteLossPaise)}")
-                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    Text("NET PROFIT: ${CatalogFilterEngine.formatRs(profit.trueNetProfitPaise)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Log Daily Expense / தினசரி செலவு", fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("MANDI", "AUTO", "BAGS", "RENT").forEach { t -> FilterChip(expType == t, { expType = t }, { Text(t) }) }
-                    }
-                    OutlinedTextField(expAmt, { expAmt = it }, label = { Text("Amount ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(expNote, { expNote = it }, label = { Text("Note / குறிப்பு") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Button({ expAmt.toDoubleOrNull()?.let { onAddExpense(expType, it, expNote); expAmt = ""; expNote = "" } }) { Text("Save Expense") }
-                }
-            }
-        }
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Log Waste / கழிவு ($pLbl)", fontWeight = FontWeight.Bold)
-                    Button({ wPick = !wPick; qSearch = "" }, modifier = Modifier.fillMaxWidth()) { Text(if (wPick) "Close List" else "Change Product (${enabledItems.size})") }
-                    if (wPick) {
-                        OutlinedTextField(qSearch, { qSearch = it }, label = { Text("Search / தேடு") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        enabledItems.filter { qSearch.isBlank() || it.nameEn.contains(qSearch, true) || it.productId.toString().contains(qSearch) }.take(20).forEach { p ->
-                            FilterChip(p.productId == selId, { prodId = p.productId; wPick = false; qSearch = "" }, { Text("${p.nameEn} (#${p.productId})") }, modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                    OutlinedTextField(wQty, { wQty = it }, label = { Text("Spoiled Qty") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(wLoss, { wLoss = it }, label = { Text("Loss ₹ (0 = auto COGS)") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Button({ val q = wQty.toDoubleOrNull() ?: 0.0; val l = wLoss.toDoubleOrNull() ?: 0.0; if (q > 0 || l > 0) { onAddWaste(selId, q, l, "Spoiled"); wQty = ""; wLoss = "" } }) { Text("Log Spoilage") }
-                }
-            }
-        }
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Stock Inward / சரக்கு வரவு ($pLbl)", fontWeight = FontWeight.Bold)
-                    Button({ inPick = !inPick; qSearch = "" }, modifier = Modifier.fillMaxWidth()) { Text(if (inPick) "Close List" else "Change Product (${enabledItems.size})") }
-                    if (inPick) {
-                        OutlinedTextField(qSearch, { qSearch = it }, label = { Text("Search / தேடு") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        enabledItems.filter { qSearch.isBlank() || it.nameEn.contains(qSearch, true) || it.productId.toString().contains(qSearch) }.take(20).forEach { p ->
-                            FilterChip(p.productId == selId, { prodId = p.productId; inPick = false; qSearch = "" }, { Text("${p.nameEn} (#${p.productId})") }, modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                    OutlinedTextField(inQty, { inQty = it }, label = { Text("Added Qty") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(inCost, { inCost = it }, label = { Text("Wholesale Cost ₹/unit") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Button({ val q = inQty.toDoubleOrNull() ?: 0.0; val c = inCost.toDoubleOrNull() ?: 0.0; if (q > 0) { onAddStockInward(selId, q, c, "Mandi"); inQty = ""; inCost = "" } }) { Text("Add Stock Inward") }
-                }
-            }
-        }
+    var wQty by remember { mutableStateOf("") }; var wLoss by remember { mutableStateOf("") }; var inQty by remember { mutableStateOf("") }; var inCost by remember { mutableStateOf("") }
+    var prodId by remember(enabledItems) { mutableStateOf(enabledItems.firstOrNull()?.productId ?: 1) }; var pickFor by remember { mutableStateOf<String?>(null) }
+    var editExp by remember { mutableStateOf<SellerExpenseEntity?>(null) }; var editW by remember { mutableStateOf<SellerWasteEntity?>(null) }; var editIn by remember { mutableStateOf<SellerStockLedgerEntity?>(null) }
+    val itemMap = remember(enabledItems) { enabledItems.associateBy { it.productId } }; val active = itemMap[prodId] ?: enabledItems.firstOrNull(); val selId = active?.productId ?: 1
+    val pLbl = active?.let { "${it.nameTa.ifBlank { it.nameEn }} (#${it.productId})" } ?: "Item (#1)"
+    val inwardRows = remember(recentStockLedger) { recentStockLedger.filter { it.deltaMilli > 0L }.take(6) }; val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("True Offline Net Profit / நிகர லாபம்", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Orders: ${profit.completedOrders} • Billed: ${CatalogFilterEngine.formatRs(profit.originalBilledPaise)}")
+            Text("Collected: ${CatalogFilterEngine.formatRs(profit.totalSalesPaise)}", fontWeight = FontWeight.SemiBold)
+            Text("Cash: ${CatalogFilterEngine.formatRs(profit.cashPaise)} • UPI: ${CatalogFilterEngine.formatRs(profit.upiPaise)}", style = MaterialTheme.typography.bodySmall)
+            if (profit.roundOffPaise > 0L) Text("RoundOff/Bargain: −${CatalogFilterEngine.formatRs(profit.roundOffPaise)}", style = MaterialTheme.typography.bodySmall)
+            if (profit.shortFalsePayPaise > 0L) Text("Short/Fake UPI (${profit.shortFalsePayCount}): −${CatalogFilterEngine.formatRs(profit.shortFalsePayPaise)}", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+            if (profit.udhaarPendingPaise > 0L || profit.pendingPaymentCount > 0) Text("Udhaar/Pending (${profit.pendingPaymentCount}): ${CatalogFilterEngine.formatRs(profit.udhaarPendingPaise)}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text("COGS: −${CatalogFilterEngine.formatRs(profit.totalCogsPaise)} • Exp: −${CatalogFilterEngine.formatRs(profit.totalExpensesPaise)} • Waste: −${CatalogFilterEngine.formatRs(profit.totalWasteLossPaise)}")
+            HorizontalDivider(Modifier.padding(vertical = 4.dp)); Text("NET PROFIT: ${CatalogFilterEngine.formatRs(profit.trueNetProfitPaise)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        } } }
+        item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Log Daily Expense / தினசரி செலவு", fontWeight = FontWeight.Bold)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("MANDI", "AUTO", "BAGS", "RENT").forEach { t -> FilterChip(expType == t, { expType = t }, { Text(t) }) } }
+            OutlinedTextField(expAmt, { expAmt = it }, label = { Text("Amount ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(expNote, { expNote = it }, label = { Text("Note / குறிப்பு") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button({ expAmt.toDoubleOrNull()?.let { onAddExpense(expType, it, expNote); expAmt = ""; expNote = "" } }) { Text("Save Expense") }
+            recentExpenses.take(6).forEach { e -> Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteExpense(e.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("${e.expenseType}: ${CatalogFilterEngine.formatRs(e.amountPaise)}${if (e.note.isNotBlank()) " (${e.note})" else ""}", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editExp = e }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✎") }; TextButton({ onDeleteExpense(e.id) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }
+        } } }
+        item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Log Waste / கழிவு ($pLbl)", fontWeight = FontWeight.Bold)
+            OutlinedButton({ pickFor = "WASTE" }, Modifier.fillMaxWidth()) { Text("🔍 Pick Product (${enabledItems.size})") }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(wQty, { wQty = it }, label = { Text("Spoiled Qty") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(wLoss, { wLoss = it }, label = { Text("Loss ₹ (0=COGS)") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) }
+            Button({ val q = wQty.toDoubleOrNull() ?: 0.0; val l = wLoss.toDoubleOrNull() ?: 0.0; if (q > 0 || l > 0) { onAddWaste(selId, q, l, "Spoiled"); wQty = ""; wLoss = "" } }) { Text("Log Spoilage") }
+            recentWaste.take(6).forEach { w -> val nm = itemMap[w.productId]?.nameTa ?: "#${w.productId}"; Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteWaste(w.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("$nm: ${w.wastedQtyMilli / 1000.0} (${CatalogFilterEngine.formatRs(w.lossPaise)})", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editW = w }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✎") }; TextButton({ onDeleteWaste(w.id) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }
+        } } }
+        item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Stock Inward / சரக்கு வரவு ($pLbl)", fontWeight = FontWeight.Bold)
+            OutlinedButton({ pickFor = "INWARD" }, Modifier.fillMaxWidth()) { Text("🔍 Pick Product (${enabledItems.size})") }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(inQty, { inQty = it }, label = { Text("Added Qty") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(inCost, { inCost = it }, label = { Text("Cost ₹/unit") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) }
+            Button({ val q = inQty.toDoubleOrNull() ?: 0.0; val c = inCost.toDoubleOrNull() ?: 0.0; if (q > 0) { onAddStockInward(selId, q, c, "Mandi"); inQty = ""; inCost = "" } }) { Text("Add Stock Inward") }
+            inwardRows.forEach { s -> val nm = itemMap[s.productId]?.nameTa ?: "#${s.productId}"; Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteStockInward(s.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("$nm: +${s.deltaMilli / 1000.0} @ ${CatalogFilterEngine.formatRs(s.unitCostPaise)}", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editIn = s }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✎") }; TextButton({ onDeleteStockInward(s.id) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }
+        } } }
     }
+    if (pickFor != null) SellerOpsItemPickerDialog(if (isTamil) "பொருள் தேர்வு" else "Pick Product", enabledItems, sellerScores, isTamil, { prodId = it.productId }, { pickFor = null })
+    editExp?.let { e -> EditExpenseDialog(e, { t, r, n -> onEditExpense(e.id, t, r, n) }, { onDeleteExpense(e.id) }) { editExp = null } }
+    editW?.let { w -> EditWasteDialog(w, itemMap[w.productId]?.nameTa ?: "#${w.productId}", { q, l, r -> onEditWaste(w.id, q, l, r) }, { onDeleteWaste(w.id) }) { editW = null } }
+    editIn?.let { s -> EditStockInwardDialog(s, itemMap[s.productId]?.nameTa ?: "#${s.productId}", { q, c, n -> onEditStockInward(s.id, q, c, n) }, { onDeleteStockInward(s.id) }) { editIn = null } }
 }
