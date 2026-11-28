@@ -464,14 +464,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val t = type.trim().ifBlank { "General" }; dao.updateExpenseEntry(id, t, p, note.trim())
         logAudit("EDIT_EXP", "#$id", "${o.expenseType}->$t", o.amountPaise - p); _statusMessage.value = "Expense #$id updated."
     }
-    fun editExpenseEntry(id: Long, type: String, rs: Double, note: String) = viewModelScope.launch {
-        val p = (rs * 100).roundToLong().coerceAtLeast(0L); val now = System.currentTimeMillis()
-        dao.updateExpenseEntry(id, type.trim().ifBlank { "General" }, p, note.trim())
-        dao.insertAuditLog(AuditLogEntity(actionType = "EDIT_EXP", refId = "#$id", summary = type, createdAt = now)); _statusMessage.value = "Expense #$id updated."
-    }
-    fun deleteExpenseEntry(id: Long) = viewModelScope.launch { dao.deleteExpenseEntry(id); dao.insertAuditLog(AuditLogEntity(actionType = "DEL_EXP", refId = "#$id", summary = "Deleted", createdAt = System.currentTimeMillis())); _statusMessage.value = "Expense #$id deleted." }
-    fun editShopExpense(id: Long, cat: String, rs: Double, note: String, isCash: Boolean) = viewModelScope.launch { val p = (rs * 100).roundToLong().coerceAtLeast(0L); dao.updateShopExpense(id, cat.trim(), p, note.trim(), isCash); dao.insertAuditLog(AuditLogEntity(actionType = "EDIT_SHOP_EXP", refId = "#$id", summary = cat, createdAt = System.currentTimeMillis())); _statusMessage.value = "Shop expense #$id updated." }
-    fun deleteShopExpense(id: Long) = viewModelScope.launch { dao.deleteShopExpense(id); dao.insertAuditLog(AuditLogEntity(actionType = "DEL_SHOP_EXP", refId = "#$id", summary = "Deleted", createdAt = System.currentTimeMillis())); _statusMessage.value = "Shop expense #$id deleted." }
 
     fun deleteExpenseEntry(id: Long) = viewModelScope.launch { val o = dao.getExpenseById(id) ?: return@launch; dao.deleteExpenseEntry(id); logAudit("DEL_EXP", "#$id", "Del ${o.expenseType}", o.amountPaise); _statusMessage.value = "Expense deleted." }
     fun editShopExpense(id: Long, cat: String, rs: Double, note: String, isCash: Boolean) = viewModelScope.launch {
