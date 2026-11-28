@@ -117,7 +117,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun toggleEveningMode() { val next = !_eveningModeOn.value; _eveningModeOn.value = next; prefs.edit().putString("evening_day", todayDayKey()).putBoolean("evening_on", next).apply() }
     fun selectPosSlot(slotId: String) { if (slotId in setOf("1", "2", "3")) _activePosSlot.value = slotId }
     private fun checkClockDrift() { val lastMs = prefs.getLong("last_order_epoch_ms", 0L); _clockDriftDetected.value = lastMs > 0L && System.currentTimeMillis() < lastMs }
-    fun switchRole(newRole: UserRole) { _role.value = newRole; prefs.edit().putString("role", newRole.name).apply() }
+    fun switchRole(newRole: UserRole) { _role.value = newRole; _filter.value = _filter.value.copy(searchQuery = ""); prefs.edit().putString("role", newRole.name).apply() }
+    fun showStatus(msg: String) { _statusMessage.value = msg }
     fun toggleRole() = switchRole(if (_role.value == UserRole.SELLER) UserRole.BUYER else UserRole.SELLER)
     fun updateFilter(t: (CatalogFilterState) -> CatalogFilterState) { _filter.value = t(_filter.value) }
     fun clearStatusMessage() { _statusMessage.value = null }

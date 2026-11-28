@@ -1,108 +1,63 @@
 package com.mecheri636.offline.ui.screens
-
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
 import com.mecheri636.offline.data.db.CatalogDisplayItem
 import com.mecheri636.offline.ui.catalog.*
-
-@Composable
-fun ProductVectorIcon(productId: Int, contentDescription: String, sizeDp: Int) {
+private fun stepMilliFor(unit: String): Long = if (unit == "kg") 250L else 1000L
+@Composable fun ProductVectorIcon(productId: Int, contentDescription: String, sizeDp: Int) {
     val resId = remember(productId) { ProductIconMap.drawableFor(productId) }
-    Box(modifier = Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) {
-        Image(painter = painterResource(id = resId), contentDescription = contentDescription, modifier = Modifier.fillMaxSize())
-        if (productId in 77..105) {
-            GreensVisualTraitBadge(productId = productId, size = (sizeDp * 0.42f).toInt().coerceIn(14, 28).dp, modifier = Modifier.align(Alignment.BottomEnd))
+    Box(Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) { Image(painterResource(resId), contentDescription, Modifier.fillMaxSize()); if (productId in 77..105) GreensVisualTraitBadge(productId, (sizeDp * 0.42f).toInt().coerceIn(14, 28).dp, Modifier.align(Alignment.BottomEnd)) }
+}
+@Composable internal fun InPlaceBuyerStepper(item: CatalogDisplayItem, mini: Boolean, onBuyerSetQty: (Int, Long, Long) -> Unit, onOpenExact: () -> Unit) {
+    val step = remember(item.unit) { stepMilliFor(item.unit) }; val qty = item.buyerCartQtyMilli
+    val presets = remember(item.unit) { if (item.unit == "kg") TouchPresets.WEIGHT_KG else TouchPresets.QTY_UNIT }
+    var prev by remember { mutableStateOf<String?>(null) }; val qtyTxt = remember(qty, item.unit) { CatalogFilterEngine.formatQty(qty, item.unit) }
+    if (prev != null) { Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary) { Text(prev!!, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }; return }
+    if (qty <= 0L) {
+        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primaryContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary), modifier = Modifier.height(if (mini) 26.dp else 30.dp).touchHoldSlideScrub(presets, if (item.unit == "kg") 1 else 0, { onBuyerSetQty(item.productId, step, item.pricePaise) }, { prev = it }, { v -> onBuyerSetQty(item.productId, v, item.pricePaise) })) {
+            Box(Modifier.padding(horizontal = if (mini) 8.dp else 10.dp), contentAlignment = Alignment.Center) { Text(if (mini) "+" else "+ Add", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) }
         }
+    } else {
+        val ci = presets.indexOfFirst { it.second >= qty }.let { if (it < 0) presets.lastIndex else it }; val bw = if (mini) 20.dp else 28.dp
+        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.height(if (mini) 26.dp else 30.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.fillMaxHeight().width(bw).instantTapOrHoldRepeat { onBuyerSetQty(item.productId, (qty - step).coerceAtLeast(0L), item.pricePaise) }, contentAlignment = Alignment.Center) { Text("-", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }; Box(Modifier.fillMaxHeight().touchHoldSlideScrub(presets, ci, onOpenExact, { prev = it }, { v -> onBuyerSetQty(item.productId, v, item.pricePaise) }).padding(horizontal = if (mini) 2.dp else 4.dp), contentAlignment = Alignment.Center) { Text(qtyTxt, color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (mini) 9.sp else 11.sp, maxLines = 1) }; Box(Modifier.fillMaxHeight().width(bw).instantTapOrHoldRepeat { onBuyerSetQty(item.productId, qty + step, item.pricePaise) }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) } } }
     }
 }
-
-@Composable
-internal fun CompactProductRow(
-    item: CatalogDisplayItem, role: UserRole, customization: VisualCustomization, isExpanded: Boolean,
-    onTap: () -> Unit, onSellerToggleEnable: (Int, Boolean) -> Unit, onSellerEditItem: (CatalogDisplayItem) -> Unit,
-    onBuyerSetQty: (Int, Long, Long) -> Unit, onBuyerHideItem: (Int) -> Unit
-) {
-    val unavail = role == UserRole.BUYER && !item.isEnabledInShop
-    Column(Modifier.fillMaxWidth().alpha(if (unavail) 0.45f else 1f).clickable { onTap() }.padding(horizontal = 10.dp, vertical = 5.dp)) {
+@OptIn(ExperimentalFoundationApi::class)
+@Composable internal fun CompactProductRow(item: CatalogDisplayItem, role: UserRole, customization: VisualCustomization, isExpanded: Boolean, onTap: () -> Unit, onSellerToggleEnable: (Int, Boolean) -> Unit, onSellerEditItem: (CatalogDisplayItem) -> Unit, onBuyerSetQty: (Int, Long, Long) -> Unit, onBuyerHideItem: (Int) -> Unit, onSellerQuickPriceDelta: (CatalogDisplayItem, Long) -> Unit = { _, _ -> }) {
+    val unavail = role == UserRole.BUYER && !item.isEnabledInShop; var ratePrev by remember { mutableStateOf<String?>(null) }; val priceStr = remember(item.pricePaise, item.unit) { "${CatalogFilterEngine.formatRs(item.pricePaise)}/${item.unit}" }
+    Column(Modifier.fillMaxWidth().alpha(if (unavail) 0.45f else 1f).combinedClickable(onClick = onTap, onLongClick = { if (role == UserRole.SELLER) onSellerEditItem(item) else onTap() }).padding(horizontal = 10.dp, vertical = 5.dp)) {
         Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = (customization.iconDensity.rowDp - 10).dp), verticalAlignment = Alignment.CenterVertically) {
-            ProductVectorIcon(item.productId, item.nameEn, customization.iconDensity.iconDp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                val label = when (customization.language) {
-                    AppLanguage.TAMIL -> item.nameTa; AppLanguage.ENGLISH -> item.nameEn; AppLanguage.BILINGUAL -> "${item.nameEn} • ${item.nameTa}"
-                }
-                Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val stockTxt = when (item.stockStatus) { 1 -> "In Stock"; 2 -> "Low"; else -> "Out" }
-                val subTxt = when {
-                    unavail -> "Not in this shop / கடையில் இல்லை"
-                    role == UserRole.BUYER && item.pricePaise == 0L -> "Home List (Scan Shop QR for ₹) • ${item.unit}"
-                    else -> "${CatalogFilterEngine.formatRs(item.pricePaise)}/${item.unit} • Grade ${item.qualityGrade} • $stockTxt"
-                }
-                Text(subTxt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
-            if (role == UserRole.SELLER) {
-                FilledTonalButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
-                    Text(if (item.isEnabledInShop) "Hide" else "+ Add")
-                }
-            } else {
-                Text(if (item.buyerCartQtyMilli > 0L) CatalogFilterEngine.formatQty(item.buyerCartQtyMilli, item.unit) else if (unavail) "N/A" else "+ Cart", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            }
+            ProductVectorIcon(item.productId, item.nameEn, customization.iconDensity.iconDp); Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) { Text(if (customization.language == AppLanguage.ENGLISH) item.nameEn else item.nameTa, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, lineHeight = 15.sp, overflow = TextOverflow.Ellipsis); if (customization.language == AppLanguage.BILINGUAL) Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis); val st = when (item.stockStatus) { 1 -> "In"; 2 -> "Low"; else -> "Out" }; val sub = when { unavail -> "Not in shop / கடையில் இல்லை"; role == UserRole.BUYER && item.pricePaise == 0L -> "Home List • ${item.unit}"; else -> "${ratePrev ?: priceStr} • Gr ${item.qualityGrade} • $st" }; Text(sub, fontSize = 11.sp, color = if (ratePrev != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (ratePrev != null) FontWeight.Bold else FontWeight.Normal, maxLines = 1, modifier = if (role == UserRole.SELLER) Modifier.touchHoldSlideScrub(TouchPresets.RATE_DELTA, 2, { onSellerEditItem(item) }, { ratePrev = it }, { d -> if (d != 0L) onSellerQuickPriceDelta(item, d) }) else Modifier) }
+            if (role == UserRole.SELLER) FilledTonalButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text(if (item.isEnabledInShop) "Hide" else "+ Add") } else if (unavail) Text("N/A", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) else InPlaceBuyerStepper(item, false, onBuyerSetQty, onTap)
         }
-        AnimatedVisibility(visible = isExpanded, enter = expandVertically(), exit = shrinkVertically()) {
-            ExpandedProductDetailPanel(item, role, 96, onSellerToggleEnable, onSellerEditItem, onBuyerSetQty, onBuyerHideItem, null)
+        AnimatedVisibility(isExpanded, enter = expandVertically(), exit = shrinkVertically()) { ExpandedProductDetailPanel(item, role, 96, onSellerToggleEnable, onSellerEditItem, onBuyerSetQty, onBuyerHideItem, null) }
+    }
+}
+@OptIn(ExperimentalFoundationApi::class)
+@Composable internal fun GridProductCard(item: CatalogDisplayItem, role: UserRole, customization: VisualCustomization, mini: Boolean, onTap: () -> Unit, onSellerToggleEnable: (Int, Boolean) -> Unit, onSellerEditItem: (CatalogDisplayItem) -> Unit = {}, onBuyerSetQty: (Int, Long, Long) -> Unit = { _, _, _ -> }, onSellerQuickPriceDelta: (CatalogDisplayItem, Long) -> Unit = { _, _ -> }) {
+    val unavail = role == UserRole.BUYER && !item.isEnabledInShop; var ratePrev by remember { mutableStateOf<String?>(null) }; val priceTxt = remember(item.pricePaise, item.unit, unavail, role) { when { unavail -> "N/A"; role == UserRole.BUYER && item.pricePaise == 0L -> "Home"; else -> "${CatalogFilterEngine.formatRs(item.pricePaise)}/${item.unit}" } }
+    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth().alpha(if (unavail) 0.45f else 1f).combinedClickable(onClick = onTap, onLongClick = { if (role == UserRole.SELLER) onSellerEditItem(item) else onTap() })) {
+        Column(Modifier.fillMaxWidth().padding(if (mini) 5.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            ProductVectorIcon(item.productId, item.nameEn, if (mini) 32 else 44); Spacer(Modifier.height(3.dp))
+            Text(if (customization.language == AppLanguage.ENGLISH) item.nameEn else item.nameTa, fontSize = if (mini) 11.sp else 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            if (!mini && customization.language == AppLanguage.BILINGUAL) Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Surface(shape = RoundedCornerShape(6.dp), color = if (ratePrev != null) MaterialTheme.colorScheme.primary else Color.Transparent, modifier = if (role == UserRole.SELLER && !mini) Modifier.touchHoldSlideScrub(TouchPresets.RATE_DELTA, 2, { onSellerEditItem(item) }, { ratePrev = it }, { d -> if (d != 0L) onSellerQuickPriceDelta(item, d) }) else Modifier) { Text(ratePrev ?: priceTxt, Modifier.padding(horizontal = 4.dp, vertical = 1.dp), fontSize = if (mini) 10.sp else 11.sp, color = if (ratePrev != null) Color.White else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1) }
+            Spacer(Modifier.height(3.dp)); if (!mini && role == UserRole.SELLER) FilledTonalButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(if (item.isEnabledInShop) "Hide" else "+ Add", fontSize = 11.sp) } else if (role == UserRole.BUYER && !unavail) InPlaceBuyerStepper(item, mini, onBuyerSetQty, onTap)
         }
     }
 }
-
-@Composable
-internal fun GridProductCard(
-    item: CatalogDisplayItem, role: UserRole, customization: VisualCustomization,
-    mini: Boolean, onTap: () -> Unit, onSellerToggleEnable: (Int, Boolean) -> Unit
-) {
-    val unavail = role == UserRole.BUYER && !item.isEnabledInShop
-    ElevatedCard(Modifier.fillMaxWidth().alpha(if (unavail) 0.45f else 1f).clickable { onTap() }) {
-        Column(Modifier.fillMaxWidth().padding(if (mini) 6.dp else 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            ProductVectorIcon(item.productId, item.nameEn, if (mini) 34 else 48)
-            Spacer(Modifier.height(4.dp))
-            Text(if (customization.language == AppLanguage.ENGLISH) item.nameEn else item.nameTa, style = if (mini) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-            if (!mini && customization.language == AppLanguage.BILINGUAL) {
-                Text(item.nameEn, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-            }
-            val priceTxt = when {
-                unavail -> "N/A / இல்லை"
-                role == UserRole.BUYER && item.pricePaise == 0L -> "Home List"
-                else -> "${CatalogFilterEngine.formatRs(item.pricePaise)}/${item.unit}"
-            }
-            Text(priceTxt, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            if (!mini && role == UserRole.SELLER) {
-                Spacer(Modifier.height(4.dp))
-                FilledTonalButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
-                    Text(if (item.isEnabledInShop) "Hide" else "+ Add", style = MaterialTheme.typography.labelSmall)
-                }
-            } else if (!mini && role == UserRole.BUYER && item.buyerCartQtyMilli > 0L) {
-                Text(CatalogFilterEngine.formatQty(item.buyerCartQtyMilli, item.unit), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
 @Composable
 internal fun ExpandedProductDetailPanel(
     item: CatalogDisplayItem, role: UserRole, largeIconDp: Int,

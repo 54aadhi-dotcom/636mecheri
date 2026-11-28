@@ -131,6 +131,9 @@ fun MecheriRootApp(
     val auditReport by vm.auditReport.collectAsStateWithLifecycle()
     val statusMsg by vm.statusMessage.collectAsStateWithLifecycle()
     val isLocked by vm.isLocked.collectAsStateWithLifecycle()
+    val sellerScores by vm.sellerSuggestionScores.collectAsStateWithLifecycle()
+    val buyerScores by vm.buyerSuggestionScores.collectAsStateWithLifecycle()
+    var scrollToTopTick by remember { mutableStateOf(0) }
     var vaultUnlocked by remember { mutableStateOf(false) }
     var lockRefresh by remember { mutableStateOf(0) }
     var posOpen by remember { mutableStateOf(false) }
@@ -174,7 +177,7 @@ fun MecheriRootApp(
             snackbarHost = { SnackbarHost(snack) },
             topBar = {
                 TopAppBar(
-                    title = { Column { Text("636mecheri", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium); Text(if (role == UserRole.SELLER) "Seller Mode / விற்பனையாளர்" else "Buyer Mode / வாங்குபவர்", style = MaterialTheme.typography.labelSmall) } },
+                    title = { Column(Modifier.headerMultiTap({ scrollToTopTick += 1 }, { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock(); vm.showStatus("Panic Lock ON") } else { posOpen = false; adminOpen = false; vm.toggleRole() } })) { Text("636mecheri", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium); Text(if (role == UserRole.SELLER) "Seller Mode / விற்பனையாளர்" else "Buyer Mode / வாங்குபவர்", style = MaterialTheme.typography.labelSmall) } },
                     actions = {
                         if (role == UserRole.SELLER && sellerProfile != null) {
                             if (featureConfig.walkInPosEnabled) { FilledTonalButton({ adminOpen = false; posOpen = !posOpen }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (posOpen) "Catalog" else "⚡ POS") }; Spacer(Modifier.width(4.dp)) }
@@ -216,9 +219,9 @@ fun MecheriRootApp(
                     else if (posOpen) SellerSpeedPosScreen(prof.shopName, activePosSlot, slotCounts, activePosDrafts, rawSellerItems, udhaarList, eveningModeOn, clockDriftDetected, vm::selectPosSlot, vm::toggleEveningMode, { pId, qM, ovP -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP) }, { lbl, amtP -> vm.addPosMiscItem(activePosSlot, lbl, amtP) }, vm::removePosDraftRow, vm::clearPosDraftSlot, { al, ar, cb -> vm.addUdhaarCustomerImmediate(al, ar, cb) }, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, vm::completePosCheckout, { posOpen = false })
                     else when (selectedTab) {
                         0 -> Column(Modifier.fillMaxSize()) {
-                            CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true })
+                            CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, rawSellerItems, sellerScores, customization.language != AppLanguage.ENGLISH) { it -> if (adminLocked) adminOpen = true else editItem = it }
                             val vis = remember(rawSellerItems, filter) { CatalogFilterEngine.apply(rawSellerItems, UserRole.SELLER, filter) }
-                            MultiViewCatalogBrowser(vis, UserRole.SELLER, filter, customization, { id, en -> vm.setSellerItemEnabled(id, en) }, { c, en -> vm.setCategoryEnabledForSeller(c, en) }, { item -> if (adminLocked) adminOpen = true else editItem = item }, { _, _, _ -> }, {}, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent)
+                            MultiViewCatalogBrowser(vis, UserRole.SELLER, filter, customization, { id, en -> vm.setSellerItemEnabled(id, en) }, { c, en -> vm.setCategoryEnabledForSeller(c, en) }, { item -> if (adminLocked) adminOpen = true else editItem = item }, { _, _, _ -> }, {}, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it, d -> if (adminLocked) adminOpen = true else vm.updateMorningRate(it.productId, (it.pricePaise + d).coerceAtLeast(0L) / 100.0, it.costPricePaise / 100.0, it.stockStatus == 0) }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick)
                         }
                         1 -> SellerLiveBoardQrScreen(prof, remember(rawSellerItems, prof) { vm.buildSellerShopBoardQrFrames() }, { v, p -> vm.updateShopUpi(v, p) }, { activeScanner = ActiveScanner.SELLER_SCAN_CART })
                         2 -> if (adminLocked) AppLockGateScreen(vm.appLockManager, "Owner Unlock / உரிமையாளர் பூட்டு") { vm.unlockApp(); vaultUnlocked = true } else SellerOpsV2Container(recentOrders, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, vm::voidSellerOrder, vm::updateMorningRate) {
@@ -233,9 +236,13 @@ fun MecheriRootApp(
                         0 -> BuyerShopsHubScreen(savedShops, selectedShopId, rawSellerItems, buyerCart, lastSos, { id -> vm.selectBuyerShop(id); selectedTab = 1 }, { vm.selectBuyerShop(HOME_MARKET_SHOP_ID); selectedTab = 1 }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { id -> vm.observeProductComparison(id) }, { rs, pr -> vm.computeQtyForRupees(rs, pr) }, { sid, id, q, p -> vm.selectBuyerShop(sid); vm.setBuyerCartQuantity(id, q, p); selectedTab = 2 }, { k -> vm.buildSosQrFrames(k) }, { activeScanner = ActiveScanner.SCAN_SOS }, { vm.clearLastSos() })
                         1 -> BuyerBrowseHeaderAndOverlays(activeShop, buyerCart, buyerCatMap, buyerProfile, bundleUndoLabel, vm::applyRecipeBundle, vm::undoLastRecipeBundle, { selectedTab = 2 }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }) {
                             Column(Modifier.fillMaxSize()) {
-                                CatalogToolbar(UserRole.BUYER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true })
+                                val bTot = remember(buyerCart, buyerCatMap) { BuyerRecipeAndTemplates.computeUnifiedCartTotalPaise(buyerCart, buyerCatMap) }
+                                val bBud = buyerProfile?.monthlyBudgetPaise ?: 0L; val bOver = bBud > 0L && bTot > bBud
+                                val bLbl = if (buyerCart.isNotEmpty()) "Cart ${CatalogFilterEngine.formatRs(bTot)}${if (bBud > 0L) "/${CatalogFilterEngine.formatRs(bBud)}" else ""} (${buyerCart.size})" else null
+                                val bUndoLbl = bundleUndoLabel ?: cartUndoLabel; val bUndoFn: (() -> Unit)? = when { bundleUndoLabel != null -> vm::undoLastRecipeBundle; cartUndoLabel != null -> vm::undoLastCartAction; else -> null }
+                                CatalogToolbar(UserRole.BUYER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, rawBuyerItems, buyerScores, customization.language != AppLanguage.ENGLISH) { it -> if (it.isEnabledInShop) vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) }
                                 val vis = remember(rawBuyerItems, filter) { CatalogFilterEngine.apply(rawBuyerItems, UserRole.BUYER, filter) }
-                                MultiViewCatalogBrowser(vis, UserRole.BUYER, filter, customization, { _, _ -> }, { _, _ -> }, {}, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, { id -> vm.toggleBuyerHiddenProduct(id, true) }, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent)
+                                MultiViewCatalogBrowser(vis, UserRole.BUYER, filter, customization, { _, _ -> }, { _, _ -> }, {}, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, { id -> vm.toggleBuyerHiddenProduct(id, true) }, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { _, _ -> }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick, bLbl, bOver, { selectedTab = 2 }, bUndoLbl, bUndoFn)
                             }
                         }
                         2 -> BuyerCartAndQrScreen(activeShop?.shopName ?: "Home List", isHomeList, buyerCart, buyerCatMap, remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile) { vm.buildBuyerCartQr() }, buyerReceipts, buyerProfile, savedTemplates, { vm.clearActiveBuyerCart() }, { activeScanner = ActiveScanner.BUYER_SCAN_RECEIPT }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, vm::saveCurrentCartAsTemplate, vm::applySavedTemplate, vm::deleteSavedTemplate, vm::updateBuyerProfile, cartUndoLabel, { vm.undoLastCartAction() })
