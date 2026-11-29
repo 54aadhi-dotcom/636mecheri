@@ -1,0 +1,64 @@
+package com.mecheri636.offline
+
+import com.mecheri636.offline.domain.AccountingMath
+import com.mecheri636.offline.qr.QrCodec
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.util.Calendar
+import java.util.TimeZone
+import java.util.zip.Deflater
+
+class CriticalAccountingTest {
+    @Test
+    fun expenseSyncOnlyWhenSingleUniqueMatch() {
+        assertFalse(AccountingMath.shouldSyncSingleShopExpense(0))
+        assertTrue(AccountingMath.shouldSyncSingleShopExpense(1))
+        assertFalse(AccountingMath.shouldSyncSingleShopExpense(2))
+    }
+
+    @Test
+    fun udhaarDeltaAndOverpaymentMath() {
+        assertEquals(25000L, AccountingMath.computeSignedUdhaarDelta(0L, 25000L))
+        assertEquals(-10000L, AccountingMath.computeSignedUdhaarDelta(25000L, 15000L))
+        val over = AccountingMath.computeSettlement(10000L, "SPLIT", 6000L, 5000L)
+        assertTrue(over.isOverpaid)
+        assertEquals("OVERPAID", over.varianceReason)
+        assertEquals("PAID", over.paymentStatus)
+        val partial = AccountingMath.computeSettlement(10000L, "SPLIT", 4000L, 2000L, "SHORT_CASH")
+        assertEquals(4000L, partial.variancePaise)
+        assertEquals("PARTIAL", partial.paymentStatus)
+        val udhaar = AccountingMath.computeSettlement(10000L, "UDHAAR", 0L, 0L)
+        assertEquals("PENDING_PAYMENT", udhaar.paymentStatus)
+        assertEquals("UDHAAR_DUE", udhaar.varianceReason)
+    }
+
+    @Test
+    fun istMidnightRolloverProducesExactBounds() {
+        val ist = TimeZone.getTimeZone("Asia/Kolkata")
+        val before = Calendar.getInstance(ist).apply { set(2026, Calendar.NOVEMBER, 29, 23, 59, 59); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        val after = Calendar.getInstance(ist).apply { set(2026, Calendar.NOVEMBER, 30, 0, 0, 1); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        assertEquals("2026-11-29", AccountingMath.istDayKey(before))
+        assertEquals("2026-11-30", AccountingMath.istDayKey(after))
+        val (s, e) = AccountingMath.istDayBoundsMs(before)
+        assertEquals(86_399_999L, e - s)
+        assertTrue(before in s..e)
+        assertFalse(after in s..e)
+    }
+
+    @Test
+    fun qrCodecRejectsZipBombAndMalformedTokens() {
+        val bomb = ByteArray(70_000) { 'A'.code.toByte() }
+        val def = Deflater(Deflater.BEST_COMPRESSION).apply { setInput(bomb); finish() }
+        val out = ByteArrayOutputStream(); val buf = ByteArray(256)
+        while (!def.finished()) out.write(buf, 0, def.deflate(buf)); def.end()
+        val bombQr = "Z2:" + QrCodec.encodeBase45(out.toByteArray())
+        assertThrows(IllegalArgumentException::class.java) { QrCodec.decodeBuyerCart(bombQr) }
+
+        val badCart = "C2|MCH1|B1|100|N1|BADTOKEN"
+        val crc = java.util.zip.CRC32().apply { update(badCart.toByteArray()) }.value and 0xFFFFL
+        assertThrows(IllegalArgumentException::class.java) {
+            QrCodec.decodeBuyerCart("$badCart|%04X".format(crc))
+        }
+    }
+}

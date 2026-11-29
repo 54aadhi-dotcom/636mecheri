@@ -500,6 +500,7 @@ interface CatalogDao {
         """
         UPDATE seller_shop_items
         SET stock_qty_milli = stock_qty_milli + :restoreMilli,
+            order_count = MAX(0, order_count - 1),
             stock_status = CASE
                 WHEN (stock_qty_milli + :restoreMilli) <= 0 THEN 0
                 WHEN (stock_qty_milli + :restoreMilli) <= low_stock_milli THEN 2
@@ -519,11 +520,10 @@ interface CatalogDao {
         val order = getOrderById(orderId) ?: return null
         if (order.orderStatus == "VOIDED" || order.paymentStatus == "VOID") return null
         markOrderVoided(orderId)
-        getOrderItems(orderId).forEach { item ->
-            if (item.productId > 0 && item.qtyMilli > 0L) {
-                restoreStockOnVoid(item.productId, item.qtyMilli, now)
-                insertStockLedger(SellerStockLedgerEntity(productId = item.productId, entryType = "VOID_RESTORE", deltaMilli = item.qtyMilli, unitCostPaise = item.unitCogsPaise, note = order.receiptCode, createdAt = now))
-            }
+        getOrderItems(orderId).filter { it.productId > 0 && it.qtyMilli > 0L }.groupBy { it.productId }.forEach { (pid, lines) ->
+            val restoreQty = lines.sumOf { it.qtyMilli }
+            restoreStockOnVoid(pid, restoreQty, now)
+            insertStockLedger(SellerStockLedgerEntity(productId = pid, entryType = "VOID_RESTORE", deltaMilli = restoreQty, unitCostPaise = lines.first().unitCogsPaise, note = order.receiptCode, createdAt = now))
         }
         if (order.customerId > 0L && (order.paymentMode == "UDHAAR" || order.varianceReason == "UDHAAR_DUE")) {
             reduceUdhaarBalance(order.customerId, if (order.variancePaise > 0L) order.variancePaise else order.totalPaise, now)
@@ -692,6 +692,30 @@ interface CatalogDao {
     suspend fun updateShopExpense(expenseId: Long, category: String, amountPaise: Long, note: String, isCash: Boolean)
     @Query("DELETE FROM shop_expenses WHERE expense_id = :expenseId")
     suspend fun deleteShopExpense(expenseId: Long)
+
+    @Query("SELECT * FROM shop_expenses WHERE epoch_ms = :epochMs AND amount_paise = :amountPaise")
+    suspend fun findMatchingShopExpenses(epochMs: Long, amountPaise: Long): List<ShopExpenseEntity>
+
+    @Transaction
+    suspend fun editExpenseAtomically(id: Long, newType: String, newAmountPaise: Long, newNote: String, now: Long): SellerExpenseEntity? {
+        val old = getExpenseById(id) ?: return null
+        val t = newType.trim().ifBlank { "General" }; val n = newNote.trim(); val amt = newAmountPaise.coerceAtLeast(0L)
+        updateExpenseEntry(id, t, amt, n)
+        val matches = findMatchingShopExpenses(old.createdAt, old.amountPaise)
+        if (matches.size == 1) updateShopExpense(matches[0].expenseId, t, amt, n, matches[0].isCash)
+        insertAuditLog(AuditLogEntity(actionType = "EDIT_EXP", refId = "#$id", summary = "${old.expenseType}->$t", deltaPaise = old.amountPaise - amt, createdAt = now))
+        return old
+    }
+
+    @Transaction
+    suspend fun deleteExpenseAtomically(id: Long, now: Long): SellerExpenseEntity? {
+        val old = getExpenseById(id) ?: return null
+        deleteExpenseEntry(id)
+        val matches = findMatchingShopExpenses(old.createdAt, old.amountPaise)
+        if (matches.size == 1) deleteShopExpense(matches[0].expenseId)
+        insertAuditLog(AuditLogEntity(actionType = "DEL_EXP", refId = "#$id", summary = "Del ${old.expenseType}", deltaPaise = old.amountPaise, createdAt = now))
+        return old
+    }
 
     @Query("SELECT * FROM customer_udhaar WHERE customer_id = :id LIMIT 1")
     suspend fun getUdhaarById(id: Long): CustomerUdhaarEntity?

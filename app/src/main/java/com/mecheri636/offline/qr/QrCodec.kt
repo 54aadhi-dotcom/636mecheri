@@ -91,23 +91,29 @@ object QrCodec {
         val parts = body.split("|")
         return when {
             parts.size == 6 && parts[0] == "S1" -> {
-                val items = if (parts[5].isBlank()) emptyList() else parts[5].split(",").map { token ->
+                val ver = requireNotNull(parts[1].toIntOrNull()) { "Invalid Shop QR version" }
+                val ep = requireNotNull(parts[4].toLongOrNull()) { "Invalid Shop QR time" }
+                val items = if (parts[5].isBlank()) emptyList() else parts[5].split(",").mapNotNull { token ->
                     val seg = token.split(":")
-                    SellerItemQuote(
-                        productId = seg[0].toInt(), pricePaise = seg[1].toLong(),
-                        qualityGrade = seg[2].substring(0, 1), stockStatus = seg[2].substring(1, 2).toInt()
-                    )
+                    val pid = seg.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+                    val pr = seg.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+                    val gs = seg.getOrNull(2).orEmpty()
+                    SellerItemQuote(pid, pr, gs.getOrNull(0)?.toString() ?: "A", gs.getOrNull(1)?.digitToIntOrNull() ?: 1)
                 }
-                SellerBoardPayload(parts[1].toInt(), parts[2], parts[3], parts[4].toLong(), items)
+                SellerBoardPayload(ver, parts[2], parts[3], ep, items)
             }
             parts.size == 8 && parts[0] == "S2" -> {
-                val items = if (parts[7].isBlank()) emptyList() else parts[7].split(",").map { token ->
+                val ver = requireNotNull(parts[1].toIntOrNull()) { "Invalid Shop QR version" }
+                val ep = requireNotNull(parts[4].toLongOrNull()) { "Invalid Shop QR time" }
+                val items = if (parts[7].isBlank()) emptyList() else parts[7].split(",").mapNotNull { token ->
                     val seg = token.split(":")
+                    val pid = seg.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+                    val pr = seg.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+                    val gs = seg.getOrNull(2).orEmpty()
                     SellerItemQuote(
-                        productId = seg[0].toInt(),
-                        pricePaise = seg[1].toLong(),
-                        qualityGrade = seg[2].substring(0, 1),
-                        stockStatus = seg[2].substring(1, 2).toInt(),
+                        productId = pid, pricePaise = pr,
+                        qualityGrade = gs.getOrNull(0)?.toString() ?: "A",
+                        stockStatus = gs.getOrNull(1)?.digitToIntOrNull() ?: 1,
                         stockQtyMilli = seg.getOrNull(3)?.toLongOrNull() ?: 0L,
                         bulkMinQtyMilli = seg.getOrNull(4)?.toLongOrNull() ?: 0L,
                         bulkPricePaise = seg.getOrNull(5)?.toLongOrNull() ?: 0L,
@@ -116,13 +122,9 @@ object QrCodec {
                         varietyTag = seg.getOrNull(8).orEmpty()
                     )
                 }
-                SellerBoardPayload(
-                    catalogVersion = parts[1].toInt(), shopId = parts[2], shopName = parts[3],
-                    epochMinutes = parts[4].toLong(), items = items,
-                    boardValidUntil = parts[5].toLongOrNull() ?: 0L, upiVpa = parts[6]
-                )
+                SellerBoardPayload(ver, parts[2], parts[3], ep, items, parts[5].toLongOrNull() ?: 0L, parts[6])
             }
-            else -> error("Invalid Shop QR header")
+            else -> throw IllegalArgumentException("Invalid Shop QR header")
         }
     }
 
@@ -206,14 +208,20 @@ object QrCodec {
 
     private fun parseCartLines(raw: String): List<CartLine> =
         if (raw.isBlank()) emptyList() else raw.split(",").map { token ->
-            val (idStr, qtyStr) = token.split(":")
-            CartLine(idStr.toInt(), qtyStr.toLong())
+            val seg = token.split(":")
+            val pid = requireNotNull(seg.getOrNull(0)?.toIntOrNull()) { "Malformed cart item ID" }
+            val qty = requireNotNull(seg.getOrNull(1)?.toLongOrNull()) { "Malformed cart qty" }
+            require(pid > 0 && qty > 0L) { "Invalid cart line bounds" }
+            CartLine(pid, qty)
         }
 
     private fun parseReceiptLines(raw: String): List<ReceiptLine> =
         if (raw.isBlank()) emptyList() else raw.split(",").map { token ->
             val seg = token.split(":")
-            ReceiptLine(seg[0].toInt(), seg[1].toLong(), seg[2].toLong())
+            val pid = requireNotNull(seg.getOrNull(0)?.toIntOrNull()) { "Malformed receipt item ID" }
+            val qty = requireNotNull(seg.getOrNull(1)?.toLongOrNull()) { "Malformed receipt qty" }
+            val pr = requireNotNull(seg.getOrNull(2)?.toLongOrNull()) { "Malformed receipt price" }
+            ReceiptLine(pid, qty, pr)
         }
 
     // Uses Z2: RFC 9285 Base45 + session-ID multi-frame header (100% QR Alphanumeric mode).
@@ -265,7 +273,10 @@ object QrCodec {
         try {
             while (!inflater.finished()) {
                 val count = inflater.inflate(buf)
-                if (count == 0 && inflater.needsInput()) break
+                if (count == 0) {
+                    if (inflater.needsDictionary()) throw IllegalArgumentException("Unsupported zlib dictionary")
+                    if (inflater.needsInput()) break
+                }
                 total += count
                 require(total <= MAX_DECOMPRESSED_BYTES) { "QR payload exceeds safe decompressed limit" }
                 out.write(buf, 0, count)

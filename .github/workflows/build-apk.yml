@@ -4,7 +4,7 @@ on:
   push:
     tags:
       - 'v*'
-    branches: [ main, master ]
+    branches: [ main, master, v2.1.1-dev ]
   workflow_dispatch:
 
 permissions:
@@ -48,6 +48,9 @@ jobs:
             echo "IS_SIGNED=false" >> "$GITHUB_ENV"
             echo "NOTE: Signing secrets not configured yet -> building unsigned release AAB/APK for verification."
           fi
+
+      - name: Gate 0 - Pure-JVM Unit Tests
+        run: gradle testDebugUnitTest --stacktrace
 
       - name: Build API 36 Release AAB & Release APK
         run: gradle bundleRelease assembleRelease --stacktrace
@@ -113,6 +116,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: 636mecheri-v2.1.0-api36-release
+          retention-days: 7
           path: |
             636mecheri-v2.1.0-*.aab
             636mecheri-v2.1.0-*.apk

@@ -114,7 +114,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             refreshSuggestionScores()
         }
     }
-    private fun todayDayKey(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+    private fun todayDayKey(): String = AccountingMath.istDayKey(System.currentTimeMillis(), compact = true)
     private fun loadEveningMode(): Boolean = prefs.getString("evening_day", "") == todayDayKey() && prefs.getBoolean("evening_on", false)
     fun toggleEveningMode() { val next = !_eveningModeOn.value; _eveningModeOn.value = next; prefs.edit().putString("evening_day", todayDayKey()).putBoolean("evening_on", next).apply() }
     fun selectPosSlot(slotId: String) { if (slotId in setOf("1", "2", "3")) _activePosSlot.value = slotId }
@@ -217,16 +217,16 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         }
     }
     fun recordStockInward(id: Int, qty: Double, costRs: Double, note: String) = viewModelScope.launch { val now = System.currentTimeMillis(); val m = (qty * 1000).roundToLong(); val c = (costRs * 100).roundToLong().coerceAtLeast(0L); if (m <= 0L) return@launch; dao.batchStockInwardAtomically(listOf(StockInwardInput(id, m, c, note)), now); dao.insertAuditLog(AuditLogEntity(actionType = "INWARD", refId = "#$id", summary = "+$qty @ ₹$costRs", deltaPaise = -SellerOperationsEngine.computeLinePaise(m, c), createdAt = now)); _statusMessage.value = "Stock inward saved." }
-    fun recordExpense(type: String, amtRs: Double, note: String) = viewModelScope.launch { val p = (amtRs * 100).roundToLong(); if (p <= 0L) return@launch; val now = System.currentTimeMillis(); dao.insertExpense(SellerExpenseEntity(expenseType = type, amountPaise = p, note = note, createdAt = now)); dao.insertShopExpense(ShopExpenseEntity(epochMs = now, category = type, note = note, amountPaise = p, isCash = true)); dao.insertAuditLog(AuditLogEntity(actionType = "EXPENSE", refId = type, summary = note.ifBlank { type }, deltaPaise = -p, createdAt = now)); _statusMessage.value = "Expense saved: ${CatalogFilterEngine.formatRs(p)}" }
+    fun recordExpense(type: String, amtRs: Double, note: String, isCash: Boolean = true) = viewModelScope.launch { val p = (amtRs * 100).roundToLong(); if (p <= 0L) return@launch; val now = System.currentTimeMillis(); dao.insertExpense(SellerExpenseEntity(expenseType = type, amountPaise = p, note = note, createdAt = now)); dao.insertShopExpense(ShopExpenseEntity(epochMs = now, category = type, note = note, amountPaise = p, isCash = isCash)); dao.insertAuditLog(AuditLogEntity(actionType = "EXPENSE", refId = type, summary = note.ifBlank { type }, deltaPaise = -p, createdAt = now)); _statusMessage.value = "Expense saved: ${CatalogFilterEngine.formatRs(p)}" }
     fun recordWaste(id: Int, qty: Double, lossRs: Double, reason: String) = viewModelScope.launch { val now = System.currentTimeMillis(); val m = (qty * 1000).roundToLong().coerceAtLeast(0L); val p = (lossRs * 100).roundToLong().coerceAtLeast(0L); if (m <= 0L && p <= 0L) return@launch; dao.batchWasteLogAtomically(listOf(WasteLogInput(id, m.coerceAtLeast(1L), p, reason)), now); dao.insertAuditLog(AuditLogEntity(actionType = "WASTE", refId = "#$id", summary = reason, deltaPaise = -p, createdAt = now)); _statusMessage.value = "Waste logged." }
     fun upsertUdhaarCustomer(alias: String, area: String, deltaRs: Double, risk: String = "NORMAL", ex: CustomerUdhaarEntity? = null) { val clean = alias.trim(); if (clean.isBlank()) return; viewModelScope.launch { val now = System.currentTimeMillis(); val dP = (deltaRs * 100).roundToLong(); val bal = ((ex?.balancePaise ?: 0L) + dP).coerceAtLeast(0L); dao.upsertCustomerUdhaar(CustomerUdhaarEntity(ex?.customerId ?: 0L, clean, area.trim(), bal, risk, now, ex?.isArchived ?: false)); dao.insertAuditLog(AuditLogEntity(actionType = "UDHAAR", refId = clean, summary = "Bal ${CatalogFilterEngine.formatRs(bal)}", deltaPaise = dP, createdAt = now)); _statusMessage.value = "Udhaar: $clean (${CatalogFilterEngine.formatRs(bal)})" } }
     fun voidSellerOrder(orderId: Long) = viewModelScope.launch { val voided = dao.voidOrderAtomically(orderId, System.currentTimeMillis()); if (voided != null) { PosSoundFeedback.beepError(); refreshSuggestionScores(); _statusMessage.value = "Order ${voided.receiptCode} VOIDED (stock & Udhaar reversed)." } else _statusMessage.value = "Order already voided or not found." }
     fun updateMorningRate(productId: Int, sellRs: Double, costRs: Double, outToday: Boolean) = viewModelScope.launch { dao.updateMorningRate(productId, (sellRs * 100.0).roundToLong().coerceAtLeast(0L), (costRs * 100.0).roundToLong().coerceAtLeast(0L), if (outToday) 0 else 1, System.currentTimeMillis()); _statusMessage.value = "Rate updated (#$productId)" }
     fun recordCashZReportIst(openRs: Double, countedRs: Double, note: String = "") = viewModelScope.launch {
-        val now = System.currentTimeMillis(); val startMs = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis; val endMs = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999) }.timeInMillis
+        val now = System.currentTimeMillis(); val (startMs, endMs) = AccountingMath.istDayBoundsMs(now)
         val openP = (openRs * 100.0).roundToLong().coerceAtLeast(0L); val cntP = (countedRs * 100.0).roundToLong().coerceAtLeast(0L)
         val cashIn = dao.sumCashSalesBetween(startMs, endMs); val expOut = dao.sumCashShopExpensesBetween(startMs, endMs); val voidCash = dao.sumVoidedCashBetween(startMs, endMs)
-        val expP = (openP + cashIn - expOut).coerceAtLeast(0L); val diff = cntP - expP; val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now)); dao.updateOpeningCashFloat(openP)
+        val expP = (openP + cashIn - expOut).coerceAtLeast(0L); val diff = cntP - expP; val day = AccountingMath.istDayKey(now); dao.updateOpeningCashFloat(openP)
         val fullNote = if (voidCash > 0L) "${note.trim()} [VoidRef ${CatalogFilterEngine.formatRs(voidCash)}]".trim() else note.trim()
         dao.insertCashZReport(CashZReportEntity(dayKey = day, openingFloatPaise = openP, expectedCashPaise = expP, countedCashPaise = cntP, variancePaise = diff, note = fullNote, createdAt = now))
         dao.insertAuditLog(AuditLogEntity(actionType = "Z_REPORT", refId = day, summary = "Diff ${CatalogFilterEngine.formatRs(diff)}", deltaPaise = diff, createdAt = now)); _statusMessage.value = "IST Cash Z-Report saved ($day)"
@@ -465,12 +465,13 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private suspend fun logAudit(t: String, r: String, s: String, d: Long = 0L) =
         dao.insertAuditLog(AuditLogEntity(actionType = t, refId = r, summary = s, deltaPaise = d, createdAt = System.currentTimeMillis()))
     fun editExpenseEntry(id: Long, type: String, rs: Double, note: String) = viewModelScope.launch {
-        val o = dao.getExpenseById(id) ?: return@launch; val p = (rs * 100).roundToLong().coerceAtLeast(0L)
-        val t = type.trim().ifBlank { "General" }; dao.updateExpenseEntry(id, t, p, note.trim())
-        logAudit("EDIT_EXP", "#$id", "${o.expenseType}->$t", o.amountPaise - p); _statusMessage.value = "Expense #$id updated."
+        val p = (rs * 100).roundToLong().coerceAtLeast(0L)
+        if (dao.editExpenseAtomically(id, type, p, note, System.currentTimeMillis()) != null) _statusMessage.value = "Expense #$id updated."
     }
 
-    fun deleteExpenseEntry(id: Long) = viewModelScope.launch { val o = dao.getExpenseById(id) ?: return@launch; dao.deleteExpenseEntry(id); logAudit("DEL_EXP", "#$id", "Del ${o.expenseType}", o.amountPaise); _statusMessage.value = "Expense deleted." }
+    fun deleteExpenseEntry(id: Long) = viewModelScope.launch {
+        if (dao.deleteExpenseAtomically(id, System.currentTimeMillis()) != null) _statusMessage.value = "Expense deleted."
+    }
     fun editShopExpense(id: Long, cat: String, rs: Double, note: String, isCash: Boolean) = viewModelScope.launch {
         val o = dao.getShopExpenseById(id) ?: return@launch; val p = (rs * 100).roundToLong().coerceAtLeast(0L)
         dao.updateShopExpense(id, cat.trim().ifBlank { "General" }, p, note.trim(), isCash); logAudit("EDIT_SHOP_EXP", "#$id", "${o.category}->$cat", o.amountPaise - p); _statusMessage.value = "Shop expense updated."
