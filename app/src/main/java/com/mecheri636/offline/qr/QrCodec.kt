@@ -146,6 +146,12 @@ object QrCodec {
         return compressAndFrame(raw)
     }
 
+    fun encodeBuyerCartAdaptive(cart: BuyerCartPayload, maxUtf8Bytes: Int = 380): List<String> {
+        val plain = encodeBuyerCart(cart)
+        return if (plain.toByteArray(Charsets.UTF_8).size <= maxUtf8Bytes) listOf(plain)
+        else encodeBuyerCartCompressed(cart)
+    }
+
     fun decodeBuyerCart(qrText: String): BuyerCartPayload {
         val unpacked = unpackIfCompressed(qrText)
         val (body, expectedCrc) = verifyAndStripCrc(unpacked)

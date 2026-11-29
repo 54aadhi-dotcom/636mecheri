@@ -123,4 +123,24 @@ class CriticalAccountingTest {
         assertTrue(g.evaluate(QrScanMode.SELLER_CART, c, 5000L) is QrGateResult.Reject)
         assertTrue(g.evaluate(QrScanMode.SELLER_CART, c, 62_000L) is QrGateResult.Allow)
     }
+
+    @Test
+    fun adaptiveBuyerCartQrUsesPlainUnder380BytesAndCompressesAbove() {
+        val small = QrCodec.BuyerCartPayload("M1", "B1", 10L, listOf(QrCodec.CartLine(1, 500L), QrCodec.CartLine(2, 1000L)), "N1")
+        val smallFrames = QrCodec.encodeBuyerCartAdaptive(small, 380)
+        assertEquals(1, smallFrames.size)
+        assertTrue(smallFrames[0].startsWith("C2|"))
+        assertEquals(2, QrCodec.decodeBuyerCart(smallFrames[0]).items.size)
+        val big = QrCodec.BuyerCartPayload("M1", "B1", 10L, (1..45).map { QrCodec.CartLine(it, 1250L) }, "N2")
+        assertTrue(QrCodec.encodeBuyerCart(big).toByteArray(Charsets.UTF_8).size > 380)
+        val bigFrames = QrCodec.encodeBuyerCartAdaptive(big, 380)
+        assertTrue(bigFrames.isNotEmpty() && !bigFrames[0].startsWith("C2|"))
+    }
+
+    @Test
+    fun receiptSummaryExactIdExtractionPreventsFalsePositives() {
+        val ids = com.mecheri636.offline.domain.SmartSuggestionEngine.extractReceiptProductIds("தக்காளி 1kg, வெங்காயம் 2kg |ids:1,3|")
+        assertEquals(setOf(1, 3), ids)
+        assertEquals("தக்காளி 1kg, வெங்காயம் 2kg", com.mecheri636.offline.domain.SmartSuggestionEngine.cleanReceiptDisplaySummary("தக்காளி 1kg, வெங்காயம் 2kg |ids:1,3|"))
+    }
 }
