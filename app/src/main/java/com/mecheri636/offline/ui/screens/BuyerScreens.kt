@@ -72,21 +72,16 @@ fun BuyerCartAndQrScreen(
     buyerScores: Map<Int, Int> = emptyMap(), heldCartIds: Set<Int> = emptySet(), isTamil: Boolean = true,
     onSetCartQty: (Int, Long, Long) -> Unit = { _, _, _ -> }, onRemoveCartItem: (Int) -> Unit = {},
     onToggleHoldItem: (Int) -> Unit = {}, onSwapCartItem: (Int, Int, Long, Long) -> Unit = { _, _, _, _ -> },
-    onRenameTemplate: (String, String) -> Unit = { _, _ -> }
+    onRenameTemplate: (String, String) -> Unit = { _, _ -> },
+    cartQrFrames: List<String> = emptyList()
 ) {
     val activeCart = remember(cartItems, heldCartIds) { cartItems.filter { it.productId !in heldCartIds } }
     val estTotal = remember(activeCart, catalogMap) { BuyerRecipeAndTemplates.computeUnifiedCartTotalPaise(activeCart, catalogMap) }
     val monthExp = remember(receipts) { BuyerRecipeAndTemplates.computeCurrentMonthExpenses(receipts) }
-    var qrBitmap by remember { mutableStateOf<ImageBitmap?>(null) }; var qrLoading by remember { mutableStateOf(false) }
+    val qrFrames = remember(cartQrFrames, cartQrPayload) { if (cartQrFrames.isNotEmpty()) cartQrFrames else listOfNotNull(cartQrPayload) }
     var tplName by remember { mutableStateOf("") }; var showProfileDlg by remember { mutableStateOf(false) }
     var showAddPicker by remember { mutableStateOf(false) }; var swapTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }
     var editTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }; var renameTarget by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(cartQrPayload) {
-        if (cartQrPayload.isNullOrBlank()) { qrBitmap = null; qrLoading = false; return@LaunchedEffect }
-        qrLoading = true; delay(500L)
-        qrBitmap = withContext(Dispatchers.Default) { runCatching { QrBitmapGenerator.generate(cartQrPayload, 600).asImageBitmap() }.getOrNull() }
-        qrLoading = false
-    }
     LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -107,13 +102,13 @@ fun BuyerCartAndQrScreen(
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Cart is empty. Tap '+ Add' above or pick items in 'Browse'.", style = MaterialTheme.typography.bodySmall); Button({ showAddPicker = true }) { Text("+ Add Item / பொருள் சேர்") } } }
         } else if (isHomeList) item {
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Home List Ready (${activeCart.size}/${cartItems.size} active)", fontWeight = FontWeight.Bold); Text("Scan any shop's S2 QR at the entrance to bind live prices and generate Counter Cart QR.", style = MaterialTheme.typography.bodySmall); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onScanShopQr, Modifier.weight(1f)) { Text("Scan Shop QR") }; OutlinedButton(onClearCart) { Text("Clear") } } } }
-        } else if (cartQrPayload == null) item {
+        } else if (qrFrames.isEmpty()) item {
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("No active items for Counter QR (${cartItems.size} held/unavailable).", fontWeight = FontWeight.Bold); Text("Tap '▶ Restore' on a held item or '+ Add' above.", style = MaterialTheme.typography.bodySmall) } }
         } else item {
             Card(Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Show This QR to Seller / கடைக்காரரிடம் காட்டவும்", fontWeight = FontWeight.Bold); Spacer(Modifier.height(6.dp))
-                Surface(color = Color.White, shape = MaterialTheme.shapes.medium) { val bmp = qrBitmap; if (qrLoading || bmp == null) Box(Modifier.size(210.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } else Image(bmp, "Buyer Cart QR", Modifier.size(210.dp).padding(10.dp)) }
-                Spacer(Modifier.height(6.dp)); Text("Bill: ${CatalogFilterEngine.formatRs(estTotal)} (${activeCart.size}/${cartItems.size} active • ${cartQrPayload.length}B)", fontWeight = FontWeight.Bold)
+                com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "Buyer Cart QR", 210.dp, { p -> "Fast C2 QR (${p.length}B)" }, { c, t -> "Cart QR $c/$t" }, 512, 10.dp)
+                Spacer(Modifier.height(6.dp)); Text("Bill: ${CatalogFilterEngine.formatRs(estTotal)} (${activeCart.size}/${cartItems.size} active • ${qrFrames.sumOf { it.length }}B)", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp)); OutlinedButton(onClearCart) { Text("Clear Cart / அழி") }
             } }
         }
@@ -151,7 +146,7 @@ fun BuyerCartAndQrScreen(
         item { OutlinedButton(onScanReceiptQr, Modifier.fillMaxWidth()) { Text("Scan Seller Receipt QR / ரசீது QR ஸ்கேன்") } }
         if (receipts.isNotEmpty()) {
             item { Text("Offline Purchase Receipts (${receipts.size})", fontWeight = FontWeight.Bold) }
-            items(receipts, key = { it.id }) { r -> Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) { Column { Text("${r.shopName} (${r.receiptCode})", fontWeight = FontWeight.Bold); Text("${r.itemsSummary} •${r.paymentMode}", style = MaterialTheme.typography.bodySmall) }; Text(CatalogFilterEngine.formatRs(if (r.paidPaise > 0L) r.paidPaise else r.totalPaise), fontWeight = FontWeight.Bold) } } }
+            items(receipts, key = { it.id }) { r -> Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) { Column { Text("${r.shopName} (${r.receiptCode})", fontWeight = FontWeight.Bold); Text("${com.mecheri636.offline.domain.SmartSuggestionEngine.cleanReceiptDisplaySummary(r.itemsSummary)} • ${r.paymentMode}", style = MaterialTheme.typography.bodySmall) }; Text(CatalogFilterEngine.formatRs(if (r.paidPaise > 0L) r.paidPaise else r.totalPaise), fontWeight = FontWeight.Bold) } } }
         }
     }
     if (showAddPicker) BuyerCartPickerDialog(if (isTamil) "பொருள் சேர்" else "Add Item to Cart", allBuyerItems, buyerScores, isTamil, { it -> val st = if (it.unit == "kg") 250L else 1000L; onSetCartQty(it.productId, it.buyerCartQtyMilli + st, it.pricePaise) }, { showAddPicker = false })
