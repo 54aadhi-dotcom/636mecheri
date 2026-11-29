@@ -41,7 +41,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 fun OfflineQrScannerScreen(
     title: String = "Offline QR Scanner",
     onQrComplete: (String) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    preFilter: ((String) -> String?)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -71,9 +72,8 @@ fun OfflineQrScannerScreen(
         ActivityResultContracts.RequestPermission()
     ) { ok -> hasCam = ok }
 
-    LaunchedEffect(Unit) {
-        if (!hasCam) reqCam.launch(Manifest.permission.CAMERA)
-    }
+    LaunchedEffect(Unit) { if (!hasCam) reqCam.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(alertText) { if (alertText != null) { kotlinx.coroutines.delay(1800L); alertText = null } }
     LaunchedEffect(torchOn, camRef) {
         val cam = camRef ?: return@LaunchedEffect
         if (cam.cameraInfo.hasFlashUnit()) {
@@ -110,8 +110,8 @@ fun OfflineQrScannerScreen(
                         frameProgress = null
                         when (val finalVerdict = QrFirewall.inspect(assembled.fullPayload)) {
                             is QrFirewallVerdict.AllowedMecheri -> {
-                                statusMsg = "Verified (${finalVerdict.payload.length} chars)"
-                                onQrComplete(finalVerdict.payload)
+                                val rej = preFilter?.invoke(finalVerdict.payload)
+                                if (rej != null) { alertText = rej; statusMsg = rej } else { statusMsg = "Verified (${finalVerdict.payload.length} chars)"; onQrComplete(finalVerdict.payload) }
                             }
                             is QrFirewallVerdict.AllowedUpi -> {
                                 upiInfo = finalVerdict.upi

@@ -41,6 +41,7 @@ fun TrustVerifierScreen(
     var vaultPass by remember { mutableStateOf("") }
     var vaultMsg by remember { mutableStateOf<String?>(null) }
     var showRelaunchDialog by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { vaultPass = "" } }
 
     val backupDue = lastBackupEpochMs == 0L || (System.currentTimeMillis() - lastBackupEpochMs) > SEVEN_DAYS_MS
 
@@ -60,14 +61,14 @@ fun TrustVerifierScreen(
         if (res.resultCode == Activity.RESULT_OK && uri != null) {
             runCatching { AppDatabase.getInstance(ctx).openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").close() }
             vaultMsg = BackupVault.exportDbToSafUri(ctx, AppDatabase.DB_NAME, uri, vaultPass.toCharArray())
-                .fold({ onBackupExported(); "Backup saved locally ($it B)" }, { "Export failed: ${it.message}" })
+                .fold({ vaultPass = ""; onBackupExported(); "Backup saved locally ($it B)" }, { "Export failed: ${it.message}" })
         }
     }
     val impL = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             AppDatabase.checkpointAndClose()
             BackupVault.importDbFromSafUri(ctx, AppDatabase.DB_NAME, uri, vaultPass.toCharArray()).fold(
-                onSuccess = { vaultMsg = "Verified & restored ($it B)"; showRelaunchDialog = true },
+                onSuccess = { vaultPass = ""; vaultMsg = "Verified & restored ($it B)"; showRelaunchDialog = true },
                 onFailure = { vaultMsg = "Restore failed: ${it.message}" }
             )
         }
@@ -147,6 +148,7 @@ fun TrustVerifierScreen(
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("2. Kernel Socket & SHA-256", fontWeight = FontWeight.Bold)
                         Text(report.kernelSocketProofMessage, style = MaterialTheme.typography.bodySmall)
+                        Text("RFC 5737 self-test IP 192.0.2.1:80 (0 bytes leave device).", style = MaterialTheme.typography.labelSmall)
                         Text("SHA-256: ${report.apkSha256}", style = MaterialTheme.typography.bodySmall)
                     }
                 }

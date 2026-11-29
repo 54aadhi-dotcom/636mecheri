@@ -1,150 +1,91 @@
 package com.mecheri636.offline
-
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import java.io.*
+import java.nio.*
 import java.security.SecureRandom
-import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
-
+import javax.crypto.*
+import javax.crypto.spec.*
 object BackupVault {
-    private val MAGIC = byteArrayOf('6'.code.toByte(), '3'.code.toByte(), '6'.code.toByte(), 'V'.code.toByte())
-    private val SQLITE_MAGIC = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
-    private const val FORMAT_VERSION: Byte = 1
-    private const val KDF_SHA256: Byte = 1
-    private const val KDF_SHA1: Byte = 2
-    private const val SALT_LEN = 16
-    private const val IV_LEN = 12
-    private const val HEADER_LEN = 4 + 1 + 1 + SALT_LEN + IV_LEN
-    private const val TAG_BITS = 128
-    private const val KEY_BITS = 256
-    private const val ITERATIONS = 100_000
-    private const val MAX_VAULT_BYTES = 64 * 1024 * 1024
-    const val CURRENT_DB_VERSION = 3
-
-    private fun deriveKey(passphrase: CharArray, salt: ByteArray, kdfId: Byte): ByteArray {
-        val algo = if (kdfId == KDF_SHA256) "PBKDF2WithHmacSHA256" else "PBKDF2WithHmacSHA1"
-        val spec = PBEKeySpec(passphrase, salt, ITERATIONS, KEY_BITS)
-        return try { SecretKeyFactory.getInstance(algo).generateSecret(spec).encoded } finally { spec.clearPassword() }
-    }
-
-    fun encryptBytes(plain: ByteArray, passphrase: CharArray): ByteArray {
-        require(passphrase.size >= 4) { "Passphrase must be at least 4 characters" }
-        val rng = SecureRandom()
-        val salt = ByteArray(SALT_LEN).also(rng::nextBytes)
-        val iv = ByteArray(IV_LEN).also(rng::nextBytes)
-        val kdfId = if (Build.VERSION.SDK_INT >= 26) KDF_SHA256 else KDF_SHA1
-        val keyBytes = deriveKey(passphrase, salt, kdfId)
+    private val MAGIC = byteArrayOf(54, 51, 54, 86)
+    private val SQL_M = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+    private const val VER: Byte = 1; private const val K256: Byte = 1; private const val K1: Byte = 2
+    private const val SL = 16; private const val IL = 12; private const val HL = 34
+    private const val MAX_B = 64 * 1024 * 1024; const val CURRENT_DB_VERSION = 3
+    fun encryptStream(inp: InputStream, out: OutputStream, pw: CharArray): Long {
+        require(pw.size >= 4) { "Min 4 chars" }
+        val r = SecureRandom(); val s = ByteArray(SL).also(r::nextBytes); val iv = ByteArray(IL).also(r::nextBytes)
+        val kdf = if (Build.VERSION.SDK_INT >= 26) K256 else K1
+        val kb = deriveKey(pw, s, kdf); val b = ByteArray(8192)
         return try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, iv))
-            val encrypted = cipher.doFinal(plain)
-            ByteBuffer.allocate(HEADER_LEN + encrypted.size)
-                .put(MAGIC).put(FORMAT_VERSION).put(kdfId).put(salt).put(iv).put(encrypted).array()
-        } finally { keyBytes.fill(0) }
-    }
-
-    fun decryptBytes(vaultData: ByteArray, passphrase: CharArray): ByteArray {
-        require(vaultData.size > HEADER_LEN + 16) { "Invalid or truncated .m636 backup file" }
-        for (i in MAGIC.indices) require(vaultData[i] == MAGIC[i]) { "Not a valid 636mecheri backup file" }
-        require(vaultData[4] == FORMAT_VERSION) { "Unsupported vault version" }
-        val kdfId = vaultData[5]
-        val salt = vaultData.copyOfRange(6, 6 + SALT_LEN)
-        val iv = vaultData.copyOfRange(6 + SALT_LEN, HEADER_LEN)
-        val cipherText = vaultData.copyOfRange(HEADER_LEN, vaultData.size)
-        val keyBytes = deriveKey(passphrase, salt, kdfId)
-        return try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, iv))
-            cipher.doFinal(cipherText)
-        } finally { keyBytes.fill(0) }
-    }
-
-    // Caller must run PRAGMA wal_checkpoint(TRUNCATE) before export.
-    fun exportDbToSafUri(context: Context, dbName: String, targetUri: Uri, passphrase: CharArray): Result<Long> = runCatching {
-        val dbFile = context.getDatabasePath(dbName)
-        require(dbFile.exists() && dbFile.length() > 0L) { "Database file not found" }
-        require(dbFile.length() <= MAX_VAULT_BYTES) { "Database exceeds 64 MB vault limit" }
-        val plain = dbFile.readBytes()
-        require(isSqliteHeader(plain)) { "Database header check failed" }
-        val vaultBytes = encryptBytes(plain, passphrase)
-        val out = context.contentResolver.openOutputStream(targetUri, "wt")
-            ?: error("Unable to open selected backup destination")
-        out.use { it.write(vaultBytes); it.flush() }
-        vaultBytes.size.toLong()
-    }
-
-    // Lane 2 Restore: verify Magic + GCM + SQLite user_version (bytes 60..63) + PRAGMA integrity_check -> delete -wal/-shm -> atomic swap.
-    fun importDbFromSafUri(
-        context: Context,
-        dbName: String,
-        sourceUri: Uri,
-        passphrase: CharArray,
-        maxDbVersion: Int = CURRENT_DB_VERSION
-    ): Result<Long> = runCatching {
-        val input = context.contentResolver.openInputStream(sourceUri) ?: error("Unable to read selected backup file")
-        val vaultBytes = input.use { readBoundedBytes(it, MAX_VAULT_BYTES) }
-        val plain = decryptBytes(vaultBytes, passphrase)
-        require(plain.size >= 100 && isSqliteHeader(plain)) { "Decrypted data is not a valid SQLite database" }
-        val backupUserVersion = readSqliteUserVersion(plain)
-        require(backupUserVersion in 1..maxDbVersion) {
-            "Backup schema v$backupUserVersion is newer than this app (supports <= v$maxDbVersion)"
-        }
-        val dbFile = context.getDatabasePath(dbName)
-        dbFile.parentFile?.mkdirs()
-        val tmpFile = File(dbFile.parentFile, "$dbName.restore.tmp")
-        try {
-            tmpFile.outputStream().use { it.write(plain); it.fd.sync() }
-            verifySqliteIntegrityCheck(tmpFile)
-            File(dbFile.parentFile, "$dbName-wal").delete()
-            File(dbFile.parentFile, "$dbName-shm").delete()
-            if (dbFile.exists()) dbFile.delete()
-            check(tmpFile.renameTo(dbFile)) { "Atomic database replace failed" }
-        } catch (t: Throwable) {
-            tmpFile.delete()
-            File(tmpFile.parentFile, "${tmpFile.name}-wal").delete()
-            File(tmpFile.parentFile, "${tmpFile.name}-shm").delete()
-            throw t
-        }
-        plain.size.toLong()
-    }
-
-    fun readSqliteUserVersion(sqliteBytes: ByteArray): Int =
-        ByteBuffer.wrap(sqliteBytes, 60, 4).order(ByteOrder.BIG_ENDIAN).int
-
-    private fun verifySqliteIntegrityCheck(tmpFile: File) {
-        val checkDb = SQLiteDatabase.openDatabase(tmpFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
-        try {
-            checkDb.rawQuery("PRAGMA integrity_check", null).use { c ->
-                val ok = c.moveToFirst() && c.getString(0).equals("ok", ignoreCase = true)
-                require(ok) { "SQLite PRAGMA integrity_check failed" }
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(kb, "AES"), GCMParameterSpec(128, iv))
+            out.write(MAGIC); out.write(byteArrayOf(VER, kdf)); out.write(s); out.write(iv)
+            var t = HL.toLong(); var rd = 0L
+            while (true) {
+                val n = inp.read(b); if (n == -1) break
+                rd += n; require(rd <= MAX_B) { ">64MB" }
+                c.update(b, 0, n)?.let { if (it.isNotEmpty()) { out.write(it); t += it.size } }
             }
-        } finally {
-            checkDb.close()
-        }
+            c.doFinal()?.let { if (it.isNotEmpty()) { out.write(it); t += it.size } }
+            out.flush(); t
+        } finally { kb.fill(0); b.fill(0) }
     }
-
-    private fun readBoundedBytes(stream: java.io.InputStream, maxBytes: Int): ByteArray {
-        val buf = ByteArray(8192); val out = ByteArrayOutputStream(); var total = 0
-        while (true) {
-            val read = stream.read(buf); if (read == -1) break
-            total += read; require(total <= maxBytes) { "Backup file exceeds 64 MB limit" }
-            out.write(buf, 0, read)
-        }
-        return out.toByteArray()
+    fun decryptStream(inp: InputStream, out: OutputStream, pw: CharArray): Long {
+        val h = ByteArray(HL); var hr = 0
+        while (hr < HL) { val r = inp.read(h, hr, HL - hr); require(r != -1) { "Truncated" }; hr += r }
+        for (i in MAGIC.indices) require(h[i] == MAGIC[i]) { "Not .m636" }
+        require(h[4] == VER) { "Bad ver" }
+        val kb = deriveKey(pw, h.copyOfRange(6, 6 + SL), h[5]); val b = ByteArray(8192)
+        return try {
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.DECRYPT_MODE, SecretKeySpec(kb, "AES"), GCMParameterSpec(128, h.copyOfRange(6 + SL, HL)))
+            var t = 0L; var rd = HL.toLong()
+            while (true) {
+                val n = inp.read(b); if (n == -1) break
+                rd += n; require(rd <= MAX_B + 1024L) { ">64MB" }
+                c.update(b, 0, n)?.let { if (it.isNotEmpty()) { out.write(it); t += it.size } }
+            }
+            c.doFinal()?.let { if (it.isNotEmpty()) { out.write(it); t += it.size } }
+            out.flush(); t
+        } finally { kb.fill(0); b.fill(0); h.fill(0) }
     }
-
-    private fun isSqliteHeader(bytes: ByteArray): Boolean {
-        if (bytes.size < SQLITE_MAGIC.size) return false
-        for (i in SQLITE_MAGIC.indices) if (bytes[i] != SQLITE_MAGIC[i]) return false
-        return true
+    fun encryptBytes(plain: ByteArray, pw: CharArray): ByteArray =
+        ByteArrayOutputStream().also { encryptStream(ByteArrayInputStream(plain), it, pw) }.toByteArray()
+    fun decryptBytes(data: ByteArray, pw: CharArray): ByteArray =
+        ByteArrayOutputStream().also { decryptStream(ByteArrayInputStream(data), it, pw) }.toByteArray()
+    fun exportDbToSafUri(ctx: Context, dbName: String, uri: Uri, pw: CharArray): Result<Long> = runCatching {
+        try {
+            val f = ctx.getDatabasePath(dbName); require(f.exists() && f.length() > 0L) { "DB missing" }
+            val hdr = ByteArray(16); f.inputStream().use { require(it.read(hdr) == 16 && isSql(hdr)) { "Bad DB" } }
+            val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: error("Open failed")
+            f.inputStream().use { i -> out.use { o -> encryptStream(i, o, pw) } }
+        } finally { pw.fill('\u0000') }
     }
+    fun importDbFromSafUri(ctx: Context, dbName: String, uri: Uri, pw: CharArray, maxVer: Int = CURRENT_DB_VERSION): Result<Long> = runCatching {
+        val f = ctx.getDatabasePath(dbName); f.parentFile?.mkdirs()
+        val tmp = File(f.parentFile, "$dbName.restore.tmp")
+        try {
+            val inp = ctx.contentResolver.openInputStream(uri) ?: error("Read failed")
+            val w = inp.use { i -> tmp.outputStream().use { o -> decryptStream(i, o, pw).also { o.fd.sync() } } }
+            val h = ByteArray(64); tmp.inputStream().use { require(w >= 100L && it.read(h) == 64 && isSql(h)) { "Not SQLite" } }
+            val v = readSqliteUserVersion(h); require(v in 1..maxVer) { "Schema v$v > v$maxVer" }
+            verifyIntegrity(tmp)
+            File(f.parentFile, "$dbName-wal").delete(); File(f.parentFile, "$dbName-shm").delete()
+            if (f.exists()) f.delete(); check(tmp.renameTo(f)) { "Swap failed" }; w
+        } catch (t: Throwable) { tmp.delete(); throw t } finally { pw.fill('\u0000') }
+    }
+    private fun deriveKey(pw: CharArray, s: ByteArray, kdf: Byte): ByteArray {
+        val a = if (kdf == K256) "PBKDF2WithHmacSHA256" else "PBKDF2WithHmacSHA1"
+        val sp = PBEKeySpec(pw, s, 100_000, 256)
+        return try { SecretKeyFactory.getInstance(a).generateSecret(sp).encoded } finally { sp.clearPassword() }
+    }
+    fun readSqliteUserVersion(b: ByteArray): Int = ByteBuffer.wrap(b, 60, 4).order(ByteOrder.BIG_ENDIAN).int
+    private fun verifyIntegrity(tmp: File) {
+        val db = SQLiteDatabase.openDatabase(tmp.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+        try { db.rawQuery("PRAGMA integrity_check", null).use { c -> require(c.moveToFirst() && c.getString(0).equals("ok", true)) { "Integrity failed" } } } finally { db.close() }
+    }
+    private fun isSql(b: ByteArray): Boolean = b.size >= SQL_M.size && SQL_M.indices.all { b[it] == SQL_M[it] }
 }

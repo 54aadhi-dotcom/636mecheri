@@ -8,7 +8,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.net.InetSocketAddress
-import java.net.Socket
+import android.system.*
+import java.net.*
 import java.security.MessageDigest
 
 data class OfflineAuditReport(
@@ -68,26 +69,21 @@ object OfflineTrustVerifier {
         )
     }
 
-    private fun testKernelSocketBlock(): Pair<Boolean, String> {
-        return try {
-            Socket().use { socket ->
-                socket.connect(InetSocketAddress("127.0.0.1", 80), 300)
-            }
-            false to "WARNING: Socket succeeded unexpectedly"
-        } catch (se: SecurityException) {
-            true to "BLOCKED BY ANDROID KERNEL (${se.message ?: "Permission denied"})"
-        } catch (e: Exception) {
-            val msg = e.message.orEmpty()
-            val isDenied = msg.contains("EACCES", ignoreCase = true) ||
-                msg.contains("Permission denied", ignoreCase = true)
-            isDenied to if (isDenied) {
-                "BLOCKED BY LINUX KERNEL (EACCES)"
-            } else {
-                "Socket blocked/rejected offline (${e.javaClass.simpleName})"
-            }
-        }
+    private fun denied(t: Throwable): Boolean {
+        var c: Throwable? = t
+        while (c != null) {
+            if (c is SecurityException) return true
+            if (c is ErrnoException && (c.errno == OsConstants.EACCES || c.errno == OsConstants.EPERM)) return true
+            val m = c.message.orEmpty()
+            if (m.contains("EACCES", true) || m.contains("EPERM", true) || m.contains("denied", true)) return true
+            c = c.cause
+        }; return false
     }
-
+    private fun testKernelSocketBlock(): Pair<Boolean, String> {
+        val tcp = try { Socket().use { it.connect(InetSocketAddress("192.0.2.1", 80), 400) }; false } catch (_: SocketTimeoutException) { false } catch (e: Throwable) { denied(e) }
+        val udp = try { DatagramSocket().use { it.soTimeout = 400; it.send(DatagramPacket(byteArrayOf(0), 1, InetAddress.getByName("192.0.2.1"), 80)) }; false } catch (_: SocketTimeoutException) { false } catch (e: Throwable) { denied(e) }
+        return (tcp && udp) to if (tcp && udp) "PASS: TCP & UDP blocked by kernel (EACCES) on 192.0.2.1:80" else "FAIL: TCP=$tcp UDP=$udp"
+    }
     private fun computeApkSha256(apkPath: String): String {
         return try {
             val digest = MessageDigest.getInstance("SHA-256")

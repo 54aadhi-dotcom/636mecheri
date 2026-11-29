@@ -234,6 +234,8 @@ object QrCodec {
         return chunks.mapIndexed { idx, chunk -> "F${idx + 1}/${chunks.size}/$sessionId:$chunk" }
     }
 
+    fun peekHeader(text: String): String = runCatching { unpackIfCompressed(text) }.getOrDefault(text).substringBefore("|")
+
     private fun unpackIfCompressed(text: String): String = when {
         text.startsWith("Z2:") ->
             zlibDecompress(decodeBase45(text.removePrefix("Z2:"))).toString(Charsets.UTF_8)
