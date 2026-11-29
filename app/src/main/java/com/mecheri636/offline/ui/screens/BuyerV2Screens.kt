@@ -82,15 +82,13 @@ private fun BatterySosRelayPanel(
     var kind by remember { mutableStateOf("B1") }
     // Uses collected List<BuyerCartItemEntity> as remember key (never StateFlow).
     val frames = remember(kind, buyerCart) { buildSosFrames(kind) }
-    var idx by remember(frames) { mutableStateOf(0) }
-    LaunchedEffect(frames) { if (frames.size > 1) while (true) { delay(1200); idx = (idx + 1) % frames.size } }
     LazyColumn(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Battery-SOS Emergency QR Relay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("Phone low battery? Hand off Cart or Shop offline via QR.", style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("B1" to "B1 Cart", "X1" to "X1 Shop", "X3" to "X3 Sync").forEach { (k, l) -> FilterChip(kind == k, { kind = k }, { Text(l) }) }
+                    listOf("B1" to "B1 Cart", "X1" to "X1 Fast-25", "X1_FULL" to "X1 Full Board", "X3" to "X3 Sync").forEach { (k, l) -> FilterChip(kind == k, { kind = k }, { Text(l) }) }
                 }
             }
         }
@@ -98,12 +96,7 @@ private fun BatterySosRelayPanel(
             if (frames.isEmpty()) {
                 Card(Modifier.fillMaxWidth()) { Text("No data ready for $kind SOS QR (add cart or shop items first).", Modifier.padding(14.dp)) }
             } else {
-                val p = frames[idx.coerceIn(0, frames.lastIndex)]
-                val bmp = remember(p) { QrBitmapGenerator.generate(p, 580).asImageBitmap() }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Surface(color = Color.White, shape = MaterialTheme.shapes.medium) { Image(bmp, "SOS QR", Modifier.size(230.dp).padding(10.dp)) }
-                    Text(if (frames.size > 1) "SOS $kind ${idx + 1}/${frames.size}" else "SOS $kind (${p.length}B)", color = MaterialTheme.colorScheme.primary)
-                }
+                com.mecheri636.offline.qr.MultiFrameQrBox(frames, "SOS QR", 230.dp, { p -> "SOS $kind (${p.length}B)" }, { c, t -> "SOS $kind $c/$t" }, 512, 10.dp)
             }
         }
         item { Button(onClick = onScanSosQr, modifier = Modifier.fillMaxWidth()) { Text("Scan Incoming SOS QR (X1 / B1 / X3)") } }

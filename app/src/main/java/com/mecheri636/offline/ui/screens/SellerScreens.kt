@@ -45,12 +45,10 @@ fun SellerShopSetupCard(existing: SellerProfileEntity?, onSave: (String, String,
 
 @Composable
 fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, onSaveUpi: (String, String) -> Unit, onOpenCartScanner: () -> Unit, isAdminLocked: Boolean = false, onRequestUnlock: () -> Unit = {}) {
-    var idx by remember(frames) { mutableStateOf(0) }
     var editUpi by remember { mutableStateOf(false) }
     LaunchedEffect(isAdminLocked) { if (isAdminLocked) editUpi = false }
     var vpa by remember(profile.upiVpa) { mutableStateOf(profile.upiVpa) }
     var payee by remember(profile.upiPayeeName) { mutableStateOf(profile.upiPayeeName.ifBlank { profile.shopName }) }
-    LaunchedEffect(frames) { if (frames.size > 1) while (true) { delay(1200); idx = (idx + 1) % frames.size } }
     LazyColumn(Modifier.fillMaxSize().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -62,12 +60,7 @@ fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, 
             if (frames.isEmpty()) {
                 Card(Modifier.fillMaxWidth()) { Text("Add 1+ item with ₹ price > 0 in Catalog to build QR.", Modifier.padding(16.dp)) }
             } else {
-                val p = frames[idx.coerceIn(0, frames.lastIndex)]
-                val bmp = remember(p) { QrBitmapGenerator.generate(p, 680).asImageBitmap() }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Surface(color = Color.White, tonalElevation = 4.dp, shape = MaterialTheme.shapes.medium) { Image(bmp, "Shop QR", Modifier.size(270.dp).padding(12.dp)) }
-                    Text(if (frames.size > 1) "Frame ${idx + 1}/${frames.size}" else "Fast S2 QR (${p.length}B)", color = MaterialTheme.colorScheme.primary)
-                }
+                com.mecheri636.offline.qr.MultiFrameQrBox(frames, "Shop QR", 270.dp, { p -> "Fast S2 QR (${p.length}B)" }, { c, t -> "Frame $c/$t" }, 512, 12.dp, 4.dp)
             }
         }
         item { Button(onClick = onOpenCartScanner, modifier = Modifier.fillMaxWidth()) { Text("Scan Buyer Cart QR / பட்டியல் ஸ்கேன்") } }
@@ -134,10 +127,10 @@ fun SellerCounterPackingScreen(
                 if (payMode == "CASH" || payMode == "UPI") OutlinedTextField(collStr, { collStr = it }, label = { Text("Collected ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
                 else if (payMode == "SPLIT") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(cashStr, { cashStr = it }, label = { Text("Cash ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(upiStr, { upiStr = it }, label = { Text("UPI ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) }
                 if (diffP > 0L && payMode != "UDHAAR") { Text("Variance −${CatalogFilterEngine.formatRs(diffP)}:", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall); Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("ROUND_OFF" to "RoundOff", "BARGAIN_DISCOUNT" to "Bargain", "SHORT_FALSE_PAYMENT" to "ShortPay", "FAKE_UPI" to "FakeUPI", "UDHAAR_DUE" to "Udhaar").forEach { (c, l) -> FilterChip(varReason == c, { varReason = c }, { Text(l) }) } } }
-                if (payMode == "UPI" || payMode == "SPLIT") { if (upiUri != null) { val bmp = remember(upiUri) { QrBitmapGenerator.generate(upiUri, 440).asImageBitmap() }; Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text("Live Dynamic UPI: ${CatalogFilterEngine.formatRs(upiAmtP)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary); Surface(color = Color.White, shape = MaterialTheme.shapes.small) { Image(bmp, "UPI QR", Modifier.size(170.dp).padding(6.dp)) } } } else Text("Set Shop UPI ID in 'Shop QR' tab for dynamic UPI QR.", style = MaterialTheme.typography.bodySmall); OutlinedTextField(utrNote, { utrNote = it }, label = { Text("UTR / Note") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+                if (payMode == "UPI" || payMode == "SPLIT") { if (upiUri != null) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text("Live Dynamic UPI: ${CatalogFilterEngine.formatRs(upiAmtP)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary); com.mecheri636.offline.qr.AsyncQrImageBox(upiUri, "UPI QR", 170.dp, 440, 6.dp) } } else Text("Set Shop UPI ID in 'Shop QR' tab for dynamic UPI QR.", style = MaterialTheme.typography.bodySmall); OutlinedTextField(utrNote, { utrNote = it }, label = { Text("UTR / Note") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { OutlinedButton(onDone, Modifier.weight(1f)) { Text("Cancel") }; Button({ onConfirmPacked(collStr.toDoubleOrNull(), payMode, cashStr.toDoubleOrNull(), upiStr.toDoubleOrNull(), if (diffP == 0L) "EXACT" else varReason, utrNote) }, enabled = summary.activeBillPaise > 0L, modifier = Modifier.weight(1f)) { Text("Confirm ✅") } }
             } }
-        } else item { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text("Packed! Offline R2 Receipt QR:", fontWeight = FontWeight.Bold); val bmp = remember(receiptQr) { QrBitmapGenerator.generate(receiptQr, 460).asImageBitmap() }; Surface(color = Color.White, shape = MaterialTheme.shapes.small) { Image(bmp, "Receipt", Modifier.size(180.dp).padding(6.dp)) }; Spacer(Modifier.height(8.dp)); Button(onDone, Modifier.fillMaxWidth()) { Text("Done / அடுத்த வாடிக்கையாளர்") } } }
+        } else item { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text("Packed! Offline R2 Receipt QR:", fontWeight = FontWeight.Bold); com.mecheri636.offline.qr.AsyncQrImageBox(receiptQr, "Receipt", 180.dp, 460, 6.dp); Spacer(Modifier.height(8.dp)); Button(onDone, Modifier.fillMaxWidth()) { Text("Done / அடுத்த வாடிக்கையாளர்") } } }
     }
     if (showAddDlg) SellerPackingAddPickerDialog(allSellerItems, sellerScores, isTamil, onAddPackingLine) { showAddDlg = false }
     editLine?.let { ln -> SellerPackingEditLineDialog(ln, { q, p -> onEditPackingLine(ln.productId, q, p) }, { onEditPackingLine(ln.productId, 0L, ln.liveUnitPricePaise) }, { onDeletePackingLine(ln.productId) }) { editLine = null } }

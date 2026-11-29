@@ -91,8 +91,7 @@ fun PosCheckoutDialog(
                 if (mode == "UPI" || mode == "SPLIT") {
                     val upiUri = if (upiAmtPaise > 0L) buildUpiQr(upiAmtPaise, "636mecheri") else null
                     upiUri?.let { uri ->
-                        val bmp = remember(uri) { QrBitmapGenerator.generate(uri, 400).asImageBitmap() }
-                        Surface(color = Color.White, shape = MaterialTheme.shapes.small, modifier = Modifier.align(Alignment.CenterHorizontally)) { Image(bmp, "UPI QR", Modifier.size(150.dp).padding(6.dp)) }
+                        com.mecheri636.offline.qr.AsyncQrImageBox(uri, "UPI QR", 150.dp, 400, 6.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
                     }
                     if (upiAmtPaise > 50_000L) OutlinedTextField(utrLast4, { if (it.length <= 4) utrLast4 = it.filter { ch -> ch.isLetterOrDigit() } }, label = { Text("UPI > ₹500: Last 4 UTR") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
@@ -138,8 +137,7 @@ fun GiantBuyerBillFlipDialog(
                     }
                 }
                 upiQrText?.let { uri ->
-                    val bmp = remember(uri) { QrBitmapGenerator.generate(uri, 420).asImageBitmap() }
-                    Surface(color = Color.White, shape = MaterialTheme.shapes.small, modifier = Modifier.align(Alignment.CenterHorizontally)) { Image(bmp, "Pay UPI", Modifier.size(160.dp).padding(6.dp)) }
+                    com.mecheri636.offline.qr.AsyncQrImageBox(uri, "Pay UPI", 160.dp, 420, 6.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
             }
         },
