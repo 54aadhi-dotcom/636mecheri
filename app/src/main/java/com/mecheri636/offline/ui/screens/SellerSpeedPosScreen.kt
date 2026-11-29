@@ -27,7 +27,8 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     onRemoveDraftRow: (Long) -> Unit, onClearSlot: (String) -> Unit, onAddUdhaarCustomer: (String, String, (Long) -> Unit) -> Unit,
     buildUpiQr: (Long, String) -> String?, onCheckout: (String, String, Long, Long, Long, String, Boolean) -> Unit,
     onExitPos: () -> Unit, sellerScores: Map<Int, Int> = emptyMap(), isTamil: Boolean = true,
-    strictStockMode: Boolean = false, reservedByProduct: Map<Int, Long> = emptyMap()
+    strictStockMode: Boolean = false, reservedByProduct: Map<Int, Long> = emptyMap(),
+    eveningDiscountPercent: Int = 20, eveningModeEnabled: Boolean = true, buyerFlipViewEnabled: Boolean = true
 ) {
     val catalogMap = remember(allCatalog) { allCatalog.associateBy { it.productId } }
     val enabledList = remember(allCatalog) { allCatalog.filter { it.isEnabledInShop }.ifEmpty { allCatalog } }
@@ -36,21 +37,21 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     var showMisc by remember { mutableStateOf(false) }; var showCheckout by remember { mutableStateOf(false) }; var showFlipView by remember { mutableStateOf(false) }
     var showForceSellDialog by remember { mutableStateOf(false) }
     val slotExceeds = remember(draftRows, catalogMap, reservedByProduct) { draftRows.map { it.productId }.distinct().mapNotNull { pid -> val pr = catalogMap[pid] ?: return@mapNotNull null; val req = reservedByProduct[pid] ?: draftRows.filter { it.productId == pid }.sumOf { it.qtyMilli }; val chk = AccountingMath.evaluateSlotStock(pr.stockQtyMilli, 2000L, req, false); if (chk.level == StockWarningLevel.EXCEEDS_STOCK) pr to chk else null } }
-    fun effectiveRowPaise(row: PosDraftEntity): Long { row.overrideLineTotalPaise?.let { return it }; val p = catalogMap[row.productId]; val b = SellerOperationsEngine.computeLinePaise(row.qtyMilli, row.unitPricePaise); return if (eveningModeOn && p?.isPerishable == true) ((b * 80L) + 50L) / 100L else b }
+    fun effectiveRowPaise(row: PosDraftEntity): Long { row.overrideLineTotalPaise?.let { return it }; val p = catalogMap[row.productId]; val b = SellerOperationsEngine.computeLinePaise(row.qtyMilli, row.unitPricePaise); return if (eveningModeEnabled && eveningModeOn && p?.isPerishable == true) AccountingMath.applyEveningDiscountPaise(b, eveningDiscountPercent) else b }
     val billPaise = remember(draftRows, eveningModeOn, catalogMap) { draftRows.sumOf(::effectiveRowPaise) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text("Walk-In POS", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { FilledTonalButton({ showPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)) { Text("🔍 Pick All", fontSize = 11.sp) }; TextButton(onExitPos) { Text("← Catalog") } }
         }
-        PosSlotBar(activeSlot, slotCounts, eveningModeOn, clockDriftDetected, onSelectSlot, onToggleEveningMode, { showMisc = true }, { showFlipView = true }, draftRows.isNotEmpty())
+        PosSlotBar(activeSlot, slotCounts, eveningModeEnabled && eveningModeOn, clockDriftDetected, onSelectSlot, { if (eveningModeEnabled) onToggleEveningMode() }, { showMisc = true }, { if (buyerFlipViewEnabled) showFlipView = true }, draftRows.isNotEmpty() && buyerFlipViewEnabled)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { top12.forEach { it -> val st = AccountingMath.evaluateSlotStock(it.stockQtyMilli, 2000L, reservedByProduct[it.productId] ?: 0L, false).level; val dot = when (st) { StockWarningLevel.EXCEEDS_STOCK -> " 🔴"; StockWarningLevel.LOW_STOCK -> " 🟠"; else -> "" }; AssistChip({ keypadItem = it }, leadingIcon = { ProductVectorIcon(it.productId, it.nameEn, 18) }, label = { Text("${it.nameTa.ifBlank { it.nameEn }}$dot", fontSize = 11.sp, maxLines = 1) }) } }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (draftRows.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("Tap '🔍 Pick All', a staple chip above, or '+ இதர ₹' to start billing.", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall) } }
             items(draftRows, key = { it.id }) { row ->
                 val prod = catalogMap[row.productId]; val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
                 val isMisc = row.customLabel.isNotBlank() || prod == null; val lbl = if (row.customLabel.isNotBlank()) row.customLabel else (prod?.nameTa ?: "#${row.productId}")
-                val pTag = if (row.overrideLineTotalPaise != null) " • Kooru" else if (eveningModeOn && prod?.isPerishable == true) " • -20%" else ""
+                val pTag = if (row.overrideLineTotalPaise != null) " • Kooru" else if (eveningModeEnabled && eveningModeOn && prod?.isPerishable == true) " • -${eveningDiscountPercent.coerceIn(1, 90)}%" else ""
                 var prev by remember { mutableStateOf<String?>(null) }; val presets = remember(unit) { if (unit == "kg") TouchPresets.WEIGHT_KG else TouchPresets.QTY_UNIT }
                 val ci = presets.indexOfFirst { it.second >= row.qtyMilli }.let { if (it < 0) presets.lastIndex else it }
                 Card(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onRemoveDraftRow(row.id) }).clickable(enabled = !isMisc) { keypadItem = prod }) {

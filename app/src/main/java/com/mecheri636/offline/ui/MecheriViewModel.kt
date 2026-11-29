@@ -97,7 +97,30 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
     val cashZReports = dao.observeCashZReports().stateIn(viewModelScope, st, emptyList())
     val auditLogs = dao.observeAuditLogs().stateIn(viewModelScope, st, emptyList())
-    val profitReport = combine(recentOrders, recentExpenses, recentWaste) { o, e, w -> SellerOperationsEngine.computeFullReport(o, e, w) }.stateIn(viewModelScope, st, DailyProfitReport(0, 0, 0, 0, 0, 0))
+    private val _istDayTick = MutableStateFlow(AccountingMath.istDayKey(System.currentTimeMillis(), true))
+    private val _profitRange = MutableStateFlow(ProfitRange.TODAY)
+    val profitRange = _profitRange.asStateFlow()
+    fun selectProfitRange(range: ProfitRange) { _profitRange.value = range }
+    fun refreshIstDayClock() {
+        val nowKey = todayDayKey()
+        if (_istDayTick.value != nowKey) {
+            _istDayTick.value = nowKey
+            if (_eveningModeOn.value) { _eveningModeOn.value = false; prefs.edit().putString("evening_day", nowKey).putBoolean("evening_on", false).apply() }
+            checkClockDrift()
+        }
+    }
+    val profitReport = combine(_istDayTick, _profitRange) { _, range -> range }.flatMapLatest { range ->
+        val (sMs, eMs) = AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
+        combine(dao.observeOrderAggregateBetween(sMs, eMs), dao.observeExpenseSumBetween(sMs, eMs), dao.observeWasteLossSumBetween(sMs, eMs)) { o, exp, wst ->
+            DailyProfitReport(o.totalSalesPaise, o.totalCogsPaise, exp, wst, o.totalSalesPaise - o.totalCogsPaise - exp - wst, o.completedOrders, o.originalBilledPaise, o.cashPaise, o.upiPaise, o.roundOffPaise, o.shortFalsePayPaise, o.shortFalsePayCount, o.udhaarPendingPaise, o.pendingPaymentCount)
+        }
+    }.stateIn(viewModelScope, st, DailyProfitReport(0, 0, 0, 0, 0, 0))
+    val xReport = combine(_istDayTick, sellerProfile) { _, prof -> prof?.openingCashFloatPaise ?: 0L }.flatMapLatest { openP ->
+        val now = System.currentTimeMillis(); val (sMs, eMs) = AccountingMath.istDayBoundsMs(now); val dk = AccountingMath.istDayKey(now)
+        combine(dao.observeOrderAggregateBetween(sMs, eMs), dao.observeCashExpenseSumBetween(sMs, eMs), dao.observeVoidedCountBetween(sMs, eMs)) { o, cExp, vCnt ->
+            MidShiftXReport(dk, openP, o.cashPaise, o.upiPaise, cExp, (openP + o.cashPaise - cExp).coerceAtLeast(0L), o.completedOrders, vCnt)
+        }
+    }.stateIn(viewModelScope, st, MidShiftXReport())
 
     init {
         viewModelScope.launch {
@@ -113,11 +136,13 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             checkClockDrift()
             refreshOfflineAudit()
             refreshSuggestionScores()
+            if (!_featureConfig.value.eveningModeEnabled && _eveningModeOn.value) { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply() }
+            launch { while (true) { delay(AccountingMath.msUntilNextIstMidnight(System.currentTimeMillis()) + 500L); refreshIstDayClock() } }
         }
     }
     private fun todayDayKey(): String = AccountingMath.istDayKey(System.currentTimeMillis(), compact = true)
     private fun loadEveningMode(): Boolean = prefs.getString("evening_day", "") == todayDayKey() && prefs.getBoolean("evening_on", false)
-    fun toggleEveningMode() { val next = !_eveningModeOn.value; _eveningModeOn.value = next; prefs.edit().putString("evening_day", todayDayKey()).putBoolean("evening_on", next).apply() }
+    fun toggleEveningMode() { if (!_featureConfig.value.eveningModeEnabled) { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply(); return }; val next = !_eveningModeOn.value; _eveningModeOn.value = next; prefs.edit().putString("evening_day", todayDayKey()).putBoolean("evening_on", next).apply() }
     fun selectPosSlot(slotId: String) { if (slotId in setOf("1", "2", "3")) _activePosSlot.value = slotId }
     private fun checkClockDrift() { val lastMs = prefs.getLong("last_order_epoch_ms", 0L); _clockDriftDetected.value = lastMs > 0L && System.currentTimeMillis() < lastMs }
     fun switchRole(newRole: UserRole) { _role.value = newRole; _filter.value = _filter.value.copy(searchQuery = ""); prefs.edit().putString("role", newRole.name).apply() }
@@ -163,19 +188,21 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun completePosCheckout(slotId: String, payMode: String, cashPaise: Long, upiPaise: Long, customerId: Long, utrLast4: String, eveningActive: Boolean) = viewModelScope.launch {
         val prof = sellerProfile.value ?: return@launch; val rows = dao.getPosDraftsForSlotOnce(slotId); if (rows.isEmpty()) return@launch
         val now = System.currentTimeMillis(); if (now > prefs.getLong("last_order_epoch_ms", 0L)) prefs.edit().putLong("last_order_epoch_ms", now).apply()
+        val cfg = _featureConfig.value; val eveOn = eveningActive && cfg.eveningModeEnabled; val evePct = cfg.eveningDiscountPercent.coerceIn(1, 90); var eveApplied = false
         val catMap = rawSellerCatalog.value.associateBy { it.productId }
         val lineItems = rows.mapNotNull { r ->
             val rawLine = r.overrideLineTotalPaise ?: SellerOperationsEngine.computeLinePaise(r.qtyMilli, r.unitPricePaise)
-            val isPerish = r.productId > 0 && eveningActive && (catMap[r.productId]?.isPerishable == true) && r.overrideLineTotalPaise == null
-            val lineTotal = if (isPerish) ((rawLine * 80L) + 50L) / 100L else rawLine
+            val isPerish = r.productId > 0 && eveOn && (catMap[r.productId]?.isPerishable == true) && r.overrideLineTotalPaise == null
+            if (isPerish) eveApplied = true
+            val lineTotal = if (isPerish) AccountingMath.applyEveningDiscountPaise(rawLine, evePct) else rawLine
             if (lineTotal <= 0L && r.qtyMilli <= 0L) null else SellerOrderItemEntity(0L, 0L, r.productId, r.qtyMilli, r.unitPricePaise, lineTotal, r.customLabel.ifBlank { catMap[r.productId]?.nameEn ?: "Misc" }, if (r.productId > 0) SellerOperationsEngine.computeLinePaise(r.qtyMilli, catMap[r.productId]?.costPricePaise ?: 0L) else 0L, false, 0L)
         }
         if (lineItems.isEmpty()) return@launch
         val totalP = lineItems.sumOf { it.lineTotalPaise }; val cogsP = lineItems.sumOf { it.unitCogsPaise }
         val nextSeq = maxOf(prof.lastOrderSeq, dao.getTotalOrderCount()) + 1; val code = "ORD%04d".format(nextSeq)
         val collP = when (payMode) { "UDHAAR" -> 0L; "SPLIT" -> cashPaise + upiPaise; else -> totalP }
-        val order = SellerOrderEntity(receiptCode = code, buyerAlias = if (customerId > 0L) "UDH#$customerId" else "WALKIN", totalPaise = totalP, cogsPaise = cogsP, itemCount = lineItems.size, createdAt = now, originalTotalPaise = totalP, collectedPaise = collP, cashPaise = if (payMode == "CASH") totalP else cashPaise, upiPaise = if (payMode == "UPI") totalP else upiPaise, variancePaise = (totalP - collP).coerceAtLeast(0L), varianceReason = if (payMode == "UDHAAR") "UDHAAR_DUE" else "EXACT", paymentStatus = if (payMode == "UDHAAR") "PENDING_PAYMENT" else "PAID", paymentMode = payMode, utrNote = utrLast4, cartNonce = "POS_${slotId}_${now}", orderStatus = "COMPLETED", utrLast4 = utrLast4, customerId = customerId)
-        dao.commitSaleAtomically(order, lineItems, now); dao.updateLastOrderSeq(nextSeq); refreshSuggestionScores()
+        val order = SellerOrderEntity(receiptCode = code, buyerAlias = if (customerId > 0L) "UDH#$customerId" else "WALKIN", totalPaise = totalP, cogsPaise = cogsP, itemCount = lineItems.size, createdAt = now, originalTotalPaise = totalP, collectedPaise = collP, cashPaise = if (payMode == "CASH") totalP else cashPaise, upiPaise = if (payMode == "UPI") totalP else upiPaise, variancePaise = (totalP - collP).coerceAtLeast(0L), varianceReason = if (payMode == "UDHAAR") "UDHAAR_DUE" else "EXACT", paymentStatus = if (payMode == "UDHAAR") "PENDING_PAYMENT" else "PAID", paymentMode = payMode, utrNote = if (eveApplied) "${utrLast4.trim()} [Eve -${evePct}%]".trim() else utrLast4, cartNonce = "POS_${slotId}_${now}", orderStatus = "COMPLETED", utrLast4 = utrLast4, customerId = customerId)
+        dao.commitSaleAtomically(order, lineItems, now); dao.updateLastOrderSeq(nextSeq); dao.insertAuditLog(AuditLogEntity(actionType = "SALE", refId = code, summary = if (eveApplied) "POS/$payMode Eve-${evePct}%" else "POS/$payMode", deltaPaise = collP, createdAt = now)); refreshSuggestionScores()
         if (payMode == "UDHAAR" && customerId > 0L) customerUdhaar.value.firstOrNull { it.customerId == customerId }?.let { ex -> dao.upsertCustomerUdhaar(ex.copy(balancePaise = ex.balancePaise + totalP, updatedAt = now)) }
         dao.clearPosDraftSlot(slotId); PosSoundFeedback.beepPaid(); _statusMessage.value = "Bill $code saved (${CatalogFilterEngine.formatRs(totalP)})"
     }
@@ -354,14 +381,14 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateFeatureConfig(transform: (ShopFeatureConfig) -> ShopFeatureConfig) {
         val next = transform(_featureConfig.value)
-        featureStore.save(next)
-        _featureConfig.value = next
+        featureStore.save(next); _featureConfig.value = next
+        if (!next.eveningModeEnabled && _eveningModeOn.value) { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply() }
     }
 
     fun applyShopPreset(preset: ShopPreset) {
         val next = ShopFeatureConfig.forPreset(preset)
-        featureStore.save(next)
-        _featureConfig.value = next
+        featureStore.save(next); _featureConfig.value = next
+        if (!next.eveningModeEnabled && _eveningModeOn.value) { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply() }
         _statusMessage.value = "Preset applied: ${preset.labelEn}"
     }
 

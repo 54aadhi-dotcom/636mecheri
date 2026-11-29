@@ -23,6 +23,15 @@ data class StockCheckResult(
     val remainingAfterMilli: Long = 0L
 )
 
+enum class ProfitRange(val labelEn: String, val labelTa: String) {
+    TODAY("Today", "இன்று"), YESTERDAY("Yesterday", "நேற்று"), LAST_7_DAYS("7 Days", "7 நாட்கள்")
+}
+data class MidShiftXReport(
+    val istDayKey: String = "", val openingFloatPaise: Long = 0L, val cashSalesPaise: Long = 0L,
+    val upiSalesPaise: Long = 0L, val cashExpensesPaise: Long = 0L,
+    val expectedDrawerCashPaise: Long = 0L, val activeOrderCount: Int = 0, val voidedOrderCount: Int = 0
+)
+
 object AccountingMath {
     private val IST: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
 
@@ -118,4 +127,20 @@ object AccountingMath {
         val lvl = if (rem <= lowStockMilli) StockWarningLevel.LOW_STOCK else StockWarningLevel.OK
         return StockCheckResult(lvl, 0L, rem)
     }
+
+    fun istRangeBoundsMs(nowMs: Long, range: ProfitRange): Pair<Long, Long> {
+        val (todayStart, todayEnd) = istDayBoundsMs(nowMs)
+        return when (range) {
+            ProfitRange.TODAY -> todayStart to todayEnd
+            ProfitRange.YESTERDAY -> { val c = Calendar.getInstance(IST).apply { timeInMillis = todayStart; add(Calendar.DAY_OF_MONTH, -1) }; istDayBoundsMs(c.timeInMillis) }
+            ProfitRange.LAST_7_DAYS -> { val c = Calendar.getInstance(IST).apply { timeInMillis = todayStart; add(Calendar.DAY_OF_MONTH, -6) }; c.timeInMillis to todayEnd }
+        }
+    }
+    fun msUntilNextIstMidnight(nowMs: Long): Long = (istDayBoundsMs(nowMs).second - nowMs + 1L).coerceAtLeast(1000L)
+    fun applyEveningDiscountPaise(rawPaise: Long, discountPercent: Int): Long {
+        if (rawPaise <= 0L) return 0L
+        val pct = discountPercent.coerceIn(1, 90)
+        return ((rawPaise * (100 - pct).toLong()) + 50L) / 100L
+    }
+    fun validPositivePresets(vararg values: Int): List<Int> = values.filter { it > 0 }.distinct()
 }

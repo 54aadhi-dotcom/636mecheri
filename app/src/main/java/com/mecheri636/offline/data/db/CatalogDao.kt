@@ -813,6 +813,36 @@ interface CatalogDao {
 
     @Query("UPDATE pos_drafts SET slot_id = :targetSlot, updated_at = :now WHERE id = :id")
     suspend fun movePosDraftToSlot(id: Long, targetSlot: String, now: Long)
+
+    @Query("""
+        SELECT COUNT(*) AS completedOrders,
+            COALESCE(SUM(collected_paise), 0) AS totalSalesPaise,
+            COALESCE(SUM(CASE WHEN original_total_paise > 0 THEN original_total_paise ELSE total_paise END), 0) AS originalBilledPaise,
+            COALESCE(SUM(cogs_paise), 0) AS totalCogsPaise,
+            COALESCE(SUM(cash_paise), 0) AS cashPaise, COALESCE(SUM(upi_paise), 0) AS upiPaise,
+            COALESCE(SUM(CASE WHEN variance_reason IN ('ROUND_OFF','BARGAIN_DISCOUNT','DISCOUNT_GIVEN') AND variance_paise > 0 THEN variance_paise ELSE 0 END), 0) AS roundOffPaise,
+            COALESCE(SUM(CASE WHEN variance_reason IN ('SHORT_FALSE_PAYMENT','FAKE_UPI','SHORT_CASH') AND variance_paise > 0 THEN variance_paise ELSE 0 END), 0) AS shortFalsePayPaise,
+            COALESCE(SUM(CASE WHEN variance_reason IN ('SHORT_FALSE_PAYMENT','FAKE_UPI','SHORT_CASH') THEN 1 ELSE 0 END), 0) AS shortFalsePayCount,
+            COALESCE(SUM(CASE WHEN variance_reason = 'UDHAAR_DUE' AND variance_paise > 0 THEN variance_paise ELSE 0 END), 0) AS udhaarPendingPaise,
+            COALESCE(SUM(CASE WHEN payment_status IN ('PENDING_PAYMENT','UPI_PENDING','PARTIAL') THEN 1 ELSE 0 END), 0) AS pendingPaymentCount
+        FROM seller_orders WHERE created_at BETWEEN :startMs AND :endMs AND order_status != 'VOIDED' AND payment_status != 'VOID'
+    """)
+    fun observeOrderAggregateBetween(startMs: Long, endMs: Long): Flow<OrderAggregateRow>
+
+    @Query("SELECT COALESCE(SUM(amount_paise), 0) FROM seller_expenses WHERE created_at BETWEEN :startMs AND :endMs")
+    fun observeExpenseSumBetween(startMs: Long, endMs: Long): Flow<Long>
+    @Query("SELECT COALESCE(SUM(amount_paise), 0) FROM shop_expenses WHERE is_cash = 1 AND epoch_ms BETWEEN :startMs AND :endMs")
+    fun observeCashExpenseSumBetween(startMs: Long, endMs: Long): Flow<Long>
+    @Query("SELECT COALESCE(SUM(loss_paise), 0) FROM seller_waste_log WHERE created_at BETWEEN :startMs AND :endMs")
+    fun observeWasteLossSumBetween(startMs: Long, endMs: Long): Flow<Long>
+    @Query("SELECT COUNT(*) FROM seller_orders WHERE created_at BETWEEN :startMs AND :endMs AND (order_status = 'VOIDED' OR payment_status = 'VOID')")
+    fun observeVoidedCountBetween(startMs: Long, endMs: Long): Flow<Int>
 }
 
 data class ProductSuggestionScore(val productId: Int, val score: Int)
+
+data class OrderAggregateRow(
+    val completedOrders: Int, val totalSalesPaise: Long, val originalBilledPaise: Long, val totalCogsPaise: Long,
+    val cashPaise: Long, val upiPaise: Long, val roundOffPaise: Long, val shortFalsePayPaise: Long,
+    val shortFalsePayCount: Int, val udhaarPendingPaise: Long, val pendingPaymentCount: Int
+)

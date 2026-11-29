@@ -58,7 +58,7 @@ class ShopFeatureConfigStore(context: Context) {
         kooruPreset1Rs = prefs.getInt("kooru_1", 10).coerceIn(1, 500),
         kooruPreset2Rs = prefs.getInt("kooru_2", 20).coerceIn(1, 500),
         kooruPreset3Rs = prefs.getInt("kooru_3", 30).coerceIn(1, 500),
-        eveningDiscountPercent = prefs.getInt("eve_pct", 20).coerceIn(5, 70),
+        eveningDiscountPercent = prefs.getInt("eve_pct", 20).coerceIn(1, 90),
         tarePreset1Grams = prefs.getInt("tare_1", 150).coerceIn(10, 2000),
         tarePreset2Grams = prefs.getInt("tare_2", 200).coerceIn(10, 2000)
     )
@@ -77,7 +77,7 @@ class ShopFeatureConfigStore(context: Context) {
             .putInt("kooru_1", cfg.kooruPreset1Rs.coerceIn(1, 500))
             .putInt("kooru_2", cfg.kooruPreset2Rs.coerceIn(1, 500))
             .putInt("kooru_3", cfg.kooruPreset3Rs.coerceIn(1, 500))
-            .putInt("eve_pct", cfg.eveningDiscountPercent.coerceIn(5, 70))
+            .putInt("eve_pct", cfg.eveningDiscountPercent.coerceIn(1, 90))
             .putInt("tare_1", cfg.tarePreset1Grams.coerceIn(10, 2000))
             .putInt("tare_2", cfg.tarePreset2Grams.coerceIn(10, 2000))
             .apply()

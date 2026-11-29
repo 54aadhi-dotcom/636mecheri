@@ -30,6 +30,7 @@ private enum class ActiveScanner { NONE, BUYER_SCAN_SHOP, BUYER_SCAN_RECEIPT, SE
 class MainActivity : ComponentActivity() {
     private var lastBgMs = 0L
     private val bgTick = mutableStateOf(0)
+    private val resumeTick = mutableStateOf(0)
     private val volumeKeyStepEnabled = mutableStateOf(false)
     private val volumeStepEvent = mutableStateOf(0 to 0)
     private var lockMgr: AppLockManager? = null
@@ -60,7 +61,8 @@ class MainActivity : ComponentActivity() {
                 volumeStepEvent = volumeStepEvent.value,
                 onApplyFlagSecure = ::applyFlagSecure,
                 onApplyKeepScreenOn = ::applyKeepScreenOn,
-                onApplyStatusBarAppearance = ::applyStatusBarAppearance
+                onApplyStatusBarAppearance = ::applyStatusBarAppearance,
+                resumeTick = resumeTick.value
             )
         }
     }
@@ -80,6 +82,7 @@ class MainActivity : ComponentActivity() {
         return super.onKeyUp(keyCode, event)
     }
 
+    override fun onResume() { super.onResume(); resumeTick.value += 1 }
     override fun onStop() { super.onStop(); lastBgMs = SystemClock.elapsedRealtime() }
 
     override fun onStart() {
@@ -97,7 +100,8 @@ fun MecheriRootApp(
     vm: MecheriViewModel, bgTick: Int, volumeKeyStepEnabled: Boolean,
     onToggleVolumeKeyStep: (Boolean) -> Unit, volumeStepEvent: Pair<Int, Int>,
     onApplyFlagSecure: (Boolean) -> Unit, onApplyKeepScreenOn: (Boolean) -> Unit,
-    onApplyStatusBarAppearance: (Boolean) -> Unit
+    onApplyStatusBarAppearance: (Boolean) -> Unit,
+    resumeTick: Int = 0
 ) {
     val role by vm.role.collectAsStateWithLifecycle()
     val customization by vm.customization.collectAsStateWithLifecycle()
@@ -145,6 +149,7 @@ fun MecheriRootApp(
     var adminOpen by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.checkAppLock() }
     LaunchedEffect(bgTick) { if (bgTick > 0) { vaultUnlocked = false; vm.checkAppLock() } }
+    LaunchedEffect(resumeTick) { if (resumeTick > 0) vm.refreshIstDayClock() }
     var selectedTab by remember(role) { mutableStateOf(0) }
     var activeScanner by remember { mutableStateOf(ActiveScanner.NONE) }
     LaunchedEffect(activeScanner, posOpen, role, selectedTab, buyerCart.size) {
@@ -221,7 +226,7 @@ fun MecheriRootApp(
                         else AdminControlPanelScreen(featureConfig, customProducts, vm::applyShopPreset, vm::updateFeatureConfig, vm::resetFeatureDefaults, vm::upsertCustomPosItem, vm::archiveCustomPosItem, vm::buildDailySummaryPdfBytes, vm::buildShopQrPosterPdfBytes, vm::buildSalesCsvBytes, prof.strictStockMode, vm::updateStrictStockMode)
                     }
                     else if (packingSummary != null) SellerCounterPackingScreen(packingSummary!!, lastReceiptQr, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, { col, mode, c, u, rsn, utr -> vm.confirmCounterOrderPacked(col, mode, c, u, rsn, utr) }, { vm.clearPackingSession() }, rawSellerItems, sellerScores, customization.language != AppLanguage.ENGLISH, { it -> vm.addPackingLine(it) }, vm::editPackingLine, vm::deletePackingLine)
-                    else if (posOpen) SellerSpeedPosScreen(prof.shopName, activePosSlot, slotCounts, activePosDrafts, rawSellerItems, udhaarList, eveningModeOn, clockDriftDetected, vm::selectPosSlot, vm::toggleEveningMode, { pId, qM, ovP -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP) }, { lbl, amtP -> vm.addPosMiscItem(activePosSlot, lbl, amtP) }, vm::removePosDraftRow, vm::clearPosDraftSlot, { al, ar, cb -> vm.addUdhaarCustomerImmediate(al, ar, cb) }, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, vm::completePosCheckout, { posOpen = false }, sellerScores, customization.language != AppLanguage.ENGLISH, prof.strictStockMode, posReserved)
+                    else if (posOpen) SellerSpeedPosScreen(prof.shopName, activePosSlot, slotCounts, activePosDrafts, rawSellerItems, udhaarList, eveningModeOn, clockDriftDetected, vm::selectPosSlot, vm::toggleEveningMode, { pId, qM, ovP -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP) }, { lbl, amtP -> vm.addPosMiscItem(activePosSlot, lbl, amtP) }, vm::removePosDraftRow, vm::clearPosDraftSlot, { al, ar, cb -> vm.addUdhaarCustomerImmediate(al, ar, cb) }, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, vm::completePosCheckout, { posOpen = false }, sellerScores, customization.language != AppLanguage.ENGLISH, prof.strictStockMode, posReserved, featureConfig.eveningDiscountPercent, featureConfig.eveningModeEnabled, featureConfig.buyerFlipViewEnabled)
                     else when (selectedTab) {
                         0 -> Column(Modifier.fillMaxSize()) {
                             CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, rawSellerItems, sellerScores, customization.language != AppLanguage.ENGLISH) { it -> if (adminLocked) adminOpen = true else editItem = it }
@@ -229,7 +234,7 @@ fun MecheriRootApp(
                             MultiViewCatalogBrowser(vis, UserRole.SELLER, filter, customization, { id, en -> vm.setSellerItemEnabled(id, en) }, { c, en -> vm.setCategoryEnabledForSeller(c, en) }, { item -> if (adminLocked) adminOpen = true else editItem = item }, { _, _, _ -> }, {}, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it, d -> if (adminLocked) adminOpen = true else vm.updateMorningRate(it.productId, (it.pricePaise + d).coerceAtLeast(0L) / 100.0, it.costPricePaise / 100.0, it.stockStatus == 0) }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick)
                         }
                         1 -> SellerLiveBoardQrScreen(prof, remember(rawSellerItems, prof) { vm.buildSellerShopBoardQrFrames() }, { v, p -> vm.updateShopUpi(v, p) }, { activeScanner = ActiveScanner.SELLER_SCAN_CART })
-                        2 -> if (adminLocked) AppLockGateScreen(vm.appLockManager, "Owner Unlock / உரிமையாளர் பூட்டு") { vm.unlockApp(); vaultUnlocked = true } else SellerOpsV2Container(recentOrders, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, vm::voidSellerOrder, vm::updateMorningRate, vm::editOrderPaymentAndNote, udhaarList, vm::checkOrderDayZReported, vm::addUdhaarCustomerImmediate, vm::editOrderPaymentFull) {
+                        2 -> if (adminLocked) AppLockGateScreen(vm.appLockManager, "Owner Unlock / உரிமையாளர் பூட்டு") { vm.unlockApp(); vaultUnlocked = true } else SellerOpsV2Container(recentOrders, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, vm::voidSellerOrder, vm::updateMorningRate, vm::editOrderPaymentAndNote, udhaarList, vm::checkOrderDayZReported, vm::addUdhaarCustomerImmediate, vm::editOrderPaymentFull, featureConfig.morningRateSweepEnabled) {
                             SellerOpsHubScreen(profitReport, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, udhaarList, zReports, auditLogs, { t, a, n -> vm.recordExpense(t, a, n) }, { id, q, l, r -> vm.recordWaste(id, q, l, r) }, { id, q, c, n -> vm.recordStockInward(id, q, c, n) }, { al, ar, d, r, ex -> vm.upsertUdhaarCustomer(al, ar, d, r, ex) }, { o, c, n -> vm.recordCashZReportIst(o, c, n) }, { k, j -> vm.saveDraft(k, j) }, { k, cb -> vm.loadDraft(k, cb) }, { k -> vm.clearDraft(k) }, customization.language != AppLanguage.ENGLISH, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, recentExpenses, recentWaste, recentStockLedger, sellerScores, vm::editExpenseEntry, vm::deleteExpenseEntry, vm::editWasteEntry, vm::deleteWasteEntry, vm::editStockInwardEntry, vm::deleteStockInwardEntry, vm::editUdhaarCustomer, vm::deleteUdhaarCustomer, vm::editCashZReport, vm::deleteCashZReport)
                         }
                     }

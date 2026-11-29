@@ -1,6 +1,7 @@
 package com.mecheri636.offline
 
 import com.mecheri636.offline.domain.AccountingMath
+import com.mecheri636.offline.domain.ProfitRange
 import com.mecheri636.offline.domain.StockWarningLevel
 import com.mecheri636.offline.qr.QrCodec
 import org.junit.Assert.*
@@ -90,5 +91,26 @@ class CriticalAccountingTest {
         assertEquals(500L, over.shortfallMilli)
         val low = AccountingMath.evaluateSlotStock(3000L, 1000L, 2500L, false)
         assertEquals(StockWarningLevel.LOW_STOCK, low.level)
+    }
+
+    @Test
+    fun configurableEveningDiscountAndPresets() {
+        assertEquals(850L, AccountingMath.applyEveningDiscountPaise(1000L, 15))
+        assertEquals(990L, AccountingMath.applyEveningDiscountPaise(1000L, 0))
+        assertEquals(100L, AccountingMath.applyEveningDiscountPaise(1000L, 99))
+        assertEquals(listOf(10, 20), AccountingMath.validPositivePresets(10, 0, -5, 20, 10))
+    }
+
+    @Test
+    fun istProfitRangesAndMidnightTimer() {
+        val ist = TimeZone.getTimeZone("Asia/Kolkata")
+        val now = Calendar.getInstance(ist).apply { set(2026, Calendar.NOVEMBER, 29, 18, 0, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        val (yS, yE) = AccountingMath.istRangeBoundsMs(now, ProfitRange.YESTERDAY)
+        assertEquals("2026-11-28", AccountingMath.istDayKey(yS))
+        assertEquals("2026-11-28", AccountingMath.istDayKey(yE))
+        val (wS, wE) = AccountingMath.istRangeBoundsMs(now, ProfitRange.LAST_7_DAYS)
+        assertEquals("2026-11-23", AccountingMath.istDayKey(wS))
+        assertEquals("2026-11-29", AccountingMath.istDayKey(wE))
+        assertEquals(6L * 3600L * 1000L, AccountingMath.msUntilNextIstMidnight(now))
     }
 }
