@@ -169,4 +169,8 @@ object ProductIconMap {
         160 -> R.drawable.ic_prod_160
         else -> android.R.drawable.ic_menu_gallery
     }
+    fun isCustomProduct(productId: Int): Boolean = productId >= 10001
+    fun customShapeFallback(categoryCode: String): String = when (categoryCode) {
+        "GREEN" -> "LEAFY"; "BEAN" -> "POD"; "TUBER" -> "ROOT"; "FRUIT" -> "BUNCH"; else -> "ROUND"
+    }
 }

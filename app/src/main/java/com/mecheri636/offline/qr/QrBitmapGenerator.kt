@@ -1,29 +1,17 @@
 package com.mecheri636.offline.qr
-
-import android.graphics.Bitmap
-import android.graphics.Color
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
+import android.graphics.*
+import android.util.LruCache
+import com.google.zxing.*
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-
 object QrBitmapGenerator {
-    fun generate(content: String, sizePx: Int = 720): Bitmap {
-        val hints = mapOf(
-            EncodeHintType.CHARACTER_SET to "UTF-8",
-            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
-            EncodeHintType.MARGIN to 2
-        )
-        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
-        val pixels = IntArray(sizePx * sizePx)
-        for (y in 0 until sizePx) {
-            val offset = y * sizePx
-            for (x in 0 until sizePx) {
-                pixels[offset + x] = if (matrix.get(x, y)) Color.BLACK else Color.WHITE
-            }
-        }
-        return Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888).apply {
-            setPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
-        }
-    }
+ private val c = LruCache<String, Bitmap>(4)
+ fun generate(s: String, sz: Int = 512): Bitmap {
+  val k = "${s.hashCode()}_${s.length}_$sz"
+  c.get(k)?.let { if (!it.isRecycled) return it }
+  val h = mapOf(EncodeHintType.CHARACTER_SET to "UTF-8", EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 2)
+  val m = QRCodeWriter().encode(s, BarcodeFormat.QR_CODE, sz, sz, h)
+  val p = IntArray(sz * sz) { i -> if (m.get(i % sz, i / sz)) Color.BLACK else Color.WHITE }
+  return Bitmap.createBitmap(sz, sz, Bitmap.Config.RGB_565).apply { setPixels(p, 0, sz, 0, 0, sz, sz); c.put(k, this) }
+ }
 }

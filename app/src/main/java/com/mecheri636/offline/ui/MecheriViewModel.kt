@@ -91,9 +91,13 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val buyerSuggestionScores = combine(_selectedBuyerShopId, rawBuyerCatalog, buyerReceipts, _savedTemplates) { sid, cat, rec, tpl ->
         SmartSuggestionEngine.buildBuyerScores(sid?.ifBlank { HOME_MARKET_SHOP_ID } ?: HOME_MARKET_SHOP_ID, cat, rec, tpl)
     }.stateIn(viewModelScope, st, emptyMap())
-    fun refreshSuggestionScores() = viewModelScope.launch {
-        val scores = withContext(Dispatchers.IO) { dao.getRecencyWeightedSalesScores().associate { it.productId to it.score } }
-        _sellerSuggestionScores.value = scores
+    private var scoreJob: Job? = null
+    fun refreshSuggestionScores(immediate: Boolean = false) {
+        scoreJob?.cancel()
+        scoreJob = viewModelScope.launch {
+            if (!immediate) delay(250L)
+            _sellerSuggestionScores.value = withContext(Dispatchers.IO) { dao.getRecencyWeightedSalesScores().associate { it.productId to it.score } }
+        }
     }
     val cashZReports = dao.observeCashZReports().stateIn(viewModelScope, st, emptyList())
     val auditLogs = dao.observeAuditLogs().stateIn(viewModelScope, st, emptyList())
@@ -126,9 +130,9 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val fixedProducts = MasterCatalogSeeder.allFixedProducts()
             dao.insertMasterProducts(fixedProducts)
-            if (!prefs.getBoolean("catalog_meta_v3_done", false)) {
-                dao.hydrateMasterMetadataV3(fixedProducts)
-                prefs.edit().putBoolean("catalog_meta_v3_done", true).apply()
+            if (prefs.getInt("metadata_version", 0) < 3) {
+                withContext(Dispatchers.IO) { dao.hydrateMasterMetadataV3(fixedProducts) }
+                prefs.edit().putInt("metadata_version", 3).apply()
             }
             dao.insertDefaultBuyerProfileIfMissing(System.currentTimeMillis())
             dao.initializeAllHiddenForSeller()
@@ -211,11 +215,13 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         if (vpa.isNotBlank() && runCatching { QrFirewall.buildDynamicUpiQr(vpa, payeeName.ifBlank { ex.shopName }, 100L, "T") }.isFailure) { _statusMessage.value = "Invalid UPI ID (e.g. name@bank)"; return }
         viewModelScope.launch { val now = System.currentTimeMillis(); dao.saveSellerProfile(ex.copy(upiVpa = vpa, upiPayeeName = payeeName.trim().ifBlank { ex.shopName })); dao.insertAuditLog(AuditLogEntity(actionType = "UPI_UPDATE", refId = ex.shopId, summary = vpa.ifBlank { "CLEARED" }, createdAt = now)); _statusMessage.value = if (vpa.isBlank()) "Shop UPI cleared." else "UPI saved: $vpa" }
     }
-    fun setSellerItemEnabled(id: Int, en: Boolean) = viewModelScope.launch { dao.setSellerItemEnabled(id, en, System.currentTimeMillis()); refreshSuggestionScores() }
+    fun setSellerItemEnabled(id: Int, en: Boolean) = viewModelScope.launch { dao.setSellerItemEnabled(id, en, System.currentTimeMillis()) }
     fun setCategoryEnabledForSeller(cat: String, en: Boolean) = viewModelScope.launch { dao.setCategoryEnabledForSeller(cat, en, System.currentTimeMillis()) }
     fun updateSellerItemFull(id: Int, pr: Double, co: Double, gr: String, st: Int, qty: Double, bMin: Double = 0.0, bPr: Double = 0.0, vTag: String = "") = viewModelScope.launch {
         val now = System.currentTimeMillis(); dao.updateSellerItemFull(id, (pr * 100).roundToLong().coerceAtLeast(0L), (co * 100).roundToLong().coerceAtLeast(0L), gr, st, (qty * 1000).roundToLong().coerceAtLeast(0L), (bMin * 1000).roundToLong().coerceAtLeast(0L), (bPr * 100).roundToLong().coerceAtLeast(0L), 100L, 100L, vTag.trim().take(16), now); dao.setSellerItemEnabled(id, true, now)
     }
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    val sellerShopBoardQrFrames = combine(sellerProfile, rawSellerCatalog) { p, _ -> p }.debounce(150L).map { buildSellerShopBoardQrFrames() }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), emptyList())
     fun buildSellerShopBoardQrFrames(): List<String> {
         val p = sellerProfile.value ?: return emptyList()
         val quotes = rawSellerCatalog.value.filter { it.isEnabledInShop && it.pricePaise > 0L }.map { QrCodec.SellerItemQuote(it.productId, it.pricePaise, it.qualityGrade, it.stockStatus.coerceIn(0, 2), it.stockQtyMilli, it.bulkMinQtyMilli, it.bulkPricePaise, it.minOrderMilli, it.stepQtyMilli, it.varietyTag) }

@@ -35,13 +35,13 @@ object SmartSuggestionEngine {
         return scores
     }
 
-    fun rankSuggestions(items: List<CatalogDisplayItem>, scores: Map<Int, Int>, rawQuery: String, limit: Int = 12): List<CatalogDisplayItem> {
+    fun rankSuggestions(items: List<CatalogDisplayItem>, scores: Map<Int, Int>, rawQuery: String, limit: Int = 12, pinOrder: Boolean = false): List<CatalogDisplayItem> {
         val q = rawQuery.trim(); val nq = normalizeTanglish(q)
         val pool = if (q.isEmpty()) items else items.filter { matchesQuery(it, q) }
         return pool.sortedWith(
             compareByDescending<CatalogDisplayItem> {
                 if (q.isNotEmpty() && (it.nameEn.startsWith(q, true) || it.nameTa.startsWith(q, true) || (nq.length >= 2 && normalizeTanglish(it.nameEn).startsWith(nq)))) 1 else 0
-            }.thenByDescending { scores[it.productId] ?: 0 }.thenBy { stapleRank[it.productId] ?: Int.MAX_VALUE }.thenBy { it.productId }
+            }.thenByDescending { if (pinOrder && q.isEmpty()) 0 else (scores[it.productId] ?: 0) }.thenBy { stapleRank[it.productId] ?: Int.MAX_VALUE }.thenBy { it.productId }
         ).take(limit)
     }
 }
