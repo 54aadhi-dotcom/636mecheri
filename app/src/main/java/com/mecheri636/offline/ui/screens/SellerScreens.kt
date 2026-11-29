@@ -44,58 +44,10 @@ fun SellerShopSetupCard(existing: SellerProfileEntity?, onSave: (String, String,
 }
 
 @Composable
-fun SellerEditItemDialog(
-    item: CatalogDisplayItem,
-    onSave: (Double, Double, String, Int, Double, Double, Double, String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var pr by remember { mutableStateOf(if (item.pricePaise > 0) "${item.pricePaise / 100.0}" else "") }
-    var co by remember { mutableStateOf(if (item.costPricePaise > 0) "${item.costPricePaise / 100.0}" else "") }
-    var qt by remember { mutableStateOf(if (item.stockQtyMilli > 0) "${item.stockQtyMilli / 1000.0}" else "10") }
-    var bMin by remember { mutableStateOf(if (item.bulkMinQtyMilli > 0) "${item.bulkMinQtyMilli / 1000.0}" else "") }
-    var bPr by remember { mutableStateOf(if (item.bulkPricePaise > 0) "${item.bulkPricePaise / 100.0}" else "") }
-    var vTag by remember { mutableStateOf(item.varietyTag) }
-    var gr by remember { mutableStateOf(item.qualityGrade) }
-    var st by remember { mutableStateOf(item.stockStatus) }
-    val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${item.nameEn}\n${item.nameTa}") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(pr, { pr = it }, label = { Text("Selling ₹/${item.unit}") }, keyboardOptions = numKb, singleLine = true)
-                OutlinedTextField(co, { co = it }, label = { Text("Cost ₹/${item.unit}") }, keyboardOptions = numKb, singleLine = true)
-                OutlinedTextField(qt, { qt = it }, label = { Text("Stock (${item.unit})") }, keyboardOptions = numKb, singleLine = true)
-                Text("Bulk Offer / மொத்த விலை (Optional):", fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(bMin, { bMin = it }, label = { Text("Min ${item.unit}") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(bPr, { bPr = it }, label = { Text("Bulk ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                OutlinedTextField(vTag, { vTag = it }, label = { Text("Variety Tag (e.g. Naatu)") }, singleLine = true)
-                Text("Grade / தரம்:", fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("A" to "A-Fresh", "B" to "B-Reg", "C" to "C-Offer").forEach { (g, l) -> FilterChip(gr == g, { gr = g }, { Text(l) }) }
-                }
-                Text("Stock / இருப்பு:", fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(1 to "In", 2 to "Low", 0 to "Out").forEach { (s, l) -> FilterChip(st == s, { st = s }, { Text(l) }) }
-                }
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        confirmButton = {
-            Button(onClick = {
-                onSave(pr.toDoubleOrNull() ?: 0.0, co.toDoubleOrNull() ?: 0.0, gr, st, qt.toDoubleOrNull() ?: 0.0, bMin.toDoubleOrNull() ?: 0.0, bPr.toDoubleOrNull() ?: 0.0, vTag)
-                onDismiss()
-            }) { Text("Save / சேமி") }
-        }
-    )
-}
-
-@Composable
-fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, onSaveUpi: (String, String) -> Unit, onOpenCartScanner: () -> Unit) {
+fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, onSaveUpi: (String, String) -> Unit, onOpenCartScanner: () -> Unit, isAdminLocked: Boolean = false, onRequestUnlock: () -> Unit = {}) {
     var idx by remember(frames) { mutableStateOf(0) }
     var editUpi by remember { mutableStateOf(false) }
+    LaunchedEffect(isAdminLocked) { if (isAdminLocked) editUpi = false }
     var vpa by remember(profile.upiVpa) { mutableStateOf(profile.upiVpa) }
     var payee by remember(profile.upiPayeeName) { mutableStateOf(profile.upiPayeeName.ifBlank { profile.shopName }) }
     LaunchedEffect(frames) { if (frames.size > 1) while (true) { delay(1200); idx = (idx + 1) % frames.size } }
@@ -124,9 +76,9 @@ fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, 
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { Text("Shop UPI ID / கடை UPI", fontWeight = FontWeight.Bold); Text(profile.upiVpa.ifBlank { "Not set (Cash only)" }, style = MaterialTheme.typography.bodySmall) }
-                        TextButton({ editUpi = !editUpi }) { Text(if (editUpi) "Close" else "Edit") }
+                        TextButton({ if (isAdminLocked) onRequestUnlock() else editUpi = !editUpi }) { Text(if (isAdminLocked) "🔒 Edit" else if (editUpi) "Close" else "Edit") }
                     }
-                    if (editUpi) {
+                    if (editUpi && !isAdminLocked) {
                         OutlinedTextField(vpa, { vpa = it }, label = { Text("UPI ID (shop@bank)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(payee, { payee = it }, label = { Text("Payee Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Button({ onSaveUpi(vpa, payee); editUpi = false }, modifier = Modifier.fillMaxWidth()) { Text("Save Shop UPI") }
@@ -193,7 +145,7 @@ fun SellerCounterPackingScreen(
 @Composable
 fun SellerBusinessOpsScreen(
     profit: DailyProfitReport, enabledItems: List<CatalogDisplayItem>,
-    onAddExpense: (String, Double, String) -> Unit, onAddWaste: (Int, Double, Double, String) -> Unit,
+    onAddExpense: (String, Double, String, Boolean) -> Unit, onAddWaste: (Int, Double, Double, String) -> Unit,
     onAddStockInward: (Int, Double, Double, String) -> Unit, recentExpenses: List<SellerExpenseEntity> = emptyList(),
     recentWaste: List<SellerWasteEntity> = emptyList(), recentStockLedger: List<SellerStockLedgerEntity> = emptyList(),
     sellerScores: Map<Int, Int> = emptyMap(), isTamil: Boolean = true,
@@ -201,7 +153,7 @@ fun SellerBusinessOpsScreen(
     onEditWaste: (Long, Double, Double, String) -> Unit = { _, _, _, _ -> }, onDeleteWaste: (Long) -> Unit = {},
     onEditStockInward: (Long, Double, Double, String) -> Unit = { _, _, _, _ -> }, onDeleteStockInward: (Long) -> Unit = {}
 ) {
-    var expAmt by remember { mutableStateOf("") }; var expNote by remember { mutableStateOf("") }; var expType by remember { mutableStateOf("MANDI") }
+    var expAmt by remember { mutableStateOf("") }; var expNote by remember { mutableStateOf("") }; var expType by remember { mutableStateOf("MANDI") }; var expCash by remember { mutableStateOf(true) }
     var wQty by remember { mutableStateOf("") }; var wLoss by remember { mutableStateOf("") }; var inQty by remember { mutableStateOf("") }; var inCost by remember { mutableStateOf("") }
     var prodId by remember(enabledItems) { mutableStateOf(enabledItems.firstOrNull()?.productId ?: 1) }; var pickFor by remember { mutableStateOf<String?>(null) }
     var editExp by remember { mutableStateOf<SellerExpenseEntity?>(null) }; var editW by remember { mutableStateOf<SellerWasteEntity?>(null) }; var editIn by remember { mutableStateOf<SellerStockLedgerEntity?>(null) }
@@ -225,7 +177,8 @@ fun SellerBusinessOpsScreen(
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("MANDI", "AUTO", "BAGS", "RENT").forEach { t -> FilterChip(expType == t, { expType = t }, { Text(t) }) } }
             OutlinedTextField(expAmt, { expAmt = it }, label = { Text("Amount ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(expNote, { expNote = it }, label = { Text("Note / குறிப்பு") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button({ expAmt.toDoubleOrNull()?.let { onAddExpense(expType, it, expNote); expAmt = ""; expNote = "" } }) { Text("Save Expense") }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(expCash, { expCash = true }, { Text("Cash Drawer") }); FilterChip(!expCash, { expCash = false }, { Text("UPI / Bank") }) }
+            Button({ expAmt.toDoubleOrNull()?.let { onAddExpense(expType, it, expNote, expCash); expAmt = ""; expNote = "" } }) { Text("Save Expense") }
             recentExpenses.take(6).forEach { e -> Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteExpense(e.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("${e.expenseType}: ${CatalogFilterEngine.formatRs(e.amountPaise)}${if (e.note.isNotBlank()) " (${e.note})" else ""}", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editExp = e }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✎") }; TextButton({ onDeleteExpense(e.id) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }
         } } }
         item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

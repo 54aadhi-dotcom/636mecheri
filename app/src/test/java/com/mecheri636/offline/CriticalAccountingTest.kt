@@ -3,7 +3,7 @@ package com.mecheri636.offline
 import com.mecheri636.offline.domain.AccountingMath
 import com.mecheri636.offline.domain.ProfitRange
 import com.mecheri636.offline.domain.StockWarningLevel
-import com.mecheri636.offline.qr.QrCodec
+import com.mecheri636.offline.qr.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -112,5 +112,15 @@ class CriticalAccountingTest {
         assertEquals("2026-11-23", AccountingMath.istDayKey(wS))
         assertEquals("2026-11-29", AccountingMath.istDayKey(wE))
         assertEquals(6L * 3600L * 1000L, AccountingMath.msUntilNextIstMidnight(now))
+    }
+
+    @Test
+    fun qrPreFilterBlocksWrongModeAndDuplicates() {
+        val g = QrPreFilterGate(60_000L, 5)
+        val c = QrCodec.encodeBuyerCart(QrCodec.BuyerCartPayload("M1", "B1", 10L, listOf(QrCodec.CartLine(1, 500L)), "N1"))
+        assertTrue(g.evaluate(QrScanMode.BUYER_SHOP_BOARD, c, 1000L) is QrGateResult.Reject)
+        assertTrue(g.evaluate(QrScanMode.SELLER_CART, c, 1000L) is QrGateResult.Allow)
+        assertTrue(g.evaluate(QrScanMode.SELLER_CART, c, 5000L) is QrGateResult.Reject)
+        assertTrue(g.evaluate(QrScanMode.SELLER_CART, c, 62_000L) is QrGateResult.Allow)
     }
 }

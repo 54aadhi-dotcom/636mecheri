@@ -19,7 +19,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mecheri636.offline.data.db.CatalogDisplayItem
-import com.mecheri636.offline.qr.OfflineQrScannerScreen
+import com.mecheri636.offline.qr.*
 import com.mecheri636.offline.security.*
 import com.mecheri636.offline.ui.MecheriViewModel
 import com.mecheri636.offline.ui.catalog.*
@@ -165,9 +165,13 @@ fun MecheriRootApp(
     }
     var showSort by remember { mutableStateOf(false) }; var showFilter by remember { mutableStateOf(false) }
     var showCustom by remember { mutableStateOf(false) }; var editItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
+    var liveEditDraft by remember { mutableStateOf<Pair<Int, String>?>(null) }; var loadedEditDraft by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    val qrGate = remember { QrPreFilterGate() }
+    LaunchedEffect(editItem?.productId) { val id = editItem?.productId ?: return@LaunchedEffect; if (loadedEditDraft?.first != id) vm.loadDraft("edit_item_$id") { raw -> if (!raw.isNullOrBlank()) loadedEditDraft = id to raw } }
     val lockCfg = remember(isLocked, lockRefresh, vaultUnlocked, selectedTab, adminOpen) { vm.appLockManager.getConfig() }
     val lockEnabled = remember(isLocked, lockRefresh, vaultUnlocked, selectedTab, adminOpen) { vm.appLockManager.isLockEnabled() }
     val adminLocked = lockEnabled && (lockCfg.scope == LockScope.PROFIT_AND_VAULT_ONLY || lockCfg.staffModeEnabled) && !vaultUnlocked
+    LaunchedEffect(isLocked, adminLocked) { if (isLocked || adminLocked) { editItem?.let { it -> liveEditDraft?.takeIf { d -> d.first == it.productId }?.let { d -> loadedEditDraft = d; vm.saveDraft("edit_item_${it.productId}", d.second) } }; editItem = null; showSort = false; showFilter = false; showCustom = false; if (isLocked) activeScanner = ActiveScanner.NONE } }
     val colors = if (customization.themeMode == AppThemeMode.OLED_DARK) {
         darkColorScheme(primary = Color(0xFF81C784), background = Color.Black, surface = Color(0xFF121212))
     } else {
@@ -179,7 +183,8 @@ fun MecheriRootApp(
             OfflineQrScannerScreen(
                 title = when (activeScanner) { ActiveScanner.BUYER_SCAN_SHOP -> "Scan Shop QR"; ActiveScanner.BUYER_SCAN_RECEIPT -> "Scan Receipt QR"; ActiveScanner.SCAN_SOS -> "Scan SOS QR"; else -> "Scan Cart QR" },
                 onQrComplete = { qr -> val m = activeScanner; activeScanner = ActiveScanner.NONE; when (m) { ActiveScanner.BUYER_SCAN_SHOP -> { vm.handleScannedShopBoardQr(qr); selectedTab = 1 }; ActiveScanner.BUYER_SCAN_RECEIPT -> vm.handleScannedReceiptQr(qr); ActiveScanner.SELLER_SCAN_CART -> { vm.handleScannedBuyerCartQr(qr); selectedTab = 1 }; ActiveScanner.SCAN_SOS -> vm.handleScannedSosQr(qr); else -> Unit } },
-                onCancel = { activeScanner = ActiveScanner.NONE }
+                onCancel = { activeScanner = ActiveScanner.NONE },
+                preFilter = { qr -> val sm = when (activeScanner) { ActiveScanner.BUYER_SCAN_SHOP -> QrScanMode.BUYER_SHOP_BOARD; ActiveScanner.BUYER_SCAN_RECEIPT -> QrScanMode.BUYER_RECEIPT; ActiveScanner.SCAN_SOS -> QrScanMode.SOS_RELAY; else -> QrScanMode.SELLER_CART }; (qrGate.evaluate(sm, qr) as? QrGateResult.Reject)?.message }
             )
             return@MaterialTheme
         }
@@ -233,11 +238,11 @@ fun MecheriRootApp(
                         0 -> Column(Modifier.fillMaxSize()) {
                             CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, rawSellerItems, sellerScores, customization.language != AppLanguage.ENGLISH) { it -> if (adminLocked) adminOpen = true else editItem = it }
                             val vis = remember(rawSellerItems, filter) { CatalogFilterEngine.apply(rawSellerItems, UserRole.SELLER, filter) }
-                            MultiViewCatalogBrowser(vis, UserRole.SELLER, filter, customization, { id, en -> vm.setSellerItemEnabled(id, en) }, { c, en -> vm.setCategoryEnabledForSeller(c, en) }, { item -> if (adminLocked) adminOpen = true else editItem = item }, { _, _, _ -> }, {}, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it, d -> if (adminLocked) adminOpen = true else vm.updateMorningRate(it.productId, (it.pricePaise + d).coerceAtLeast(0L) / 100.0, it.costPricePaise / 100.0, it.stockStatus == 0) }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick)
+                            MultiViewCatalogBrowser(vis, UserRole.SELLER, filter, customization, { id, en -> if (adminLocked) adminOpen = true else vm.setSellerItemEnabled(id, en) }, { c, en -> if (adminLocked) adminOpen = true else vm.setCategoryEnabledForSeller(c, en) }, { item -> if (adminLocked) adminOpen = true else editItem = item }, { _, _, _ -> }, {}, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it, d -> if (adminLocked) adminOpen = true else vm.updateMorningRate(it.productId, (it.pricePaise + d).coerceAtLeast(0L) / 100.0, it.costPricePaise / 100.0, it.stockStatus == 0) }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick)
                         }
-                        1 -> SellerLiveBoardQrScreen(prof, remember(rawSellerItems, prof) { vm.buildSellerShopBoardQrFrames() }, { v, p -> vm.updateShopUpi(v, p) }, { activeScanner = ActiveScanner.SELLER_SCAN_CART })
+                        1 -> SellerLiveBoardQrScreen(prof, remember(rawSellerItems, prof) { vm.buildSellerShopBoardQrFrames() }, { v, p -> if (adminLocked) adminOpen = true else vm.updateShopUpi(v, p) }, { activeScanner = ActiveScanner.SELLER_SCAN_CART }, adminLocked, { adminOpen = true })
                         2 -> if (adminLocked) AppLockGateScreen(vm.appLockManager, "Owner Unlock / உரிமையாளர் பூட்டு") { vm.unlockApp(); vaultUnlocked = true } else SellerOpsV2Container(recentOrders, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, vm::voidSellerOrder, vm::updateMorningRate, vm::editOrderPaymentAndNote, udhaarList, vm::checkOrderDayZReported, vm::addUdhaarCustomerImmediate, vm::editOrderPaymentFull, featureConfig.morningRateSweepEnabled) {
-                            SellerOpsHubScreen(profitReport, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, udhaarList, zReports, auditLogs, { t, a, n -> vm.recordExpense(t, a, n) }, { id, q, l, r -> vm.recordWaste(id, q, l, r) }, { id, q, c, n -> vm.recordStockInward(id, q, c, n) }, { al, ar, d, r, ex -> vm.upsertUdhaarCustomer(al, ar, d, r, ex) }, { o, c, n -> vm.recordCashZReportIst(o, c, n) }, { k, j -> vm.saveDraft(k, j) }, { k, cb -> vm.loadDraft(k, cb) }, { k -> vm.clearDraft(k) }, customization.language != AppLanguage.ENGLISH, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, recentExpenses, recentWaste, recentStockLedger, sellerScores, vm::editExpenseEntry, vm::deleteExpenseEntry, vm::editWasteEntry, vm::deleteWasteEntry, vm::editStockInwardEntry, vm::deleteStockInwardEntry, vm::editUdhaarCustomer, vm::deleteUdhaarCustomer, vm::editCashZReport, vm::deleteCashZReport, featureConfig.udhaarLedgerEnabled, profitRange, vm::selectProfitRange, xReport)
+                            SellerOpsHubScreen(profitReport, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, udhaarList, zReports, auditLogs, { t, a, n, c -> vm.recordExpense(t, a, n, c) }, { id, q, l, r -> vm.recordWaste(id, q, l, r) }, { id, q, c, n -> vm.recordStockInward(id, q, c, n) }, { al, ar, d, r, ex -> vm.upsertUdhaarCustomer(al, ar, d, r, ex) }, { o, c, n -> vm.recordCashZReportIst(o, c, n) }, { k, j -> vm.saveDraft(k, j) }, { k, cb -> vm.loadDraft(k, cb) }, { k -> vm.clearDraft(k) }, customization.language != AppLanguage.ENGLISH, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, recentExpenses, recentWaste, recentStockLedger, sellerScores, vm::editExpenseEntry, vm::deleteExpenseEntry, vm::editWasteEntry, vm::deleteWasteEntry, vm::editStockInwardEntry, vm::deleteStockInwardEntry, vm::editUdhaarCustomer, vm::deleteUdhaarCustomer, vm::editCashZReport, vm::deleteCashZReport, featureConfig.udhaarLedgerEnabled, profitRange, vm::selectProfitRange, xReport)
                         }
                     }
                 } else {
@@ -265,6 +270,6 @@ fun MecheriRootApp(
         if (showSort) SortDialog(filter.sortOption, { o -> vm.updateFilter { it.copy(sortOption = o) } }, { showSort = false })
         if (showFilter) FilterDialog(filter, { u -> vm.updateFilter { u } }, { showFilter = false })
         if (showCustom) VisualCustomizationDialog(customization, vm::updateCustomization, { showCustom = false })
-        editItem?.let { it -> SellerEditItemDialog(it, { pr, co, gr, st, qty, bMin, bPr, vTag -> vm.updateSellerItemFull(it.productId, pr, co, gr, st, qty, bMin, bPr, vTag) }, { editItem = null }) }
+        editItem?.let { it -> SellerEditItemDialog(it, { pr, co, gr, st, qty, bMin, bPr, vTag -> vm.updateSellerItemFull(it.productId, pr, co, gr, st, qty, bMin, bPr, vTag); liveEditDraft = null; loadedEditDraft = null; vm.clearDraft("edit_item_${it.productId}") }, { editItem = null }, loadedEditDraft?.takeIf { d -> d.first == it.productId }?.second, { d -> liveEditDraft = it.productId to d }) }
     }
 }

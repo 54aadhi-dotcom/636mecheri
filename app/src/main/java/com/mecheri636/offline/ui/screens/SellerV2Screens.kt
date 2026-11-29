@@ -16,7 +16,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 @Composable fun SellerOpsHubScreen(
     profit: DailyProfitReport, enabledItems: List<CatalogDisplayItem>, udhaarList: List<CustomerUdhaarEntity>,
-    zReports: List<CashZReportEntity>, auditLogs: List<AuditLogEntity>, onAddExpense: (String, Double, String) -> Unit,
+    zReports: List<CashZReportEntity>, auditLogs: List<AuditLogEntity>, onAddExpense: (String, Double, String, Boolean) -> Unit,
     onAddWaste: (Int, Double, Double, String) -> Unit, onAddStockInward: (Int, Double, Double, String) -> Unit,
     onUpsertUdhaar: (String, String, Double, String, CustomerUdhaarEntity?) -> Unit, onAddZReport: (Double, Double, String) -> Unit,
     onSaveDraft: (String, String) -> Unit, onLoadDraft: (String, (String?) -> Unit) -> Unit, onClearDraft: (String) -> Unit,
