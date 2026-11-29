@@ -131,7 +131,7 @@ class CriticalAccountingTest {
         assertEquals(1, smallFrames.size)
         assertTrue(smallFrames[0].startsWith("C2|"))
         assertEquals(2, QrCodec.decodeBuyerCart(smallFrames[0]).items.size)
-        val big = QrCodec.BuyerCartPayload("M1", "B1", 10L, (1..45).map { QrCodec.CartLine(it, 1250L) }, "N2")
+        val big = QrCodec.BuyerCartPayload("M1", "B1", 10L, (1..60).map { QrCodec.CartLine(it, 1250L) }, "N2")
         assertTrue(QrCodec.encodeBuyerCart(big).toByteArray(Charsets.UTF_8).size > 380)
         val bigFrames = QrCodec.encodeBuyerCartAdaptive(big, 380)
         assertTrue(bigFrames.isNotEmpty() && !bigFrames[0].startsWith("C2|"))
