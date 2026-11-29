@@ -31,7 +31,9 @@ fun AdminControlPanelScreen(
     onArchiveCustomItem: (Int) -> Unit,
     buildDailyPdf: (ExportPaperSize) -> ByteArray,
     buildQrPosterPdf: (ExportPaperSize) -> ByteArray?,
-    buildSalesCsv: () -> ByteArray
+    buildSalesCsv: () -> ByteArray,
+    strictStockMode: Boolean = false,
+    onToggleStrictStockMode: (Boolean) -> Unit = {}
 ) {
     val ctx = LocalContext.current
     var paper by remember { mutableStateOf(ExportPaperSize.A4) }
@@ -77,6 +79,7 @@ fun AdminControlPanelScreen(
                     FeatureToggleRow("Udhaar Ledger / கடன் கணக்கு", config.udhaarLedgerEnabled) { v -> onUpdateConfig { it.copy(udhaarLedgerEnabled = v) } }
                     FeatureToggleRow("Beep Audio / பீப் ஒலி", config.soundFeedbackEnabled) { v -> onUpdateConfig { it.copy(soundFeedbackEnabled = v) } }
                     FeatureToggleRow("Giant Buyer Bill / பெரிய பில்", config.buyerFlipViewEnabled) { v -> onUpdateConfig { it.copy(buyerFlipViewEnabled = v) } }
+                    FeatureToggleRow("Strict Stock Warning / இருப்பு எச்சரிக்கை", strictStockMode, onToggleStrictStockMode)
                 }
             }
         }

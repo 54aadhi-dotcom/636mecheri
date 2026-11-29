@@ -1,6 +1,7 @@
 package com.mecheri636.offline
 
 import com.mecheri636.offline.domain.AccountingMath
+import com.mecheri636.offline.domain.StockWarningLevel
 import com.mecheri636.offline.qr.QrCodec
 import org.junit.Assert.*
 import org.junit.Test
@@ -60,5 +61,34 @@ class CriticalAccountingTest {
         assertThrows(IllegalArgumentException::class.java) {
             QrCodec.decodeBuyerCart("$badCart|%04X".format(crc))
         }
+    }
+
+    @Test
+    fun weightedAverageInwardRespectsOnHandAndManualMorningRate() {
+        val avg = AccountingMath.computeWeightedAverageCostPaise(
+            onHandQtyMilli = 15_000L,
+            inwardsNewestFirst = listOf(10_000L to 4000L, 10_000L to 3000L),
+            latestInwardEpochMs = 2000L, lastManualRateEpochMs = 1000L, currentCostPaise = 3500L
+        )
+        assertEquals(3667L, avg)
+
+        val kept = AccountingMath.computeWeightedAverageCostPaise(
+            onHandQtyMilli = 15_000L,
+            inwardsNewestFirst = listOf(10_000L to 4000L),
+            latestInwardEpochMs = 1000L, lastManualRateEpochMs = 5000L, currentCostPaise = 4200L
+        )
+        assertEquals(4200L, kept)
+    }
+
+    @Test
+    fun crossSlotStrictStockSkipsLegacyZeroAndFlagsOverrun() {
+        val reserved = AccountingMath.aggregateReservedByProduct(listOf(1 to 1500L, 1 to 1000L, 0 to 1000L))
+        assertEquals(2500L, reserved[1])
+        assertEquals(StockWarningLevel.OK, AccountingMath.evaluateSlotStock(0L, 2000L, 2500L, false).level)
+        val over = AccountingMath.evaluateSlotStock(2000L, 1000L, 2500L, false)
+        assertEquals(StockWarningLevel.EXCEEDS_STOCK, over.level)
+        assertEquals(500L, over.shortfallMilli)
+        val low = AccountingMath.evaluateSlotStock(3000L, 1000L, 2500L, false)
+        assertEquals(StockWarningLevel.LOW_STOCK, low.level)
     }
 }

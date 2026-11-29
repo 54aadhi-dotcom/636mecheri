@@ -14,6 +14,15 @@ data class SettlementCalc(
     val varianceReason: String
 )
 
+
+enum class StockWarningLevel { OK, LOW_STOCK, EXCEEDS_STOCK }
+
+data class StockCheckResult(
+    val level: StockWarningLevel,
+    val shortfallMilli: Long = 0L,
+    val remainingAfterMilli: Long = 0L
+)
+
 object AccountingMath {
     private val IST: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
 
@@ -68,4 +77,45 @@ object AccountingMath {
 
     fun computeSignedUdhaarDelta(oldDuePaise: Long, newDuePaise: Long): Long =
         newDuePaise.coerceAtLeast(0L) - oldDuePaise.coerceAtLeast(0L)
+
+    fun computeWeightedAverageCostPaise(
+        onHandQtyMilli: Long,
+        inwardsNewestFirst: List<Pair<Long, Long>>,
+        latestInwardEpochMs: Long,
+        lastManualRateEpochMs: Long,
+        currentCostPaise: Long
+    ): Long {
+        if (lastManualRateEpochMs > latestInwardEpochMs && currentCostPaise > 0L) return currentCostPaise
+        val valid = inwardsNewestFirst.filter { it.first > 0L && it.second > 0L }
+        if (valid.isEmpty()) return currentCostPaise
+        var remaining = onHandQtyMilli
+        var weightedSum = 0L; var totalTaken = 0L
+        for ((qty, cost) in valid) {
+            val take = if (onHandQtyMilli > 0L) minOf(qty, remaining) else qty
+            if (take <= 0L) break
+            weightedSum += take * cost; totalTaken += take
+            if (onHandQtyMilli > 0L) { remaining -= take; if (remaining <= 0L) break }
+        }
+        return if (totalTaken > 0L) (weightedSum + totalTaken / 2L) / totalTaken else currentCostPaise
+    }
+
+    fun aggregateReservedByProduct(drafts: List<Pair<Int, Long>>): Map<Int, Long> =
+        drafts.filter { it.first > 0 && it.second > 0L }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, qtys) -> qtys.sum() }
+
+    fun evaluateSlotStock(
+        stockQtyMilli: Long,
+        lowStockMilli: Long,
+        totalReservedMilli: Long,
+        includeZeroStockLegacy: Boolean = false
+    ): StockCheckResult {
+        if (stockQtyMilli <= 0L && !includeZeroStockLegacy) return StockCheckResult(StockWarningLevel.OK)
+        if (totalReservedMilli > stockQtyMilli) {
+            return StockCheckResult(StockWarningLevel.EXCEEDS_STOCK, totalReservedMilli - stockQtyMilli, 0L)
+        }
+        val rem = (stockQtyMilli - totalReservedMilli).coerceAtLeast(0L)
+        val lvl = if (rem <= lowStockMilli) StockWarningLevel.LOW_STOCK else StockWarningLevel.OK
+        return StockCheckResult(lvl, 0L, rem)
+    }
 }

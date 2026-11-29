@@ -727,6 +727,83 @@ interface CatalogDao {
     @Query("UPDATE seller_orders SET payment_mode = :mode, cash_paise = :cashP, upi_paise = :upiP, utr_last4 = :utr4, utr_note = :note WHERE order_id = :orderId")
     suspend fun updateOrderPaymentAndNote(orderId: Long, mode: String, cashP: Long, upiP: Long, utr4: String, note: String)
 
+    @Query("SELECT COUNT(*) FROM cash_z_reports WHERE day_key = :dayKey")
+    suspend fun countZReportsForDay(dayKey: String): Int
+
+    @Query("UPDATE customer_udhaar SET balance_paise = balance_paise + :signedDeltaPaise, updated_at = :now WHERE customer_id = :customerId")
+    suspend fun applySignedUdhaarDelta(customerId: Long, signedDeltaPaise: Long, now: Long)
+
+    @Query("UPDATE seller_orders SET customer_id = :cid, buyer_alias = :alias, payment_mode = :mode, cash_paise = :cashP, upi_paise = :upiP, collected_paise = :collP, variance_paise = :varP, variance_reason = :varReason, payment_status = :payStat, utr_last4 = :utr4, utr_note = :note WHERE order_id = :orderId")
+    suspend fun updateOrderPaymentFull(orderId: Long, cid: Long, alias: String, mode: String, cashP: Long, upiP: Long, collP: Long, varP: Long, varReason: String, payStat: String, utr4: String, note: String)
+
+    @Transaction
+    suspend fun reconcileOrderPaymentAtomically(
+        orderId: Long, newMode: String, cashP: Long, upiP: Long, reqReason: String,
+        newCid: Long, newAlias: String, utr4: String, note: String, now: Long
+    ): Pair<SellerOrderEntity, Boolean>? {
+        val ord = getOrderById(orderId) ?: return null
+        if (ord.orderStatus == "VOIDED" || ord.paymentStatus == "VOID") return null
+        val calc = com.mecheri636.offline.domain.AccountingMath.computeSettlement(ord.totalPaise, newMode, cashP, upiP, reqReason)
+        val oldDue = if (ord.paymentMode == "UDHAAR" || ord.varianceReason == "UDHAAR_DUE") {
+            if (ord.variancePaise > 0L) ord.variancePaise else (ord.totalPaise - ord.collectedPaise).coerceAtLeast(0L)
+        } else 0L
+        val newDue = if (newMode == "UDHAAR" || calc.varianceReason == "UDHAAR_DUE") calc.variancePaise.coerceAtLeast(0L) else 0L
+        require(newDue <= 0L || newCid > 0L) { "Select a customer before assigning Udhaar" }
+        if (ord.customerId == newCid) {
+            val delta = com.mecheri636.offline.domain.AccountingMath.computeSignedUdhaarDelta(oldDue, newDue)
+            if (newCid > 0L && delta != 0L) applySignedUdhaarDelta(newCid, delta, now)
+        } else {
+            if (ord.customerId > 0L && oldDue > 0L) applySignedUdhaarDelta(ord.customerId, -oldDue, now)
+            if (newCid > 0L && newDue > 0L) applySignedUdhaarDelta(newCid, newDue, now)
+        }
+        val alias = when { newCid > 0L -> newAlias.ifBlank { "UDH#$newCid" }; ord.customerId > 0L -> "WALKIN"; else -> ord.buyerAlias }
+        updateOrderPaymentFull(orderId, newCid, alias, newMode, if (newMode == "UDHAAR") 0L else cashP, if (newMode == "UDHAAR") 0L else upiP, calc.collectedPaise, calc.variancePaise, calc.varianceReason, calc.paymentStatus, utr4.trim().take(4), note.trim())
+        insertAuditLog(AuditLogEntity(actionType = "EDIT_BILL", refId = ord.receiptCode, summary = "${ord.paymentMode}->$newMode/${calc.varianceReason}", deltaPaise = calc.collectedPaise - ord.collectedPaise, createdAt = now))
+        val zDone = countZReportsForDay(com.mecheri636.offline.domain.AccountingMath.istDayKey(ord.createdAt)) > 0
+        return ord to zDone
+    }
+
+    @Query("SELECT * FROM seller_stock_ledger WHERE product_id = :pid AND entry_type = 'INWARD' AND delta_milli > 0 AND unit_cost_paise > 0 ORDER BY created_at DESC, id DESC")
+    suspend fun getActiveInwardEntriesForProduct(pid: Int): List<SellerStockLedgerEntity>
+
+    @Query("SELECT COALESCE(MAX(created_at), 0) FROM audit_log WHERE action_type = 'MORNING_RATE' AND ref_id = :refId")
+    suspend fun getLastManualRateEditEpochMs(refId: String): Long
+
+    @Query("UPDATE seller_shop_items SET cost_price_paise = :costP, updated_at = :now WHERE product_id = :pid")
+    suspend fun updateSellerItemCostOnly(pid: Int, costP: Long, now: Long)
+
+    @Transaction
+    suspend fun recomputeSafeWeightedCost(pid: Int, now: Long) {
+        val item = getSellerItemById(pid) ?: return
+        val inwards = getActiveInwardEntriesForProduct(pid)
+        val lastManual = getLastManualRateEditEpochMs("#$pid")
+        val nextCost = com.mecheri636.offline.domain.AccountingMath.computeWeightedAverageCostPaise(
+            item.stockQtyMilli, inwards.map { it.deltaMilli to it.unitCostPaise },
+            inwards.firstOrNull()?.createdAt ?: 0L, lastManual, item.costPricePaise
+        )
+        if (nextCost != item.costPricePaise) updateSellerItemCostOnly(pid, nextCost, now)
+    }
+
+    @Transaction
+    suspend fun editStockInwardAtomically(id: Long, newQtyM: Long, newCostP: Long, note: String, now: Long): SellerStockLedgerEntity? {
+        val old = getStockLedgerById(id) ?: return null
+        updateStockLedgerEntry(id, newQtyM, newCostP, note.trim())
+        if (newQtyM != old.deltaMilli) adjustStockDelta(old.productId, newQtyM - old.deltaMilli, now)
+        recomputeSafeWeightedCost(old.productId, now)
+        insertAuditLog(AuditLogEntity(actionType = "EDIT_INWARD", refId = "#$id", summary = "#${old.productId} ${newQtyM / 1000.0}", createdAt = now))
+        return old
+    }
+
+    @Transaction
+    suspend fun deleteStockInwardAtomically(id: Long, now: Long): SellerStockLedgerEntity? {
+        val old = getStockLedgerById(id) ?: return null
+        deleteStockLedgerEntry(id)
+        adjustStockDelta(old.productId, -old.deltaMilli, now)
+        recomputeSafeWeightedCost(old.productId, now)
+        insertAuditLog(AuditLogEntity(actionType = "DEL_INWARD", refId = "#$id", summary = "Reversed #${old.productId}", createdAt = now))
+        return old
+    }
+
     @Query("SELECT * FROM cash_z_reports WHERE id = :id LIMIT 1")
     suspend fun getCashZReportById(id: Long): CashZReportEntity?
     @Query("UPDATE cash_z_reports SET counted_cash_paise = :countedP, variance_paise = :varP, note = :note WHERE id = :id")
