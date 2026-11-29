@@ -35,15 +35,17 @@ object TouchPresets {
         val d = awaitFirstDown(false); var ok = true
         while (true) { val ch = awaitPointerEvent().changes.firstOrNull { it.id == d.id }; if (ch == null || !ch.pressed) break; if ((ch.position - d.position).getDistance() > viewConfiguration.touchSlop) { ok = false; break } }
         if (ok) { val now = System.currentTimeMillis(); n = if (now - last < 440L) n + 1 else 1; last = now; pJob?.cancel()
-            if (n >= 3 && tri != null) { n = 0; tri?.invoke() } else if (n == 2 && dbl != null) { if (tri == null) { n = 0; dbl?.invoke() } else pJob = launch { delay(if (requireHoldBeforeScrub) 320L else 260L); n = 0; dbl?.invoke() } } }
+            if (n >= 3 && tri != null) { n = 0; tri?.invoke() } else if (n == 2 && dbl != null) { if (tri == null) { n = 0; dbl?.invoke() } else pJob = launch { delay(260L); n = 0; dbl?.invoke() } } }
     } } }
 }
-@Composable fun Modifier.touchHoldSlideScrub(steps: List<Pair<String, Long>>, startIndex: Int = 0, requireHoldBeforeScrub: Boolean = false, onTapDefault: () -> Unit, onPreview: (String?) -> Unit, onCommit: (Long) -> Unit): Modifier {
+@Composable fun Modifier.touchHoldSlideScrub(steps: List<Pair<String, Long>>, startIndex: Int = 0, onTapDefault: () -> Unit, onPreview: (String?) -> Unit, onCommit: (Long) -> Unit): Modifier =
+    touchHoldSlideScrub(steps, startIndex, false, onTapDefault, onPreview, onCommit)
+@Composable fun Modifier.touchHoldSlideScrub(steps: List<Pair<String, Long>>, startIndex: Int = 0, requireHoldBeforeScrub: Boolean, onTapDefault: () -> Unit, onPreview: (String?) -> Unit, onCommit: (Long) -> Unit): Modifier {
     val st by rememberUpdatedState(steps); val tap by rememberUpdatedState(onTapDefault); val prev by rememberUpdatedState(onPreview); val com by rememberUpdatedState(onCommit)
     val h = LocalHapticFeedback.current; val stepPx = with(LocalDensity.current) { 36.dp.toPx() }
-    return pointerInput(startIndex) { coroutineScope { awaitEachGesture {
+    return pointerInput(startIndex, requireHoldBeforeScrub) { coroutineScope { awaitEachGesture {
         val d = awaitFirstDown(false); var sc = false; var abort = false; var idx = -1
-        val hj = launch { delay(260L); if (!abort && st.isNotEmpty()) { sc = true; idx = startIndex.coerceIn(0, st.lastIndex); h.performHapticFeedback(HapticFeedbackType.LongPress); prev(st[idx].first) } }
+        val hj = launch { delay(if (requireHoldBeforeScrub) 320L else 260L); if (!abort && st.isNotEmpty()) { sc = true; idx = startIndex.coerceIn(0, st.lastIndex); h.performHapticFeedback(HapticFeedbackType.LongPress); prev(st[idx].first) } }
         while (true) { val ch = awaitPointerEvent().changes.firstOrNull { it.id == d.id }; if (ch == null || !ch.pressed) break
             val dx = ch.position.x - d.position.x; val dy = ch.position.y - d.position.y
             if (!sc && abs(dy) > viewConfiguration.touchSlop * 1.5f && abs(dy) > abs(dx)) { abort = true; break }
