@@ -21,7 +21,9 @@ fun PosSlotBar(
     onToggleEveningMode: () -> Unit,
     onOpenMiscDialog: () -> Unit,
     onOpenBuyerFlipView: () -> Unit,
-    hasCartItems: Boolean
+    hasCartItems: Boolean,
+    eveningModeEnabled: Boolean = true,
+    eveningDiscountPercent: Int = 20
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -60,11 +62,14 @@ fun PosSlotBar(
                 onClick = onOpenMiscDialog,
                 label = { Text("➕ இதர ₹", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             )
-            FilterChip(
-                selected = eveningModeOn,
-                onClick = onToggleEveningMode,
-                label = { Text(if (eveningModeOn) "Evening -20% ON" else "Evening -20%", fontSize = 12.sp) }
-            )
+            if (eveningModeEnabled) {
+                val pct = eveningDiscountPercent.coerceIn(1, 90)
+                FilterChip(
+                    selected = eveningModeOn,
+                    onClick = onToggleEveningMode,
+                    label = { Text(if (eveningModeOn) "Evening -${pct}% ON" else "Evening -${pct}%", fontSize = 12.sp) }
+                )
+            }
             if (hasCartItems) {
                 FilledTonalButton(
                     onClick = onOpenBuyerFlipView,

@@ -28,7 +28,9 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     buildUpiQr: (Long, String) -> String?, onCheckout: (String, String, Long, Long, Long, String, Boolean) -> Unit,
     onExitPos: () -> Unit, sellerScores: Map<Int, Int> = emptyMap(), isTamil: Boolean = true,
     strictStockMode: Boolean = false, reservedByProduct: Map<Int, Long> = emptyMap(),
-    eveningDiscountPercent: Int = 20, eveningModeEnabled: Boolean = true, buyerFlipViewEnabled: Boolean = true
+    eveningDiscountPercent: Int = 20, eveningModeEnabled: Boolean = true, buyerFlipViewEnabled: Boolean = true,
+    tareWeightEnabled: Boolean = true, tarePresetsGrams: List<Int> = listOf(150, 200),
+    kooruButtonsEnabled: Boolean = true, kooruPresetsRs: List<Int> = listOf(10, 20, 30)
 ) {
     val catalogMap = remember(allCatalog) { allCatalog.associateBy { it.productId } }
     val enabledList = remember(allCatalog) { allCatalog.filter { it.isEnabledInShop }.ifEmpty { allCatalog } }
@@ -44,7 +46,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
             Text("Walk-In POS", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { FilledTonalButton({ showPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)) { Text("🔍 Pick All", fontSize = 11.sp) }; TextButton(onExitPos) { Text("← Catalog") } }
         }
-        PosSlotBar(activeSlot, slotCounts, eveningModeEnabled && eveningModeOn, clockDriftDetected, onSelectSlot, { if (eveningModeEnabled) onToggleEveningMode() }, { showMisc = true }, { if (buyerFlipViewEnabled) showFlipView = true }, draftRows.isNotEmpty() && buyerFlipViewEnabled)
+        PosSlotBar(activeSlot, slotCounts, eveningModeEnabled && eveningModeOn, clockDriftDetected, onSelectSlot, { if (eveningModeEnabled) onToggleEveningMode() }, { showMisc = true }, { if (buyerFlipViewEnabled) showFlipView = true }, draftRows.isNotEmpty() && buyerFlipViewEnabled, eveningModeEnabled, eveningDiscountPercent)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { top12.forEach { it -> val st = AccountingMath.evaluateSlotStock(it.stockQtyMilli, 2000L, reservedByProduct[it.productId] ?: 0L, false).level; val dot = when (st) { StockWarningLevel.EXCEEDS_STOCK -> " 🔴"; StockWarningLevel.LOW_STOCK -> " 🟠"; else -> "" }; AssistChip({ keypadItem = it }, leadingIcon = { ProductVectorIcon(it.productId, it.nameEn, 18) }, label = { Text("${it.nameTa.ifBlank { it.nameEn }}$dot", fontSize = 11.sp, maxLines = 1) }) } }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (draftRows.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("Tap '🔍 Pick All', a staple chip above, or '+ இதர ₹' to start billing.", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall) } }
@@ -67,7 +69,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
         Surface(tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Column { Text("Total (${draftRows.size} items)", style = MaterialTheme.typography.labelSmall); Text(CatalogFilterEngine.formatRs(billPaise), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ onClearSlot(activeSlot) }, enabled = draftRows.isNotEmpty()) { Text("Clear") }; Button({ if (strictStockMode && slotExceeds.isNotEmpty()) showForceSellDialog = true else showCheckout = true }, enabled = draftRows.isNotEmpty() && billPaise > 0L) { Text(if (strictStockMode && slotExceeds.isNotEmpty()) "⚠ Pay" else "Pay / பில்", fontWeight = FontWeight.Bold) } } } }
     }
     if (showPicker) Dialog({ showPicker = false }) { Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) { Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(if (isTamil) "பொருள் தேர்வு" else "Pick POS Item", fontWeight = FontWeight.Bold); TextButton({ showPicker = false }) { Text("✕") } }; UnifiedWheelSearchPicker(enabledList, sellerScores, isTamil, { it -> keypadItem = it; showPicker = false }) } } }
-    keypadItem?.let { item -> val stepMode = item.unitStepMode.ifBlank { CatalogMetadataV3.resolveStepMode(item.productId, item.unit) }; PosWeightKeypadDialog(item.nameTa.ifBlank { item.nameEn }, item.unit, stepMode, item.pricePaise, item.defBundleMilli, { qM, ovP -> onAddOrUpdateItem(item.productId, qM, ovP); PosSoundFeedback.beepAdd(); keypadItem = null }, { keypadItem = null }) }
+    keypadItem?.let { item -> val stepMode = item.unitStepMode.ifBlank { CatalogMetadataV3.resolveStepMode(item.productId, item.unit) }; PosWeightKeypadDialog(item.nameTa.ifBlank { item.nameEn }, item.unit, stepMode, item.pricePaise, item.defBundleMilli, { qM, ovP -> onAddOrUpdateItem(item.productId, qM, ovP); PosSoundFeedback.beepAdd(); keypadItem = null }, { keypadItem = null }, tareWeightEnabled, tarePresetsGrams, kooruButtonsEnabled, kooruPresetsRs) }
     if (showMisc) {
         var mLabel by remember { mutableStateOf("") }; var mRs by remember { mutableStateOf("") }
         AlertDialog(

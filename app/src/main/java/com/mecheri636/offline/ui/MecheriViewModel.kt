@@ -375,25 +375,25 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun handleScannedSosQr(qrText: String) = viewModelScope.launch { try { val c = QrCodec.decodeSosChunk(qrText); _lastSosChunk.value = c; val now = System.currentTimeMillis(); when (c.kind) { "B1" -> { val pairs = c.body.split(",").mapNotNull { t -> val s = t.split(":"); if (s.size == 2) s[0].toIntOrNull()?.let { id -> s[1].toLongOrNull()?.let { q -> id to q } } else null }; if (pairs.isNotEmpty()) { selectBuyerShop(c.shopId); pairs.forEach { (id, q) -> val pr = rawBuyerCatalog.value.firstOrNull { it.productId == id }?.pricePaise ?: 0L; dao.upsertCartItem(BuyerCartItemEntity(c.shopId, id, q, pr, now)) }; _statusMessage.value = "SOS Cart (${pairs.size} items) imported!" } }; "X1" -> { val prices = c.body.split(",").mapNotNull { t -> val s = t.split(":"); if (s.size == 2) s[0].toIntOrNull()?.let { id -> s[1].toLongOrNull()?.let { pr -> BuyerShopPriceEntity(c.shopId, id, pr, "A", 1) } } else null }; if (prices.isNotEmpty()) { dao.replaceShopCatalogSnapshot(BuyerSavedShopEntity(c.shopId, c.shopName, 1, now, "SOS", false, 0L, c.upiVpa), prices); selectBuyerShop(c.shopId); _statusMessage.value = "SOS Shop '${c.shopName}' (${prices.size} items) loaded!" } }; "X3" -> { dao.insertAuditLog(AuditLogEntity(actionType = "SOS_X3", refId = c.relaySessionId, summary = "${c.shopName}: ${c.body}", createdAt = now)); _statusMessage.value = "SOS Return Sync logged (${c.relaySessionId})" } } } catch (e: Exception) { _statusMessage.value = "Invalid SOS QR: ${e.message}" } }
 
     private val featureStore = ShopFeatureConfigStore(application)
-    private val _featureConfig = MutableStateFlow(featureStore.load())
+    private val _featureConfig = MutableStateFlow(featureStore.load().also { PosSoundFeedback.soundEnabled = it.soundFeedbackEnabled })
     val featureConfig = _featureConfig.asStateFlow()
     val customProducts = dao.observeCustomProducts().stateIn(viewModelScope, st, emptyList())
 
     fun updateFeatureConfig(transform: (ShopFeatureConfig) -> ShopFeatureConfig) {
         val next = transform(_featureConfig.value)
-        featureStore.save(next); _featureConfig.value = next
+        featureStore.save(next); _featureConfig.value = next; PosSoundFeedback.soundEnabled = next.soundFeedbackEnabled
         if (!next.eveningModeEnabled && _eveningModeOn.value) { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply() }
     }
 
     fun applyShopPreset(preset: ShopPreset) {
         val next = ShopFeatureConfig.forPreset(preset)
-        featureStore.save(next); _featureConfig.value = next
+        featureStore.save(next); _featureConfig.value = next; PosSoundFeedback.soundEnabled = next.soundFeedbackEnabled
         if (!next.eveningModeEnabled && _eveningModeOn.value) { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply() }
         _statusMessage.value = "Preset applied: ${preset.labelEn}"
     }
 
     fun resetFeatureDefaults() {
-        _featureConfig.value = featureStore.resetDefaults()
+        val def = featureStore.resetDefaults(); _featureConfig.value = def; PosSoundFeedback.soundEnabled = def.soundFeedbackEnabled
         _statusMessage.value = "Feature settings reset to defaults."
     }
 

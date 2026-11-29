@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mecheri636.offline.data.db.CatalogMetadataV3
+import com.mecheri636.offline.domain.AccountingMath
 import com.mecheri636.offline.domain.SellerOperationsEngine
 import com.mecheri636.offline.ui.catalog.CatalogFilterEngine
 import kotlin.math.roundToLong
@@ -23,7 +24,11 @@ fun PosWeightKeypadDialog(
     unitPricePaise: Long,
     initialQtyMilli: Long,
     onConfirm: (qtyMilli: Long, overrideLineTotalPaise: Long?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    tareEnabled: Boolean = true,
+    tarePresetsGrams: List<Int> = listOf(150, 200),
+    kooruEnabled: Boolean = true,
+    kooruPresetsRs: List<Int> = listOf(10, 20, 30)
 ) {
     val isWeight = unitStepMode == CatalogMetadataV3.STEP_WEIGHT_GRAMS
     val isHalfPc = unitStepMode == CatalogMetadataV3.STEP_HALF_ALLOWED_PC
@@ -74,8 +79,10 @@ fun PosWeightKeypadDialog(
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(!inputInKg, { inputInKg = false }, { Text("Grams (g)") })
                         FilterChip(inputInKg, { inputInKg = true }, { Text("Kg (1.5)") })
-                        FilterChip(tareGrams == 150L, { tareGrams = if (tareGrams == 150L) 0L else 150L }, { Text("Tare -150g") })
-                        FilterChip(tareGrams == 200L, { tareGrams = if (tareGrams == 200L) 0L else 200L }, { Text("Tare -200g") })
+                        if (tareEnabled) AccountingMath.validPositivePresets(*tarePresetsGrams.toIntArray()).forEach { g ->
+                            val gl = g.toLong()
+                            FilterChip(tareGrams == gl, { tareGrams = if (tareGrams == gl) 0L else gl }, { Text("Tare -${g}g") })
+                        }
                     }
                 } else {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -83,9 +90,11 @@ fun PosWeightKeypadDialog(
                         steps.forEach { s -> AssistChip({ rawInput = s }, { Text("$s $unit") }) }
                     }
                 }
+                val validKooru = if (kooruEnabled) AccountingMath.validPositivePresets(*kooruPresetsRs.toIntArray()) else emptyList()
+                if (validKooru.isNotEmpty()) {
                 Text("Kooru / கூறு (Exact ₹ Lock):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(10L to "₹10", 20L to "₹20", 30L to "₹30").forEach { (rs, lbl) ->
+                    validKooru.map { it.toLong() to "₹$it" }.forEach { (rs, lbl) ->
                         FilledTonalButton(
                             onClick = {
                                 val paise = rs * 100L
@@ -96,6 +105,7 @@ fun PosWeightKeypadDialog(
                             modifier = Modifier.weight(1f).height(34.dp)
                         ) { Text(lbl, fontWeight = FontWeight.Bold) }
                     }
+                }
                 }
                 PosMiniNumPad(
                     value = rawInput,
