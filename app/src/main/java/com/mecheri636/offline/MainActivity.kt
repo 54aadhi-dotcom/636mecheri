@@ -141,6 +141,9 @@ fun MecheriRootApp(
     val sellerScores by vm.sellerSuggestionScores.collectAsStateWithLifecycle()
     val buyerScores by vm.buyerSuggestionScores.collectAsStateWithLifecycle()
     val heldCartIds by vm.heldCartIds.collectAsStateWithLifecycle()
+    val buyerMobile by vm.buyerMobile.collectAsStateWithLifecycle()
+    val buyerArea by vm.buyerArea.collectAsStateWithLifecycle()
+    val includeIdentityInCartQr by vm.includeIdentityInCartQr.collectAsStateWithLifecycle()
     val recentExpenses by vm.recentExpenses.collectAsStateWithLifecycle()
     val recentWaste by vm.recentWaste.collectAsStateWithLifecycle()
     val recentStockLedger by vm.recentStockLedger.collectAsStateWithLifecycle()
@@ -272,7 +275,7 @@ fun MecheriRootApp(
                                 MultiViewCatalogBrowser(vis, UserRole.BUYER, filter, customization, { _, _ -> }, { _, _ -> }, {}, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, { id -> vm.toggleBuyerHiddenProduct(id, true) }, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { _, _ -> }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick, bLbl, bOver, { selectedTab = 2 }, bUndoLbl, bUndoFn)
                             }
                         }
-                        2 -> BuyerCartAndQrScreen(activeShop?.shopName ?: "Home List", isHomeList, buyerCart, buyerCatMap, remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds) { vm.buildBuyerCartQr() }, buyerReceipts, buyerProfile, savedTemplates, { vm.clearActiveBuyerCart() }, { activeScanner = ActiveScanner.BUYER_SCAN_RECEIPT }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, vm::saveCurrentCartAsTemplate, vm::applySavedTemplate, vm::deleteSavedTemplate, vm::updateBuyerProfile, cartUndoLabel, { vm.undoLastCartAction() }, rawBuyerItems, buyerScores, heldCartIds, customization.language != AppLanguage.ENGLISH, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, vm::removeBuyerCartItemWithUndo, vm::toggleHoldCartItem, { o, n, q, p -> vm.swapBuyerCartItem(o, n, q, p) }, vm::renameSavedTemplate, cartQrFrames = remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds) { vm.buildBuyerCartQrFrames() })
+                        2 -> BuyerCartAndQrScreen(activeShop?.shopName ?: "Home List", isHomeList, buyerCart, buyerCatMap, remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds) { vm.buildBuyerCartQr() }, buyerReceipts, buyerProfile, savedTemplates, { vm.clearActiveBuyerCart() }, { activeScanner = ActiveScanner.BUYER_SCAN_RECEIPT }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, vm::saveCurrentCartAsTemplate, vm::applySavedTemplate, vm::deleteSavedTemplate, vm::updateBuyerProfile, cartUndoLabel, { vm.undoLastCartAction() }, rawBuyerItems, buyerScores, heldCartIds, customization.language != AppLanguage.ENGLISH, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, vm::removeBuyerCartItemWithUndo, vm::toggleHoldCartItem, { o, n, q, p -> vm.swapBuyerCartItem(o, n, q, p) }, vm::renameSavedTemplate, cartQrFrames = remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds, buyerMobile, buyerArea, includeIdentityInCartQr, customization.language) { vm.buildBuyerCartQrFrames() }, buyerMobile = buyerMobile, buyerArea = buyerArea, includeIdentityInQr = includeIdentityInCartQr, onToggleIncludeIdentity = vm::setIncludeIdentityInCartQr, onSaveBuyerContact = vm::updateBuyerContact)
                     }
                 }
             }

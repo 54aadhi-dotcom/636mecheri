@@ -5,6 +5,8 @@ import com.mecheri636.offline.data.db.SellerExpenseEntity
 import com.mecheri636.offline.data.db.SellerOrderEntity
 import com.mecheri636.offline.data.db.SellerShopItemEntity
 import com.mecheri636.offline.data.db.SellerWasteEntity
+import com.mecheri636.offline.data.db.CustomerUdhaarEntity
+import com.mecheri636.offline.qr.BinaryQrCodec
 import com.mecheri636.offline.qr.QrCodec
 
 enum class LineStatus { OK, PARTIAL_CLAMPED, SOLD_OUT_OR_HIDDEN }
@@ -34,7 +36,13 @@ data class CounterPackingSummary(
     val activeBillPaise: Long,
     val totalCogsPaise: Long,
     val unavailableCount: Int,
-    val clampedCount: Int = 0
+    val clampedCount: Int = 0,
+    val buyerMobile: String = "",
+    val buyerArea: String = "",
+    val buyerLangCode: String = "en",
+    val matchedCustomerId: Long = 0L,
+    val matchedUdhaarPaise: Long = 0L,
+    val matchedCustomerAlias: String = ""
 )
 
 data class DailyProfitReport(
@@ -125,8 +133,19 @@ object SellerOperationsEngine {
             activeBillPaise = resolvedLines.sumOf { it.lineTotalPaise },
             totalCogsPaise = resolvedLines.sumOf { it.lineCogsPaise },
             unavailableCount = resolvedLines.count { it.status == LineStatus.SOLD_OUT_OR_HIDDEN },
-            clampedCount = resolvedLines.count { it.status == LineStatus.PARTIAL_CLAMPED }
+            clampedCount = resolvedLines.count { it.status == LineStatus.PARTIAL_CLAMPED },
+            buyerMobile = cart.buyerMobile,
+            buyerArea = cart.buyerArea,
+            buyerLangCode = cart.langCode
         )
+    }
+
+    fun matchUdhaarByMobile(rawMobile: String, customers: List<CustomerUdhaarEntity>): CustomerUdhaarEntity? {
+        val norm = BinaryQrCodec.normalizeMobile10(rawMobile)
+        if (norm.length != 10) return null
+        val active = customers.filterNot { it.isArchived }
+        return active.firstOrNull { BinaryQrCodec.normalizeMobile10(it.alias) == norm || BinaryQrCodec.normalizeMobile10(it.areaNote) == norm }
+            ?: active.firstOrNull { it.areaNote.filter(Char::isDigit).endsWith(norm) || it.alias.filter(Char::isDigit).endsWith(norm) }
     }
 
     fun buildReceiptQr(

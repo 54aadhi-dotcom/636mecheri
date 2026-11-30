@@ -73,12 +73,18 @@ fun BuyerCartAndQrScreen(
     onSetCartQty: (Int, Long, Long) -> Unit = { _, _, _ -> }, onRemoveCartItem: (Int) -> Unit = {},
     onToggleHoldItem: (Int) -> Unit = {}, onSwapCartItem: (Int, Int, Long, Long) -> Unit = { _, _, _, _ -> },
     onRenameTemplate: (String, String) -> Unit = { _, _ -> },
-    cartQrFrames: List<String> = emptyList()
+    cartQrFrames: List<String> = emptyList(),
+    buyerMobile: String = "",
+    buyerArea: String = "Mecheri",
+    includeIdentityInQr: Boolean = true,
+    onToggleIncludeIdentity: (Boolean) -> Unit = {},
+    onSaveBuyerContact: (String, String) -> Unit = { _, _ -> }
 ) {
     val activeCart = remember(cartItems, heldCartIds) { cartItems.filter { it.productId !in heldCartIds } }
     val estTotal = remember(activeCart, catalogMap) { BuyerRecipeAndTemplates.computeUnifiedCartTotalPaise(activeCart, catalogMap) }
     val monthExp = remember(receipts) { BuyerRecipeAndTemplates.computeCurrentMonthExpenses(receipts) }
-    val qrFrames = remember(cartQrFrames, cartQrPayload) { if (cartQrFrames.isNotEmpty()) cartQrFrames else listOfNotNull(cartQrPayload) }
+    var useLegacyQr by remember { mutableStateOf(false) }
+    val qrFrames = remember(cartQrFrames, cartQrPayload, useLegacyQr) { if (useLegacyQr && !cartQrPayload.isNullOrBlank()) listOf(cartQrPayload) else if (cartQrFrames.isNotEmpty()) cartQrFrames else listOfNotNull(cartQrPayload) }
     var tplName by remember { mutableStateOf("") }; var showProfileDlg by remember { mutableStateOf(false) }
     var showAddPicker by remember { mutableStateOf(false) }; var swapTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }
     var editTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }; var renameTarget by remember { mutableStateOf<String?>(null) }
@@ -107,9 +113,10 @@ fun BuyerCartAndQrScreen(
         } else item {
             Card(Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Show This QR to Seller / கடைக்காரரிடம் காட்டவும்", fontWeight = FontWeight.Bold); Spacer(Modifier.height(6.dp))
-                com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "Buyer Cart QR", 210.dp, { p -> "Fast C2 QR (${p.length}B)" }, { c, t -> "Cart QR $c/$t" }, 512, 10.dp)
+                com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "Buyer Cart QR", 210.dp, { p -> if (p.startsWith("B1:")) "Single-Scan B1 Binary (${p.length}B)" else "Legacy C2 QR (${p.length}B)" }, { c, t -> "Cart QR $c/$t" }, 512, 10.dp)
                 Spacer(Modifier.height(6.dp)); Text("Bill: ${CatalogFilterEngine.formatRs(estTotal)} (${activeCart.size}/${cartItems.size} active • ${qrFrames.sumOf { it.length }}B)", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp)); OutlinedButton(onClearCart) { Text("Clear Cart / அழி") }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("Include Name & Mobile in Cart QR", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f)); Switch(checked = includeIdentityInQr, onCheckedChange = onToggleIncludeIdentity) }
+                Spacer(Modifier.height(4.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ useLegacyQr = !useLegacyQr }) { Text(if (useLegacyQr) "Use Fast B1 QR" else "Legacy C2 QR", fontSize = 11.sp) }; OutlinedButton(onClearCart) { Text("Clear Cart / அழி", fontSize = 11.sp) } }
             } }
         }
         if (cartItems.isNotEmpty()) items(cartItems, key = { "${it.shopId}_${it.productId}" }) { ci ->
@@ -155,7 +162,9 @@ fun BuyerCartAndQrScreen(
     renameTarget?.let { old -> TemplateRenameDialog(old, { nn -> onRenameTemplate(old, nn) }, { renameTarget = null }) }
     if (showProfileDlg) {
         var aStr by remember(buyerProfile) { mutableStateOf(buyerProfile?.buyerAlias ?: "B636") }
+        var mStr by remember(buyerMobile) { mutableStateOf(buyerMobile) }
+        var areaStr by remember(buyerArea) { mutableStateOf(buyerArea) }
         var bStr by remember(buyerProfile) { mutableStateOf(if ((buyerProfile?.monthlyBudgetPaise ?: 0L) > 0L) "${buyerProfile!!.monthlyBudgetPaise / 100.0}" else "") }
-        AlertDialog(onDismissRequest = { showProfileDlg = false }, title = { Text("Buyer Profile & Budget") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(aStr, { aStr = it }, label = { Text("Buyer Alias (max 12 chars)") }, singleLine = true); OutlinedTextField(bStr, { bStr = it }, label = { Text("Monthly Budget ₹ (Optional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true) } }, dismissButton = { TextButton({ showProfileDlg = false }) { Text("Cancel") } }, confirmButton = { Button({ onSaveBuyerProfile(aStr, bStr.toDoubleOrNull() ?: 0.0); showProfileDlg = false }) { Text("Save") } })
+        AlertDialog(onDismissRequest = { showProfileDlg = false }, title = { Text("Buyer Profile & Budget") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(aStr, { aStr = it }, label = { Text("Buyer Alias (max 12 chars)") }, singleLine = true); OutlinedTextField(mStr, { mStr = it }, label = { Text("Mobile (10-digit, Optional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true); OutlinedTextField(areaStr, { areaStr = it }, label = { Text("Area / Landmark") }, singleLine = true); OutlinedTextField(bStr, { bStr = it }, label = { Text("Monthly Budget ₹ (Optional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true) } }, dismissButton = { TextButton({ showProfileDlg = false }) { Text("Cancel") } }, confirmButton = { Button({ onSaveBuyerProfile(aStr, bStr.toDoubleOrNull() ?: 0.0); onSaveBuyerContact(mStr, areaStr); showProfileDlg = false }) { Text("Save") } })
     }
 }
