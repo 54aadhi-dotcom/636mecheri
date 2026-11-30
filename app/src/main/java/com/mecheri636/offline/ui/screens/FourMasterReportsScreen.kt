@@ -83,7 +83,7 @@ private fun ItemwiseReportPane(rows: List<ItemwiseSalesRow>, enabledItems: List<
         if (deadStock.isNotEmpty()) {
             item { Text("Zero-Sale / Slow Stock (${deadStock.size} items)", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
             items(deadStock.take(25), key = { "dead_${it.productId}" }) { d ->
-                Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween) { Text(d.nameTa.ifBlank { d.nameEn }); Text("Stock: ${String.format(Locale.US, "%.2f", d.stockQtyMilli / 1000.0)} ${d.defaultUnit}", style = MaterialTheme.typography.bodySmall) } }
+                Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween) { Text(d.nameTa.ifBlank { d.nameEn }); Text("Stock: ${String.format(Locale.US, "%.2f", d.stockQtyMilli / 1000.0)} ${d.unit}", style = MaterialTheme.typography.bodySmall) } }
             }
         }
     }
@@ -149,7 +149,7 @@ private fun DaywiseStockPane(enabledItems: List<CatalogDisplayItem>, ledger: Lis
     LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text("Closing Stock Valuation: ${fmtRs(totalVal)}", fontWeight = FontWeight.Bold); Text("Movements: ${ledger.size} (Inward: ${ledger.count { it.entryType == "INWARD" }} • Waste: ${ledger.count { it.entryType == "WASTE" }})", style = MaterialTheme.typography.bodySmall) } } }
         items(enabledItems.filter { it.stockQtyMilli > 0L || it.stockStatus == 0 }, key = { "stk_${it.productId}" }) { item ->
-            Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween) { Column(Modifier.weight(1f)) { Text(item.nameTa.ifBlank { item.nameEn }, fontWeight = FontWeight.SemiBold); Text("Grade ${item.qualityGrade} • Cost ${fmtRs(item.costPricePaise)}/${item.defaultUnit}", style = MaterialTheme.typography.bodySmall) }; Text("${String.format(Locale.US, "%.2f", item.stockQtyMilli / 1000.0)} ${item.defaultUnit}", fontWeight = FontWeight.Bold) } }
+            Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween) { Column(Modifier.weight(1f)) { Text(item.nameTa.ifBlank { item.nameEn }, fontWeight = FontWeight.SemiBold); Text("Grade ${item.qualityGrade} • Cost ${fmtRs(item.costPricePaise)}/${item.unit}", style = MaterialTheme.typography.bodySmall) }; Text("${String.format(Locale.US, "%.2f", item.stockQtyMilli / 1000.0)} ${item.unit}", fontWeight = FontWeight.Bold) } }
         }
         items(ledger.take(60), key = { "ldg_${it.id}" }) { e ->
             val nm = nameMap[e.productId]?.let { it.nameTa.ifBlank { it.nameEn } } ?: "Item #${e.productId}"
