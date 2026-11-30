@@ -211,4 +211,25 @@ class CriticalAccountingTest {
         assertEquals(15000L, matched.balancePaise)
         org.junit.Assert.assertNull(com.mecheri636.offline.domain.SellerOperationsEngine.matchUdhaarByMobile("12345", list))
     }
+
+    @Test
+    fun scannerOpticalMathRoiThermalEvAutoZoomAndWatchdog() {
+        val m = com.mecheri636.offline.qr.ScannerOpticalMath
+        val r0 = m.computeScanRoi(1000, 500, 0)
+        org.junit.Assert.assertEquals(600, r0.width)
+        org.junit.Assert.assertEquals(300, r0.height)
+        val r2 = m.computeScanRoi(1000, 500, 2)
+        org.junit.Assert.assertEquals(1000, r2.width)
+        org.junit.Assert.assertTrue(m.shouldSkipForThermalFps(1050L, 1000L))
+        org.junit.Assert.assertFalse(m.shouldSkipForThermalFps(1080L, 1000L))
+        org.junit.Assert.assertTrue(m.isIdleTimeoutExceeded(25_000L, 1_000L))
+        org.junit.Assert.assertEquals(-1, m.nextExposureIndex(0L, -4, 4))
+        org.junit.Assert.assertEquals(-2, m.nextExposureIndex(950L, -4, 4))
+        org.junit.Assert.assertEquals(0, m.nextExposureIndex(1900L, -4, 4))
+        org.junit.Assert.assertEquals(1.8f, m.nextAutoZoomRatio(1.0f, 100f, 1000, 4.0f)!!, 0.01f)
+        org.junit.Assert.assertNull(m.nextAutoZoomRatio(1.0f, 250f, 1000, 4.0f))
+        org.junit.Assert.assertTrue(m.isBlackFrame(ByteArray(256) { 2 }))
+        org.junit.Assert.assertFalse(m.isBlackFrame(ByteArray(256) { 80 }))
+        org.junit.Assert.assertTrue(m.shouldTriggerBlackWatchdog(1000L, 3600L))
+    }
 }
