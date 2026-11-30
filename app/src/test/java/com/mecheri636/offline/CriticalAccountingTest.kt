@@ -205,10 +205,10 @@ class CriticalAccountingTest {
             com.mecheri636.offline.data.db.CustomerUdhaarEntity(1L, "Ravi", "Mecheri 98422-12345", 15000L, "NORMAL", 10L, false),
             com.mecheri636.offline.data.db.CustomerUdhaarEntity(2L, "Old", "9842212345", 5000L, "NORMAL", 5L, true)
         )
-        val matched = SellerOperationsEngine.matchUdhaarByMobile("+91 98422 12345", list)
-        assertNotNull(matched)
+        val matched = com.mecheri636.offline.domain.SellerOperationsEngine.matchUdhaarByMobile("+91 98422 12345", list)
+        org.junit.Assert.assertNotNull(matched)
         assertEquals(1L, matched!!.customerId)
         assertEquals(15000L, matched.balancePaise)
-        assertNull(SellerOperationsEngine.matchUdhaarByMobile("12345", list))
+        org.junit.Assert.assertNull(com.mecheri636.offline.domain.SellerOperationsEngine.matchUdhaarByMobile("12345", list))
     }
 }
