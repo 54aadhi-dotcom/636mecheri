@@ -247,4 +247,27 @@ class CriticalAccountingTest {
         val sms = m.buildEmergencySmsSummary("Mecheri Veg", 12, 10000L, 5000L, 3000L, 4)
         org.junit.Assert.assertTrue(sms.contains("4% bat") && sms.contains("Orders=12"))
     }
+
+    @Test
+    fun autoSuggestRankingAndTenStopPillSliderPhysics() {
+        val cat = com.mecheri636.offline.ui.catalog.AutoSuggestCatalog
+        val r = cat.buildRanked(
+            com.mecheri636.offline.ui.catalog.SuggestField.VARIETY_TAG,
+            listOf("Salem Special"),
+            listOf(com.mecheri636.offline.ui.catalog.SuggestChip("+20%", "48"))
+        )
+        org.junit.Assert.assertEquals("Salem Special", r[0].value)
+        org.junit.Assert.assertEquals("48", r[1].value)
+        org.junit.Assert.assertEquals("mecherishop@oksbi", cat.applyUpiHandle("mecherishop@ybl", "@oksbi"))
+        org.junit.Assert.assertEquals("48", cat.sellPriceFromCostChips(40.0)[1].value)
+        val sm = com.mecheri636.offline.ui.catalog.PillSliderMath
+        val (sn, st) = sm.snapFractionToTenStop(0.515f)
+        org.junit.Assert.assertEquals(50, st)
+        org.junit.Assert.assertEquals(0.5f, sn, 0.001f)
+        org.junit.Assert.assertNull(sm.snapFractionToTenStop(0.55f).second)
+        val (c, u) = sm.splitCashUpiPaise(10000L, 60)
+        org.junit.Assert.assertEquals(6000L, c)
+        org.junit.Assert.assertEquals(4000L, u)
+        org.junit.Assert.assertEquals(350.0, sm.applyInfiniteRulerDelta(100.0, 9999f, 24f, 50.0, 5), 0.01)
+    }
 }
