@@ -232,4 +232,19 @@ class CriticalAccountingTest {
         org.junit.Assert.assertFalse(m.isBlackFrame(ByteArray(256) { 80 }))
         org.junit.Assert.assertTrue(m.shouldTriggerBlackWatchdog(1000L, 3600L))
     }
+
+    @Test
+    fun hardwareSurvivalMathClampsInsetsDetectsDoubleTapAndCriticalBattery() {
+        val m = com.mecheri636.offline.ui.screens.HardwareSurvivalMath
+        org.junit.Assert.assertEquals(0, m.clampSafeInsetDp(0))
+        org.junit.Assert.assertEquals(16, m.clampSafeInsetDp(8))
+        org.junit.Assert.assertEquals(48, m.clampSafeInsetDp(72))
+        org.junit.Assert.assertTrue(m.isDoubleTapWake(1000L, 1300L))
+        org.junit.Assert.assertFalse(m.isDoubleTapWake(1000L, 1700L))
+        org.junit.Assert.assertTrue(m.isCriticalBattery(4, false))
+        org.junit.Assert.assertFalse(m.isCriticalBattery(4, true))
+        org.junit.Assert.assertFalse(m.isCriticalBattery(12, false))
+        val sms = m.buildEmergencySmsSummary("Mecheri Veg", 12, 10000L, 5000L, 3000L, 4)
+        org.junit.Assert.assertTrue(sms.contains("4% bat") && sms.contains("Orders=12"))
+    }
 }

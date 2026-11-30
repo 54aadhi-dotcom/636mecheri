@@ -1,5 +1,6 @@
 package com.mecheri636.offline
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -45,6 +46,10 @@ class MainActivity : ComponentActivity() {
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
+    private fun applyScreenFlip(flip180: Boolean) {
+        requestedOrientation = if (flip180) ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
     private fun applyStatusBarAppearance(isLightBackground: Boolean) {
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = isLightBackground
     }
@@ -62,6 +67,7 @@ class MainActivity : ComponentActivity() {
                 onApplyFlagSecure = ::applyFlagSecure,
                 onApplyKeepScreenOn = ::applyKeepScreenOn,
                 onApplyStatusBarAppearance = ::applyStatusBarAppearance,
+                onApplyScreenFlip = ::applyScreenFlip,
                 resumeTick = resumeTick.value
             )
         }
@@ -101,6 +107,7 @@ fun MecheriRootApp(
     onToggleVolumeKeyStep: (Boolean) -> Unit, volumeStepEvent: Pair<Int, Int>,
     onApplyFlagSecure: (Boolean) -> Unit, onApplyKeepScreenOn: (Boolean) -> Unit,
     onApplyStatusBarAppearance: (Boolean) -> Unit,
+    onApplyScreenFlip: (Boolean) -> Unit = {},
     resumeTick: Int = 0
 ) {
     val role by vm.role.collectAsStateWithLifecycle()
@@ -170,6 +177,13 @@ fun MecheriRootApp(
     var showCustom by remember { mutableStateOf(false) }; var editItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
     var liveEditDraft by remember { mutableStateOf<Pair<Int, String>?>(null) }; var loadedEditDraft by remember { mutableStateOf<Pair<Int, String>?>(null) }
     val qrGate = remember { QrPreFilterGate() }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    val survivalStore = remember { HardwareSurvivalStore(appCtx) }
+    var survivalCfg by remember { mutableStateOf(survivalStore.load()) }
+    var showSurvival by remember { mutableStateOf(false) }
+    var oledCurtainOn by remember { mutableStateOf(false) }
+    val batStatus = remember(resumeTick, showSurvival) { readBatteryStatus(appCtx) }
+    LaunchedEffect(survivalCfg.flip180) { onApplyScreenFlip(survivalCfg.flip180) }
     LaunchedEffect(editItem?.productId) { val id = editItem?.productId ?: return@LaunchedEffect; if (loadedEditDraft?.first != id) vm.loadDraft("edit_item_$id") { raw -> if (!raw.isNullOrBlank()) loadedEditDraft = id to raw } }
     val lockCfg = remember(isLocked, lockRefresh, vaultUnlocked, selectedTab, adminOpen) { vm.appLockManager.getConfig() }
     val lockEnabled = remember(isLocked, lockRefresh, vaultUnlocked, selectedTab, adminOpen) { vm.appLockManager.isLockEnabled() }
@@ -203,7 +217,9 @@ fun MecheriRootApp(
             else snack.currentSnackbarData?.dismiss()
             priceUndoAction = null
         }
+        Box(Modifier.fillMaxSize()) {
         Scaffold(
+            modifier = Modifier.padding(survivalCfg.safeInsetDp.dp),
             snackbarHost = { SnackbarHost(snack) },
             topBar = {
                 TopAppBar(
@@ -213,6 +229,7 @@ fun MecheriRootApp(
                             if (featureConfig.walkInPosEnabled) { FilledTonalButton({ adminOpen = false; posOpen = !posOpen }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (posOpen) "Catalog" else "⚡ POS") }; Spacer(Modifier.width(4.dp)) }
                             IconButton({ posOpen = false; adminOpen = !adminOpen }) { Icon(Icons.Default.Settings, "Admin") }
                         }
+                        IconButton({ showSurvival = true }) { Icon(Icons.Default.Build, "Survival") }
                         FilledTonalButton(onClick = { posOpen = false; adminOpen = false; vm.toggleRole() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Icon(Icons.Default.SwapHoriz, null, Modifier.size(16.dp)); Spacer(Modifier.width(2.dp)); Text(if (role == UserRole.SELLER) "Buyer" else "Seller") }
                     }
                 )
@@ -280,6 +297,27 @@ fun MecheriRootApp(
                 }
             }
         }
+        if (HardwareSurvivalMath.isCriticalBattery(batStatus.first, batStatus.second)) {
+            Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween, androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Low Battery ${batStatus.first}%!", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+                    Button({ showSurvival = true }) { Text("SOS Handoff") }
+                }
+            }
+        }
+        EdgeFlashOverlay(survivalCfg.edgeFlashEnabled)
+        OledDimCurtainOverlay(oledCurtainOn) { oledCurtainOn = false }
+        }
+        if (showSurvival) HardwareSurvivalDialog(
+            config = survivalCfg,
+            batteryPct = batStatus.first,
+            sosFrames = vm.buildSosQrFrames("X1"),
+            smsSummary = HardwareSurvivalMath.buildEmergencySmsSummary(sellerProfile?.shopName ?: "636mecheri", profitReport.completedOrders, profitReport.cashPaise, profitReport.upiPaise, profitReport.trueNetProfitPaise, batStatus.first),
+            onUpdateConfig = { next -> survivalCfg = next; survivalStore.save(next) },
+            onEnableOledCurtain = { oledCurtainOn = true },
+            onOpenVaultBackup = { posOpen = false; adminOpen = false; selectedTab = 3 },
+            onDismiss = { showSurvival = false }
+        )
         if (showSort) SortDialog(filter.sortOption, { o -> vm.updateFilter { it.copy(sortOption = o) } }, { showSort = false })
         if (showFilter) FilterDialog(filter, { u -> vm.updateFilter { u } }, { showFilter = false })
         if (showCustom) VisualCustomizationDialog(customization, vm::updateCustomization, { showCustom = false })
