@@ -43,6 +43,7 @@ fun ControlCenterOverlayDialog(
     var textScalePct by remember { mutableIntStateOf(100) }
     var soundOn by remember { mutableStateOf(PosSoundFeedback.soundEnabled) }
     var activeTool by remember { mutableStateOf("") }
+    var showPrintSmsHub by remember { mutableStateOf(false) }
     val langStore = remember { LangModeStore(ctx) }
     var langMode by remember { mutableStateOf(langStore.load()) }
 
@@ -83,6 +84,7 @@ fun ControlCenterOverlayDialog(
                     FilterChip(soundOn, { soundOn = !soundOn; PosSoundFeedback.soundEnabled = soundOn }, { Text(if (soundOn) "🔊 Sound" else "🔇 Mute", fontSize = 11.sp) })
                     FilterChip(flip180On, onToggleFlip180, { Text("180° Flip", fontSize = 11.sp) })
                     AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text("🔒 Lock", fontSize = 11.sp) })
+                    AssistChip({ showPrintSmsHub = true }, { Text("🖨 Print/SMS", fontSize = 11.sp) })
                     AssistChip({ onOpenSurvival(); onDismiss() }, { Text("🛠 Survival", fontSize = 11.sp) })
                 }
                 Text("15-Mode Language & Counter Flip / மொழி", fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -100,6 +102,7 @@ fun ControlCenterOverlayDialog(
                         FilterChip(activeTool == k, { activeTool = if (activeTool == k) "" else k }, { Text(lbl, fontSize = 11.sp) })
                     }
                 }
+                if (showPrintSmsHub) UnifiedPrintSmsHubDialog("636mecheri", todayOrders, todayNetPaise) { showPrintSmsHub = false }
                 when (activeTool) {
                     "CHANGE" -> ChangeReturnToolCard()
                     "DRAWER" -> NoteDrawerCounterCard()
