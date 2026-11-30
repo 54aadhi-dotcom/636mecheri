@@ -22,7 +22,7 @@ object QrFirewall {
     private const val MAX_QR_CHARS = 8192
     private val VPA_REGEX = Regex("^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$")
     private val FRAME_PREFIX = Regex("^F\\d{1,2}/\\d{1,2}(?:/[0-9A-Za-z]{2,8})?:.*$", RegexOption.DOT_MATCHES_ALL)
-    private val MECHERI_PREFIXES = listOf("Z2:", "Z1:", "S1|", "S2|", "C1|", "C2|", "R1|", "R2|", "X1|", "B1|", "X3|")
+    private val MECHERI_PREFIXES = listOf("B1:", "S1:", "R1:", "Z2:", "Z1:", "S1|", "S2|", "C1|", "C2|", "R1|", "R2|", "X1|", "B1|", "X3|")
     private val BLOCKED_SCHEMES = listOf(
         "http://", "https://", "javascript:", "file://", "content://",
         "intent://", "tel:", "sms:", "smsto:", "mailto:", "market://", "data:", "ftp://"

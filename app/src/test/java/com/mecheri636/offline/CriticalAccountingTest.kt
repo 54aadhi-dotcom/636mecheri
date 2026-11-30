@@ -143,4 +143,59 @@ class CriticalAccountingTest {
         assertEquals(setOf(1, 3), ids)
         assertEquals("தக்காளி 1kg, வெங்காயம் 2kg", com.mecheri636.offline.domain.SmartSuggestionEngine.cleanReceiptDisplaySummary("தக்காளி 1kg, வெங்காயம் 2kg |ids:1,3|"))
     }
+
+    @Test
+    fun binaryQrB1S1R1RoundTripAndSingleScanCeiling() {
+        val m5 = com.mecheri636.offline.qr.BinaryQrCodec.packMobile5Bytes("+91 98422-12345")
+        assertEquals(5, m5.size)
+        assertEquals("9842212345", com.mecheri636.offline.qr.BinaryQrCodec.unpackMobile5Bytes(m5))
+        assertTrue(com.mecheri636.offline.qr.BinaryQrCodec.ZLIB_DICT.size <= 2048)
+
+        val cart = QrCodec.BuyerCartPayload("SHP1", "Aadhi", 29_000_000L, (1..40).map { QrCodec.CartLine(it * 2, 250L * (it % 4 + 1)) }, "N40", "9842212345", "Mecheri Bus Stand", "ta")
+        val b1Frames = QrCodec.encodeBuyerCartBinary(cart, includeIdentity = true)
+        assertEquals(1, b1Frames.size)
+        assertTrue(b1Frames[0].startsWith("B1:") && b1Frames[0].length <= 640)
+        val decB1 = QrCodec.decodeBuyerCart(b1Frames[0])
+        assertEquals("9842212345", decB1.buyerMobile)
+        assertEquals("Mecheri Bus Stand", decB1.buyerArea)
+        assertEquals("ta", decB1.langCode)
+        assertEquals(40, decB1.items.size)
+        val privB1 = QrCodec.decodeBuyerCart(QrCodec.encodeBuyerCartBinary(cart, includeIdentity = false)[0])
+        assertEquals("", privB1.buyerAlias)
+        assertEquals("", privB1.buyerMobile)
+
+        val board = QrCodec.SellerBoardPayload(3, "SHP1", "Mecheri Fresh Veg", 29_000_000L, (1..100).map { QrCodec.SellerItemQuote(it, 2000L + (it % 12) * 500L, if (it % 3 == 0) "B" else "A", 1) }, 29_001_440L, "mecherishop@oksbi", "9842299999", "Mecheri", "ta")
+        val s1Frames = QrCodec.encodeSellerBoardBinary(board)
+        assertEquals(1, s1Frames.size)
+        assertTrue(s1Frames[0].startsWith("S1:") && s1Frames[0].length <= 640)
+        val decS1 = QrCodec.decodeSellerBoard(s1Frames[0])
+        assertEquals(100, decS1.items.size)
+        assertEquals("9842299999", decS1.shopMobile)
+        assertEquals("mecherishop@oksbi", decS1.upiVpa)
+
+        val rcpt = QrCodec.ReceiptPayload("SHP1", "ORD-101", 29_000_010L, 45000L, (1..25).map { QrCodec.ReceiptLine(it, 500L, 4000L) }, 45000L, 40000L, "ROUNDING", "UPI", "Mecheri Fresh Veg", 5000L, "A1B2C3D4")
+        val r1Frames = QrCodec.encodeReceiptBinary(rcpt)
+        assertEquals(1, r1Frames.size)
+        assertTrue(r1Frames[0].startsWith("R1:") && r1Frames[0].length <= 640)
+        val decR1 = QrCodec.decodeReceipt(r1Frames[0])
+        assertEquals(25, decR1.lines.size)
+        assertEquals(5000L, decR1.udhaarBalancePaise)
+        assertEquals("A1B2C3D4", decR1.receiptHash)
+
+        assertTrue(com.mecheri636.offline.qr.QrFirewall.inspect(b1Frames[0]) is com.mecheri636.offline.qr.QrFirewallVerdict.AllowedMecheri)
+        val gate = QrPreFilterGate()
+        assertTrue(gate.evaluate(QrScanMode.SELLER_CART, b1Frames[0], 1000L) is QrGateResult.Allow)
+        assertTrue(gate.evaluate(QrScanMode.SOS_RELAY, b1Frames[0], 1000L) is QrGateResult.Reject)
+        assertTrue(gate.evaluate(QrScanMode.BUYER_SHOP_BOARD, s1Frames[0], 1000L) is QrGateResult.Allow)
+        assertTrue(gate.evaluate(QrScanMode.BUYER_RECEIPT, r1Frames[0], 1000L) is QrGateResult.Allow)
+    }
+
+    @Test
+    fun binaryQrRejectsCorruptedCrcAndMalformedLegacyNumbers() {
+        val b1 = QrCodec.encodeBuyerCartBinary(QrCodec.BuyerCartPayload("S1", "A", 10L, listOf(QrCodec.CartLine(1, 500L))))[0]
+        val tampered = b1.dropLast(1) + if (b1.last() == 'A') 'B' else 'A'
+        assertThrows(IllegalArgumentException::class.java) { QrCodec.decodeBuyerCart(tampered) }
+        val badC2Body = "C2|S1|A|NOT_A_NUM|N1|1:500"
+        assertThrows(IllegalArgumentException::class.java) { QrCodec.decodeBuyerCart("$badC2Body|0000") }
+    }
 }
