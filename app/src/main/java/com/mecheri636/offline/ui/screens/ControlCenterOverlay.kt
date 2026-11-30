@@ -43,6 +43,8 @@ fun ControlCenterOverlayDialog(
     var textScalePct by remember { mutableIntStateOf(100) }
     var soundOn by remember { mutableStateOf(PosSoundFeedback.soundEnabled) }
     var activeTool by remember { mutableStateOf("") }
+    val langStore = remember { LangModeStore(ctx) }
+    var langMode by remember { mutableStateOf(langStore.load()) }
 
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 8.dp, modifier = Modifier.fillMaxWidth(0.95f).heightIn(max = 650.dp)) {
@@ -82,6 +84,15 @@ fun ControlCenterOverlayDialog(
                     FilterChip(flip180On, onToggleFlip180, { Text("180° Flip", fontSize = 11.sp) })
                     AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text("🔒 Lock", fontSize = 11.sp) })
                     AssistChip({ onOpenSurvival(); onDismiss() }, { Text("🛠 Survival", fontSize = 11.sp) })
+                }
+                Text("15-Mode Language & Counter Flip / மொழி", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LangMode.values().forEach { m -> FilterChip(langMode == m, { langMode = m; langStore.save(m) }, { Text(m.label, fontSize = 11.sp) }) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val flipPreview = remember(langMode, todayOrders, todayNetPaise) { MultiLangEngine.formatCounterFlipSummary("636mecheri", todayOrders, todayNetPaise, langMode) }
+                    Text(flipPreview, fontSize = 11.sp, lineHeight = langMode.lineHeightSp.sp, modifier = Modifier.weight(1f))
+                    OutlinedButton({ OfflineSpeechEngine.speakOfflineOrChime(ctx, flipPreview, langMode.primaryLang) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("🔊 Read", fontSize = 11.sp) }
                 }
                 Text("Shop-Floor Power Tools (100% Offline)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
