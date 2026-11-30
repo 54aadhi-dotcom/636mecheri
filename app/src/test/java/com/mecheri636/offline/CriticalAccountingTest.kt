@@ -283,4 +283,18 @@ class CriticalAccountingTest {
         org.junit.Assert.assertEquals(3, loy.stampsInCycle)
         org.junit.Assert.assertEquals(7, loy.stampsToNext)
     }
+
+    @Test
+    fun multiLangEngineModesPhoneticSearchAndCounterFlipWork() {
+        val e = com.mecheri636.offline.ui.catalog.MultiLangEngine
+        val lm = com.mecheri636.offline.ui.catalog.LangMode
+        org.junit.Assert.assertEquals(15, lm.values().size)
+        org.junit.Assert.assertTrue(e.matchesPhoneticQuery("pyaz", "Onion", "வெங்காயம்"))
+        org.junit.Assert.assertTrue(e.matchesPhoneticQuery("ullipaya", "Onion", "வெங்காயம்"))
+        org.junit.Assert.assertTrue(e.matchesPhoneticQuery("eerulli", "Onion", "வெங்காயம்"))
+        org.junit.Assert.assertTrue(e.matchesPhoneticQuery("thakkali", "Tomato", "தக்காளி"))
+        org.junit.Assert.assertFalse(e.matchesPhoneticQuery("potato", "Onion", "வெங்காயம்"))
+        val hiBill = e.formatCounterFlipSummary("Mecheri", 3, 12500L, lm.HI)
+        org.junit.Assert.assertTrue(hiBill.contains("बिल रसीद") && hiBill.contains("कुल"))
+    }
 }
