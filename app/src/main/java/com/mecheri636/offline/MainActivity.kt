@@ -319,7 +319,7 @@ fun MecheriRootApp(
             onToggleEvening = { vm.toggleEveningMode() },
             onOpenPosOrScanner = { if (role == UserRole.SELLER) { adminOpen = false; posOpen = true } else activeScanner = ActiveScanner.BUYER_SCAN_SHOP },
             onSwitchShopOrRole = { selectedTab = 0 },
-            onToggleOled = { vm.updateCustomization { c -> c.copy(themeMode = if (c.themeMode == AppThemeMode.OLED_DARK) AppThemeMode.LIGHT else AppThemeMode.OLED_DARK) } },
+            onToggleOled = { vm.updateCustomization { c -> c.copy(themeMode = if (c.themeMode == AppThemeMode.OLED_DARK) AppThemeMode.values().first { it != AppThemeMode.OLED_DARK } else AppThemeMode.OLED_DARK) } },
             onToggleFlip180 = { val n = survivalCfg.copy(flip180 = !survivalCfg.flip180); survivalCfg = n; survivalStore.save(n) },
             onLockNow = { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock() } },
             onOpenSurvival = { showSurvival = true },
