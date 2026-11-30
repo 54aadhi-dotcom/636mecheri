@@ -79,7 +79,7 @@ object CatalogFilterEngine {
         val q = filter.searchQuery.trim().lowercase()
         val filtered = raw.filter { item ->
             val roleOk = if (role == UserRole.SELLER && filter.sellerShowAddedOnly) item.isEnabledInShop else true
-            val queryOk = com.mecheri636.offline.domain.SmartSuggestionEngine.matchesQuery(item, q)
+            val queryOk = com.mecheri636.offline.domain.SmartSuggestionEngine.matchesQuery(item, q) || MultiLangEngine.matchesPhoneticQuery(q, item.nameEn, item.nameTa)
             val catOk = filter.selectedCategories.isEmpty() || item.categoryCode in filter.selectedCategories
             val gradeOk = filter.selectedGrades.isEmpty() || item.qualityGrade in filter.selectedGrades
             val unitOk = filter.selectedUnits.isEmpty() || item.unit in filter.selectedUnits

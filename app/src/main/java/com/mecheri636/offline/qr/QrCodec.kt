@@ -23,7 +23,10 @@ object QrCodec {
         val epochMinutes: Long,
         val items: List<SellerItemQuote>,
         val boardValidUntil: Long = 0L,
-        val upiVpa: String = ""
+        val upiVpa: String = "",
+        val shopMobile: String = "",
+        val shopArea: String = "",
+        val langCode: String = "en"
     )
 
     data class SellerItemQuote(
@@ -44,7 +47,10 @@ object QrCodec {
         val buyerAlias: String,
         val epochMinutes: Long,
         val items: List<CartLine>,
-        val cartNonce: String = ""
+        val cartNonce: String = "",
+        val buyerMobile: String = "",
+        val buyerArea: String = "",
+        val langCode: String = "en"
     )
 
     data class CartLine(val productId: Int, val qtyMilli: Long)
@@ -58,7 +64,10 @@ object QrCodec {
         val originalTotalPaise: Long = totalPaise,
         val paidPaise: Long = totalPaise,
         val varianceReason: String = "EXACT",
-        val paymentMode: String = "CASH"
+        val paymentMode: String = "CASH",
+        val shopName: String = "",
+        val udhaarBalancePaise: Long = 0L,
+        val receiptHash: String = ""
     )
 
     data class ReceiptLine(val productId: Int, val qtyMilli: Long, val unitPricePaise: Long)
@@ -84,7 +93,10 @@ object QrCodec {
         return compressAndFrame(raw)
     }
 
+    fun encodeSellerBoardBinary(board: SellerBoardPayload): List<String> = BinaryQrCodec.encodeSellerS1(board)
+
     fun decodeSellerBoard(assembledPayload: String): SellerBoardPayload {
+        if (assembledPayload.startsWith("S1:")) return BinaryQrCodec.decodeSellerS1(assembledPayload)
         val unpacked = unpackIfCompressed(assembledPayload)
         val (body, expectedCrc) = verifyAndStripCrc(unpacked)
         require(crc16Hex(body) == expectedCrc) { "Corrupted Shop QR checksum" }
@@ -146,21 +158,32 @@ object QrCodec {
         return compressAndFrame(raw)
     }
 
+    fun encodeBuyerCartAdaptive(cart: BuyerCartPayload, maxUtf8Bytes: Int = 380): List<String> {
+        val plain = encodeBuyerCart(cart)
+        return if (plain.toByteArray(Charsets.UTF_8).size <= maxUtf8Bytes) listOf(plain)
+        else encodeBuyerCartCompressed(cart)
+    }
+
+    fun encodeBuyerCartBinary(cart: BuyerCartPayload, includeIdentity: Boolean = true): List<String> = BinaryQrCodec.encodeBuyerB1(cart, includeIdentity)
+
     fun decodeBuyerCart(qrText: String): BuyerCartPayload {
+        if (qrText.startsWith("B1:")) return BinaryQrCodec.decodeBuyerB1(qrText)
         val unpacked = unpackIfCompressed(qrText)
         val (body, expectedCrc) = verifyAndStripCrc(unpacked)
         require(crc16Hex(body) == expectedCrc) { "Corrupted Cart QR checksum" }
         val parts = body.split("|")
         return when {
             parts.size == 5 && parts[0] == "C1" -> BuyerCartPayload(
-                shopId = parts[1], buyerAlias = parts[2], epochMinutes = parts[3].toLong(),
+                shopId = parts[1], buyerAlias = parts[2],
+                epochMinutes = requireNotNull(parts[3].toLongOrNull()) { "Invalid Cart QR time" },
                 items = parseCartLines(parts[4]), cartNonce = "${parts[1]}_${parts[3]}"
             )
             parts.size == 6 && parts[0] == "C2" -> BuyerCartPayload(
-                shopId = parts[1], buyerAlias = parts[2], epochMinutes = parts[3].toLong(),
+                shopId = parts[1], buyerAlias = parts[2],
+                epochMinutes = requireNotNull(parts[3].toLongOrNull()) { "Invalid Cart QR time" },
                 items = parseCartLines(parts[5]), cartNonce = parts[4]
             )
-            else -> error("Invalid Cart QR header")
+            else -> throw IllegalArgumentException("Invalid Cart QR header")
         }
     }
 
@@ -170,22 +193,31 @@ object QrCodec {
         return "$raw|${crc16Hex(raw)}"
     }
 
+    fun encodeReceiptBinary(receipt: ReceiptPayload): List<String> = BinaryQrCodec.encodeReceiptR1(receipt)
+
     fun decodeReceipt(qrText: String): ReceiptPayload {
+        if (qrText.startsWith("R1:")) return BinaryQrCodec.decodeReceiptR1(qrText)
         val unpacked = unpackIfCompressed(qrText)
         val (body, expectedCrc) = verifyAndStripCrc(unpacked)
         require(crc16Hex(body) == expectedCrc) { "Corrupted Receipt QR checksum" }
         val parts = body.split("|")
         return when {
             parts.size == 6 && parts[0] == "R1" -> ReceiptPayload(
-                parts[1], parts[2], parts[3].toLong(), parts[4].toLong(), parseReceiptLines(parts[5])
+                parts[1], parts[2],
+                requireNotNull(parts[3].toLongOrNull()) { "Invalid Receipt QR time" },
+                requireNotNull(parts[4].toLongOrNull()) { "Invalid Receipt QR total" },
+                parseReceiptLines(parts[5])
             )
             parts.size == 10 && parts[0] == "R2" -> ReceiptPayload(
-                shopId = parts[1], receiptCode = parts[2], epochMinutes = parts[3].toLong(),
-                totalPaise = parts[4].toLong(), lines = parseReceiptLines(parts[9]),
-                originalTotalPaise = parts[5].toLong(), paidPaise = parts[6].toLong(),
+                shopId = parts[1], receiptCode = parts[2],
+                epochMinutes = requireNotNull(parts[3].toLongOrNull()) { "Invalid Receipt QR time" },
+                totalPaise = requireNotNull(parts[4].toLongOrNull()) { "Invalid Receipt QR total" },
+                lines = parseReceiptLines(parts[9]),
+                originalTotalPaise = requireNotNull(parts[5].toLongOrNull()) { "Invalid Receipt orig total" },
+                paidPaise = requireNotNull(parts[6].toLongOrNull()) { "Invalid Receipt paid" },
                 varianceReason = parts[7], paymentMode = parts[8]
             )
-            else -> error("Invalid Receipt QR header")
+            else -> throw IllegalArgumentException("Invalid Receipt QR header")
         }
     }
 
@@ -203,7 +235,8 @@ object QrCodec {
         require(crc16Hex(body) == expectedCrc) { "Corrupted SOS QR checksum" }
         val parts = body.split("|", limit = 7)
         require(parts.size == 7 && parts[0] in setOf("X1", "B1", "X3")) { "Invalid SOS QR header" }
-        return SosRelayChunk(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5].toLong(), parts[6])
+        val ep = requireNotNull(parts[5].toLongOrNull()) { "Invalid SOS QR time" }
+        return SosRelayChunk(parts[0], parts[1], parts[2], parts[3], parts[4], ep, parts[6])
     }
 
     private fun parseCartLines(raw: String): List<CartLine> =
@@ -234,7 +267,12 @@ object QrCodec {
         return chunks.mapIndexed { idx, chunk -> "F${idx + 1}/${chunks.size}/$sessionId:$chunk" }
     }
 
-    fun peekHeader(text: String): String = runCatching { unpackIfCompressed(text) }.getOrDefault(text).substringBefore("|")
+    fun peekHeader(text: String): String = when {
+        text.startsWith("B1:") -> "B1_BIN"
+        text.startsWith("S1:") -> "S1_BIN"
+        text.startsWith("R1:") -> "R1_BIN"
+        else -> runCatching { unpackIfCompressed(text) }.getOrDefault(text).substringBefore("|")
+    }
 
     private fun unpackIfCompressed(text: String): String = when {
         text.startsWith("Z2:") ->
@@ -258,12 +296,15 @@ object QrCodec {
 
     private fun zlibCompress(input: ByteArray): ByteArray {
         val deflater = Deflater(Deflater.BEST_COMPRESSION)
-        deflater.setInput(input); deflater.finish()
-        val out = ByteArrayOutputStream(input.size)
-        val buf = ByteArray(256)
-        while (!deflater.finished()) out.write(buf, 0, deflater.deflate(buf))
-        deflater.end()
-        return out.toByteArray()
+        return try {
+            deflater.setInput(input); deflater.finish()
+            val out = ByteArrayOutputStream(input.size)
+            val buf = ByteArray(256)
+            while (!deflater.finished()) out.write(buf, 0, deflater.deflate(buf))
+            out.toByteArray()
+        } finally {
+            deflater.end()
+        }
     }
 
     private fun zlibDecompress(input: ByteArray): ByteArray {
@@ -391,8 +432,8 @@ class MultiFrameQrAssembler {
             reset()
             return Result.Complete(rawQr)
         }
-        val idx = match.groupValues[1].toInt()
-        val total = match.groupValues[2].toInt()
+        val idx = match.groupValues[1].toIntOrNull() ?: return Result.Complete(rawQr)
+        val total = match.groupValues[2].toIntOrNull() ?: return Result.Complete(rawQr)
         val sessionId = match.groupValues[3]
         if (total !in 1..20 || idx !in 1..total) {
             reset()

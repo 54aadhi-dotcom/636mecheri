@@ -71,6 +71,15 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private val st = SharingStarted.WhileSubscribed(5000)
     val sellerProfile = dao.observeSellerProfile().stateIn(viewModelScope, st, null)
     val buyerProfile = dao.observeBuyerProfile().stateIn(viewModelScope, st, null)
+    private val _buyerMobile = MutableStateFlow(prefs.getString("buyer_mobile", "") ?: "")
+    val buyerMobile = _buyerMobile.asStateFlow()
+    private val _buyerArea = MutableStateFlow(prefs.getString("buyer_area", "Mecheri") ?: "Mecheri")
+    val buyerArea = _buyerArea.asStateFlow()
+    private val _includeIdentityInCartQr = MutableStateFlow(prefs.getBoolean("buyer_qr_identity", true))
+    val includeIdentityInCartQr = _includeIdentityInCartQr.asStateFlow()
+    private fun activeLangCode(): String = when (_customization.value.language) { AppLanguage.TAMIL -> "ta"; AppLanguage.ENGLISH -> "en"; else -> "ta" }
+    fun setIncludeIdentityInCartQr(include: Boolean) { _includeIdentityInCartQr.value = include; prefs.edit().putBoolean("buyer_qr_identity", include).apply() }
+    fun updateBuyerContact(mobile: String, area: String) { val m = com.mecheri636.offline.qr.BinaryQrCodec.normalizeMobile10(mobile); val a = area.trim().take(24); _buyerMobile.value = m; _buyerArea.value = a; prefs.edit().putString("buyer_mobile", m).putString("buyer_area", a).apply() }
     val rawSellerCatalog = dao.observeSellerCatalog().stateIn(viewModelScope, st, emptyList())
     val allPosDrafts = dao.observeAllPosDrafts().stateIn(viewModelScope, st, emptyList())
     val posReservedStockByProduct = allPosDrafts.map { list -> AccountingMath.aggregateReservedByProduct(list.map { it.productId to it.qtyMilli }) }.stateIn(viewModelScope, st, emptyMap())
@@ -91,9 +100,13 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val buyerSuggestionScores = combine(_selectedBuyerShopId, rawBuyerCatalog, buyerReceipts, _savedTemplates) { sid, cat, rec, tpl ->
         SmartSuggestionEngine.buildBuyerScores(sid?.ifBlank { HOME_MARKET_SHOP_ID } ?: HOME_MARKET_SHOP_ID, cat, rec, tpl)
     }.stateIn(viewModelScope, st, emptyMap())
-    fun refreshSuggestionScores() = viewModelScope.launch {
-        val scores = withContext(Dispatchers.IO) { dao.getRecencyWeightedSalesScores().associate { it.productId to it.score } }
-        _sellerSuggestionScores.value = scores
+    private var scoreJob: Job? = null
+    fun refreshSuggestionScores(immediate: Boolean = false) {
+        scoreJob?.cancel()
+        scoreJob = viewModelScope.launch {
+            if (!immediate) delay(250L)
+            _sellerSuggestionScores.value = withContext(Dispatchers.IO) { dao.getRecencyWeightedSalesScores().associate { it.productId to it.score } }
+        }
     }
     val cashZReports = dao.observeCashZReports().stateIn(viewModelScope, st, emptyList())
     val auditLogs = dao.observeAuditLogs().stateIn(viewModelScope, st, emptyList())
@@ -126,9 +139,9 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val fixedProducts = MasterCatalogSeeder.allFixedProducts()
             dao.insertMasterProducts(fixedProducts)
-            if (!prefs.getBoolean("catalog_meta_v3_done", false)) {
-                dao.hydrateMasterMetadataV3(fixedProducts)
-                prefs.edit().putBoolean("catalog_meta_v3_done", true).apply()
+            if (prefs.getInt("metadata_version", 0) < 3) {
+                withContext(Dispatchers.IO) { dao.hydrateMasterMetadataV3(fixedProducts) }
+                prefs.edit().putInt("metadata_version", 3).apply()
             }
             dao.insertDefaultBuyerProfileIfMissing(System.currentTimeMillis())
             dao.initializeAllHiddenForSeller()
@@ -211,19 +224,21 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         if (vpa.isNotBlank() && runCatching { QrFirewall.buildDynamicUpiQr(vpa, payeeName.ifBlank { ex.shopName }, 100L, "T") }.isFailure) { _statusMessage.value = "Invalid UPI ID (e.g. name@bank)"; return }
         viewModelScope.launch { val now = System.currentTimeMillis(); dao.saveSellerProfile(ex.copy(upiVpa = vpa, upiPayeeName = payeeName.trim().ifBlank { ex.shopName })); dao.insertAuditLog(AuditLogEntity(actionType = "UPI_UPDATE", refId = ex.shopId, summary = vpa.ifBlank { "CLEARED" }, createdAt = now)); _statusMessage.value = if (vpa.isBlank()) "Shop UPI cleared." else "UPI saved: $vpa" }
     }
-    fun setSellerItemEnabled(id: Int, en: Boolean) = viewModelScope.launch { dao.setSellerItemEnabled(id, en, System.currentTimeMillis()); refreshSuggestionScores() }
+    fun setSellerItemEnabled(id: Int, en: Boolean) = viewModelScope.launch { dao.setSellerItemEnabled(id, en, System.currentTimeMillis()) }
     fun setCategoryEnabledForSeller(cat: String, en: Boolean) = viewModelScope.launch { dao.setCategoryEnabledForSeller(cat, en, System.currentTimeMillis()) }
     fun updateSellerItemFull(id: Int, pr: Double, co: Double, gr: String, st: Int, qty: Double, bMin: Double = 0.0, bPr: Double = 0.0, vTag: String = "") = viewModelScope.launch {
         val now = System.currentTimeMillis(); dao.updateSellerItemFull(id, (pr * 100).roundToLong().coerceAtLeast(0L), (co * 100).roundToLong().coerceAtLeast(0L), gr, st, (qty * 1000).roundToLong().coerceAtLeast(0L), (bMin * 1000).roundToLong().coerceAtLeast(0L), (bPr * 100).roundToLong().coerceAtLeast(0L), 100L, 100L, vTag.trim().take(16), now); dao.setSellerItemEnabled(id, true, now)
     }
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    val sellerShopBoardQrFrames = combine(sellerProfile, rawSellerCatalog) { p, _ -> p }.debounce(150L).map { buildSellerShopBoardQrFrames() }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), emptyList())
     fun buildSellerShopBoardQrFrames(): List<String> {
         val p = sellerProfile.value ?: return emptyList()
         val quotes = rawSellerCatalog.value.filter { it.isEnabledInShop && it.pricePaise > 0L }.map { QrCodec.SellerItemQuote(it.productId, it.pricePaise, it.qualityGrade, it.stockStatus.coerceIn(0, 2), it.stockQtyMilli, it.bulkMinQtyMilli, it.bulkPricePaise, it.minOrderMilli, it.stepQtyMilli, it.varietyTag) }
-        return QrCodec.encodeSellerBoard(QrCodec.SellerBoardPayload(MasterCatalogSeeder.CURRENT_CATALOG_VERSION, p.shopId, p.shopName, System.currentTimeMillis() / 60000L, quotes, 0L, p.upiVpa))
+        return QrCodec.encodeSellerBoardBinary(QrCodec.SellerBoardPayload(MasterCatalogSeeder.CURRENT_CATALOG_VERSION, p.shopId, p.shopName, System.currentTimeMillis() / 60000L, quotes, 0L, p.upiVpa, prefs.getString("seller_mobile", "") ?: "", p.shopArea, activeLangCode()))
     }
     fun buildDynamicUpiQrForOrder(amtP: Long, note: String): String? { val p = sellerProfile.value ?: return null; if (p.upiVpa.isBlank() || amtP <= 0L) return null; return runCatching { QrFirewall.buildDynamicUpiQr(p.upiVpa, p.upiPayeeName.ifBlank { p.shopName }, amtP, note) }.getOrNull() }
     fun handleScannedBuyerCartQr(qrText: String) = viewModelScope.launch {
-        try { val p = sellerProfile.value ?: run { _statusMessage.value = "Create Shop Name first."; return@launch }; val cart = QrCodec.decodeBuyerCart(qrText); activeCartNonce = cart.cartNonce; _packingSummary.value = SellerOperationsEngine.buildPackingChecklist(p.shopId, cart, dao.getAllMasterProducts().associateBy { it.productId }, dao.getAllSellerItems().associateBy { it.productId }); _lastReceiptQr.value = null } catch (e: Exception) { _statusMessage.value = "Invalid Cart QR: ${e.message}" }
+        try { val p = sellerProfile.value ?: run { _statusMessage.value = "Create Shop Name first."; return@launch }; val cart = QrCodec.decodeBuyerCart(qrText); activeCartNonce = cart.cartNonce; val base = SellerOperationsEngine.buildPackingChecklist(p.shopId, cart, dao.getAllMasterProducts().associateBy { it.productId }, dao.getAllSellerItems().associateBy { it.productId }); val matched = SellerOperationsEngine.matchUdhaarByMobile(cart.buyerMobile, customerUdhaar.value); _packingSummary.value = if (matched != null) base.copy(matchedCustomerId = matched.customerId, matchedUdhaarPaise = matched.balancePaise, matchedCustomerAlias = matched.alias) else base; _lastReceiptQr.value = null; if (matched != null && matched.balancePaise > 0L) _statusMessage.value = "Matched ${matched.alias} • Udhaar Due: ${CatalogFilterEngine.formatRs(matched.balancePaise)}" } catch (e: Exception) { _statusMessage.value = "Invalid Cart QR: ${e.message}" }
     }
     fun clearPackingSession() { _packingSummary.value = null; _lastReceiptQr.value = null; activeCartNonce = "" }
     fun confirmCounterOrderPacked(collectedRs: Double? = null, payMode: String = "CASH", cashRs: Double? = null, upiRs: Double? = null, varReason: String = "EXACT", utr: String = "") {
@@ -235,12 +250,17 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             when (payMode) { "UPI" -> upiP = collP; "SPLIT" -> { cashP = ((cashRs ?: 0.0) * 100).roundToLong().coerceAtLeast(0L); upiP = ((upiRs ?: 0.0) * 100).roundToLong().coerceAtLeast(0L); if (cashP + upiP > 0L) collP = cashP + upiP else cashP = collP }; "UDHAAR" -> collP = 0L; else -> cashP = collP }
             val varP = orig - collP; val rsn = when { payMode == "UDHAAR" -> "UDHAAR_DUE"; varP == 0L -> "EXACT"; varP < 0L -> "OVERPAID"; varReason == "EXACT" -> "ROUND_OFF"; else -> varReason }
             val pStat = when (rsn) { "UDHAAR_DUE" -> "PENDING_PAYMENT"; "FAKE_UPI" -> "UPI_PENDING"; else -> "PAID" }; val sMap = dao.getAllSellerItems().associateBy { it.productId }
-            val ord = SellerOrderEntity(receiptCode = code, buyerAlias = sum.buyerAlias, totalPaise = orig, cogsPaise = sum.totalCogsPaise, itemCount = lines.size, createdAt = now, originalTotalPaise = orig, collectedPaise = collP, cashPaise = cashP, upiPaise = upiP, variancePaise = varP, varianceReason = rsn, paymentStatus = pStat, paymentMode = payMode, utrNote = utr.trim().take(40), cartNonce = activeCartNonce)
+            val cid = if (rsn == "UDHAAR_DUE") sum.matchedCustomerId else 0L
+            val ord = SellerOrderEntity(receiptCode = code, buyerAlias = sum.buyerAlias, totalPaise = orig, cogsPaise = sum.totalCogsPaise, itemCount = lines.size, createdAt = now, originalTotalPaise = orig, collectedPaise = collP, cashPaise = cashP, upiPaise = upiP, variancePaise = varP, varianceReason = rsn, paymentStatus = pStat, paymentMode = payMode, utrNote = utr.trim().take(40), cartNonce = activeCartNonce, customerId = cid)
             val items = lines.map { SellerOrderItemEntity(0L, 0L, it.productId, it.qtyMilli, it.liveUnitPricePaise, it.lineTotalPaise, it.nameEn, sMap[it.productId]?.costPricePaise ?: 0L, it.isFreebie, 0L) }
             if (dao.commitSaleAtomically(ord, items, now) == -1L) { _statusMessage.value = "Duplicate Cart QR!"; return@launch }
+            val dueAdded = if (rsn == "UDHAAR_DUE") varP.coerceAtLeast(0L) else 0L
+            if (cid > 0L && dueAdded > 0L) dao.applySignedUdhaarDelta(cid, dueAdded, now)
+            val postUdhaar = (sum.matchedUdhaarPaise + dueAdded).coerceAtLeast(0L)
             dao.updateLastOrderSeq(nextSeq); dao.insertAuditLog(AuditLogEntity(actionType = "SALE", refId = code, summary = "$payMode/$rsn", deltaPaise = collP, createdAt = now))
             refreshSuggestionScores()
-            _lastReceiptQr.value = QrCodec.encodeReceipt(QrCodec.ReceiptPayload(p.shopId, code, now / 60000L, orig, lines.map { QrCodec.ReceiptLine(it.productId, it.qtyMilli, it.liveUnitPricePaise) }, orig, collP, rsn, payMode))
+            val rHash = "%08X".format(java.util.zip.CRC32().apply { update("$code|$orig|$collP|$payMode".toByteArray()) }.value)
+            _lastReceiptQr.value = QrCodec.encodeReceiptBinary(QrCodec.ReceiptPayload(p.shopId, code, now / 60000L, orig, lines.map { QrCodec.ReceiptLine(it.productId, it.qtyMilli, it.liveUnitPricePaise) }, orig, collP, rsn, payMode, p.shopName, postUdhaar, rHash)).first()
             _statusMessage.value = "Order $code saved (${CatalogFilterEngine.formatRs(collP)})"
         }
     }
@@ -268,7 +288,9 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun handleScannedShopBoardQr(qrText: String) = viewModelScope.launch {
         try {
             val b = QrCodec.decodeSellerBoard(qrText); val now = System.currentTimeMillis()
-            dao.replaceShopCatalogSnapshot(BuyerSavedShopEntity(b.shopId, b.shopName, b.catalogVersion, now, "", false, b.boardValidUntil, b.upiVpa), b.items.map { BuyerShopPriceEntity(b.shopId, it.productId, it.pricePaise, it.qualityGrade, it.stockStatus, it.stockQtyMilli, it.bulkMinQtyMilli, it.bulkPricePaise, it.minOrderMilli, it.stepQtyMilli, it.varietyTag) })
+            val prevShop = savedShops.value.firstOrNull { it.shopId == b.shopId }
+            val lm = listOf(b.shopArea, b.shopMobile).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { prevShop?.shopLandmark.orEmpty() }
+            dao.replaceShopCatalogSnapshot(BuyerSavedShopEntity(b.shopId, b.shopName, b.catalogVersion, now, lm, prevShop?.isFavorite ?: false, b.boardValidUntil, b.upiVpa), b.items.map { BuyerShopPriceEntity(b.shopId, it.productId, it.pricePaise, it.qualityGrade, it.stockStatus, it.stockQtyMilli, it.bulkMinQtyMilli, it.bulkPricePaise, it.minOrderMilli, it.stepQtyMilli, it.varietyTag) })
             val homeCart = dao.getCartForShopOnce(HOME_MARKET_SHOP_ID)
             if (homeCart.isNotEmpty()) {
                 val pMap = b.items.associate { it.productId to it.pricePaise }
@@ -361,8 +383,19 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val m = System.currentTimeMillis() / 60000L; val h = avail.sumOf { it.productId * 31 + it.qtyMilli.toInt() } and 0xFFFF
         return QrCodec.encodeBuyerCart(QrCodec.BuyerCartPayload(sid, alias, m, avail.map { QrCodec.CartLine(it.productId, it.qtyMilli) }, "${m}_$h"))
     }
+    fun buildBuyerCartQrFrames(): List<String> {
+        val sid = _selectedBuyerShopId.value?.takeIf { it.isNotBlank() && it != HOME_MARKET_SHOP_ID } ?: return emptyList()
+        val c = activeBuyerCart.value; if (c.isEmpty()) return emptyList()
+        val catMap = rawBuyerCatalog.value.associateBy { it.productId }; val held = _heldCartIds.value
+        val avail = c.filter { it.productId !in held && catMap[it.productId]?.isEnabledInShop != false }
+        if (avail.isEmpty()) return emptyList()
+        val alias = buyerProfile.value?.buyerAlias?.ifBlank { "B636" } ?: "B636"
+        val m = System.currentTimeMillis() / 60000L; val h = avail.sumOf { it.productId * 31 + it.qtyMilli.toInt() } and 0xFFFF
+        val payload = QrCodec.BuyerCartPayload(sid, alias, m, avail.map { QrCodec.CartLine(it.productId, it.qtyMilli) }, "${m}_$h", _buyerMobile.value, _buyerArea.value, activeLangCode())
+        return QrCodec.encodeBuyerCartBinary(payload, _includeIdentityInCartQr.value)
+    }
     fun handleScannedReceiptQr(qrText: String) = viewModelScope.launch {
-        try { val r = QrCodec.decodeReceipt(qrText); if (dao.countReceiptsByCode(r.receiptCode) > 0) { _statusMessage.value = "Receipt ${r.receiptCode} already saved."; return@launch }; val sName = savedShops.value.firstOrNull { it.shopId == r.shopId }?.shopName ?: r.shopId; dao.insertBuyerReceipt(BuyerReceiptEntity(shopId = r.shopId, shopName = sName, receiptCode = r.receiptCode, totalPaise = r.totalPaise, itemsSummary = "${r.lines.size} items", createdAt = System.currentTimeMillis(), originalTotalPaise = r.originalTotalPaise, paidPaise = r.paidPaise, varianceReason = r.varianceReason, paymentMode = r.paymentMode)); _statusMessage.value = "Receipt ${r.receiptCode} saved" } catch (e: Exception) { _statusMessage.value = "Invalid Receipt QR: ${e.message}" }
+        try { val r = QrCodec.decodeReceipt(qrText); if (dao.countReceiptsByCode(r.receiptCode) > 0) { _statusMessage.value = "Receipt ${r.receiptCode} already saved."; return@launch }; val sName = r.shopName.ifBlank { savedShops.value.firstOrNull { it.shopId == r.shopId }?.shopName ?: r.shopId }; dao.insertBuyerReceipt(BuyerReceiptEntity(shopId = r.shopId, shopName = sName, receiptCode = r.receiptCode, totalPaise = r.totalPaise, itemsSummary = com.mecheri636.offline.domain.SmartSuggestionEngine.formatReceiptSummary(r.lines.map { it.productId to it.qtyMilli }, rawBuyerCatalog.value.associateBy { it.productId }), createdAt = System.currentTimeMillis(), originalTotalPaise = r.originalTotalPaise, paidPaise = r.paidPaise, varianceReason = r.varianceReason, paymentMode = r.paymentMode)); _statusMessage.value = if (r.udhaarBalancePaise > 0L) "Receipt ${r.receiptCode} saved • Udhaar: ${CatalogFilterEngine.formatRs(r.udhaarBalancePaise)}" else "Receipt ${r.receiptCode} saved"; refreshSuggestionScores() } catch (e: Exception) { _statusMessage.value = "Invalid Receipt QR: ${e.message}" }
     }
     fun observeProductComparison(id: Int): Flow<List<ShopPriceComparisonRow>> = dao.observeComparisonForProduct(id)
     fun computeQtyForRupees(rs: Double, unitPriceP: Long): Long = SellerOperationsEngine.rupeesToMilliQty((rs * 100).roundToLong(), unitPriceP)
@@ -371,7 +404,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun lockAfterBackground(lastActiveMs: Long) { if (appLockManager.getConfig().scope == LockScope.FULL_APP && appLockManager.shouldLockAfterBackground(lastActiveMs)) _isLocked.value = true }
     fun unlockApp() { _isLocked.value = false }
     private val _lastSosChunk = MutableStateFlow<QrCodec.SosRelayChunk?>(null); val lastSosChunk = _lastSosChunk.asStateFlow(); fun clearLastSos() { _lastSosChunk.value = null }
-    fun buildSosQrFrames(kind: String): List<String> { val m = System.currentTimeMillis() / 60000L; val sid = "SOS${m % 10000}"; return when (kind) { "X1" -> { val p = sellerProfile.value ?: return emptyList(); val body = rawSellerCatalog.value.filter { it.isEnabledInShop && it.pricePaise > 0L }.take(25).joinToString(",") { "${it.productId}:${it.pricePaise}" }; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("X1", sid, p.shopId, p.shopName, p.upiVpa, m, body)) }; "B1" -> { val shopId = activeBuyerShopKey(); val shop = savedShops.value.firstOrNull { it.shopId == shopId }; val cart = activeBuyerCart.value; if (cart.isEmpty()) return emptyList(); val body = cart.joinToString(",") { "${it.productId}:${it.qtyMilli}" }; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("B1", sid, shopId, shop?.shopName ?: shopId, shop?.upiVpa ?: "", m, body)) }; else -> { val p = sellerProfile.value ?: return emptyList(); val r = profitReport.value; val body = "ORD=${r.completedOrders},CASH=${r.cashPaise},UPI=${r.upiPaise},NET=${r.trueNetProfitPaise}"; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("X3", sid, p.shopId, p.shopName, p.upiVpa, m, body)) } } }
+    fun buildSosQrFrames(kind: String): List<String> { val m = System.currentTimeMillis() / 60000L; val sid = "SOS${m % 10000}"; return when (kind) { "X1", "X1_FULL" -> { val p = sellerProfile.value ?: return emptyList(); val all = rawSellerCatalog.value.filter { it.isEnabledInShop && it.pricePaise > 0L }; val picked = if (kind == "X1_FULL") all else all.take(25); val body = picked.joinToString(",") { "${it.productId}:${it.pricePaise}" }; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("X1", sid, p.shopId, p.shopName, p.upiVpa, m, body)) }; "B1" -> { val shopId = activeBuyerShopKey(); val shop = savedShops.value.firstOrNull { it.shopId == shopId }; val cart = activeBuyerCart.value; if (cart.isEmpty()) return emptyList(); val body = cart.joinToString(",") { "${it.productId}:${it.qtyMilli}" }; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("B1", sid, shopId, shop?.shopName ?: shopId, shop?.upiVpa ?: "", m, body)) }; else -> { val p = sellerProfile.value ?: return emptyList(); val r = profitReport.value; val body = "ORD=${r.completedOrders},CASH=${r.cashPaise},UPI=${r.upiPaise},NET=${r.trueNetProfitPaise}"; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("X3", sid, p.shopId, p.shopName, p.upiVpa, m, body)) } } }
     fun handleScannedSosQr(qrText: String) = viewModelScope.launch { try { val c = QrCodec.decodeSosChunk(qrText); _lastSosChunk.value = c; val now = System.currentTimeMillis(); when (c.kind) { "B1" -> { val pairs = c.body.split(",").mapNotNull { t -> val s = t.split(":"); if (s.size == 2) s[0].toIntOrNull()?.let { id -> s[1].toLongOrNull()?.let { q -> id to q } } else null }; if (pairs.isNotEmpty()) { selectBuyerShop(c.shopId); pairs.forEach { (id, q) -> val pr = rawBuyerCatalog.value.firstOrNull { it.productId == id }?.pricePaise ?: 0L; dao.upsertCartItem(BuyerCartItemEntity(c.shopId, id, q, pr, now)) }; _statusMessage.value = "SOS Cart (${pairs.size} items) imported!" } }; "X1" -> { val prices = c.body.split(",").mapNotNull { t -> val s = t.split(":"); if (s.size == 2) s[0].toIntOrNull()?.let { id -> s[1].toLongOrNull()?.let { pr -> BuyerShopPriceEntity(c.shopId, id, pr, "A", 1) } } else null }; if (prices.isNotEmpty()) { dao.replaceShopCatalogSnapshot(BuyerSavedShopEntity(c.shopId, c.shopName, 1, now, "SOS", false, 0L, c.upiVpa), prices); selectBuyerShop(c.shopId); _statusMessage.value = "SOS Shop '${c.shopName}' (${prices.size} items) loaded!" } }; "X3" -> { dao.insertAuditLog(AuditLogEntity(actionType = "SOS_X3", refId = c.relaySessionId, summary = "${c.shopName}: ${c.body}", createdAt = now)); _statusMessage.value = "SOS Return Sync logged (${c.relaySessionId})" } } } catch (e: Exception) { _statusMessage.value = "Invalid SOS QR: ${e.message}" } }
 
     private val featureStore = ShopFeatureConfigStore(application)

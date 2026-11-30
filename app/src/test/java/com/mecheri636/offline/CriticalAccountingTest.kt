@@ -123,4 +123,192 @@ class CriticalAccountingTest {
         assertTrue(g.evaluate(QrScanMode.SELLER_CART, c, 5000L) is QrGateResult.Reject)
         assertTrue(g.evaluate(QrScanMode.SELLER_CART, c, 62_000L) is QrGateResult.Allow)
     }
+
+    @Test
+    fun adaptiveBuyerCartQrUsesPlainUnder380BytesAndCompressesAbove() {
+        val small = QrCodec.BuyerCartPayload("M1", "B1", 10L, listOf(QrCodec.CartLine(1, 500L), QrCodec.CartLine(2, 1000L)), "N1")
+        val smallFrames = QrCodec.encodeBuyerCartAdaptive(small, 380)
+        assertEquals(1, smallFrames.size)
+        assertTrue(smallFrames[0].startsWith("C2|"))
+        assertEquals(2, QrCodec.decodeBuyerCart(smallFrames[0]).items.size)
+        val big = QrCodec.BuyerCartPayload("M1", "B1", 10L, (1..60).map { QrCodec.CartLine(it, 1250L) }, "N2")
+        assertTrue(QrCodec.encodeBuyerCart(big).toByteArray(Charsets.UTF_8).size > 380)
+        val bigFrames = QrCodec.encodeBuyerCartAdaptive(big, 380)
+        assertTrue(bigFrames.isNotEmpty() && !bigFrames[0].startsWith("C2|"))
+    }
+
+    @Test
+    fun receiptSummaryExactIdExtractionPreventsFalsePositives() {
+        val ids = com.mecheri636.offline.domain.SmartSuggestionEngine.extractReceiptProductIds("தக்காளி 1kg, வெங்காயம் 2kg |ids:1,3|")
+        assertEquals(setOf(1, 3), ids)
+        assertEquals("தக்காளி 1kg, வெங்காயம் 2kg", com.mecheri636.offline.domain.SmartSuggestionEngine.cleanReceiptDisplaySummary("தக்காளி 1kg, வெங்காயம் 2kg |ids:1,3|"))
+    }
+
+    @Test
+    fun binaryQrB1S1R1RoundTripAndSingleScanCeiling() {
+        val m5 = com.mecheri636.offline.qr.BinaryQrCodec.packMobile5Bytes("+91 98422-12345")
+        assertEquals(5, m5.size)
+        assertEquals("9842212345", com.mecheri636.offline.qr.BinaryQrCodec.unpackMobile5Bytes(m5))
+        assertTrue(com.mecheri636.offline.qr.BinaryQrCodec.ZLIB_DICT.size <= 2048)
+
+        val cart = QrCodec.BuyerCartPayload("SHP1", "Aadhi", 29_000_000L, (1..40).map { QrCodec.CartLine(it * 2, 250L * (it % 4 + 1)) }, "N40", "9842212345", "Mecheri Bus Stand", "ta")
+        val b1Frames = QrCodec.encodeBuyerCartBinary(cart, includeIdentity = true)
+        assertEquals(1, b1Frames.size)
+        assertTrue(b1Frames[0].startsWith("B1:") && b1Frames[0].length <= 640)
+        val decB1 = QrCodec.decodeBuyerCart(b1Frames[0])
+        assertEquals("9842212345", decB1.buyerMobile)
+        assertEquals("Mecheri Bus Stand", decB1.buyerArea)
+        assertEquals("ta", decB1.langCode)
+        assertEquals(40, decB1.items.size)
+        val privB1 = QrCodec.decodeBuyerCart(QrCodec.encodeBuyerCartBinary(cart, includeIdentity = false)[0])
+        assertEquals("", privB1.buyerAlias)
+        assertEquals("", privB1.buyerMobile)
+
+        val board = QrCodec.SellerBoardPayload(3, "SHP1", "Mecheri Fresh Veg", 29_000_000L, (1..100).map { QrCodec.SellerItemQuote(it, 2000L + (it % 12) * 500L, if (it % 3 == 0) "B" else "A", 1) }, 29_001_440L, "mecherishop@oksbi", "9842299999", "Mecheri", "ta")
+        val s1Frames = QrCodec.encodeSellerBoardBinary(board)
+        assertEquals(1, s1Frames.size)
+        assertTrue(s1Frames[0].startsWith("S1:") && s1Frames[0].length <= 640)
+        val decS1 = QrCodec.decodeSellerBoard(s1Frames[0])
+        assertEquals(100, decS1.items.size)
+        assertEquals("9842299999", decS1.shopMobile)
+        assertEquals("mecherishop@oksbi", decS1.upiVpa)
+
+        val rcpt = QrCodec.ReceiptPayload("SHP1", "ORD-101", 29_000_010L, 45000L, (1..25).map { QrCodec.ReceiptLine(it, 500L, 4000L) }, 45000L, 40000L, "ROUNDING", "UPI", "Mecheri Fresh Veg", 5000L, "A1B2C3D4")
+        val r1Frames = QrCodec.encodeReceiptBinary(rcpt)
+        assertEquals(1, r1Frames.size)
+        assertTrue(r1Frames[0].startsWith("R1:") && r1Frames[0].length <= 640)
+        val decR1 = QrCodec.decodeReceipt(r1Frames[0])
+        assertEquals(25, decR1.lines.size)
+        assertEquals(5000L, decR1.udhaarBalancePaise)
+        assertEquals("A1B2C3D4", decR1.receiptHash)
+
+        assertTrue(com.mecheri636.offline.qr.QrFirewall.inspect(b1Frames[0]) is com.mecheri636.offline.qr.QrFirewallVerdict.AllowedMecheri)
+        val gate = QrPreFilterGate()
+        assertTrue(gate.evaluate(QrScanMode.SELLER_CART, b1Frames[0], 1000L) is QrGateResult.Allow)
+        assertTrue(gate.evaluate(QrScanMode.SOS_RELAY, b1Frames[0], 1000L) is QrGateResult.Reject)
+        assertTrue(gate.evaluate(QrScanMode.BUYER_SHOP_BOARD, s1Frames[0], 1000L) is QrGateResult.Allow)
+        assertTrue(gate.evaluate(QrScanMode.BUYER_RECEIPT, r1Frames[0], 1000L) is QrGateResult.Allow)
+    }
+
+    @Test
+    fun binaryQrRejectsCorruptedCrcAndMalformedLegacyNumbers() {
+        val b1 = QrCodec.encodeBuyerCartBinary(QrCodec.BuyerCartPayload("S1", "A", 10L, listOf(QrCodec.CartLine(1, 500L))))[0]
+        val tampered = b1.dropLast(1) + if (b1.last() == 'A') 'B' else 'A'
+        assertThrows(IllegalArgumentException::class.java) { QrCodec.decodeBuyerCart(tampered) }
+        val badC2Body = "C2|S1|A|NOT_A_NUM|N1|1:500"
+        assertThrows(IllegalArgumentException::class.java) { QrCodec.decodeBuyerCart("$badC2Body|0000") }
+    }
+
+    @Test
+    fun udhaarAutoMatchByNormalizedMobileWorksAcrossFormats() {
+        val list = listOf(
+            com.mecheri636.offline.data.db.CustomerUdhaarEntity(1L, "Ravi", "Mecheri 98422-12345", 15000L, "NORMAL", 10L, false),
+            com.mecheri636.offline.data.db.CustomerUdhaarEntity(2L, "Old", "9842212345", 5000L, "NORMAL", 5L, true)
+        )
+        val matched = com.mecheri636.offline.domain.SellerOperationsEngine.matchUdhaarByMobile("+91 98422 12345", list)
+        org.junit.Assert.assertNotNull(matched)
+        assertEquals(1L, matched!!.customerId)
+        assertEquals(15000L, matched.balancePaise)
+        org.junit.Assert.assertNull(com.mecheri636.offline.domain.SellerOperationsEngine.matchUdhaarByMobile("12345", list))
+    }
+
+    @Test
+    fun scannerOpticalMathRoiThermalEvAutoZoomAndWatchdog() {
+        val m = com.mecheri636.offline.qr.ScannerOpticalMath
+        val r0 = m.computeScanRoi(1000, 500, 0)
+        org.junit.Assert.assertEquals(600, r0.width)
+        org.junit.Assert.assertEquals(300, r0.height)
+        val r2 = m.computeScanRoi(1000, 500, 2)
+        org.junit.Assert.assertEquals(1000, r2.width)
+        org.junit.Assert.assertTrue(m.shouldSkipForThermalFps(1050L, 1000L))
+        org.junit.Assert.assertFalse(m.shouldSkipForThermalFps(1080L, 1000L))
+        org.junit.Assert.assertTrue(m.isIdleTimeoutExceeded(25_000L, 1_000L))
+        org.junit.Assert.assertEquals(-1, m.nextExposureIndex(0L, -4, 4))
+        org.junit.Assert.assertEquals(-2, m.nextExposureIndex(950L, -4, 4))
+        org.junit.Assert.assertEquals(0, m.nextExposureIndex(1900L, -4, 4))
+        org.junit.Assert.assertEquals(1.8f, m.nextAutoZoomRatio(1.0f, 100f, 1000, 4.0f)!!, 0.01f)
+        org.junit.Assert.assertNull(m.nextAutoZoomRatio(1.0f, 250f, 1000, 4.0f))
+        org.junit.Assert.assertTrue(m.isBlackFrame(ByteArray(256) { 2 }))
+        org.junit.Assert.assertFalse(m.isBlackFrame(ByteArray(256) { 80 }))
+        org.junit.Assert.assertTrue(m.shouldTriggerBlackWatchdog(1000L, 3600L))
+    }
+
+    @Test
+    fun hardwareSurvivalMathClampsInsetsDetectsDoubleTapAndCriticalBattery() {
+        val m = com.mecheri636.offline.ui.screens.HardwareSurvivalMath
+        org.junit.Assert.assertEquals(0, m.clampSafeInsetDp(0))
+        org.junit.Assert.assertEquals(16, m.clampSafeInsetDp(8))
+        org.junit.Assert.assertEquals(48, m.clampSafeInsetDp(72))
+        org.junit.Assert.assertTrue(m.isDoubleTapWake(1000L, 1300L))
+        org.junit.Assert.assertFalse(m.isDoubleTapWake(1000L, 1700L))
+        org.junit.Assert.assertTrue(m.isCriticalBattery(4, false))
+        org.junit.Assert.assertFalse(m.isCriticalBattery(4, true))
+        org.junit.Assert.assertFalse(m.isCriticalBattery(12, false))
+        val sms = m.buildEmergencySmsSummary("Mecheri Veg", 12, 10000L, 5000L, 3000L, 4)
+        org.junit.Assert.assertTrue(sms.contains("4% bat") && sms.contains("Orders=12"))
+    }
+
+    @Test
+    fun autoSuggestRankingAndTenStopPillSliderPhysics() {
+        val cat = com.mecheri636.offline.ui.catalog.AutoSuggestCatalog
+        val r = cat.buildRanked(
+            com.mecheri636.offline.ui.catalog.SuggestField.VARIETY_TAG,
+            listOf("Salem Special"),
+            listOf(com.mecheri636.offline.ui.catalog.SuggestChip("+20%", "48"))
+        )
+        org.junit.Assert.assertEquals("Salem Special", r[0].value)
+        org.junit.Assert.assertEquals("48", r[1].value)
+        org.junit.Assert.assertEquals("mecherishop@oksbi", cat.applyUpiHandle("mecherishop@ybl", "@oksbi"))
+        org.junit.Assert.assertEquals("48", cat.sellPriceFromCostChips(40.0)[1].value)
+        val sm = com.mecheri636.offline.ui.catalog.PillSliderMath
+        val (sn, st) = sm.snapFractionToTenStop(0.515f)
+        org.junit.Assert.assertEquals(50, st)
+        org.junit.Assert.assertEquals(0.5f, sn, 0.001f)
+        org.junit.Assert.assertNull(sm.snapFractionToTenStop(0.55f).second)
+        val (c, u) = sm.splitCashUpiPaise(10000L, 60)
+        org.junit.Assert.assertEquals(6000L, c)
+        org.junit.Assert.assertEquals(4000L, u)
+        org.junit.Assert.assertEquals(350.0, sm.applyInfiniteRulerDelta(100.0, 9999f, 24f, 50.0, 5), 0.01)
+    }
+
+    @Test
+    fun shopFloorPowerMathChangeDrawerAndLoyaltyWork() {
+        val m = com.mecheri636.offline.domain.ShopFloorPowerMath
+        val ch = m.computeChangeBreakdown(13700L, 50000L) // Rs 363
+        org.junit.Assert.assertEquals("₹200 + ₹100 + ₹50 + ₹10 + ₹2 + ₹1", m.formatChangeBreakdown(ch))
+        val drawer = m.computeDrawerTotalPaise(mapOf(500 to 2, 200 to 1, 50 to 3), coinsRs = 15)
+        org.junit.Assert.assertEquals(136500L, drawer)
+        val loy = m.computeLoyaltyProgress(23, 10)
+        org.junit.Assert.assertEquals(2, loy.rewardsEarned)
+        org.junit.Assert.assertEquals(3, loy.stampsInCycle)
+        org.junit.Assert.assertEquals(7, loy.stampsToNext)
+    }
+
+    @Test
+    fun multiLangEngineModesPhoneticSearchAndCounterFlipWork() {
+        val e = com.mecheri636.offline.ui.catalog.MultiLangEngine
+        org.junit.Assert.assertEquals(15, com.mecheri636.offline.ui.catalog.LangMode.values().size)
+        org.junit.Assert.assertTrue(e.matchesPhoneticQuery("pyaz", "Onion", "வெங்காயம்"))
+        org.junit.Assert.assertTrue(e.matchesPhoneticQuery("ullipaya", "Onion", "வெங்காயம்"))
+        org.junit.Assert.assertTrue(e.matchesPhoneticQuery("eerulli", "Onion", "வெங்காயம்"))
+        org.junit.Assert.assertTrue(e.matchesPhoneticQuery("thakkali", "Tomato", "தக்காளி"))
+        org.junit.Assert.assertFalse(e.matchesPhoneticQuery("potato", "Onion", "வெங்காயம்"))
+        val hiBill = e.formatCounterFlipSummary("Mecheri", 3, 12500L, com.mecheri636.offline.ui.catalog.LangMode.HI)
+        org.junit.Assert.assertTrue(hiBill.contains("बिल रसीद") && hiBill.contains("कुल"))
+    }
+
+    @Test
+    fun offlineSmsFormatterSegmentsTamperHashAndHtmlWork() {
+        val m = com.mecheri636.offline.domain.OfflineSmsAndPrintMath
+        val sms = m.formatSmartSms("Mecheri Mart", "Tomato 1kg ₹40 🍅 " + "x".repeat(180), 4000L, com.mecheri636.offline.domain.SmsFormatMode.GSM7_1SMS)
+        org.junit.Assert.assertTrue(sms.length <= 160)
+        org.junit.Assert.assertTrue(m.isPureGsm7(sms))
+        org.junit.Assert.assertTrue(sms.contains("Rs.40"))
+        org.junit.Assert.assertEquals(1, m.measureSmsSegments(sms).segments)
+        val taSeg = m.measureSmsSegments("தக்காளி 1kg Rs.40")
+        org.junit.Assert.assertTrue(taSeg.isUcs2)
+        org.junit.Assert.assertEquals(70, taSeg.perSegmentLimit)
+        val html = m.buildOfflineHtmlDossier("Shop Rates", "Mecheri", listOf("Tomato" to "Rs.40"), inkSaverBw = true)
+        org.junit.Assert.assertTrue(html.startsWith("<!DOCTYPE html>") && !html.contains("http://") && !html.contains("https://"))
+    }
 }

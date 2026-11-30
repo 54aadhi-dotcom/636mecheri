@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.mecheri636.offline.data.db.CustomerUdhaarEntity
 import com.mecheri636.offline.data.db.PosDraftEntity
 import com.mecheri636.offline.qr.QrBitmapGenerator
-import com.mecheri636.offline.ui.catalog.CatalogFilterEngine
+import com.mecheri636.offline.ui.catalog.*
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -37,8 +37,10 @@ fun PosCheckoutDialog(
     var mode by remember { mutableStateOf("CASH") }
     var cashStr by remember(billPaise) { mutableStateOf(String.format(Locale.US, "%.2f", billPaise / 100.0)) }
     var upiStr by remember(billPaise) { mutableStateOf(String.format(Locale.US, "%.2f", billPaise / 100.0)) }
-    var splitCashStr by remember { mutableStateOf("") }
-    var splitUpiStr by remember { mutableStateOf("") }
+    var splitCashStr by remember(billPaise) { mutableStateOf(PillSliderMath.formatCleanDecimal((billPaise / 2L) / 100.0)) }
+    var splitUpiStr by remember(billPaise) { mutableStateOf(PillSliderMath.formatCleanDecimal((billPaise - billPaise / 2L) / 100.0)) }
+    var splitCashPct by remember(billPaise) { mutableIntStateOf(50) }
+    var splitLocked by remember { mutableStateOf(true) }
     var utrLast4 by remember { mutableStateOf("") }
     var selectedCustomerId by remember { mutableStateOf(customers.firstOrNull()?.customerId ?: 0L) }
     var quickCustName by remember { mutableStateOf("") }
@@ -71,12 +73,19 @@ fun PosCheckoutDialog(
                     listOf("CASH", "UPI", "UDHAAR", "SPLIT").forEach { m -> FilterChip(mode == m, { mode = m }, { Text(m) }) }
                 }
                 if (mode == "CASH") {
-                    OutlinedTextField(cashStr, { cashStr = it }, label = { Text("Cash Received ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    val billRs = (billPaise / 100.0)
+                    val cashChips = remember(billPaise) { listOf(billRs, 50.0, 100.0, 200.0, 500.0).filter { it >= billRs }.distinct().take(4).map { SuggestChip("₹${PillSliderMath.formatCleanDecimal(it)}", PillSliderMath.formatCleanDecimal(it)) } }
+                    SmartSuggestTextField(cashStr, { cashStr = it }, "Cash Received ₹", suggestions = cashChips, keyboardOptions = numKb)
                     Text("Give Change: ${CatalogFilterEngine.formatRs(changePaise)}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 } else if (mode == "SPLIT") {
+                    LinkedCashUpiSlider(billPaise, splitCashPct, splitLocked, { splitLocked = it }) { pct, cP, uP ->
+                        splitCashPct = pct
+                        splitCashStr = PillSliderMath.formatCleanDecimal(cP / 100.0)
+                        splitUpiStr = PillSliderMath.formatCleanDecimal(uP / 100.0)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(splitCashStr, { splitCashStr = it }, label = { Text("Cash ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(splitUpiStr, { splitUpiStr = it }, label = { Text("UPI ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(splitCashStr, { splitCashStr = it; if (splitLocked) splitLocked = false }, label = { Text("Cash ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(splitUpiStr, { splitUpiStr = it; if (splitLocked) splitLocked = false }, label = { Text("UPI ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
                     }
                 } else if (mode == "UDHAAR") {
                     Text("Select Udhaar Customer (Required):", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -91,8 +100,7 @@ fun PosCheckoutDialog(
                 if (mode == "UPI" || mode == "SPLIT") {
                     val upiUri = if (upiAmtPaise > 0L) buildUpiQr(upiAmtPaise, "636mecheri") else null
                     upiUri?.let { uri ->
-                        val bmp = remember(uri) { QrBitmapGenerator.generate(uri, 400).asImageBitmap() }
-                        Surface(color = Color.White, shape = MaterialTheme.shapes.small, modifier = Modifier.align(Alignment.CenterHorizontally)) { Image(bmp, "UPI QR", Modifier.size(150.dp).padding(6.dp)) }
+                        com.mecheri636.offline.qr.AsyncQrImageBox(uri, "UPI QR", 150.dp, 400, 6.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
                     }
                     if (upiAmtPaise > 50_000L) OutlinedTextField(utrLast4, { if (it.length <= 4) utrLast4 = it.filter { ch -> ch.isLetterOrDigit() } }, label = { Text("UPI > ₹500: Last 4 UTR") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
@@ -138,8 +146,7 @@ fun GiantBuyerBillFlipDialog(
                     }
                 }
                 upiQrText?.let { uri ->
-                    val bmp = remember(uri) { QrBitmapGenerator.generate(uri, 420).asImageBitmap() }
-                    Surface(color = Color.White, shape = MaterialTheme.shapes.small, modifier = Modifier.align(Alignment.CenterHorizontally)) { Image(bmp, "Pay UPI", Modifier.size(160.dp).padding(6.dp)) }
+                    com.mecheri636.offline.qr.AsyncQrImageBox(uri, "Pay UPI", 160.dp, 420, 6.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
             }
         },

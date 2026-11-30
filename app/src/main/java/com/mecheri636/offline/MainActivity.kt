@@ -1,5 +1,6 @@
 package com.mecheri636.offline
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -45,6 +46,10 @@ class MainActivity : ComponentActivity() {
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
+    private fun applyScreenFlip(flip180: Boolean) {
+        requestedOrientation = if (flip180) ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
     private fun applyStatusBarAppearance(isLightBackground: Boolean) {
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = isLightBackground
     }
@@ -62,6 +67,7 @@ class MainActivity : ComponentActivity() {
                 onApplyFlagSecure = ::applyFlagSecure,
                 onApplyKeepScreenOn = ::applyKeepScreenOn,
                 onApplyStatusBarAppearance = ::applyStatusBarAppearance,
+                onApplyScreenFlip = ::applyScreenFlip,
                 resumeTick = resumeTick.value
             )
         }
@@ -101,6 +107,7 @@ fun MecheriRootApp(
     onToggleVolumeKeyStep: (Boolean) -> Unit, volumeStepEvent: Pair<Int, Int>,
     onApplyFlagSecure: (Boolean) -> Unit, onApplyKeepScreenOn: (Boolean) -> Unit,
     onApplyStatusBarAppearance: (Boolean) -> Unit,
+    onApplyScreenFlip: (Boolean) -> Unit = {},
     resumeTick: Int = 0
 ) {
     val role by vm.role.collectAsStateWithLifecycle()
@@ -141,6 +148,9 @@ fun MecheriRootApp(
     val sellerScores by vm.sellerSuggestionScores.collectAsStateWithLifecycle()
     val buyerScores by vm.buyerSuggestionScores.collectAsStateWithLifecycle()
     val heldCartIds by vm.heldCartIds.collectAsStateWithLifecycle()
+    val buyerMobile by vm.buyerMobile.collectAsStateWithLifecycle()
+    val buyerArea by vm.buyerArea.collectAsStateWithLifecycle()
+    val includeIdentityInCartQr by vm.includeIdentityInCartQr.collectAsStateWithLifecycle()
     val recentExpenses by vm.recentExpenses.collectAsStateWithLifecycle()
     val recentWaste by vm.recentWaste.collectAsStateWithLifecycle()
     val recentStockLedger by vm.recentStockLedger.collectAsStateWithLifecycle()
@@ -167,6 +177,14 @@ fun MecheriRootApp(
     var showCustom by remember { mutableStateOf(false) }; var editItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
     var liveEditDraft by remember { mutableStateOf<Pair<Int, String>?>(null) }; var loadedEditDraft by remember { mutableStateOf<Pair<Int, String>?>(null) }
     val qrGate = remember { QrPreFilterGate() }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    val survivalStore = remember { HardwareSurvivalStore(appCtx) }
+    var survivalCfg by remember { mutableStateOf(survivalStore.load()) }
+    var showSurvival by remember { mutableStateOf(false) }
+    var showControlCenter by remember { mutableStateOf(false) }
+    var oledCurtainOn by remember { mutableStateOf(false) }
+    val batStatus = remember(resumeTick, showSurvival) { readBatteryStatus(appCtx) }
+    LaunchedEffect(survivalCfg.flip180) { onApplyScreenFlip(survivalCfg.flip180) }
     LaunchedEffect(editItem?.productId) { val id = editItem?.productId ?: return@LaunchedEffect; if (loadedEditDraft?.first != id) vm.loadDraft("edit_item_$id") { raw -> if (!raw.isNullOrBlank()) loadedEditDraft = id to raw } }
     val lockCfg = remember(isLocked, lockRefresh, vaultUnlocked, selectedTab, adminOpen) { vm.appLockManager.getConfig() }
     val lockEnabled = remember(isLocked, lockRefresh, vaultUnlocked, selectedTab, adminOpen) { vm.appLockManager.isLockEnabled() }
@@ -189,8 +207,20 @@ fun MecheriRootApp(
             return@MaterialTheme
         }
         val snack = remember { SnackbarHostState() }
+        var priceUndoAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
         LaunchedEffect(statusMsg) { statusMsg?.let { snack.showSnackbar(it); vm.clearStatusMessage() } }
+        LaunchedEffect(priceUndoAction) {
+            val act = priceUndoAction ?: return@LaunchedEffect
+            val res = kotlinx.coroutines.withTimeoutOrNull(5000L) {
+                snack.showSnackbar(act.first, actionLabel = "Undo", duration = androidx.compose.material3.SnackbarDuration.Indefinite)
+            }
+            if (res == androidx.compose.material3.SnackbarResult.ActionPerformed) act.second()
+            else snack.currentSnackbarData?.dismiss()
+            priceUndoAction = null
+        }
+        Box(Modifier.fillMaxSize()) {
         Scaffold(
+            modifier = Modifier.padding(survivalCfg.safeInsetDp.dp),
             snackbarHost = { SnackbarHost(snack) },
             topBar = {
                 TopAppBar(
@@ -200,6 +230,8 @@ fun MecheriRootApp(
                             if (featureConfig.walkInPosEnabled) { FilledTonalButton({ adminOpen = false; posOpen = !posOpen }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (posOpen) "Catalog" else "⚡ POS") }; Spacer(Modifier.width(4.dp)) }
                             IconButton({ posOpen = false; adminOpen = !adminOpen }) { Icon(Icons.Default.Settings, "Admin") }
                         }
+                        IconButton({ showControlCenter = true }) { Icon(Icons.Default.Tune, "Control Center") }
+                        IconButton({ showSurvival = true }) { Icon(Icons.Default.Build, "Survival") }
                         FilledTonalButton(onClick = { posOpen = false; adminOpen = false; vm.toggleRole() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Icon(Icons.Default.SwapHoriz, null, Modifier.size(16.dp)); Spacer(Modifier.width(2.dp)); Text(if (role == UserRole.SELLER) "Buyer" else "Seller") }
                     }
                 )
@@ -238,9 +270,9 @@ fun MecheriRootApp(
                         0 -> Column(Modifier.fillMaxSize()) {
                             CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, rawSellerItems, sellerScores, customization.language != AppLanguage.ENGLISH) { it -> if (adminLocked) adminOpen = true else editItem = it }
                             val vis = remember(rawSellerItems, filter) { CatalogFilterEngine.apply(rawSellerItems, UserRole.SELLER, filter) }
-                            MultiViewCatalogBrowser(vis, UserRole.SELLER, filter, customization, { id, en -> if (adminLocked) adminOpen = true else vm.setSellerItemEnabled(id, en) }, { c, en -> if (adminLocked) adminOpen = true else vm.setCategoryEnabledForSeller(c, en) }, { item -> if (adminLocked) adminOpen = true else editItem = item }, { _, _, _ -> }, {}, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it, d -> if (adminLocked) adminOpen = true else vm.updateMorningRate(it.productId, (it.pricePaise + d).coerceAtLeast(0L) / 100.0, it.costPricePaise / 100.0, it.stockStatus == 0) }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick)
+                            MultiViewCatalogBrowser(vis, UserRole.SELLER, filter, customization, { id, en -> if (adminLocked) adminOpen = true else vm.setSellerItemEnabled(id, en) }, { c, en -> if (adminLocked) adminOpen = true else vm.setCategoryEnabledForSeller(c, en) }, { item -> if (adminLocked) adminOpen = true else editItem = item }, { _, _, _ -> }, {}, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it, d -> if (adminLocked) adminOpen = true else { val prev = it.pricePaise / 100.0; val next = (it.pricePaise + d).coerceAtLeast(0L) / 100.0; val cost = it.costPricePaise / 100.0; val oos = it.stockStatus == 0; vm.updateMorningRate(it.productId, next, cost, oos); priceUndoAction = "${it.nameTa.ifBlank { it.nameEn }}: ₹${next.toInt()}" to { vm.updateMorningRate(it.productId, prev, cost, oos) } } }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick)
                         }
-                        1 -> SellerLiveBoardQrScreen(prof, remember(rawSellerItems, prof) { vm.buildSellerShopBoardQrFrames() }, { v, p -> if (adminLocked) adminOpen = true else vm.updateShopUpi(v, p) }, { activeScanner = ActiveScanner.SELLER_SCAN_CART }, adminLocked, { adminOpen = true })
+                        1 -> SellerLiveBoardQrScreen(prof, vm.sellerShopBoardQrFrames.collectAsStateWithLifecycle().value, { v, p -> if (adminLocked) adminOpen = true else vm.updateShopUpi(v, p) }, { activeScanner = ActiveScanner.SELLER_SCAN_CART }, adminLocked, { adminOpen = true })
                         2 -> if (adminLocked) AppLockGateScreen(vm.appLockManager, "Owner Unlock / உரிமையாளர் பூட்டு") { vm.unlockApp(); vaultUnlocked = true } else SellerOpsV2Container(recentOrders, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, vm::voidSellerOrder, vm::updateMorningRate, vm::editOrderPaymentAndNote, udhaarList, vm::checkOrderDayZReported, vm::addUdhaarCustomerImmediate, vm::editOrderPaymentFull, featureConfig.morningRateSweepEnabled) {
                             SellerOpsHubScreen(profitReport, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, udhaarList, zReports, auditLogs, { t, a, n, c -> vm.recordExpense(t, a, n, c) }, { id, q, l, r -> vm.recordWaste(id, q, l, r) }, { id, q, c, n -> vm.recordStockInward(id, q, c, n) }, { al, ar, d, r, ex -> vm.upsertUdhaarCustomer(al, ar, d, r, ex) }, { o, c, n -> vm.recordCashZReportIst(o, c, n) }, { k, j -> vm.saveDraft(k, j) }, { k, cb -> vm.loadDraft(k, cb) }, { k -> vm.clearDraft(k) }, customization.language != AppLanguage.ENGLISH, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, recentExpenses, recentWaste, recentStockLedger, sellerScores, vm::editExpenseEntry, vm::deleteExpenseEntry, vm::editWasteEntry, vm::deleteWasteEntry, vm::editStockInwardEntry, vm::deleteStockInwardEntry, vm::editUdhaarCustomer, vm::deleteUdhaarCustomer, vm::editCashZReport, vm::deleteCashZReport, featureConfig.udhaarLedgerEnabled, profitRange, vm::selectProfitRange, xReport)
                         }
@@ -262,11 +294,47 @@ fun MecheriRootApp(
                                 MultiViewCatalogBrowser(vis, UserRole.BUYER, filter, customization, { _, _ -> }, { _, _ -> }, {}, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, { id -> vm.toggleBuyerHiddenProduct(id, true) }, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { _, _ -> }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick, bLbl, bOver, { selectedTab = 2 }, bUndoLbl, bUndoFn)
                             }
                         }
-                        2 -> BuyerCartAndQrScreen(activeShop?.shopName ?: "Home List", isHomeList, buyerCart, buyerCatMap, remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds) { vm.buildBuyerCartQr() }, buyerReceipts, buyerProfile, savedTemplates, { vm.clearActiveBuyerCart() }, { activeScanner = ActiveScanner.BUYER_SCAN_RECEIPT }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, vm::saveCurrentCartAsTemplate, vm::applySavedTemplate, vm::deleteSavedTemplate, vm::updateBuyerProfile, cartUndoLabel, { vm.undoLastCartAction() }, rawBuyerItems, buyerScores, heldCartIds, customization.language != AppLanguage.ENGLISH, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, vm::removeBuyerCartItemWithUndo, vm::toggleHoldCartItem, { o, n, q, p -> vm.swapBuyerCartItem(o, n, q, p) }, vm::renameSavedTemplate)
+                        2 -> BuyerCartAndQrScreen(activeShop?.shopName ?: "Home List", isHomeList, buyerCart, buyerCatMap, remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds) { vm.buildBuyerCartQr() }, buyerReceipts, buyerProfile, savedTemplates, { vm.clearActiveBuyerCart() }, { activeScanner = ActiveScanner.BUYER_SCAN_RECEIPT }, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, vm::saveCurrentCartAsTemplate, vm::applySavedTemplate, vm::deleteSavedTemplate, vm::updateBuyerProfile, cartUndoLabel, { vm.undoLastCartAction() }, rawBuyerItems, buyerScores, heldCartIds, customization.language != AppLanguage.ENGLISH, { id, m, p -> vm.setBuyerCartQuantity(id, m, p) }, vm::removeBuyerCartItemWithUndo, vm::toggleHoldCartItem, { o, n, q, p -> vm.swapBuyerCartItem(o, n, q, p) }, vm::renameSavedTemplate, cartQrFrames = remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds, buyerMobile, buyerArea, includeIdentityInCartQr, customization.language) { vm.buildBuyerCartQrFrames() }, buyerMobile = buyerMobile, buyerArea = buyerArea, includeIdentityInQr = includeIdentityInCartQr, onToggleIncludeIdentity = vm::setIncludeIdentityInCartQr, onSaveBuyerContact = vm::updateBuyerContact)
                     }
                 }
             }
         }
+        if (HardwareSurvivalMath.isCriticalBattery(batStatus.first, batStatus.second)) {
+            Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween, androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Low Battery ${batStatus.first}%!", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+                    Button({ showSurvival = true }) { Text("SOS Handoff") }
+                }
+            }
+        }
+        EdgeFlashOverlay(survivalCfg.edgeFlashEnabled)
+        OledDimCurtainOverlay(oledCurtainOn) { oledCurtainOn = false }
+        }
+        if (showControlCenter) ControlCenterOverlayDialog(
+            role = role, eveningModeOn = eveningModeOn, adminLocked = adminLocked,
+            todayOrders = profitReport.completedOrders, todayNetPaise = profitReport.trueNetProfitPaise,
+            buyerCartCount = buyerCart.size, buyerReceiptCount = buyerReceipts.size,
+            oledDarkOn = customization.themeMode == AppThemeMode.OLED_DARK, flip180On = survivalCfg.flip180,
+            rawSellerItems = rawSellerItems, sellerScores = sellerScores,
+            onToggleEvening = { vm.toggleEveningMode() },
+            onOpenPosOrScanner = { if (role == UserRole.SELLER) { adminOpen = false; posOpen = true } else activeScanner = ActiveScanner.BUYER_SCAN_SHOP },
+            onSwitchShopOrRole = { selectedTab = 0 },
+            onToggleOled = { vm.updateCustomization { c -> c.copy(themeMode = if (c.themeMode == AppThemeMode.OLED_DARK) AppThemeMode.values().first { it != AppThemeMode.OLED_DARK } else AppThemeMode.OLED_DARK) } },
+            onToggleFlip180 = { val n = survivalCfg.copy(flip180 = !survivalCfg.flip180); survivalCfg = n; survivalStore.save(n) },
+            onLockNow = { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock() } },
+            onOpenSurvival = { showSurvival = true },
+            onDismiss = { showControlCenter = false }
+        )
+        if (showSurvival) HardwareSurvivalDialog(
+            config = survivalCfg,
+            batteryPct = batStatus.first,
+            sosFrames = vm.buildSosQrFrames("X1"),
+            smsSummary = HardwareSurvivalMath.buildEmergencySmsSummary(sellerProfile?.shopName ?: "636mecheri", profitReport.completedOrders, profitReport.cashPaise, profitReport.upiPaise, profitReport.trueNetProfitPaise, batStatus.first),
+            onUpdateConfig = { next -> survivalCfg = next; survivalStore.save(next) },
+            onEnableOledCurtain = { oledCurtainOn = true },
+            onOpenVaultBackup = { posOpen = false; adminOpen = false; selectedTab = 3 },
+            onDismiss = { showSurvival = false }
+        )
         if (showSort) SortDialog(filter.sortOption, { o -> vm.updateFilter { it.copy(sortOption = o) } }, { showSort = false })
         if (showFilter) FilterDialog(filter, { u -> vm.updateFilter { u } }, { showFilter = false })
         if (showCustom) VisualCustomizationDialog(customization, vm::updateCustomization, { showCustom = false })

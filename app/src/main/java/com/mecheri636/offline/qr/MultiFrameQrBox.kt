@@ -1,0 +1,84 @@
+package com.mecheri636.offline.qr
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+@Composable
+fun AsyncQrImageBox(
+    payload: String,
+    contentDescription: String,
+    sizeDp: Dp,
+    sizePx: Int = 512,
+    paddingDp: Dp = 8.dp,
+    tonalElevationDp: Dp = 0.dp,
+    modifier: Modifier = Modifier
+) {
+    val bmp = rememberAsyncQrBitmap(payload, sizePx)
+    val img = remember(bmp) { bmp?.asImageBitmap() }
+    Surface(color = Color.White, tonalElevation = tonalElevationDp, shape = MaterialTheme.shapes.medium, modifier = modifier) {
+        if (img != null) {
+            Image(img, contentDescription, Modifier.size(sizeDp).padding(paddingDp))
+        } else {
+            Box(Modifier.size(sizeDp).padding(paddingDp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+            }
+        }
+    }
+}
+
+@Composable
+fun MultiFrameQrBox(
+    frames: List<String>,
+    contentDescription: String,
+    sizeDp: Dp,
+    singleFrameCaption: (String) -> String,
+    multiFrameCaption: (Int, Int) -> String,
+    sizePx: Int = 512,
+    paddingDp: Dp = 10.dp,
+    tonalElevationDp: Dp = 0.dp
+) {
+    if (frames.isEmpty()) return
+    var idx by remember(frames) { mutableStateOf(0) }
+    var paused by remember(frames) { mutableStateOf(false) }
+    var slowMode by remember { mutableStateOf(false) }
+    val safeIdx = idx.coerceIn(0, frames.lastIndex)
+    val payload = frames[safeIdx]
+    LaunchedEffect(frames, paused, slowMode) {
+        if (frames.size <= 1) return@LaunchedEffect
+        if (paused) {
+            delay(45_000L)
+            paused = false
+        } else {
+            while (true) {
+                delay(if (slowMode) 2000L else 1200L)
+                idx = (idx + 1) % frames.size
+            }
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        AsyncQrImageBox(payload, contentDescription, sizeDp, sizePx, paddingDp, tonalElevationDp)
+        Text(
+            if (frames.size > 1) multiFrameCaption(safeIdx + 1, frames.size) + (if (paused) " (Paused)" else "") else singleFrameCaption(payload),
+            color = MaterialTheme.colorScheme.primary
+        )
+        if (frames.size > 1) {
+            val pad = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton({ idx = if (safeIdx <= 0) frames.lastIndex else safeIdx - 1; paused = true }, contentPadding = pad, modifier = Modifier.height(32.dp)) { Text("◀ Prev", fontSize = 11.sp) }
+                FilledTonalButton({ paused = !paused }, contentPadding = pad, modifier = Modifier.height(32.dp)) { Text(if (paused) "▶ Play" else "⏸ Pause", fontSize = 11.sp) }
+                OutlinedButton({ idx = (safeIdx + 1) % frames.size; paused = true }, contentPadding = pad, modifier = Modifier.height(32.dp)) { Text("Next ▶", fontSize = 11.sp) }
+                OutlinedButton({ slowMode = !slowMode }, contentPadding = pad, modifier = Modifier.height(32.dp)) { Text(if (slowMode) "2.0s" else "1.2s", fontSize = 11.sp) }
+            }
+        }
+    }
+}
