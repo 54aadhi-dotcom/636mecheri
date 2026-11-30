@@ -270,4 +270,17 @@ class CriticalAccountingTest {
         org.junit.Assert.assertEquals(4000L, u)
         org.junit.Assert.assertEquals(350.0, sm.applyInfiniteRulerDelta(100.0, 9999f, 24f, 50.0, 5), 0.01)
     }
+
+    @Test
+    fun shopFloorPowerMathChangeDrawerAndLoyaltyWork() {
+        val m = com.mecheri636.offline.domain.ShopFloorPowerMath
+        val ch = m.computeChangeBreakdown(13700L, 50000L) // Rs 363
+        org.junit.Assert.assertEquals("₹200 + ₹100 + ₹50 + ₹10 + ₹2 + ₹1", m.formatChangeBreakdown(ch))
+        val drawer = m.computeDrawerTotalPaise(mapOf(500 to 2, 200 to 1, 50 to 3), coinsRs = 15)
+        org.junit.Assert.assertEquals(136500L, drawer)
+        val loy = m.computeLoyaltyProgress(23, 10)
+        org.junit.Assert.assertEquals(2, loy.rewardsEarned)
+        org.junit.Assert.assertEquals(3, loy.stampsInCycle)
+        org.junit.Assert.assertEquals(7, loy.stampsToNext)
+    }
 }
