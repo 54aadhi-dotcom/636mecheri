@@ -114,6 +114,55 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private val _profitRange = MutableStateFlow(ProfitRange.TODAY)
     val profitRange = _profitRange.asStateFlow()
     fun selectProfitRange(range: ProfitRange) { _profitRange.value = range }
+
+    private val _activeCashier = MutableStateFlow(prefs.getString("active_cashier_name", "Owner") ?: "Owner")
+    val activeCashier = _activeCashier.asStateFlow()
+    private val _cashierRoster = MutableStateFlow(
+        (prefs.getString("cashier_roster_csv", "Owner|") ?: "Owner|")
+            .split(";").filter { it.contains("|") }.map { val p = it.split("|"); p[0] to p.getOrElse(1) { "" } }
+            .ifEmpty { listOf("Owner" to "") }
+    )
+    val cashierRoster = _cashierRoster.asStateFlow()
+    fun saveCashierRoster(list: List<Pair<String, String>>) {
+        val clean = list.filter { it.first.isNotBlank() }.ifEmpty { listOf("Owner" to "") }
+        _cashierRoster.value = clean
+        prefs.edit().putString("cashier_roster_csv", clean.joinToString(";") { "${it.first.trim().take(16)}|${it.second.trim().take(6)}" }).apply()
+    }
+    fun addOrUpdateCashier(name: String, pin: String) {
+        val n = name.trim().take(16); if (n.isBlank()) return
+        val updated = _cashierRoster.value.filterNot { it.first.equals(n, ignoreCase = true) } + (n to pin.filter { it.isDigit() }.take(6))
+        saveCashierRoster(updated)
+    }
+    fun removeCashier(name: String) {
+        if (name.equals("Owner", ignoreCase = true)) return
+        saveCashierRoster(_cashierRoster.value.filterNot { it.first.equals(name, ignoreCase = true) })
+        if (_activeCashier.value.equals(name, ignoreCase = true)) switchCashier("Owner")
+    }
+    fun switchCashier(name: String) {
+        val clean = name.trim().ifBlank { "Owner" }
+        _activeCashier.value = clean
+        prefs.edit().putString("active_cashier_name", clean).apply()
+        _statusMessage.value = "Active Cashier: $clean"
+    }
+
+    val itemwiseSalesReport = combine(_istDayTick, _profitRange) { _, range -> range }.flatMapLatest { range ->
+        val (sMs, eMs) = AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
+        dao.observeItemwiseSalesBetween(sMs, eMs)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    val daywiseStockLedger = combine(_istDayTick, _profitRange) { _, range -> range }.flatMapLatest { range ->
+        val (sMs, eMs) = AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
+        dao.observeStockLedgerBetween(sMs, eMs)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    suspend fun getOrderItemsOnce(orderId: Long): List<SellerOrderItemEntity> = withContext(Dispatchers.IO) { dao.getOrderItems(orderId) }
+
+    fun returnSingleOrderItem(orderId: Long, itemRowId: Long, productId: Int, returnDeltaMilli: Long, refundPaise: Long) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        dao.returnSingleOrderItemAtomically(orderId, itemRowId, productId, returnDeltaMilli, refundPaise, now)
+        refreshSuggestionScores()
+        _statusMessage.value = "Returned item & restored stock (-${CatalogFilterEngine.formatRs(refundPaise)})"
+    }
     fun refreshIstDayClock() {
         val nowKey = todayDayKey()
         if (_istDayTick.value != nowKey) {
@@ -214,7 +263,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val totalP = lineItems.sumOf { it.lineTotalPaise }; val cogsP = lineItems.sumOf { it.unitCogsPaise }
         val nextSeq = maxOf(prof.lastOrderSeq, dao.getTotalOrderCount()) + 1; val code = "ORD%04d".format(nextSeq)
         val collP = when (payMode) { "UDHAAR" -> 0L; "SPLIT" -> cashPaise + upiPaise; else -> totalP }
-        val order = SellerOrderEntity(receiptCode = code, buyerAlias = if (customerId > 0L) "UDH#$customerId" else "WALKIN", totalPaise = totalP, cogsPaise = cogsP, itemCount = lineItems.size, createdAt = now, originalTotalPaise = totalP, collectedPaise = collP, cashPaise = if (payMode == "CASH") totalP else cashPaise, upiPaise = if (payMode == "UPI") totalP else upiPaise, variancePaise = (totalP - collP).coerceAtLeast(0L), varianceReason = if (payMode == "UDHAAR") "UDHAAR_DUE" else "EXACT", paymentStatus = if (payMode == "UDHAAR") "PENDING_PAYMENT" else "PAID", paymentMode = payMode, utrNote = if (eveApplied) "${utrLast4.trim()} [Eve -${evePct}%]".trim() else utrLast4, cartNonce = "POS_${slotId}_${now}", orderStatus = "COMPLETED", utrLast4 = utrLast4, customerId = customerId)
+        val order = SellerOrderEntity(receiptCode = code, buyerAlias = if (customerId > 0L) "UDH#$customerId" else "WALKIN", totalPaise = totalP, cogsPaise = cogsP, itemCount = lineItems.size, createdAt = now, originalTotalPaise = totalP, collectedPaise = collP, cashPaise = if (payMode == "CASH") totalP else cashPaise, upiPaise = if (payMode == "UPI") totalP else upiPaise, variancePaise = (totalP - collP).coerceAtLeast(0L), varianceReason = if (payMode == "UDHAAR") "UDHAAR_DUE" else "EXACT", paymentStatus = if (payMode == "UDHAAR") "PENDING_PAYMENT" else "PAID", paymentMode = payMode, utrNote = buildString { if (utrLast4.isNotBlank()) append(utrLast4.trim()); if (eveApplied) append(" [Eve -${evePct}%]"); append(" [Staff: ${_activeCashier.value}]") }.trim(), cartNonce = "POS_${slotId}_${now}", orderStatus = "COMPLETED", utrLast4 = utrLast4, customerId = customerId)
         dao.commitSaleAtomically(order, lineItems, now); dao.updateLastOrderSeq(nextSeq); dao.insertAuditLog(AuditLogEntity(actionType = "SALE", refId = code, summary = if (eveApplied) "POS/$payMode Eve-${evePct}%" else "POS/$payMode", deltaPaise = collP, createdAt = now)); refreshSuggestionScores()
         if (payMode == "UDHAAR" && customerId > 0L) customerUdhaar.value.firstOrNull { it.customerId == customerId }?.let { ex -> dao.upsertCustomerUdhaar(ex.copy(balancePaise = ex.balancePaise + totalP, updatedAt = now)) }
         dao.clearPosDraftSlot(slotId); PosSoundFeedback.beepPaid(); _statusMessage.value = "Bill $code saved (${CatalogFilterEngine.formatRs(totalP)})"

@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -153,6 +154,11 @@ fun MecheriRootApp(
     val includeIdentityInCartQr by vm.includeIdentityInCartQr.collectAsStateWithLifecycle()
     val recentExpenses by vm.recentExpenses.collectAsStateWithLifecycle()
     val recentWaste by vm.recentWaste.collectAsStateWithLifecycle()
+    val itemwiseReport by vm.itemwiseSalesReport.collectAsStateWithLifecycle()
+    val daywiseLedger by vm.daywiseStockLedger.collectAsStateWithLifecycle()
+    val activeCashier by vm.activeCashier.collectAsStateWithLifecycle()
+    val cashierRoster by vm.cashierRoster.collectAsStateWithLifecycle()
+    var privacyVeilOn by remember { mutableStateOf(false) }
     val recentStockLedger by vm.recentStockLedger.collectAsStateWithLifecycle()
     var scrollToTopTick by remember { mutableStateOf(0) }
     var vaultUnlocked by remember { mutableStateOf(false) }
@@ -273,7 +279,17 @@ fun MecheriRootApp(
                             MultiViewCatalogBrowser(vis, UserRole.SELLER, filter, customization, { id, en -> if (adminLocked) adminOpen = true else vm.setSellerItemEnabled(id, en) }, { c, en -> if (adminLocked) adminOpen = true else vm.setCategoryEnabledForSeller(c, en) }, { item -> if (adminLocked) adminOpen = true else editItem = item }, { _, _, _ -> }, {}, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it, d -> if (adminLocked) adminOpen = true else { val prev = it.pricePaise / 100.0; val next = (it.pricePaise + d).coerceAtLeast(0L) / 100.0; val cost = it.costPricePaise / 100.0; val oos = it.stockStatus == 0; vm.updateMorningRate(it.productId, next, cost, oos); priceUndoAction = "${it.nameTa.ifBlank { it.nameEn }}: ₹${next.toInt()}" to { vm.updateMorningRate(it.productId, prev, cost, oos) } } }, { m -> vm.updateFilter { it.copy(viewMode = m) } }, vm::showStatus, scrollToTopTick)
                         }
                         1 -> SellerLiveBoardQrScreen(prof, vm.sellerShopBoardQrFrames.collectAsStateWithLifecycle().value, { v, p -> if (adminLocked) adminOpen = true else vm.updateShopUpi(v, p) }, { activeScanner = ActiveScanner.SELLER_SCAN_CART }, adminLocked, { adminOpen = true })
-                        2 -> if (adminLocked) AppLockGateScreen(vm.appLockManager, "Owner Unlock / உரிமையாளர் பூட்டு") { vm.unlockApp(); vaultUnlocked = true } else SellerOpsV2Container(recentOrders, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, vm::voidSellerOrder, vm::updateMorningRate, vm::editOrderPaymentAndNote, udhaarList, vm::checkOrderDayZReported, vm::addUdhaarCustomerImmediate, vm::editOrderPaymentFull, featureConfig.morningRateSweepEnabled) {
+                        2 -> if (adminLocked) AppLockGateScreen(vm.appLockManager, "Owner Unlock / உரிமையாளர் பூட்டு") { vm.unlockApp(); vaultUnlocked = true } else SellerOpsV2Container(recentOrders, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, vm::voidSellerOrder, vm::updateMorningRate, vm::editOrderPaymentAndNote, udhaarList, vm::checkOrderDayZReported, vm::addUdhaarCustomerImmediate, vm::editOrderPaymentFull, featureConfig.morningRateSweepEnabled, fourReportsContent = {
+                            FourMasterReportsContainer(
+                                profitRange = profitRange, onSelectProfitRange = vm::selectProfitRange,
+                                itemwiseRows = itemwiseReport, enabledItems = remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } },
+                                recentOrders = recentOrders, stockLedger = daywiseLedger,
+                                activeCashier = activeCashier, cashierRoster = cashierRoster,
+                                onSwitchCashier = vm::switchCashier, onAddCashier = vm::addOrUpdateCashier, onRemoveCashier = vm::removeCashier,
+                                onLoadOrderItems = vm::getOrderItemsOnce, onReturnSingleItem = vm::returnSingleOrderItem,
+                                privacyVeilOn = privacyVeilOn
+                            )
+                        }) {
                             SellerOpsHubScreen(profitReport, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, udhaarList, zReports, auditLogs, { t, a, n, c -> vm.recordExpense(t, a, n, c) }, { id, q, l, r -> vm.recordWaste(id, q, l, r) }, { id, q, c, n -> vm.recordStockInward(id, q, c, n) }, { al, ar, d, r, ex -> vm.upsertUdhaarCustomer(al, ar, d, r, ex) }, { o, c, n -> vm.recordCashZReportIst(o, c, n) }, { k, j -> vm.saveDraft(k, j) }, { k, cb -> vm.loadDraft(k, cb) }, { k -> vm.clearDraft(k) }, customization.language != AppLanguage.ENGLISH, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, recentExpenses, recentWaste, recentStockLedger, sellerScores, vm::editExpenseEntry, vm::deleteExpenseEntry, vm::editWasteEntry, vm::deleteWasteEntry, vm::editStockInwardEntry, vm::deleteStockInwardEntry, vm::editUdhaarCustomer, vm::deleteUdhaarCustomer, vm::editCashZReport, vm::deleteCashZReport, featureConfig.udhaarLedgerEnabled, profitRange, vm::selectProfitRange, xReport)
                         }
                     }
@@ -309,6 +325,9 @@ fun MecheriRootApp(
         }
         EdgeFlashOverlay(survivalCfg.edgeFlashEnabled)
         OledDimCurtainOverlay(oledCurtainOn) { oledCurtainOn = false }
+        }
+        BackHandler(enabled = oledCurtainOn || showControlCenter || showSurvival || posOpen || adminOpen) {
+            when { oledCurtainOn -> oledCurtainOn = false; showControlCenter -> showControlCenter = false; showSurvival -> showSurvival = false; posOpen -> posOpen = false; adminOpen -> adminOpen = false }
         }
         if (showControlCenter) ControlCenterOverlayDialog(
             role = role, eveningModeOn = eveningModeOn, adminLocked = adminLocked,

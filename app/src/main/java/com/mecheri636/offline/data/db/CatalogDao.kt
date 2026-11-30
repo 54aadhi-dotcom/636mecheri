@@ -837,6 +837,68 @@ interface CatalogDao {
     fun observeWasteLossSumBetween(startMs: Long, endMs: Long): Flow<Long>
     @Query("SELECT COUNT(*) FROM seller_orders WHERE created_at BETWEEN :startMs AND :endMs AND (order_status = 'VOIDED' OR payment_status = 'VOID')")
     fun observeVoidedCountBetween(startMs: Long, endMs: Long): Flow<Int>
+
+    @Query("""
+        SELECT i.product_id AS productId,
+            COALESCE(MAX(NULLIF(i.product_name_snapshot, '')), MAX(m.name_ta), MAX(m.name_en), 'Item #' || i.product_id) AS itemName,
+            COALESCE(MAX(m.name_en), '') AS nameEn,
+            COALESCE(MAX(m.default_unit), 'kg') AS unit,
+            COALESCE(SUM(i.qty_milli - i.returned_qty_milli), 0) AS netQtyMilli,
+            COALESCE(SUM(i.line_total_paise), 0) AS grossSalesPaise,
+            COALESCE(SUM(i.unit_cogs_paise * (i.qty_milli - i.returned_qty_milli) / 1000), 0) AS totalCogsPaise,
+            COUNT(DISTINCT i.order_id) AS billCount
+        FROM seller_order_items i
+        INNER JOIN seller_orders o ON o.order_id = i.order_id
+        LEFT JOIN master_products m ON m.product_id = i.product_id
+        WHERE o.created_at BETWEEN :startMs AND :endMs
+          AND o.order_status != 'VOIDED' AND o.payment_status != 'VOID'
+        GROUP BY i.product_id
+        ORDER BY grossSalesPaise DESC
+    """)
+    fun observeItemwiseSalesBetween(startMs: Long, endMs: Long): Flow<List<ItemwiseSalesRow>>
+
+    @Query("SELECT * FROM seller_stock_ledger WHERE created_at BETWEEN :startMs AND :endMs ORDER BY created_at DESC")
+    fun observeStockLedgerBetween(startMs: Long, endMs: Long): Flow<List<SellerStockLedgerEntity>>
+
+    @Query("UPDATE seller_order_items SET returned_qty_milli = MIN(qty_milli, returned_qty_milli + :returnDeltaMilli) WHERE id = :itemRowId")
+    suspend fun incrementOrderItemReturnedQty(itemRowId: Long, returnDeltaMilli: Long)
+
+    @Transaction
+    suspend fun returnSingleOrderItemAtomically(
+        orderId: Long, itemRowId: Long, productId: Int, returnDeltaMilli: Long, refundPaise: Long, now: Long
+    ) {
+        if (returnDeltaMilli <= 0L) return
+        incrementOrderItemReturnedQty(itemRowId, returnDeltaMilli)
+        if (productId > 0) {
+            adjustStockDelta(productId, returnDeltaMilli, now)
+            insertStockLedger(
+                SellerStockLedgerEntity(
+                    productId = productId, entryType = "RETURN_IN", deltaMilli = returnDeltaMilli,
+                    unitCostPaise = 0L, note = "Partial return Order #$orderId", createdAt = now
+                )
+            )
+        }
+        insertAuditLog(
+            AuditLogEntity(
+                actionType = "PARTIAL_RETURN", refId = "ORD#$orderId",
+                summary = "Returned #${productId} (${returnDeltaMilli / 1000.0}) -Rs.${refundPaise / 100.0}",
+                deltaPaise = -refundPaise, createdAt = now
+            )
+        )
+    }
+}
+
+data class ItemwiseSalesRow(
+    val productId: Int,
+    val itemName: String,
+    val nameEn: String,
+    val unit: String,
+    val netQtyMilli: Long,
+    val grossSalesPaise: Long,
+    val totalCogsPaise: Long,
+    val billCount: Int
+) {
+    val netProfitPaise: Long get() = grossSalesPaise - totalCogsPaise
 }
 
 data class ProductSuggestionScore(val productId: Int, val score: Int)
