@@ -296,4 +296,19 @@ class CriticalAccountingTest {
         val hiBill = e.formatCounterFlipSummary("Mecheri", 3, 12500L, com.mecheri636.offline.ui.catalog.LangMode.HI)
         org.junit.Assert.assertTrue(hiBill.contains("बिल रसीद") && hiBill.contains("कुल"))
     }
+
+    @Test
+    fun offlineSmsFormatterSegmentsTamperHashAndHtmlWork() {
+        val m = com.mecheri636.offline.domain.OfflineSmsAndPrintMath
+        val sms = m.formatSmartSms("Mecheri Mart", "Tomato 1kg ₹40 🍅 " + "x".repeat(180), 4000L, com.mecheri636.offline.domain.SmsFormatMode.GSM7_1SMS)
+        org.junit.Assert.assertTrue(sms.length <= 160)
+        org.junit.Assert.assertTrue(m.isPureGsm7(sms))
+        org.junit.Assert.assertTrue(sms.contains("Rs.40"))
+        org.junit.Assert.assertEquals(1, m.measureSmsSegments(sms).segments)
+        val taSeg = m.measureSmsSegments("தக்காளி 1kg Rs.40")
+        org.junit.Assert.assertTrue(taSeg.isUcs2)
+        org.junit.Assert.assertEquals(70, taSeg.perSegmentLimit)
+        val html = m.buildOfflineHtmlDossier("Shop Rates", "Mecheri", listOf("Tomato" to "Rs.40"), inkSaverBw = true)
+        org.junit.Assert.assertTrue(html.startsWith("<!DOCTYPE html>") && !html.contains("http://") && !html.contains("https://"))
+    }
 }
