@@ -1,0 +1,159 @@
+package com.mecheri636.offline.ui.screens
+
+import android.view.WindowManager
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+import com.mecheri636.offline.data.db.CatalogDisplayItem
+import com.mecheri636.offline.domain.ShopFloorPowerMath
+import com.mecheri636.offline.qr.ScannerCameraHelper
+import com.mecheri636.offline.ui.catalog.*
+
+@Composable
+fun ControlCenterOverlayDialog(
+    role: UserRole,
+    eveningModeOn: Boolean,
+    adminLocked: Boolean,
+    todayOrders: Int,
+    todayNetPaise: Long,
+    buyerCartCount: Int,
+    buyerReceiptCount: Int,
+    oledDarkOn: Boolean,
+    flip180On: Boolean,
+    rawSellerItems: List<CatalogDisplayItem>,
+    sellerScores: Map<Int, Int>,
+    onToggleEvening: () -> Unit,
+    onOpenPosOrScanner: () -> Unit,
+    onSwitchShopOrRole: () -> Unit,
+    onToggleOled: () -> Unit,
+    onToggleFlip180: () -> Unit,
+    onLockNow: () -> Unit,
+    onOpenSurvival: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val ctx = LocalContext.current
+    var qrBrightPct by remember { mutableIntStateOf(80) }
+    var textScalePct by remember { mutableIntStateOf(100) }
+    var soundOn by remember { mutableStateOf(PosSoundFeedback.soundEnabled) }
+    var activeTool by remember { mutableStateOf("") }
+
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 8.dp, modifier = Modifier.fillMaxWidth(0.95f).heightIn(max = 650.dp)) {
+            Column(Modifier.padding(14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text("636mecheri Control Center", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    TextButton(onDismiss) { Text("Close") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button({ if (role == UserRole.SELLER) onToggleEvening() else onSwitchShopOrRole(); onDismiss() }, Modifier.weight(1f)) {
+                        Text(if (role == UserRole.SELLER) (if (eveningModeOn) "Evening ON" else "Shop Open") else "Switch Shop", fontSize = 12.sp)
+                    }
+                    FilledTonalButton({ onOpenPosOrScanner(); onDismiss() }, Modifier.weight(1f)) {
+                        Text(if (role == UserRole.SELLER) "⚡ Speed POS" else "📷 Scan QR", fontSize = 12.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Card(Modifier.weight(1f)) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(if (role == UserRole.SELLER) "Live Pulse" else "Buyer Pulse", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            if (role == UserRole.SELLER) {
+                                Text("Orders: $todayOrders", fontSize = 12.sp)
+                                Text(if (adminLocked) "Net: •••• (Locked)" else "Net: ${CatalogFilterEngine.formatRs(todayNetPaise)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+                            } else {
+                                val loy = ShopFloorPowerMath.computeLoyaltyProgress(buyerReceiptCount)
+                                Text("Cart Items: $buyerCartCount", fontSize = 12.sp)
+                                Text("Stamps: ${loy.stampsInCycle}/10 (★${loy.rewardsEarned})", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    VerticalPillSlider("QR Lux", qrBrightPct, { p -> qrBrightPct = p; ScannerCameraHelper.setWindowBrightness(ctx, p / 100f) })
+                    VerticalPillSlider("Scale", textScalePct, { p -> textScalePct = p })
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(oledDarkOn, onToggleOled, { Text("OLED Black", fontSize = 11.sp) })
+                    FilterChip(soundOn, { soundOn = !soundOn; PosSoundFeedback.soundEnabled = soundOn }, { Text(if (soundOn) "🔊 Sound" else "🔇 Mute", fontSize = 11.sp) })
+                    FilterChip(flip180On, onToggleFlip180, { Text("180° Flip", fontSize = 11.sp) })
+                    AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text("🔒 Lock", fontSize = 11.sp) })
+                    AssistChip({ onOpenSurvival(); onDismiss() }, { Text("🛠 Survival", fontSize = 11.sp) })
+                }
+                Text("Shop-Floor Power Tools (100% Offline)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("CHANGE" to "₹ Change", "DRAWER" to "Note Tally", "MANDI" to "Mandi Buy", "LOYALTY" to "★ Stamps").forEach { (k, lbl) ->
+                        FilterChip(activeTool == k, { activeTool = if (activeTool == k) "" else k }, { Text(lbl, fontSize = 11.sp) })
+                    }
+                }
+                when (activeTool) {
+                    "CHANGE" -> ChangeReturnToolCard()
+                    "DRAWER" -> NoteDrawerCounterCard()
+                    "MANDI" -> MandiReorderToolCard(rawSellerItems, sellerScores)
+                    "LOYALTY" -> LoyaltyStampCard(buyerReceiptCount)
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun ChangeReturnToolCard() {
+    var bill by remember { mutableStateOf("137") }; var recv by remember { mutableStateOf("500") }
+    val bP = ((bill.toDoubleOrNull() ?: 0.0) * 100.0).toLong(); val rP = ((recv.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
+    val notes = remember(bP, rP) { ShopFloorPowerMath.computeChangeBreakdown(bP, rP) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(bill, { bill = it }, label = { Text("Bill ₹") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(recv, { recv = it }, label = { Text("Given ₹") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+            Text("Return: ${CatalogFilterEngine.formatRs((rP - bP).coerceAtLeast(0L))}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(ShopFloorPowerMath.formatChangeBreakdown(notes), fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable private fun NoteDrawerCounterCard() {
+    val denoms = listOf(500, 200, 100, 50, 20, 10)
+    val counts = remember { mutableStateMapOf<Int, Int>() }
+    val totalP = ShopFloorPowerMath.computeDrawerTotalPaise(counts)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Drawer Total: ${CatalogFilterEngine.formatRs(totalP)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            denoms.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { d ->
+                        val c = counts[d] ?: 0
+                        OutlinedButton({ counts[d] = c + 1 }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("₹$d ×$c", fontSize = 11.sp) }
+                    }
+                }
+            }
+            TextButton({ counts.clear() }) { Text("Reset Drawer", fontSize = 11.sp) }
+        }
+    }
+}
+
+@Composable private fun MandiReorderToolCard(items: List<CatalogDisplayItem>, scores: Map<Int, Int>) {
+    val list = remember(items, scores) { ShopFloorPowerMath.buildMandiReorderList(items, scores, 8) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Morning Mandi Reorder (${list.size})", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            if (list.isEmpty()) Text("All enabled items well stocked.", fontSize = 12.sp)
+            list.forEach { r -> Text("• ${r.name}: Buy ${"%.1f".format(r.suggestedBuyMilli / 1000.0)} ${r.unit}", fontSize = 12.sp) }
+        }
+    }
+}
+
+@Composable private fun LoyaltyStampCard(receiptCount: Int) {
+    val loy = remember(receiptCount) { ShopFloorPowerMath.computeLoyaltyProgress(receiptCount) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Offline Loyalty Card (Signed Receipts)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("Verified Receipts: ${loy.totalReceipts} • Rewards: ★${loy.rewardsEarned}", fontSize = 12.sp)
+            Text("${"★".repeat(loy.stampsInCycle)}${"☆".repeat(loy.stampsToNext)} (${loy.stampsToNext} to next reward)", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+    }
+}

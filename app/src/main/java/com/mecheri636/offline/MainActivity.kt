@@ -181,6 +181,7 @@ fun MecheriRootApp(
     val survivalStore = remember { HardwareSurvivalStore(appCtx) }
     var survivalCfg by remember { mutableStateOf(survivalStore.load()) }
     var showSurvival by remember { mutableStateOf(false) }
+    var showControlCenter by remember { mutableStateOf(false) }
     var oledCurtainOn by remember { mutableStateOf(false) }
     val batStatus = remember(resumeTick, showSurvival) { readBatteryStatus(appCtx) }
     LaunchedEffect(survivalCfg.flip180) { onApplyScreenFlip(survivalCfg.flip180) }
@@ -229,6 +230,7 @@ fun MecheriRootApp(
                             if (featureConfig.walkInPosEnabled) { FilledTonalButton({ adminOpen = false; posOpen = !posOpen }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (posOpen) "Catalog" else "⚡ POS") }; Spacer(Modifier.width(4.dp)) }
                             IconButton({ posOpen = false; adminOpen = !adminOpen }) { Icon(Icons.Default.Settings, "Admin") }
                         }
+                        IconButton({ showControlCenter = true }) { Icon(Icons.Default.Tune, "Control Center") }
                         IconButton({ showSurvival = true }) { Icon(Icons.Default.Build, "Survival") }
                         FilledTonalButton(onClick = { posOpen = false; adminOpen = false; vm.toggleRole() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Icon(Icons.Default.SwapHoriz, null, Modifier.size(16.dp)); Spacer(Modifier.width(2.dp)); Text(if (role == UserRole.SELLER) "Buyer" else "Seller") }
                     }
@@ -308,6 +310,21 @@ fun MecheriRootApp(
         EdgeFlashOverlay(survivalCfg.edgeFlashEnabled)
         OledDimCurtainOverlay(oledCurtainOn) { oledCurtainOn = false }
         }
+        if (showControlCenter) ControlCenterOverlayDialog(
+            role = role, eveningModeOn = eveningModeOn, adminLocked = adminLocked,
+            todayOrders = profitReport.completedOrders, todayNetPaise = profitReport.trueNetProfitPaise,
+            buyerCartCount = buyerCart.size, buyerReceiptCount = buyerReceipts.size,
+            oledDarkOn = customization.themeMode == AppThemeMode.OLED_DARK, flip180On = survivalCfg.flip180,
+            rawSellerItems = rawSellerItems, sellerScores = sellerScores,
+            onToggleEvening = { vm.toggleEveningMode() },
+            onOpenPosOrScanner = { if (role == UserRole.SELLER) { adminOpen = false; posOpen = true } else activeScanner = ActiveScanner.BUYER_SCAN_SHOP },
+            onSwitchShopOrRole = { selectedTab = 0 },
+            onToggleOled = { vm.updateCustomization { c -> c.copy(themeMode = if (c.themeMode == AppThemeMode.OLED_DARK) AppThemeMode.LIGHT else AppThemeMode.OLED_DARK) } },
+            onToggleFlip180 = { val n = survivalCfg.copy(flip180 = !survivalCfg.flip180); survivalCfg = n; survivalStore.save(n) },
+            onLockNow = { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock() } },
+            onOpenSurvival = { showSurvival = true },
+            onDismiss = { showControlCenter = false }
+        )
         if (showSurvival) HardwareSurvivalDialog(
             config = survivalCfg,
             batteryPct = batStatus.first,
