@@ -29,9 +29,9 @@ import kotlin.math.roundToLong
     val cDisc = vt.substringAfter("|C:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0
     val cStk = vt.substringAfter("|C:", "").substringBefore("|").substringAfter(":", "0").toDoubleOrNull() ?: 0.0
     val aStk = (prod?.stockQtyMilli ?: 0L) / 1000.0
-    var selGr by remember(ci.productId, ci.unitPricePaise, baseP) { mutableStateOf(when { baseP > 0L && cDisc > 0 && ci.unitPricePaise == (baseP * (100 - cDisc)) / 100L -> "C"; baseP > 0L && bDisc > 0 && ci.unitPricePaise == (baseP * (100 - bDisc)) / 100L -> "B"; else -> "A" }) }
+    var selGr by remember(ci.productId, baseP) { mutableStateOf("A") }
     val priceP = when (selGr) { "B" -> (baseP * (100 - bDisc)) / 100L; "C" -> (baseP * (100 - cDisc)) / 100L; else -> baseP }
-    val (lineTot, isBulk) = BuyerRecipeAndTemplates.computeEffectiveLinePaise(ci.copy(unitPricePaise = priceP), prod?.copy(pricePaise = priceP))
+    val (lineTot, isBulk) = BuyerRecipeAndTemplates.computeEffectiveLinePaise(ci, prod?.copy(pricePaise = priceP))
     val presets = remember(unit) { if (unit == "kg") TouchPresets.WEIGHT_KG else TouchPresets.QTY_UNIT }
     var scrubPrev by remember { mutableStateOf<String?>(null) }
     val ciIdx = presets.indexOfFirst { it.second >= ci.qtyMilli }.let { if (it < 0) presets.lastIndex else it }
