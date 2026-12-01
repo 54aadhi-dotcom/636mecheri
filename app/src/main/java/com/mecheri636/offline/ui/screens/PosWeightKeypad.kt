@@ -28,8 +28,11 @@ fun PosWeightKeypadDialog(
     tareEnabled: Boolean = true,
     tarePresetsGrams: List<Int> = listOf(150, 200),
     kooruEnabled: Boolean = true,
-    kooruPresetsRs: List<Int> = listOf(10, 20, 30)
+    kooruPresetsRs: List<Int> = listOf(10, 20, 30),
+    varietyTag: String = ""
 ) {
+    val bPct = varietyTag.substringAfter("|B:", "").substringBefore("|").substringBefore(":").toIntOrNull()?.takeIf { it > 0 } ?: 20
+    val cPct = varietyTag.substringAfter("|C:", "").substringBefore("|").substringBefore(":").toIntOrNull()?.takeIf { it > 0 } ?: 40
     val isWeight = unitStepMode == CatalogMetadataV3.STEP_WEIGHT_GRAMS
     val isHalfPc = unitStepMode == CatalogMetadataV3.STEP_HALF_ALLOWED_PC
     var rawInput by remember {
@@ -54,7 +57,7 @@ fun PosWeightKeypadDialog(
         }
     }
     val finalMilli = (computedMilli * (100L + bonusQtyPct)) / 100L
-    val estPaise = SellerOperationsEngine.computeLinePaise(computedMilli, unitPricePaise)
+    val estPaise = SellerOperationsEngine.computeLinePaise(computedMilli, (unitPricePaise * (100L - gradeDiscPct)) / 100L)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -96,7 +99,7 @@ fun PosWeightKeypadDialog(
                     }
                 }
                 val validKooru = if (false && kooruEnabled) AccountingMath.validPositivePresets(*kooruPresetsRs.toIntArray()) else emptyList()
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0 to "A-Fresh", 20 to "B-Reg -20%", 40 to "C-Offer -40%").forEach { (d, l) -> FilterChip(gradeDiscPct == d, { gradeDiscPct = d }, { Text(l) }) }; listOf(25 to "+25% Qty", 50 to "+50% Qty").forEach { (b, l) -> FilterChip(bonusQtyPct == b, { bonusQtyPct = if (bonusQtyPct == b) 0 else b }, { Text(l) }) } }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0 to "A-Fresh", bPct to "B-Reg -${bPct}%", cPct to "C-Offer -${cPct}%").forEach { (d, l) -> FilterChip(gradeDiscPct == d, { gradeDiscPct = d }, { Text(l) }) }; listOf(25 to "+25% Qty", 50 to "+50% Qty").forEach { (b, l) -> FilterChip(bonusQtyPct == b, { bonusQtyPct = if (bonusQtyPct == b) 0 else b }, { Text(l) }) } }
                 if (validKooru.isNotEmpty()) {
                 Text("Kooru / கூறு (Exact ₹ Lock):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

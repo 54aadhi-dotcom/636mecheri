@@ -18,6 +18,7 @@ import com.mecheri636.offline.ui.catalog.CatalogFilterEngine
 import java.text.SimpleDateFormat
 import java.util.*
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FourMasterReportsContainer(
     profitRange: ProfitRange, onSelectProfitRange: (ProfitRange) -> Unit,
@@ -31,7 +32,7 @@ fun FourMasterReportsContainer(
     var subTab by remember { mutableStateOf(0) }
     var selDay by remember { mutableStateOf("ALL") }
     val dayFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.US) }
-    val allDays = remember(recentOrders, stockLedger) { (recentOrders.map { dayFmt.format(Date(it.createdAt)) } + stockLedger.map { dayFmt.format(Date(it.createdAt)) }).distinct().take(30) }
+    var showCal by remember { mutableStateOf(false) }; val todayStr = remember { dayFmt.format(Date()) }; val yestStr = remember { dayFmt.format(Date(System.currentTimeMillis() - 86400000L)) }; val allDays = remember(recentOrders, stockLedger, selDay) { (listOf(todayStr, yestStr) + recentOrders.map { dayFmt.format(Date(it.createdAt)) } + stockLedger.map { dayFmt.format(Date(it.createdAt)) } + (if (selDay != "ALL") listOf(selDay) else emptyList())).distinct().take(15) }
     val dayOrders = remember(recentOrders, selDay) { if (selDay == "ALL") recentOrders else recentOrders.filter { dayFmt.format(Date(it.createdAt)) == selDay } }
     val dayLedger = remember(stockLedger, selDay) { if (selDay == "ALL") stockLedger else stockLedger.filter { dayFmt.format(Date(it.createdAt)) == selDay } }
     val fmtRs: (Long) -> String = { p -> if (privacyVeilOn) "₹****" else CatalogFilterEngine.formatRs(p) }
@@ -45,7 +46,7 @@ fun FourMasterReportsContainer(
             FilterChip(subTab == 2, { subTab = 2 }, { Text("3. Daywise Stock") })
             FilterChip(subTab == 3, { subTab = 3 }, { Text("4. Userwise ($activeCashier)") })
         }
-        if (subTab > 0 && allDays.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(selDay == "ALL", { selDay = "ALL" }, { Text("📅 All Dates") }); allDays.forEach { d -> FilterChip(selDay == d, { selDay = d }, { Text(d) }) } }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { AssistChip({ showCal = true }, label = { Text("📆 Calendar (D/M/Y)") }); FilterChip(selDay == "ALL", { selDay = "ALL" }, { Text("All Dates") }); allDays.forEach { d -> FilterChip(selDay == d, { selDay = d }, { Text(if (d == todayStr) "Today ($d)" else if (d == yestStr) "Yesterday" else d) }) } }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (subTab) {
                 0 -> ItemwiseReportPane(itemwiseRows, enabledItems, fmtRs)
@@ -55,6 +56,7 @@ fun FourMasterReportsContainer(
             }
         }
     }
+    if (showCal) { val dp = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis()); DatePickerDialog(onDismissRequest = { showCal = false }, confirmButton = { TextButton({ dp.selectedDateMillis?.let { selDay = dayFmt.format(Date(it)) }; showCal = false }) { Text("Select Date") } }, dismissButton = { TextButton({ showCal = false }) { Text("Cancel") } }) { DatePicker(state = dp) } }
 }
 
 @Composable

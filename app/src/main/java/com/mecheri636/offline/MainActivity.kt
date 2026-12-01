@@ -233,16 +233,16 @@ fun MecheriRootApp(
             snackbarHost = { SnackbarHost(snack) },
             topBar = {
                 TopAppBar(
-                    title = { Column(Modifier.headerMultiTap({ scrollToTopTick += 1 }, { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock(); vm.showStatus("Panic Lock ON") } else { posOpen = false; adminOpen = false; vm.toggleRole() } })) { Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false); Text(if (role == UserRole.SELLER) "Seller Mode / விற்பனையாளர்" else "Buyer Mode / வாங்குபவர்", style = MaterialTheme.typography.labelSmall) } },
+                    title = { Column(Modifier.headerMultiTap({ scrollToTopTick += 1 }, { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock(); vm.showStatus("Panic Lock ON") } else { posOpen = false; adminOpen = false; vm.toggleRole() } })) { Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false); Text(if (role == UserRole.SELLER) "Seller • விற்பனையாளர்" else "Buyer • வாங்குபவர்", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
                     actions = {
                         val curLogin = accountStore.activeId(if (role == UserRole.SELLER) "SELLER" else "BUYER").ifBlank { "Login" }
                         TextButton({ showAccountDlg = true }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("👤 $curLogin", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                         if (role == UserRole.SELLER && sellerProfile != null) {
                             if (featureConfig.walkInPosEnabled) { FilledTonalButton({ adminOpen = false; posOpen = !posOpen }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (posOpen) "Catalog" else "⚡ POS") }; Spacer(Modifier.width(4.dp)) }
-                            IconButton({ posOpen = false; adminOpen = !adminOpen }) { Icon(Icons.Default.Settings, "Admin") }
+                            IconButton({ posOpen = false; adminOpen = !adminOpen }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Settings, "Admin") }
                         }
-                        IconButton({ showControlCenter = true }) { Icon(Icons.Default.Tune, "Control Center") }
-                        IconButton({ showSurvival = true }) { Icon(Icons.Default.Build, "Survival") }
+                        IconButton({ showControlCenter = true }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Tune, "Control Center") }
+                        IconButton({ showSurvival = true }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Build, "Survival") }
                         FilledTonalButton(onClick = { posOpen = false; adminOpen = false; vm.toggleRole() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Icon(Icons.Default.SwapHoriz, null, Modifier.size(16.dp)); Spacer(Modifier.width(2.dp)); Text(if (role == UserRole.SELLER) "Buyer" else "Seller") }
                     }
                 )
