@@ -66,6 +66,7 @@ fun SellerEditItemDialog(
                     SmartSuggestTextField(bPr, { bPr = it }, "Bulk ₹/${item.unit}", suggestions = remember(prD) { AutoSuggestCatalog.bulkPriceFromSellChips(prD) }, keyboardOptions = kb, forceShowControls = showSliders, sliderSlot = {
                         if (prD > 0.0) TenStopCapsuleSlider("Bulk Off", (if (bPrD in 0.01..prD) ((prD - bPrD) / prD) * 100.0 else 10.0).coerceIn(0.0, 50.0), 0.0, 50.0, 5.0, 10.0, "%", { pct -> bPr = PillSliderMath.formatCleanDecimal(prD * (1.0 - pct / 100.0)) })
                     })
+                    val cleanVariety = vTag.substringBefore("|")
                     SmartSuggestTextField(cleanVariety, { val nv = it.trim(); vTag = listOfNotNull(nv.ifBlank { null }, vTag.substringAfter("|", "").ifBlank { null }).joinToString("|") }, "Variety (e.g. Naatu)", suggestions = remember(vTag) { AutoSuggestCatalog.buildRanked(SuggestField.VARIETY_TAG, query = vTag) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), forceShowControls = showSliders)
                     var bRateStr by remember { mutableStateOf(vTag.substringAfter("|B:", "").substringBefore("|").substringBefore(":")) }
                     var bQtyStr by remember { mutableStateOf(vTag.substringAfter("|B:", "").substringBefore("|").substringAfter(":", "")) }
@@ -73,7 +74,6 @@ fun SellerEditItemDialog(
                     var cQtyStr by remember { mutableStateOf(vTag.substringAfter("|C:", "").substringBefore("|").substringAfter(":", "")) }
                     var s2Min by remember { mutableStateOf(vTag.substringAfter("|S2:", "").substringBefore("|").substringBefore(":")) }
                     var s2Pr by remember { mutableStateOf(vTag.substringAfter("|S2:", "").substringBefore("|").substringAfter(":", "")) }
-                    val cleanVariety = vTag.substringBefore("|")
                     fun syncTag() { vTag = listOfNotNull(cleanVariety.ifBlank { null }, if (bRateStr.isNotBlank() || bQtyStr.isNotBlank()) "B:${bRateStr.trim()}:${bQtyStr.trim()}" else null, if (cRateStr.isNotBlank() || cQtyStr.isNotBlank()) "C:${cRateStr.trim()}:${cQtyStr.trim()}" else null, if (s2Min.isNotBlank() && s2Pr.isNotBlank()) "S2:${s2Min.trim()}:${s2Pr.trim()}" else null).joinToString("|") }
                     Text("Bulk Tier 2 (Separate Qty Discount):", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
