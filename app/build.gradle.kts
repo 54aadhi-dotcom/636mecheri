@@ -16,8 +16,8 @@ android {
         applicationId = "com.mecheri636.offline"
         minSdk = 24
         targetSdk = 36
-        versionCode = 8
-        versionName = "2.2.0-ux"
+        versionCode = 9
+        versionName = "2.2.1"
     }
 
         signingConfigs {
