@@ -53,7 +53,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
             items(draftRows, key = { it.id }) { row ->
                 val prod = catalogMap[row.productId]; val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
                 val isMisc = row.customLabel.isNotBlank() || prod == null; val lbl = if (row.customLabel.isNotBlank()) row.customLabel else (prod?.nameTa ?: "#${row.productId}")
-                val pTag = if (row.overrideLineTotalPaise != null) " • ₹→g" else if (eveningModeEnabled && eveningModeOn && prod?.isPerishable == true) " • -${eveningDiscountPercent.coerceIn(1, 90)}%" else ""
+                val pTag = if (row.overrideLineTotalPaise != null) " • Gr B/C Disc" else if (eveningModeEnabled && eveningModeOn && prod?.isPerishable == true) " • Evening -${eveningDiscountPercent.coerceIn(1, 90)}%" else " • Gr A"
                 var prev by remember { mutableStateOf<String?>(null) }; val presets = remember(unit) { if (unit == "kg") TouchPresets.WEIGHT_KG else TouchPresets.QTY_UNIT }
                 val ci = presets.indexOfFirst { it.second >= row.qtyMilli }.let { if (it < 0) presets.lastIndex else it }
                 Card(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onRemoveDraftRow(row.id) }).clickable(enabled = !isMisc) { keypadItem = prod }) {
