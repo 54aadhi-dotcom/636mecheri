@@ -56,32 +56,16 @@ fun TenStopCapsuleSlider(
     val dotCol = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
     val frac = PillSliderMath.valueToFraction(currentValue, minVal, maxVal)
     var lastStop by remember { mutableStateOf<Int?>(null) }
-    Column(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-            Text("${PillSliderMath.formatCleanDecimal(currentValue)}$unitSuffix (${(frac * 100f).toInt()}%)", style = MaterialTheme.typography.labelSmall, color = primary, fontWeight = FontWeight.Bold)
+    val stops = remember(minVal, maxVal, step, resetValue) { listOf(minVal, minVal + (maxVal - minVal) * 0.25, resetValue.coerceIn(minVal, maxVal), minVal + (maxVal - minVal) * 0.75, maxVal).map { PillSliderMath.fractionToValue(PillSliderMath.valueToFraction(it, minVal, maxVal), minVal, maxVal, step) }.distinct().take(5) }
+    Column(modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("$title: ${PillSliderMath.formatCleanDecimal(currentValue)}$unitSuffix", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = primary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilledTonalButton({ runCatching { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }; onValueCommitted((currentValue - step).coerceIn(minVal, maxVal)) }, shape = androidx.compose.foundation.shape.CircleShape, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(44.dp)) { Text("−", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+            Slider(value = currentValue.toFloat().coerceIn(minVal.toFloat(), maxVal.toFloat().coerceAtLeast(minVal.toFloat() + 0.01f)), onValueChange = { v -> onValueCommitted(PillSliderMath.fractionToValue(PillSliderMath.valueToFraction(v.toDouble(), minVal, maxVal), minVal, maxVal, step)) }, valueRange = minVal.toFloat()..maxVal.toFloat().coerceAtLeast(minVal.toFloat() + 0.01f), modifier = Modifier.weight(1f))
+            FilledTonalButton({ runCatching { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }; onValueCommitted((currentValue + step).coerceIn(minVal, maxVal)) }, shape = androidx.compose.foundation.shape.CircleShape, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(44.dp)) { Text("+", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilledTonalButton({ runCatching { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }; onValueCommitted((currentValue - step).coerceIn(minVal, maxVal)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("−", fontWeight = FontWeight.Bold) }
-            Box(Modifier.weight(1f).height(28.dp)
-                .pointerInput(minVal, maxVal, step, resetValue) {
-                    detectTapGestures(
-                        onDoubleTap = { runCatching { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }; onValueCommitted(resetValue.coerceIn(minVal, maxVal)) },
-                        onTap = { pos -> val (sn, st) = PillSliderMath.snapFractionToTenStop(pos.x / size.width.toFloat().coerceAtLeast(1f)); if (st != null) runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }; onValueCommitted(PillSliderMath.fractionToValue(sn, minVal, maxVal, step)) }
-                    )
-                }
-                .pointerInput(minVal, maxVal, step) {
-                    detectHorizontalDragGestures { ch, _ -> ch.consume(); val (sn, st) = PillSliderMath.snapFractionToTenStop(ch.position.x / size.width.toFloat().coerceAtLeast(1f)); if (st != null && st != lastStop) { lastStop = st; runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } } else if (st == null) lastStop = null; onValueCommitted(PillSliderMath.fractionToValue(sn, minVal, maxVal, step)) }
-                }
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val r = size.height / 2f
-                    drawRoundRect(trackBg, cornerRadius = CornerRadius(r, r), size = size)
-                    drawRoundRect(primary.copy(alpha = 0.85f), cornerRadius = CornerRadius(r, r), size = Size((size.width * frac).coerceIn(size.height.coerceAtMost(size.width), size.width), size.height))
-                    for (i in 1..9) drawCircle(dotCol, 2.5f, Offset(size.width * (i / 10f), size.height / 2f))
-                }
-            }
-            FilledTonalButton({ runCatching { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }; onValueCommitted((currentValue + step).coerceIn(minVal, maxVal)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("+", fontWeight = FontWeight.Bold) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            stops.forEach { st -> val isSel = kotlin.math.abs(currentValue - st) < (step * 0.4); val isDef = kotlin.math.abs(st - resetValue) < (step * 0.4); Column(horizontalAlignment = Alignment.CenterHorizontally) { FilterChip(selected = isSel, onClick = { runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }; onValueCommitted(st) }, label = { Text("${PillSliderMath.formatCleanDecimal(st)}$unitSuffix", fontWeight = FontWeight.Bold, fontSize = 13.sp) }, shape = androidx.compose.foundation.shape.CircleShape); if (isDef) Text("Default", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         }
     }
 }
