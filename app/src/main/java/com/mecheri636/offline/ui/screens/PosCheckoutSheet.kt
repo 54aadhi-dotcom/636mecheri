@@ -46,8 +46,10 @@ fun PosCheckoutDialog(
     var quickCustName by remember { mutableStateOf("") }
     val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
+    var coinSubPaise by remember(billPaise) { mutableStateOf(0L) }
     val cashRecPaise = ((cashStr.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().coerceAtLeast(0L)
-    val changePaise = if (mode == "CASH") (cashRecPaise - billPaise).coerceAtLeast(0L) else 0L
+    val rawChangePaise = if (mode == "CASH") (cashRecPaise - billPaise).coerceAtLeast(0L) else 0L
+    val changePaise = (rawChangePaise - coinSubPaise).coerceAtLeast(0L)
     val upiAmtPaise = when (mode) {
         "UPI" -> billPaise
         "SPLIT" -> ((splitUpiStr.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().coerceAtLeast(0L)
@@ -77,6 +79,7 @@ fun PosCheckoutDialog(
                     val cashChips = remember(billPaise) { listOf(billRs, 50.0, 100.0, 200.0, 500.0).filter { it >= billRs }.distinct().take(4).map { SuggestChip("₹${PillSliderMath.formatCleanDecimal(it)}", PillSliderMath.formatCleanDecimal(it)) } }
                     SmartSuggestTextField(cashStr, { cashStr = it }, "Cash Received ₹", suggestions = cashChips, keyboardOptions = numKb)
                     Text("Give Change: ${CatalogFilterEngine.formatRs(changePaise)}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    if (rawChangePaise > 0L) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0L to "Coins", 200L to "+₹2 Item", 500L to "+₹5 Item", 1000L to "+₹10 Item").filter { it.first == 0L || it.first <= rawChangePaise }.forEach { (cp, lbl) -> FilterChip(coinSubPaise == cp, { coinSubPaise = cp }, { Text(lbl, fontSize = 11.sp) }) } }
                 } else if (mode == "SPLIT") {
                     LinkedCashUpiSlider(billPaise, splitCashPct, splitLocked, { splitLocked = it }) { pct, cP, uP ->
                         splitCashPct = pct
@@ -113,7 +116,7 @@ fun PosCheckoutDialog(
                     "UPI" -> onConfirmCheckout("UPI", 0L, billPaise, 0L, utrLast4)
                     "UDHAAR" -> onConfirmCheckout("UDHAAR", 0L, 0L, selectedCustomerId, "")
                     "SPLIT" -> onConfirmCheckout("SPLIT", splitCashPaise, upiAmtPaise, 0L, utrLast4)
-                    else -> onConfirmCheckout("CASH", cashRecPaise.coerceAtLeast(billPaise), 0L, 0L, "")
+                    else -> onConfirmCheckout("CASH", (billPaise + coinSubPaise).coerceAtLeast(billPaise), 0L, 0L, if (coinSubPaise > 0L) "CoinSub+Rs${coinSubPaise / 100}" else "")
                 }
             }, enabled = canConfirm) { Text("Confirm") }
         }
