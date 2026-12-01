@@ -41,6 +41,8 @@ fun PosWeightKeypadDialog(
     var inputInKg by remember { mutableStateOf(false) }
     var byRs by remember { mutableStateOf(false) }
     var tareGrams by remember { mutableStateOf(0L) }
+    var gradeDiscPct by remember { mutableIntStateOf(0) }
+    var bonusQtyPct by remember { mutableIntStateOf(0) }
 
     val computedMilli: Long = remember(rawInput, inputInKg, byRs, tareGrams, isWeight, unitPricePaise) {
         val num = rawInput.toDoubleOrNull() ?: 0.0
@@ -60,7 +62,7 @@ fun PosWeightKeypadDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text(
-                        text = CatalogFilterEngine.formatQty(computedMilli, unit),
+                        text = CatalogFilterEngine.formatQty(finalMilli, unit),
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -93,6 +95,7 @@ fun PosWeightKeypadDialog(
                     }
                 }
                 val validKooru = if (kooruEnabled && !byRs) AccountingMath.validPositivePresets(*kooruPresetsRs.toIntArray()) else emptyList()
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0 to "A-Fresh", 20 to "B-Reg -20%", 40 to "C-Offer -40%").forEach { (d, l) -> FilterChip(gradeDiscPct == d, { gradeDiscPct = d }, { Text(l) }) }; listOf(25 to "+25% Qty", 50 to "+50% Qty").forEach { (b, l) -> FilterChip(bonusQtyPct == b, { bonusQtyPct = if (bonusQtyPct == b) 0 else b }, { Text(l) }) } }
                 if (validKooru.isNotEmpty()) {
                 Text("Kooru / கூறு (Exact ₹ Lock):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -119,7 +122,7 @@ fun PosWeightKeypadDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         confirmButton = {
             Button(
-                onClick = { if (computedMilli > 0L) onConfirm(computedMilli, if (byRs) ((rawInput.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().takeIf { it > 0L } else null) },
+                onClick = { if (computedMilli > 0L) onConfirm(finalMilli, if (gradeDiscPct > 0) estPaise else if (byRs) ((rawInput.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().takeIf { it > 0L } else null) },
                 enabled = computedMilli > 0L
             ) { Text("Set / சேர்") }
         }

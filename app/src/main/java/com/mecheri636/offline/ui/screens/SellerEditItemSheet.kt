@@ -67,8 +67,15 @@ fun SellerEditItemDialog(
                         if (prD > 0.0) TenStopCapsuleSlider("Bulk Off", (if (bPrD in 0.01..prD) ((prD - bPrD) / prD) * 100.0 else 10.0).coerceIn(0.0, 50.0), 0.0, 50.0, 5.0, 10.0, "%", { pct -> bPr = PillSliderMath.formatCleanDecimal(prD * (1.0 - pct / 100.0)) })
                     })
                     SmartSuggestTextField(vTag, { vTag = it }, "Variety (e.g. Naatu)", suggestions = remember(vTag) { AutoSuggestCatalog.buildRanked(SuggestField.VARIETY_TAG, query = vTag) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), forceShowControls = showSliders)
-                    Text("Grade / தரம்:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    var bRateStr by remember { mutableStateOf(vTag.substringAfter("|B:", "").substringBefore("|")) }
+                    var cRateStr by remember { mutableStateOf(vTag.substringAfter("|C:", "").substringBefore("|")) }
+                    val cleanVariety = vTag.substringBefore("|")
+                    Text("Primary Grade / தரம்:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("A" to "A-Fresh", "B" to "B-Reg", "C" to "C-Offer").forEach { (g, l) -> FilterChip(gr == g, { gr = g }, { Text(l) }) } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(bRateStr, { bRateStr = it; val b = it.trim(); val c = cRateStr.trim(); vTag = listOfNotNull(cleanVariety.ifBlank { null }, if (b.isNotEmpty()) "B:$b" else null, if (c.isNotEmpty()) "C:$c" else null).joinToString("|") }, label = { Text("B-Reg ₹/${item.unit}") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(cRateStr, { cRateStr = it; val b = bRateStr.trim(); val c = it.trim(); vTag = listOfNotNull(cleanVariety.ifBlank { null }, if (b.isNotEmpty()) "B:$b" else null, if (c.isNotEmpty()) "C:$c" else null).joinToString("|") }, label = { Text("C-Offer ₹/${item.unit}") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
+                    }
                     Text("Stock / இருப்பு:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(1 to "In", 2 to "Low", 0 to "Out").forEach { (k, l) -> FilterChip(st == k, { st = k }, { Text(l) }) } }
                 }
