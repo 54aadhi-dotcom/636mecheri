@@ -68,20 +68,33 @@ import kotlin.math.roundToLong
     var rsStr by remember { mutableStateOf("") }
     val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     val computedFromRs = remember(rsStr, priceP) { val rs = rsStr.toDoubleOrNull() ?: 0.0; if (rs > 0.0 && priceP > 0L) ((rs * 100.0 / priceP) * 1000.0).roundToLong().coerceAtLeast(10L) else 0L }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(prod?.nameTa ?: prod?.nameEn ?: "#${ci.productId}", fontWeight = FontWeight.Bold, fontSize = 16.sp) }, text = {
+    var byRs by remember { mutableStateOf(false) }; var estRateStr by remember { mutableStateOf(if (priceP > 0L) "${priceP / 100.0}" else "50") }
+    val effRateP = if (priceP > 0L) priceP else ((estRateStr.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().coerceAtLeast(0L)
+    val curMilli = if (byRs) { val rs = rsStr.toDoubleOrNull() ?: 0.0; if (rs > 0.0 && effRateP > 0L) ((rs * 100.0 / effRateP) * 1000.0).roundToLong().coerceAtLeast(10L) else 0L } else { val v = qtyStr.toDoubleOrNull() ?: 0.0; if (unit == "kg" && useGrams) v.roundToLong() else (v * 1000.0).roundToLong() }
+    val estTotalP = if (byRs) ((rsStr.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().coerceAtLeast(0L) else ((curMilli * effRateP) / 1000L)
+    AlertDialog(onDismissRequest = onDismiss, title = { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(prod?.nameTa ?: prod?.nameEn ?: "#${ci.productId}", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text("${CatalogFilterEngine.formatQty(curMilli, unit)} • ${CatalogFilterEngine.formatRs(estTotalP)}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) } }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (unit == "kg") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(useGrams, { useGrams = true; val v = qtyStr.toDoubleOrNull(); if (v != null && v < 50.0) qtyStr = "${(v * 1000).roundToLong()}" }, { Text("Grams (g)") })
-                FilterChip(!useGrams, { useGrams = false; val v = qtyStr.toDoubleOrNull(); if (v != null && v >= 50.0) qtyStr = "${v / 1000.0}" }, { Text("Kilograms (kg)") })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(!byRs, { byRs = false; useGrams = unit == "kg"; qtyStr = if (curMilli > 0L) "$curMilli" else "250" }, { Text("Grams → ₹") }, Modifier.weight(1f))
+                FilterChip(byRs, { byRs = true; if (rsStr.isBlank()) rsStr = "20" }, { Text("₹ → Grams") }, Modifier.weight(1f))
             }
-            OutlinedTextField(qtyStr, { qtyStr = it; rsStr = "" }, label = { Text(if (unit == "kg") (if (useGrams) "Weight (g)" else "Weight (kg)") else "Quantity ($unit)") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (priceP > 0L) {
-                OutlinedTextField(rsStr, { rsStr = it }, label = { Text("OR Buy for ₹ Budget (Rate ${CatalogFilterEngine.formatRs(priceP)}/$unit)") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (computedFromRs > 0L) Text("₹$rsStr ≈ ${CatalogFilterEngine.formatQty(computedFromRs, unit)}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            if (!byRs) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (if (unit == "kg") listOf("100g" to 100L, "250g" to 250L, "500g" to 500L, "1kg" to 1000L, "2kg" to 2000L) else listOf("1" to 1000L, "2" to 2000L, "3" to 3000L, "5" to 5000L)).forEach { (l, m) -> AssistChip({ useGrams = unit == "kg"; qtyStr = if (unit == "kg") "$m" else "${m / 1000L}" }, { Text(l) }) }
+                }
+                Slider(value = curMilli.coerceIn(50L, 5000L).toFloat(), onValueChange = { val snapped = ((it / 50f).roundToLong() * 50L).coerceAtLeast(50L); useGrams = unit == "kg"; qtyStr = if (unit == "kg") "$snapped" else "${snapped / 1000.0}" }, valueRange = 50f..5000f)
+                OutlinedTextField(qtyStr, { qtyStr = it }, label = { Text(if (unit == "kg") "Weight (g)" else "Quantity ($unit)") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
+            } else {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("10", "15", "20", "25", "30", "50", "100").forEach { r -> AssistChip({ rsStr = r }, { Text("₹$r") }) }
+                }
+                Slider(value = (rsStr.toFloatOrNull() ?: 20f).coerceIn(5f, 500f), onValueChange = { rsStr = "${((it / 5f).roundToLong() * 5L).coerceAtLeast(5L)}" }, valueRange = 5f..500f)
+                OutlinedTextField(rsStr, { rsStr = it }, label = { Text("Budget ₹ Amount") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (priceP <= 0L) OutlinedTextField(estRateStr, { estRateStr = it }, label = { Text("Est. Rate ₹/$unit (Home Mode)") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         }
     }, dismissButton = { TextButton(onDismiss) { Text("Cancel") } }, confirmButton = {
-        Button({ val m = if (computedFromRs > 0L) computedFromRs else { val v = qtyStr.toDoubleOrNull() ?: 0.0; if (unit == "kg" && useGrams) v.roundToLong() else (v * 1000.0).roundToLong() }; if (m > 0L) onSaveQty(m); onDismiss() }) { Text("Apply") }
+        Button({ val m = curMilli; if (m > 0L) onSaveQty(m); onDismiss() }) { Text("Apply") }
     })
 }
 @Composable internal fun BuyerCartPickerDialog(title: String, items: List<CatalogDisplayItem>, scores: Map<Int, Int>, isTamil: Boolean, onPick: (CatalogDisplayItem) -> Unit, onDismiss: () -> Unit) {
