@@ -27,7 +27,7 @@ import kotlin.math.roundToLong
     val gKey = "${ci.shopId}_${ci.productId}"
     val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
     val unavail = !isHomeList && (prod == null || !prod.isEnabledInShop || prod.stockStatus == 0)
-    val baseP: Long = prod?.pricePaise ?: 0L
+    val baseP: Long = prod?.pricePaise ?: ci.snapshotPricePaise
     val vt = prod?.varietyTag.orEmpty()
     val bInfo = vt.substringAfter("|B:", "").substringBefore("|"); val cInfo = vt.substringAfter("|C:", "").substringBefore("|")
     val bDisc = bInfo.substringBefore(":").toIntOrNull() ?: 0; val bStk = bInfo.substringAfter(":", "").toDoubleOrNull() ?: 0.0
@@ -80,7 +80,7 @@ import kotlin.math.roundToLong
 @Composable internal fun BuyerCartEditDialog(ci: BuyerCartItemEntity, prod: CatalogDisplayItem?, onApply: (Long) -> Unit, onDismiss: () -> Unit) {
     val gPrefs = LocalContext.current.getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE)
     val gKey = "${ci.shopId}_${ci.productId}"
-    val unit = prod?.unit ?: "kg"; val baseP: Long = prod?.pricePaise ?: 0L
+    val unit = prod?.unit ?: "kg"; val baseP: Long = prod?.pricePaise ?: ci.snapshotPricePaise
     val vt = prod?.varietyTag.orEmpty()
     val bDisc = vt.substringAfter("|B:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0
     val cDisc = vt.substringAfter("|C:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0
@@ -139,6 +139,22 @@ import kotlin.math.roundToLong
         }
     }
 }
+
+@Composable internal fun BuyerCartPickerDialog(title: String, items: List<CatalogDisplayItem>, scores: Map<Int, Int>, isTamil: Boolean, onPick: (CatalogDisplayItem) -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp); TextButton(onDismiss) { Text("✕") } }
+                UnifiedWheelSearchPicker(items, scores, isTamil, { onPick(it); onDismiss() })
+            }
+        }
+    }
+}
+@Composable internal fun TemplateRenameDialog(oldName: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember(oldName) { mutableStateOf(oldName) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Rename Template") }, text = { OutlinedTextField(name, { name = it }, label = { Text("New Name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }, dismissButton = { TextButton(onDismiss) { Text("Cancel") } }, confirmButton = { Button({ if (name.isNotBlank()) onRename(name); onDismiss() }) { Text("Rename") } })
+}
+
 
 @Composable internal fun BudgetSplitDialog(activeCart: List<BuyerCartItemEntity>, catalogMap: Map<Int, CatalogDisplayItem>, onApplyAll: (List<Triple<Int, Long, Long>>) -> Unit, onDismiss: () -> Unit) {
     var budgetStr by remember { mutableStateOf("55") }; var equalWeight by remember { mutableStateOf(false) }
