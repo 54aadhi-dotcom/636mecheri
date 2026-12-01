@@ -121,7 +121,7 @@ fun BuyerCartAndQrScreen(
         }
         if (cartItems.isNotEmpty()) items(cartItems, key = { "${it.shopId}_${it.productId}" }) { ci ->
             val prod = catalogMap[ci.productId]
-            BuyerCartInteractiveRow(ci, prod, isHomeList, ci.productId in heldCartIds, onSetCartQty, onRemoveCartItem, onToggleHoldItem, { swapTarget = ci }, { editTarget = ci }, catalogMap.values.filter { alt -> alt.category == (prod?.category ?: "") && alt.productId != ci.productId && alt.isEnabledInShop && alt.stockQtyMilli > 0L }.take(3))
+            BuyerCartInteractiveRow(ci, prod, isHomeList, ci.productId in heldCartIds, onSetCartQty, onRemoveCartItem, onToggleHoldItem, { swapTarget = ci }, { editTarget = ci }, catalogMap.values.filter { alt -> alt.category == prod?.category && alt.productId != ci.productId && alt.isEnabledInShop && alt.stockQtyMilli > 0L }.take(3))
         }
         item {
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
