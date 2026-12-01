@@ -19,7 +19,7 @@ import kotlin.math.roundToLong
 @Composable internal fun BuyerCartInteractiveRow(
     ci: BuyerCartItemEntity, prod: CatalogDisplayItem?, isHomeList: Boolean, isHeld: Boolean,
     onSetQty: (Int, Long, Long) -> Unit, onRemove: (Int) -> Unit, onToggleHold: (Int) -> Unit,
-    onRequestSwap: () -> Unit, onRequestEdit: () -> Unit
+    onRequestSwap: () -> Unit, onRequestEdit: () -> Unit, sameFamilyInStock: List<CatalogDisplayItem> = emptyList()
 ) {
     val unavail = prod != null && !prod.isEnabledInShop
     val gPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE); val gKey = "${ci.shopId}_${ci.productId}"; val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
@@ -63,7 +63,7 @@ import kotlin.math.roundToLong
                 if (bDisc > 0 || bStk > 0.0) FilterChip(selGr == "B", { selGr = "B"; gPrefs.edit().putString(gKey, "B").apply(); onSetQty(ci.productId, ci.qtyMilli, (baseP * (100 - bDisc)) / 100L) }, { Text("Gr B -$bDisc% (${String.format(java.util.Locale.US, "%.1f", bStk)})") })
                 if (cDisc > 0 || cStk > 0.0) FilterChip(selGr == "C", { selGr = "C"; gPrefs.edit().putString(gKey, "C").apply(); onSetQty(ci.productId, ci.qtyMilli, (baseP * (100 - cDisc)) / 100L) }, { Text("Gr C -$cDisc% (${String.format(java.util.Locale.US, "%.1f", cStk)})") })
             }
-            if (!isHomeList && !unavail && selGr == "A" && aStk <= 0.0) Text("⚠ Grade A Out of Stock — Tap Gr B/C above or ⇄ Swap similar item!", fontSize = 10.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+            if (!isHomeList && (unavail || (selGr == "A" && aStk <= 0.0))) { Text("⚠ Grade A Out of Stock — Tap Gr B/C or 1-Tap Family Swap:", fontSize = 10.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold); if (sameFamilyInStock.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { sameFamilyInStock.forEach { alt -> AssistChip({ onRemove(ci.productId); onSetQty(alt.productId, ci.qtyMilli, alt.pricePaise) }, label = { Text("⇄ ${alt.nameTa.ifBlank { alt.nameEn }} (${CatalogFilterEngine.formatRs(alt.pricePaise)})", fontSize = 11.sp) }) } } }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onRequestSwap, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("⇄ Swap", fontSize = 11.sp) }
                 OutlinedButton({ onToggleHold(ci.productId) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(if (isHeld) "▶ Restore" else "⏸ Hold", fontSize = 11.sp) }
