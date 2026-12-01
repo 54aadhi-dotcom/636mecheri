@@ -123,7 +123,7 @@ fun PosWeightKeypadDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         confirmButton = {
             Button(
-                onClick = { if (computedMilli > 0L) onConfirm(finalMilli, if (gradeDiscPct > 0) estPaise else if (byRs) ((rawInput.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().takeIf { it > 0L } else null) },
+                onClick = { if (computedMilli > 0L) onConfirm(finalMilli, if (gradeDiscPct > 0) estPaise else null) },
                 enabled = computedMilli > 0L
             ) { Text("Set / சேர்") }
         }
