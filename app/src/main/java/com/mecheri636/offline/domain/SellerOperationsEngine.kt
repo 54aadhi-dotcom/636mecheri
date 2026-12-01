@@ -101,7 +101,13 @@ object SellerOperationsEngine {
             val master = masterMap[cartLine.productId] ?: return@mapNotNull null
             val shopItem = sellerItemsMap[cartLine.productId]
             val enabled = shopItem != null && shopItem.isEnabled && shopItem.stockStatus > 0
-            val stockCap = if (shopItem != null && shopItem.stockQtyMilli > 0L) shopItem.stockQtyMilli else 0L
+            val vt = shopItem?.varietyTag.orEmpty(); val g = cartLine.grade
+            val gInfo = if (g == "B") vt.substringAfter("|B:", "").substringBefore("|") else if (g == "C") vt.substringAfter("|C:", "").substringBefore("|") else ""
+            val gDisc = gInfo.substringBefore(":").toIntOrNull() ?: 0
+            val gStkMilli = ((gInfo.substringAfter(":", "").toDoubleOrNull() ?: 0.0) * 1000.0).toLong()
+            val stockCap = if (shopItem == null) 0L else if (g == "B" || g == "C") gStkMilli.coerceAtLeast(0L) else shopItem.stockQtyMilli.coerceAtLeast(0L)
+            val effBaseP = if (shopItem != null && (g == "B" || g == "C") && gDisc > 0) (shopItem.pricePaise * (100 - gDisc)) / 100L else (shopItem?.pricePaise ?: 0L)
+            val gTag = if (g == "B" || g == "C") " [Gr $g -$gDisc%]" else "" 
             val clampedQty = when {
                 !enabled -> 0L
                 stockCap <= 0L -> 0L
@@ -114,14 +120,14 @@ object SellerOperationsEngine {
                 else -> LineStatus.OK
             }
             val (unitPrice, bulkApplied) = if (shopItem != null && status != LineStatus.SOLD_OUT_OR_HIDDEN) {
-                resolveEffectiveUnitPrice(clampedQty, shopItem.pricePaise, shopItem.bulkMinQtyMilli, shopItem.bulkPricePaise)
+                resolveEffectiveUnitPrice(clampedQty, effBaseP, shopItem.bulkMinQtyMilli, shopItem.bulkPricePaise)
             } else 0L to false
             val lineTotal = computeLinePaise(clampedQty, unitPrice)
             val lineCogs = if (shopItem != null && status != LineStatus.SOLD_OUT_OR_HIDDEN) {
                 computeLinePaise(clampedQty, shopItem.costPricePaise)
             } else 0L
             CounterPackingLine(
-                productId = master.productId, nameEn = master.nameEn, nameTa = master.nameTa,
+                productId = master.productId, nameEn = master.nameEn + gTag, nameTa = master.nameTa + gTag,
                 unit = master.defaultUnit, qtyMilli = clampedQty, liveUnitPricePaise = unitPrice,
                 lineTotalPaise = lineTotal, lineCogsPaise = lineCogs, status = status,
                 requestedQtyMilli = cartLine.qtyMilli, availableStockMilli = stockCap,

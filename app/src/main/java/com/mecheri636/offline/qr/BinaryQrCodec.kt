@@ -77,7 +77,7 @@ object BinaryQrCodec {
         val out = ByteArrayOutputStream(128)
         out.write(MAGIC_B1); out.write(FORMAT_VER)
         val nonce = cart.cartNonce.ifBlank { "${cart.epochMinutes}_${cart.items.size}" }
-        val flags = (if (includeIdentity) 1 else 0) or (if (nonce.isNotBlank()) 2 else 0)
+        val flags = (if (includeIdentity) 1 else 0) or (if (nonce.isNotBlank()) 2 else 0) or 4
         out.write(flags)
         writeStr(out, QrFirewall.sanitizeText(cart.shopId, 24))
         writeStr(out, if (includeIdentity) QrFirewall.sanitizeText(cart.buyerAlias, 16) else "")
@@ -93,6 +93,7 @@ object BinaryQrCodec {
             writeVarInt(out, (item.productId - prevPid).toLong())
             prevPid = item.productId
             writeQuantized10g(out, item.qtyMilli)
+            out.write(when (item.grade) { "B" -> 1; "C" -> 2; else -> 0 })
         }
         return frameBinary("B1", out.toByteArray())
     }
@@ -116,7 +117,8 @@ object BinaryQrCodec {
             pid += r.readVarInt().toInt()
             val qty = r.readQuantized10g()
             require(pid > 0 && qty > 0L) { "Invalid B1 cart line bounds" }
-            items.add(QrCodec.CartLine(pid, qty))
+            val g = if ((flags and 4) != 0) when (r.readU8()) { 1 -> "B"; 2 -> "C"; else -> "A" } else "A"
+            items.add(QrCodec.CartLine(pid, qty, g))
         }
         return QrCodec.BuyerCartPayload(shopId, alias, epoch, items, nonce, mobile, area, lang)
     }

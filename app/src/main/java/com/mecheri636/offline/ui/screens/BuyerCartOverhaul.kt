@@ -22,14 +22,14 @@ import kotlin.math.roundToLong
     onRequestSwap: () -> Unit, onRequestEdit: () -> Unit
 ) {
     val unavail = prod != null && !prod.isEnabledInShop
-    val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
+    val gPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE); val gKey = "${ci.shopId}_${ci.productId}"; val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
     val baseP = prod?.pricePaise ?: 0L; val vt = prod?.varietyTag.orEmpty()
     val bDisc = vt.substringAfter("|B:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0
     val bStk = vt.substringAfter("|B:", "").substringBefore("|").substringAfter(":", "0").toDoubleOrNull() ?: 0.0
     val cDisc = vt.substringAfter("|C:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0
     val cStk = vt.substringAfter("|C:", "").substringBefore("|").substringAfter(":", "0").toDoubleOrNull() ?: 0.0
     val aStk = (prod?.stockQtyMilli ?: 0L) / 1000.0
-    var selGr by remember(ci.productId, baseP) { mutableStateOf("A") }
+    var selGr by remember(ci.productId, baseP) { mutableStateOf(gPrefs.getString(gKey, "A") ?: "A") }
     val priceP = when (selGr) { "B" -> (baseP * (100 - bDisc)) / 100L; "C" -> (baseP * (100 - cDisc)) / 100L; else -> baseP }
     val (lineTot, isBulk) = BuyerRecipeAndTemplates.computeEffectiveLinePaise(ci, prod?.copy(pricePaise = priceP))
     val presets = remember(unit) { if (unit == "kg") TouchPresets.WEIGHT_KG else TouchPresets.QTY_UNIT }
@@ -59,9 +59,9 @@ import kotlin.math.roundToLong
                 }
             }
             if (!isHomeList && !unavail && (bDisc > 0 || cDisc > 0 || aStk <= 0.0)) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selGr == "A", { selGr = "A"; onSetQty(ci.productId, ci.qtyMilli, baseP) }, { Text(if (aStk > 0.0) "Gr A (${String.format(java.util.Locale.US, "%.1f", aStk)})" else "Gr A (Out)") })
-                if (bDisc > 0 || bStk > 0.0) FilterChip(selGr == "B", { selGr = "B"; onSetQty(ci.productId, ci.qtyMilli, (baseP * (100 - bDisc)) / 100L) }, { Text("Gr B -$bDisc% (${String.format(java.util.Locale.US, "%.1f", bStk)})") })
-                if (cDisc > 0 || cStk > 0.0) FilterChip(selGr == "C", { selGr = "C"; onSetQty(ci.productId, ci.qtyMilli, (baseP * (100 - cDisc)) / 100L) }, { Text("Gr C -$cDisc% (${String.format(java.util.Locale.US, "%.1f", cStk)})") })
+                FilterChip(selGr == "A", { selGr = "A"; gPrefs.edit().putString(gKey, "A").apply(); onSetQty(ci.productId, ci.qtyMilli, baseP) }, { Text(if (aStk > 0.0) "Gr A (${String.format(java.util.Locale.US, "%.1f", aStk)})" else "Gr A (Out)") })
+                if (bDisc > 0 || bStk > 0.0) FilterChip(selGr == "B", { selGr = "B"; gPrefs.edit().putString(gKey, "B").apply(); onSetQty(ci.productId, ci.qtyMilli, (baseP * (100 - bDisc)) / 100L) }, { Text("Gr B -$bDisc% (${String.format(java.util.Locale.US, "%.1f", bStk)})") })
+                if (cDisc > 0 || cStk > 0.0) FilterChip(selGr == "C", { selGr = "C"; gPrefs.edit().putString(gKey, "C").apply(); onSetQty(ci.productId, ci.qtyMilli, (baseP * (100 - cDisc)) / 100L) }, { Text("Gr C -$cDisc% (${String.format(java.util.Locale.US, "%.1f", cStk)})") })
             }
             if (!isHomeList && !unavail && selGr == "A" && aStk <= 0.0) Text("⚠ Grade A Out of Stock — Tap Gr B/C above or ⇄ Swap similar item!", fontSize = 10.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
