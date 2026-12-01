@@ -66,7 +66,7 @@ fun SellerEditItemDialog(
                     SmartSuggestTextField(bPr, { bPr = it }, "Bulk ₹/${item.unit}", suggestions = remember(prD) { AutoSuggestCatalog.bulkPriceFromSellChips(prD) }, keyboardOptions = kb, forceShowControls = showSliders, sliderSlot = {
                         if (prD > 0.0) TenStopCapsuleSlider("Bulk Off", (if (bPrD in 0.01..prD) ((prD - bPrD) / prD) * 100.0 else 10.0).coerceIn(0.0, 50.0), 0.0, 50.0, 5.0, 10.0, "%", { pct -> bPr = PillSliderMath.formatCleanDecimal(prD * (1.0 - pct / 100.0)) })
                     })
-                    SmartSuggestTextField(vTag, { vTag = it }, "Variety (e.g. Naatu)", suggestions = remember(vTag) { AutoSuggestCatalog.buildRanked(SuggestField.VARIETY_TAG, query = vTag) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), forceShowControls = showSliders)
+                    SmartSuggestTextField(cleanVariety, { val nv = it.trim(); vTag = listOfNotNull(nv.ifBlank { null }, vTag.substringAfter("|", "").ifBlank { null }).joinToString("|") }, "Variety (e.g. Naatu)", suggestions = remember(vTag) { AutoSuggestCatalog.buildRanked(SuggestField.VARIETY_TAG, query = vTag) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), forceShowControls = showSliders)
                     var bRateStr by remember { mutableStateOf(vTag.substringAfter("|B:", "").substringBefore("|").substringBefore(":")) }
                     var bQtyStr by remember { mutableStateOf(vTag.substringAfter("|B:", "").substringBefore("|").substringAfter(":", "")) }
                     var cRateStr by remember { mutableStateOf(vTag.substringAfter("|C:", "").substringBefore("|").substringBefore(":")) }
@@ -78,16 +78,16 @@ fun SellerEditItemDialog(
                     Text("Bulk Tier 2 (Separate Qty Discount):", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedTextField(s2Min, { s2Min = it; syncTag() }, label = { Text("Tier 2 Min (${item.unit})") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(s2Pr, { s2Pr = it; syncTag() }, label = { Text("Tier 2 ₹/${item.unit}") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(s2Pr, { s2Pr = it; syncTag() }, label = { Text("Tier 2 Disc %") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
                     }
                     Text("All Grades Rate & Stock (A / B / C):", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("A" to "A-Fresh", "B" to "B-Reg", "C" to "C-Offer").forEach { (g, l) -> FilterChip(gr == g, { gr = g }, { Text(l) }) } }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(bRateStr, { bRateStr = it; syncTag() }, label = { Text("B-Reg ₹") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(bRateStr, { bRateStr = it; syncTag() }, label = { Text("B-Reg Disc %") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(bQtyStr, { bQtyStr = it; syncTag() }, label = { Text("B Stock (${item.unit})") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(cRateStr, { cRateStr = it; syncTag() }, label = { Text("C-Offer ₹") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(cRateStr, { cRateStr = it; syncTag() }, label = { Text("C-Offer Disc %") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(cQtyStr, { cQtyStr = it; syncTag() }, label = { Text("C Stock (${item.unit})") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
                     }
                     Text("Stock / இருப்பு:", fontWeight = FontWeight.Bold, fontSize = 12.sp)

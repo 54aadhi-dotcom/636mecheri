@@ -95,7 +95,7 @@ fun PosWeightKeypadDialog(
                         steps.forEach { s -> AssistChip({ rawInput = s }, { Text("$s $unit") }) }
                     }
                 }
-                val validKooru = if (kooruEnabled && !byRs) AccountingMath.validPositivePresets(*kooruPresetsRs.toIntArray()) else emptyList()
+                val validKooru = if (false && kooruEnabled) AccountingMath.validPositivePresets(*kooruPresetsRs.toIntArray()) else emptyList()
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0 to "A-Fresh", 20 to "B-Reg -20%", 40 to "C-Offer -40%").forEach { (d, l) -> FilterChip(gradeDiscPct == d, { gradeDiscPct = d }, { Text(l) }) }; listOf(25 to "+25% Qty", 50 to "+50% Qty").forEach { (b, l) -> FilterChip(bonusQtyPct == b, { bonusQtyPct = if (bonusQtyPct == b) 0 else b }, { Text(l) }) } }
                 if (validKooru.isNotEmpty()) {
                 Text("Kooru / கூறு (Exact ₹ Lock):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
