@@ -53,6 +53,7 @@ fun PosWeightKeypadDialog(
             if (isWeight) (gross - tareGrams).coerceAtLeast(0L) else gross.coerceAtLeast(0L)
         }
     }
+    val finalMilli = (computedMilli * (100L + bonusQtyPct)) / 100L
     val estPaise = SellerOperationsEngine.computeLinePaise(computedMilli, unitPricePaise)
 
     AlertDialog(
