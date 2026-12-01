@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -348,7 +349,7 @@ fun MecheriRootApp(
             onOpenSurvival = { showSurvival = true },
             onDismiss = { showControlCenter = false }
         )
-        if (showAccountDlg) OfflineAccountManagerDialog(accountStore, if (role == UserRole.SELLER) "SELLER" else "BUYER", { nm, mb, ar, bud -> vm.saveBuyerProfile(nm, bud); vm.saveBuyerContact(mb, ar); vm.setIncludeBuyerIdentityInQr(true); vm.showStatus("Logged in: $nm") }, { nm, ar, upi -> vm.saveSellerShop(nm, ar, upi, sellerProfile?.upiPayeeName ?: ""); vm.showStatus("Shop account: $nm") }) { showAccountDlg = false }
+        if (showAccountDlg) OfflineAccountManagerDialog(accountStore, if (role == UserRole.SELLER) "SELLER" else "BUYER", { nm, mb, ar, bud -> vm.updateBuyerProfile(nm, bud); vm.updateBuyerContact(mb, ar); vm.setIncludeIdentityInCartQr(true); vm.showStatus("Logged in: $nm") }, { nm, ar, upi -> vm.createOrUpdateShop(nm, ar, upi, sellerProfile?.upiPayeeName ?: ""); vm.showStatus("Shop account: $nm") }) { showAccountDlg = false }
             if (showSurvival) HardwareSurvivalDialog(
             config = survivalCfg,
             batteryPct = batStatus.first,
