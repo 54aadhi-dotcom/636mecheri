@@ -185,6 +185,8 @@ fun MecheriRootApp(
     val qrGate = remember { QrPreFilterGate() }
     val appCtx = androidx.compose.ui.platform.LocalContext.current
     val survivalStore = remember { HardwareSurvivalStore(appCtx) }
+    val accountStore = remember { OfflineAccountStore(appCtx) }
+    var showAccountDlg by remember { mutableStateOf(false) }
     var survivalCfg by remember { mutableStateOf(survivalStore.load()) }
     var showSurvival by remember { mutableStateOf(false) }
     var showControlCenter by remember { mutableStateOf(false) }
@@ -230,8 +232,10 @@ fun MecheriRootApp(
             snackbarHost = { SnackbarHost(snack) },
             topBar = {
                 TopAppBar(
-                    title = { Column(Modifier.headerMultiTap({ scrollToTopTick += 1 }, { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock(); vm.showStatus("Panic Lock ON") } else { posOpen = false; adminOpen = false; vm.toggleRole() } })) { Text("636mecheri", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium); Text(if (role == UserRole.SELLER) "Seller Mode / விற்பனையாளர்" else "Buyer Mode / வாங்குபவர்", style = MaterialTheme.typography.labelSmall) } },
+                    title = { Column(Modifier.headerMultiTap({ scrollToTopTick += 1 }, { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock(); vm.showStatus("Panic Lock ON") } else { posOpen = false; adminOpen = false; vm.toggleRole() } })) { Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false); Text(if (role == UserRole.SELLER) "Seller Mode / விற்பனையாளர்" else "Buyer Mode / வாங்குபவர்", style = MaterialTheme.typography.labelSmall) } },
                     actions = {
+                        val curLogin = accountStore.activeId(if (role == UserRole.SELLER) "SELLER" else "BUYER").ifBlank { "Login" }
+                        TextButton({ showAccountDlg = true }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("👤 $curLogin", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                         if (role == UserRole.SELLER && sellerProfile != null) {
                             if (featureConfig.walkInPosEnabled) { FilledTonalButton({ adminOpen = false; posOpen = !posOpen }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (posOpen) "Catalog" else "⚡ POS") }; Spacer(Modifier.width(4.dp)) }
                             IconButton({ posOpen = false; adminOpen = !adminOpen }) { Icon(Icons.Default.Settings, "Admin") }
@@ -344,7 +348,8 @@ fun MecheriRootApp(
             onOpenSurvival = { showSurvival = true },
             onDismiss = { showControlCenter = false }
         )
-        if (showSurvival) HardwareSurvivalDialog(
+        if (showAccountDlg) OfflineAccountManagerDialog(accountStore, if (role == UserRole.SELLER) "SELLER" else "BUYER", { nm, mb, ar, bud -> vm.saveBuyerProfile(nm, bud); vm.saveBuyerContact(mb, ar); vm.setIncludeBuyerIdentityInQr(true); vm.showStatus("Logged in: $nm") }, { nm, ar, upi -> vm.saveSellerShop(nm, ar, upi, sellerProfile?.upiPayeeName ?: ""); vm.showStatus("Shop account: $nm") }) { showAccountDlg = false }
+            if (showSurvival) HardwareSurvivalDialog(
             config = survivalCfg,
             batteryPct = batStatus.first,
             sosFrames = vm.buildSosQrFrames("X1"),
