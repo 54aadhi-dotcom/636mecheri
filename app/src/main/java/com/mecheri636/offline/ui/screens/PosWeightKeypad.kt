@@ -71,7 +71,7 @@ fun PosWeightKeypadDialog(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                if (unitPricePaise > 0L) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(!byRs, { byRs = false; rawInput = if (computedMilli > 0L) "$computedMilli" else "250" }, { Text("By Weight") }, Modifier.weight(1f)); FilterChip(byRs, { byRs = true; rawInput = "20" }, { Text("₹ → Auto Grams") }, Modifier.weight(1f)) }
+                if (unitPricePaise > 0L) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(!byRs, { byRs = false; rawInput = if (computedMilli > 0L) "$computedMilli" else "250" }, { Text("Weight (g/kg)") }, Modifier.weight(1f)); FilterChip(byRs, { byRs = true; rawInput = "20" }, { Text("₹ → Grams") }, Modifier.weight(1f)) }
                 if (byRs) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("10","15","20","25","30","50","100").forEach { r -> AssistChip({ rawInput = r }, { Text("₹$r") }) } } else if (isWeight) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("100g" to 100L, "250g" to 250L, "500g" to 500L, "1kg" to 1000L).forEach { (lbl, m) ->
@@ -92,7 +92,7 @@ fun PosWeightKeypadDialog(
                         steps.forEach { s -> AssistChip({ rawInput = s }, { Text("$s $unit") }) }
                     }
                 }
-                val validKooru = if (kooruEnabled) AccountingMath.validPositivePresets(*kooruPresetsRs.toIntArray()) else emptyList()
+                val validKooru = if (kooruEnabled && !byRs) AccountingMath.validPositivePresets(*kooruPresetsRs.toIntArray()) else emptyList()
                 if (validKooru.isNotEmpty()) {
                 Text("Kooru / கூறு (Exact ₹ Lock):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -136,7 +136,7 @@ private fun PosMiniNumPad(
         listOf("1", "2", "3"),
         listOf("4", "5", "6"),
         listOf("7", "8", "9"),
-        listOf(if (allowDot) "." else "C", "0", "⌫")
+        if (allowDot) listOf("C", "0", ".", "⌫") else listOf("C", "0", "⌫")
     )
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         rows.forEach { row ->
