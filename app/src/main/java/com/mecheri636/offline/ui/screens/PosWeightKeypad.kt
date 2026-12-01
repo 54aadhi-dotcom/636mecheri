@@ -42,16 +42,14 @@ fun PosWeightKeypadDialog(
     var byRs by remember { mutableStateOf(false) }
     var tareGrams by remember { mutableStateOf(0L) }
 
-    val computedMilli: Long = remember(rawInput, inputInKg, tareGrams, isWeight) {
+    val computedMilli: Long = remember(rawInput, inputInKg, byRs, tareGrams, isWeight, unitPricePaise) {
         val num = rawInput.toDoubleOrNull() ?: 0.0
-        if (byRs) return@remember if (unitPricePaise > 0L && num > 0.0) SellerOperationsEngine.rupeesToMilliQty((num * 100.0).roundToLong(), unitPricePaise).coerceAtLeast(10L) else 0L
-        val gross = if (unitPricePaise > 0L) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(!byRs, { byRs = false; rawInput = if (computedMilli > 0L) "$computedMilli" else "250" }, { Text("By Weight") }, Modifier.weight(1f)); FilterChip(byRs, { byRs = true; rawInput = "20" }, { Text("₹ → Auto Grams") }, Modifier.weight(1f)) }
-                if (byRs) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("10","15","20","25","30","50","100").forEach { r -> AssistChip({ rawInput = r }, { Text("₹$r") }) } } else if (isWeight) {
-            if (inputInKg) (num * 1000.0).roundToLong() else num.roundToLong()
+        if (byRs) {
+            if (unitPricePaise > 0L && num > 0.0) SellerOperationsEngine.rupeesToMilliQty((num * 100.0).roundToLong(), unitPricePaise).coerceAtLeast(10L) else 0L
         } else {
-            (num * 1000.0).roundToLong()
+            val gross = if (isWeight) { if (inputInKg) (num * 1000.0).roundToLong() else num.roundToLong() } else (num * 1000.0).roundToLong()
+            if (isWeight) (gross - tareGrams).coerceAtLeast(0L) else gross.coerceAtLeast(0L)
         }
-        if (isWeight) (gross - tareGrams).coerceAtLeast(0L) else gross.coerceAtLeast(0L)
     }
     val estPaise = SellerOperationsEngine.computeLinePaise(computedMilli, unitPricePaise)
 
@@ -73,7 +71,8 @@ fun PosWeightKeypadDialog(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                if (isWeight) {
+                if (unitPricePaise > 0L) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(!byRs, { byRs = false; rawInput = if (computedMilli > 0L) "$computedMilli" else "250" }, { Text("By Weight") }, Modifier.weight(1f)); FilterChip(byRs, { byRs = true; rawInput = "20" }, { Text("₹ → Auto Grams") }, Modifier.weight(1f)) }
+                if (byRs) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("10","15","20","25","30","50","100").forEach { r -> AssistChip({ rawInput = r }, { Text("₹$r") }) } } else if (isWeight) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("100g" to 100L, "250g" to 250L, "500g" to 500L, "1kg" to 1000L).forEach { (lbl, m) ->
                             AssistChip({ rawInput = m.toString(); inputInKg = false; tareGrams = 0L }, { Text(lbl) })
