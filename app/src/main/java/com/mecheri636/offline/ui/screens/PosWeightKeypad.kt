@@ -39,11 +39,14 @@ fun PosWeightKeypadDialog(
         )
     }
     var inputInKg by remember { mutableStateOf(false) }
+    var byRs by remember { mutableStateOf(false) }
     var tareGrams by remember { mutableStateOf(0L) }
 
     val computedMilli: Long = remember(rawInput, inputInKg, tareGrams, isWeight) {
         val num = rawInput.toDoubleOrNull() ?: 0.0
-        val gross = if (isWeight) {
+        if (byRs) return@remember if (unitPricePaise > 0L && num > 0.0) SellerOperationsEngine.rupeesToMilliQty((num * 100.0).roundToLong(), unitPricePaise).coerceAtLeast(10L) else 0L
+        val gross = if (unitPricePaise > 0L) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(!byRs, { byRs = false; rawInput = if (computedMilli > 0L) "$computedMilli" else "250" }, { Text("By Weight") }, Modifier.weight(1f)); FilterChip(byRs, { byRs = true; rawInput = "20" }, { Text("₹ → Auto Grams") }, Modifier.weight(1f)) }
+                if (byRs) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("10","15","20","25","30","50","100").forEach { r -> AssistChip({ rawInput = r }, { Text("₹$r") }) } } else if (isWeight) {
             if (inputInKg) (num * 1000.0).roundToLong() else num.roundToLong()
         } else {
             (num * 1000.0).roundToLong()
@@ -109,7 +112,7 @@ fun PosWeightKeypadDialog(
                 }
                 PosMiniNumPad(
                     value = rawInput,
-                    allowDot = !isWeight || inputInKg,
+                    allowDot = byRs || !isWeight || inputInKg,
                     onValueChange = { rawInput = it }
                 )
             }
@@ -117,7 +120,7 @@ fun PosWeightKeypadDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         confirmButton = {
             Button(
-                onClick = { if (computedMilli > 0L) onConfirm(computedMilli, null) },
+                onClick = { if (computedMilli > 0L) onConfirm(computedMilli, if (byRs) ((rawInput.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().takeIf { it > 0L } else null) },
                 enabled = computedMilli > 0L
             ) { Text("Set / சேர்") }
         }

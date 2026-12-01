@@ -47,6 +47,7 @@ import kotlin.math.roundToLong
                         FilterChip(useG, { useG = true; qStr = "$qM" }, { Text("Grams (g)") })
                         FilterChip(!useG, { useG = false; qStr = "${qM / 1000.0}" }, { Text("kg") })
                         AssistChip({ val nq = (qM + 40L).coerceAtLeast(0L); qStr = if (useG) "$nq" else "${nq / 1000.0}" }, { Text("+40g") })
+                        listOf(10L,20L,30L,50L).forEach { rs -> AssistChip({ if (uP > 0L) { useG = true; qStr = "${SellerOperationsEngine.rupeesToMilliQty(rs * 100L, uP).coerceAtLeast(10L)}" } }, { Text("₹$rs→g") }) }
                     }
                     SmartSuggestTextField(qStr, { qStr = it }, if (isKg) (if (useG) "Actual Weighed (g)" else "Actual Weighed (kg)") else "Quantity (${line.unit})", suggestions = qChips, keyboardOptions = numKb, forceShowControls = showSliders, sliderSlot = {
                         CenteredOffsetSlider("Weight Trim", baseQ, if (isKg && useG) 200.0 else if (isKg) 0.5 else 5.0, if (isKg && useG) 10.0 else if (isKg) 0.05 else 1.0, if (isKg && useG) "g" else line.unit) { v -> qStr = PillSliderMath.formatCleanDecimal(v) }
