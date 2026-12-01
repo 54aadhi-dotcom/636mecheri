@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import com.mecheri636.offline.data.db.*
 import com.mecheri636.offline.ui.catalog.*
+import androidx.compose.ui.graphics.Color
 import kotlin.math.roundToLong
 
 @Composable internal fun BuyerCartInteractiveRow(
@@ -26,7 +27,7 @@ import kotlin.math.roundToLong
     val gKey = "${ci.shopId}_${ci.productId}"
     val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
     val unavail = !isHomeList && (prod == null || !prod.isEnabledInShop || prod.stockStatus == 0)
-    val baseP = prod?.pricePaise ?: ci.priceSnapshotPaise
+    val baseP: Long = prod?.pricePaise ?: 0L
     val vt = prod?.varietyTag.orEmpty()
     val bInfo = vt.substringAfter("|B:", "").substringBefore("|"); val cInfo = vt.substringAfter("|C:", "").substringBefore("|")
     val bDisc = bInfo.substringBefore(":").toIntOrNull() ?: 0; val bStk = bInfo.substringAfter(":", "").toDoubleOrNull() ?: 0.0
@@ -76,10 +77,10 @@ import kotlin.math.roundToLong
     }
 }
 
-@Composable internal fun BuyerCartEditDialog(ci: BuyerCartItemEntity, prod: CatalogDisplayItem?, onApply: (Long, Long) -> Unit, onDismiss: () -> Unit) {
+@Composable internal fun BuyerCartEditDialog(ci: BuyerCartItemEntity, prod: CatalogDisplayItem?, onApply: (Long) -> Unit, onDismiss: () -> Unit) {
     val gPrefs = LocalContext.current.getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE)
     val gKey = "${ci.shopId}_${ci.productId}"
-    val unit = prod?.unit ?: "kg"; val baseP = prod?.pricePaise ?: ci.priceSnapshotPaise
+    val unit = prod?.unit ?: "kg"; val baseP: Long = prod?.pricePaise ?: 0L
     val vt = prod?.varietyTag.orEmpty()
     val bDisc = vt.substringAfter("|B:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0
     val cDisc = vt.substringAfter("|C:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0
@@ -133,8 +134,29 @@ import kotlin.math.roundToLong
                 else TenStopCapsuleSlider(if (unit == "kg") "Weight (kg)" else "Quantity", qtyStr.toDoubleOrNull() ?: 1.0, if (unit == "kg") 0.25 else 1.0, 25.0, if (unit == "kg") 0.25 else 1.0, 1.0, if (unit == "kg") "kg" else " $unit", onValueCommitted = { v -> qtyStr = PillSliderMath.formatCleanDecimal(v) })
                 OutlinedTextField(value = if (byRupees) rsStr else qtyStr, onValueChange = { if (byRupees) rsStr = it else qtyStr = it }, label = { Text(if (byRupees) "Amount (₹)" else if (unit == "kg" && useGrams) "Weight (g)" else if (unit == "kg") "Weight (kg)" else "Quantity ($unit)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (estPaise > 0L) Text("Total: ${CatalogFilterEngine.formatQty(qMilli, unit)} = ${CatalogFilterEngine.formatRs(estPaise)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) { TextButton(onClick = onDismiss) { Text("Cancel") }; Spacer(Modifier.width(8.dp)); Button(onClick = { if (qMilli > 0L) onApply(qMilli, effUnitP); onDismiss() }, enabled = qMilli > 0L) { Text("Apply") } }
+                Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) { TextButton(onClick = onDismiss) { Text("Cancel") }; Spacer(Modifier.width(8.dp)); Button(onClick = { if (qMilli > 0L) onApply(qMilli); onDismiss() }, enabled = qMilli > 0L) { Text("Apply") } }
             }
         }
     }
+}
+
+@Composable internal fun BudgetSplitDialog(activeCart: List<BuyerCartItemEntity>, catalogMap: Map<Int, CatalogDisplayItem>, onApplyAll: (List<Triple<Int, Long, Long>>) -> Unit, onDismiss: () -> Unit) {
+    var budgetStr by remember { mutableStateOf("55") }; var equalWeight by remember { mutableStateOf(false) }
+    val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    val priced = remember(activeCart, catalogMap) { activeCart.mapNotNull { ci -> val p = catalogMap[ci.productId]; val r = p?.pricePaise ?: 0L; if (r > 0L) Triple(ci, p!!, r) else null } }
+    val budPaise = ((budgetStr.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().coerceAtLeast(0L)
+    val breakdown = remember(priced, budPaise, equalWeight) {
+        if (priced.isEmpty() || budPaise <= 0L) emptyList()
+        else if (equalWeight) { val sumRate = priced.sumOf { it.third }; val qM = ((budPaise * 1000.0) / sumRate).roundToLong().coerceAtLeast(10L); priced.map { (ci, _, r) -> Triple(ci.productId, qM, r) } }
+        else { val perItemP = budPaise / priced.size; priced.map { (ci, _, r) -> Triple(ci.productId, ((perItemP * 1000.0) / r).roundToLong().coerceAtLeast(10L), r) } }
+    }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("₹ Budget Split → Exact Grams", fontWeight = FontWeight.Bold, fontSize = 15.sp) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("30", "50", "55", "100", "200").forEach { r -> AssistChip({ budgetStr = r }, { Text("₹$r") }) } }
+            OutlinedTextField(budgetStr, { budgetStr = it }, label = { Text("Total Cash Budget ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(!equalWeight, { equalWeight = false }, { Text("Equal ₹ Share") }, Modifier.weight(1f)); FilterChip(equalWeight, { equalWeight = true }, { Text("Equal Weight") }, Modifier.weight(1f)) }
+            if (priced.isEmpty()) Text("Scan Shop S1 QR first to load live item rates.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            else breakdown.forEach { (pid, qM, r) -> val nm = catalogMap[pid]?.let { it.nameTa.ifBlank { it.nameEn } } ?: "#$pid"; val totP = (qM * r) / 1000L; Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(nm, fontSize = 12.sp); Text("${CatalogFilterEngine.formatQty(qM, catalogMap[pid]?.unit ?: "kg")} (${CatalogFilterEngine.formatRs(totP)})", fontWeight = FontWeight.Bold, fontSize = 12.sp) } }
+        }
+    }, dismissButton = { TextButton(onDismiss) { Text("Cancel") } }, confirmButton = { Button({ onApplyAll(breakdown); onDismiss() }, enabled = breakdown.isNotEmpty()) { Text("Apply All") } })
 }
