@@ -82,13 +82,13 @@ import kotlin.math.roundToLong
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (if (unit == "kg") listOf("100g" to 100L, "250g" to 250L, "500g" to 500L, "1kg" to 1000L, "2kg" to 2000L) else listOf("1" to 1000L, "2" to 2000L, "3" to 3000L, "5" to 5000L)).forEach { (l, m) -> AssistChip({ useGrams = unit == "kg"; qtyStr = if (unit == "kg") "$m" else "${m / 1000L}" }, { Text(l) }) }
                 }
-                Slider(value = curMilli.coerceIn(50L, 5000L).toFloat(), onValueChange = { val snapped = ((it / 50f).roundToLong() * 50L).coerceAtLeast(50L); useGrams = unit == "kg"; qtyStr = if (unit == "kg") "$snapped" else "${snapped / 1000.0}" }, valueRange = 50f..5000f)
+                TenStopCapsuleSlider(if (unit == "kg") "Weight" else "Qty", curMilli.toDouble(), 50.0, 5000.0, 50.0, 250.0, if (unit == "kg") "g" else "", { v -> val snapped = v.roundToLong().coerceAtLeast(50L); useGrams = unit == "kg"; qtyStr = if (unit == "kg") "$snapped" else "${snapped / 1000.0}" })
                 OutlinedTextField(qtyStr, { qtyStr = it }, label = { Text(if (unit == "kg") "Weight (g)" else "Quantity ($unit)") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
             } else {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("10", "15", "20", "25", "30", "50", "100").forEach { r -> AssistChip({ rsStr = r }, { Text("₹$r") }) }
                 }
-                Slider(value = (rsStr.toFloatOrNull() ?: 20f).coerceIn(5f, 500f), onValueChange = { rsStr = "${((it / 5f).roundToLong() * 5L).coerceAtLeast(5L)}" }, valueRange = 5f..500f)
+                TenStopCapsuleSlider("Budget", (rsStr.toDoubleOrNull() ?: 20.0), 5.0, 500.0, 5.0, 20.0, "₹", { v -> rsStr = "${v.roundToLong().coerceAtLeast(5L)}" })
                 OutlinedTextField(rsStr, { rsStr = it }, label = { Text("Budget ₹ Amount") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (priceP <= 0L) OutlinedTextField(estRateStr, { estRateStr = it }, label = { Text("Est. Rate ₹/$unit (Home Mode)") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
