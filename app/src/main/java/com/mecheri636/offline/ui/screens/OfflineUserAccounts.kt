@@ -70,7 +70,8 @@ fun OfflineAccountManagerDialog(store: OfflineAccountStore, role: String, onAppl
                 OutlinedTextField(exStr, { exStr = it.replace("|", "") }, label = { Text(if (role == "BUYER") "Monthly Budget ₹ (Optional)" else "Shop UPI ID (Optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             if (err.isNotEmpty()) Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            if (mode == "EDIT" && activeAcc != null) TextButton({ store.delete(role, activeAcc.loginId); accounts = store.listAccounts(role); activeId = store.activeId(role); mode = "REGISTER" }) { Text("Delete This Account", color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            if (activeAcc != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ store.setActive(role, ""); activeId = ""; mode = "LOGIN"; idStr = ""; pwStr = ""; onDismiss() }) { Text("Log Out") }; if (mode == "EDIT") TextButton({ store.delete(role, activeAcc.loginId); accounts = store.listAccounts(role); activeId = store.activeId(role); mode = "REGISTER" }) { Text("Delete Account", color = MaterialTheme.colorScheme.error, fontSize = 12.sp) } }
+            if (false && mode == "EDIT" && activeAcc != null) TextButton({ store.delete(role, activeAcc.loginId); accounts = store.listAccounts(role); activeId = store.activeId(role); mode = "REGISTER" }) { Text("Delete This Account", color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
         }
     }, dismissButton = { TextButton(onDismiss) { Text("Close") } }, confirmButton = {
         Button({
