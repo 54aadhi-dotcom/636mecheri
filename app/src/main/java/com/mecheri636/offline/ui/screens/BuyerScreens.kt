@@ -86,13 +86,13 @@ fun BuyerCartAndQrScreen(
     var useLegacyQr by remember { mutableStateOf(false) }
     val qrFrames = remember(cartQrFrames, cartQrPayload, useLegacyQr) { if (useLegacyQr && !cartQrPayload.isNullOrBlank()) listOf(cartQrPayload) else if (cartQrFrames.isNotEmpty()) cartQrFrames else listOfNotNull(cartQrPayload) }
     var tplName by remember { mutableStateOf("") }; var showProfileDlg by remember { mutableStateOf(false) }
-    var showAddPicker by remember { mutableStateOf(false) }; var swapTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }
+    var showAddPicker by remember { mutableStateOf(false) }; var showBudgetSplit by remember { mutableStateOf(false) }; var swapTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }
     var editTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }; var renameTarget by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(if (isHomeList) "Pre-Shop Home List" else "Cart: $shopName", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                FilledTonalButton({ showAddPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("+ Add") }
+                if (activeCart.size >= 2) OutlinedButton({ showBudgetSplit = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("₹ Split") }; FilledTonalButton({ showAddPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("+ Add") }
                 TextButton({ showProfileDlg = true }) { Text(buyerProfile?.buyerAlias ?: "B636") }
             }
         }
@@ -156,6 +156,7 @@ fun BuyerCartAndQrScreen(
             items(receipts, key = { it.id }) { r -> Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) { Column { Text("${r.shopName} (${r.receiptCode})", fontWeight = FontWeight.Bold); Text("${com.mecheri636.offline.domain.SmartSuggestionEngine.cleanReceiptDisplaySummary(r.itemsSummary)} • ${r.paymentMode}", style = MaterialTheme.typography.bodySmall) }; Text(CatalogFilterEngine.formatRs(if (r.paidPaise > 0L) r.paidPaise else r.totalPaise), fontWeight = FontWeight.Bold) } } }
         }
     }
+    if (showBudgetSplit) BudgetSplitDialog(activeCart, catalogMap, { list -> list.forEach { (pid, qM, r) -> onSetCartQty(pid, qM, r) } }) { showBudgetSplit = false }
     if (showAddPicker) BuyerCartPickerDialog(if (isTamil) "பொருள் சேர்" else "Add Item to Cart", allBuyerItems, buyerScores, isTamil, { it -> val st = if (it.unit == "kg") 250L else 1000L; onSetCartQty(it.productId, it.buyerCartQtyMilli + st, it.pricePaise) }, { showAddPicker = false })
     swapTarget?.let { old -> BuyerCartPickerDialog(if (isTamil) "மாற்று பொருள் தேர்வு" else "Swap Substitute", allBuyerItems, buyerScores, isTamil, { nxt -> onSwapCartItem(old.productId, nxt.productId, old.qtyMilli, nxt.pricePaise) }, { swapTarget = null }) }
     editTarget?.let { ci -> BuyerCartEditDialog(ci, catalogMap[ci.productId], { m -> onSetCartQty(ci.productId, m, catalogMap[ci.productId]?.pricePaise ?: 0L) }, { editTarget = null }) }
