@@ -56,7 +56,7 @@ fun TenStopCapsuleSlider(
     val dotCol = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
     val frac = PillSliderMath.valueToFraction(currentValue, minVal, maxVal)
     var lastStop by remember { mutableStateOf<Int?>(null) }
-    val stops = remember(minVal, maxVal, step, resetValue) { listOf(minVal, minVal + (maxVal - minVal) * 0.25, resetValue.coerceIn(minVal, maxVal), minVal + (maxVal - minVal) * 0.75, maxVal).map { PillSliderMath.fractionToValue(PillSliderMath.valueToFraction(it, minVal, maxVal), minVal, maxVal, step) }.distinct().take(5) }
+    val stops = remember(minVal, maxVal, step, resetValue) { listOf(minVal, minVal + (maxVal - minVal) * 0.25, resetValue.coerceIn(minVal, maxVal), minVal + (maxVal - minVal) * 0.75, maxVal).map { PillSliderMath.fractionToValue(PillSliderMath.valueToFraction(it, minVal, maxVal), minVal, maxVal, step) }.distinct().sorted().take(5) }
     Column(modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("$title: ${PillSliderMath.formatCleanDecimal(currentValue)}$unitSuffix", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = primary)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

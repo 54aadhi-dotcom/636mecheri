@@ -146,7 +146,7 @@ object BinaryQrCodec {
                 "A" -> 0; "B" -> 1; "C" -> 2; else -> 3
             }
             val stockBits = q.stockStatus.coerceIn(0, 3)
-            val cleanTag = QrFirewall.sanitizeText(q.varietyTag, 12)
+            val cleanTag = QrFirewall.sanitizeText(q.varietyTag, 64)
             var f = 0
             if (q.stockQtyMilli > 0L) f = f or 1
             if (q.bulkMinQtyMilli > 0L || q.bulkPricePaise > 0L) f = f or 2
@@ -195,7 +195,7 @@ object BinaryQrCodec {
             val bulkPrice = if ((f and 2) != 0) r.readQuantized50p() else 0L
             val minOrd = if ((f and 4) != 0) r.readQuantized10g() else 100L
             val stepQty = if ((f and 4) != 0) r.readQuantized10g() else 100L
-            val tag = if ((f and 8) != 0) r.readStr(16) else ""
+            val tag = if ((f and 8) != 0) r.readStr(72) else ""
             if (pid > 0) {
                 items.add(QrCodec.SellerItemQuote(pid, price, grade, stockStatus, stockQty, bulkMin, bulkPrice, minOrd, stepQty, tag))
             }
