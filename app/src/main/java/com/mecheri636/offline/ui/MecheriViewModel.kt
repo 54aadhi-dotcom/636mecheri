@@ -430,7 +430,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         if (avail.isEmpty()) return null
         val alias = buyerProfile.value?.buyerAlias?.ifBlank { "B636" } ?: "B636"
         val m = System.currentTimeMillis() / 60000L; val h = avail.sumOf { it.productId * 31 + it.qtyMilli.toInt() } and 0xFFFF
-        return QrCodec.encodeBuyerCart(QrCodec.BuyerCartPayload(sid, alias, m, avail.map { val g = getApplication<android.app.Application>().getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE).getString("${sid}_${it.productId}", "A") ?: "A"; QrCodec.CartLine(it.productId, it.qtyMilli, g) }, "${m}_$h"))
+        return QrCodec.encodeBuyerCart(QrCodec.BuyerCartPayload(sid, alias, m, avail.map { QrCodec.CartLine(it.productId, it.qtyMilli, getApplication<android.app.Application>().getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE).getString("${sid}_${it.productId}", "A") ?: "A") }, "${m}_$h"))
     }
     fun buildBuyerCartQrFrames(): List<String> {
         val sid = _selectedBuyerShopId.value?.takeIf { it.isNotBlank() && it != HOME_MARKET_SHOP_ID } ?: return emptyList()
@@ -440,7 +440,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         if (avail.isEmpty()) return emptyList()
         val alias = buyerProfile.value?.buyerAlias?.ifBlank { "B636" } ?: "B636"
         val m = System.currentTimeMillis() / 60000L; val h = avail.sumOf { it.productId * 31 + it.qtyMilli.toInt() } and 0xFFFF
-        val payload = QrCodec.BuyerCartPayload(sid, alias, m, avail.map { val g = getApplication<android.app.Application>().getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE).getString("${sid}_${it.productId}", "A") ?: "A"; QrCodec.CartLine(it.productId, it.qtyMilli, g) }, "${m}_$h", _buyerMobile.value, _buyerArea.value, activeLangCode())
+        val payload = QrCodec.BuyerCartPayload(sid, alias, m, avail.map { QrCodec.CartLine(it.productId, it.qtyMilli, getApplication<android.app.Application>().getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE).getString("${sid}_${it.productId}", "A") ?: "A") }, "${m}_$h", _buyerMobile.value, _buyerArea.value, activeLangCode())
         return QrCodec.encodeBuyerCartBinary(payload, _includeIdentityInCartQr.value)
     }
     fun handleScannedReceiptQr(qrText: String) = viewModelScope.launch {
