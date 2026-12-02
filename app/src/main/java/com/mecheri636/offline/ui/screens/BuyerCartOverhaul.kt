@@ -33,7 +33,7 @@ import kotlin.math.roundToLong
     val bDisc = bInfo.substringBefore(":").toIntOrNull() ?: 0; val bStk = bInfo.substringAfter(":", "").toDoubleOrNull() ?: 0.0
     val cDisc = cInfo.substringBefore(":").toIntOrNull() ?: 0; val cStk = cInfo.substringAfter(":", "").toDoubleOrNull() ?: 0.0
     val aStk = (prod?.stockQtyMilli ?: 0L) / 1000.0
-    var selGr by remember(ci.productId, baseP) { mutableStateOf(gPrefs.getString(gKey, "A") ?: "A") }
+    var selGr by remember(ci.productId, baseP) { mutableStateOf(gPrefs.getString(gKey, null) ?: gPrefs.getString("HOME_LIST_${ci.productId}", "A") ?: "A") }
     val effP = when (selGr) { "B" -> (baseP * (100 - bDisc)) / 100L; "C" -> (baseP * (100 - cDisc)) / 100L; else -> baseP }
     val lineP = if (effP > 0L) (ci.qtyMilli * effP) / 1000L else 0L
     val name = prod?.let { it.nameTa.ifBlank { it.nameEn } } ?: "#${ci.productId}"
@@ -69,7 +69,7 @@ import kotlin.math.roundToLong
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     TextButton({ onToggleHold(ci.productId) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(30.dp)) { Text(if (isHeld) "Include" else "Hold", fontSize = 11.sp) }
-                    if (!isHomeList) TextButton(onClick = onRequestSwap, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(30.dp)) { Text("⇄ Swap", fontSize = 11.sp) }
+                    TextButton(onClick = onRequestSwap, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(30.dp)) { Text("🔍⇄", fontSize = 12.sp) }
                     TextButton({ onRemove(ci.productId) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(30.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -87,7 +87,7 @@ import kotlin.math.roundToLong
     val s2Raw = vt.substringAfter("|S2:", "").substringBefore("|")
     val s2QtyM = ((s2Raw.substringBefore(":").toDoubleOrNull() ?: 0.0) * 1000.0).roundToLong()
     val s2Pct = s2Raw.substringAfter(":", "").toIntOrNull() ?: 0
-    var selGr by remember(ci.productId) { mutableStateOf(gPrefs.getString(gKey, "A") ?: "A") }
+    var selGr by remember(ci.productId) { mutableStateOf(gPrefs.getString(gKey, null) ?: gPrefs.getString("HOME_LIST_${ci.productId}", "A") ?: "A") }
     val grPriceP = when (selGr) { "B" -> (baseP * (100 - bDisc)) / 100L; "C" -> (baseP * (100 - cDisc)) / 100L; else -> baseP }
     var byRupees by remember { mutableStateOf(false) }; var useGrams by remember { mutableStateOf(unit == "kg") }
     var qtyStr by remember { mutableStateOf(if (unit == "kg") "${ci.qtyMilli}" else PillSliderMath.formatCleanDecimal(ci.qtyMilli / 1000.0)) }
@@ -145,7 +145,7 @@ import kotlin.math.roundToLong
         Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp); TextButton(onDismiss) { Text("✕") } }
-                UnifiedWheelSearchPicker(items, scores, isTamil, { onPick(it); onDismiss() })
+                val freqItems = remember(items, scores) { items.sortedByDescending { scores[it.productId] ?: 0 } }; UnifiedWheelSearchPicker(freqItems, scores, isTamil, { onPick(it); onDismiss() })
             }
         }
     }

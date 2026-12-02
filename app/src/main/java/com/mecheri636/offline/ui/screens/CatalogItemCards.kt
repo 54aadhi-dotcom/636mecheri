@@ -84,11 +84,28 @@ internal fun ExpandedProductDetailPanel(
         )
         Spacer(Modifier.height(8.dp))
         if (role == UserRole.BUYER) {
+            val gPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE)
+            val gKey = "${if (item.pricePaise > 0L) "SHOP" else "HOME_LIST"}_${item.productId}"
+            val vt = item.varietyTag; val bDisc = vt.substringAfter("|B:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0; val cDisc = vt.substringAfter("|C:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0
+            val s2R = vt.substringAfter("|S2:", "").substringBefore("|"); val s2Q = ((s2R.substringBefore(":").toDoubleOrNull() ?: 0.0) * 1000.0).toLong(); val s2P = s2R.substringAfter(":", "").toIntOrNull() ?: 0
+            var selGr by remember(item.productId) { mutableStateOf(gPrefs.getString(gKey, null) ?: gPrefs.getString("HOME_LIST_${item.productId}", "A") ?: "A") }
+            val grP = when (selGr) { "B" -> (item.pricePaise * (100 - bDisc)) / 100L; "C" -> (item.pricePaise * (100 - cDisc)) / 100L; else -> item.pricePaise }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selGr == "A", { selGr = "A"; gPrefs.edit().putString(gKey, "A").putString("HOME_LIST_${item.productId}", "A").apply() }, { Text("Gr A (Fresh)", fontSize = 11.sp) })
+                FilterChip(selGr == "B", { selGr = "B"; gPrefs.edit().putString(gKey, "B").putString("HOME_LIST_${item.productId}", "B").apply() }, { Text(if (bDisc > 0) "Gr B (-$bDisc%)" else "Gr B (Reg)", fontSize = 11.sp) })
+                FilterChip(selGr == "C", { selGr = "C"; gPrefs.edit().putString(gKey, "C").putString("HOME_LIST_${item.productId}", "C").apply() }, { Text(if (cDisc > 0) "Gr C (-$cDisc%)" else "Gr C (Offer)", fontSize = 11.sp) })
+            }
+            if ((item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) || (s2Q > 0L && s2P > 0)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) AssistChip({ onBuyerSetQty(item.productId, item.bulkMinQtyMilli, minOf(grP, item.bulkPricePaise)) }, { Text("Bulk 1: ${CatalogFilterEngine.formatQty(item.bulkMinQtyMilli, item.unit)}+", fontSize = 11.sp) })
+                    if (s2Q > 0L && s2P > 0) AssistChip({ onBuyerSetQty(item.productId, s2Q, (grP * (100 - s2P)) / 100L) }, { Text("Bulk 2: ${CatalogFilterEngine.formatQty(s2Q, item.unit)}+ (-$s2P%)", fontSize = 11.sp) })
+                }
+            }
             val presets = if (item.unit == "kg") listOf("100g" to 100L, "250g" to 250L, "500g" to 500L, "1kg" to 1000L, "2kg" to 2000L)
             else listOf("1" to 1000L, "2" to 2000L, "3" to 3000L, "5" to 5000L)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                presets.forEach { (lbl, milli) -> AssistChip({ onBuyerSetQty(item.productId, milli, item.pricePaise) }, { Text(lbl) }) }
-                if (item.buyerCartQtyMilli > 0L) AssistChip({ onBuyerSetQty(item.productId, 0L, item.pricePaise) }, { Text("Remove") })
+                presets.forEach { (lbl, milli) -> AssistChip({ onBuyerSetQty(item.productId, milli, grP) }, { Text(lbl) }) }
+                if (item.buyerCartQtyMilli > 0L) AssistChip({ onBuyerSetQty(item.productId, 0L, grP) }, { Text("Remove") })
             }
             Spacer(Modifier.height(4.dp))
             TextButton({ onBuyerHideItem(item.productId) }) { Text("Hide from my view / பார்வையில் மறை") }
