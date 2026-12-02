@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import com.mecheri636.offline.data.db.CatalogDisplayItem
 import com.mecheri636.offline.ui.catalog.*
+import com.mecheri636.offline.ui.catalog.EmojiVisualCodec
 import kotlin.math.roundToLong
 
 @Composable
