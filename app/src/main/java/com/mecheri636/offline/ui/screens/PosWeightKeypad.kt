@@ -13,7 +13,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mecheri636.offline.data.CatalogMetadataV3
+import com.mecheri636.offline.data.db.CatalogMetadataV3
+import com.mecheri636.offline.ui.catalog.PillSliderMath
 import com.mecheri636.offline.domain.SellerOperationsEngine
 import com.mecheri636.offline.ui.catalog.CatalogFilterEngine
 import kotlin.math.roundToLong
