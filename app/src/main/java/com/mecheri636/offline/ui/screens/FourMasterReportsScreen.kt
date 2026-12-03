@@ -17,6 +17,7 @@ import com.mecheri636.offline.data.db.*
 import com.mecheri636.offline.domain.ProfitRange
 import com.mecheri636.offline.ui.catalog.CatalogFilterEngine
 import com.mecheri636.offline.ui.catalog.EmojiVisualCodec
+import com.mecheri636.offline.ui.catalog.PanIndiaStrings
 import com.mecheri636.offline.ui.catalog.TierCanvasBadge
 import java.text.SimpleDateFormat
 import java.util.*
@@ -32,6 +33,7 @@ fun FourMasterReportsContainer(
     onLoadOrderItems: suspend (Long) -> List<SellerOrderItemEntity>,
     onReturnSingleItem: (Long, Long, Int, Long, Long) -> Unit, privacyVeilOn: Boolean = false
 ) {
+    val L = PanIndiaStrings.current()
     var subTab by remember { mutableIntStateOf(0) }
     var selDay by remember { mutableStateOf("ALL") }
     var showDateDrawer by remember { mutableStateOf(false) }
@@ -50,7 +52,7 @@ fun FourMasterReportsContainer(
     Column(Modifier.fillMaxSize()) {
         // Row 1: 4 evenly fitted icon tabs (zero edge clipping)
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            listOf("📦 Item", "🧾 Bill", "📊 Stock", "👤 Staff").forEachIndexed { idx, lbl ->
+            listOf("📦 ${L.itemTab}", "🧾 ${L.billTab}", "📊 ${L.stockTab}", "👤 ${L.staffTab}").forEachIndexed { idx, lbl ->
                 FilterChip(subTab == idx, { subTab = idx }, { Text(lbl, fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
             }
         }

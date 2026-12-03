@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mecheri636.offline.data.db.MasterProductEntity
 import com.mecheri636.offline.ui.catalog.ShopFeatureConfig
+import com.mecheri636.offline.ui.catalog.PanIndiaStrings
 import com.mecheri636.offline.ui.catalog.ShopPreset
 
 @Composable
@@ -39,6 +40,7 @@ fun AdminControlPanelScreen(
     onToggleStrictStockMode: (Boolean) -> Unit = {}
 ) {
     val ctx = LocalContext.current
+    val L = PanIndiaStrings.current()
     var paper by remember { mutableStateOf(ExportPaperSize.A4) }
     var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
@@ -66,9 +68,9 @@ fun AdminControlPanelScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Text("⚙️ Admin / நிர்வாகம்", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("⚙️ ${L.admin}", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         OutlinedButton(onClick = onResetDefaults, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)) {
-                            Text("↺ Reset", fontSize = 11.sp, maxLines = 1)
+                            Text("↺ ${L.reset}", fontSize = 11.sp, maxLines = 1)
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -106,7 +108,7 @@ fun AdminControlPanelScreen(
                             tarePreset2Grams = (t2.toIntOrNull() ?: 0).coerceIn(0, 5000)
                         )
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("✅ Save Presets") }
+                }, modifier = Modifier.fillMaxWidth()) { Text("✅ ${L.save}") }
             }
         }
         item {

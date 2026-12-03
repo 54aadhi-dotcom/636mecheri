@@ -26,6 +26,7 @@ fun SellerEditItemDialog(
     onDraftChanged: (String) -> Unit = {}
 ) {
     val ctx = LocalContext.current
+    val L = PanIndiaStrings.current()
     val isKg = item.unit == "kg"
     val initPt = remember(item.productId) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
     var inGrams by remember(item.productId) { mutableStateOf(false) }
@@ -215,7 +216,7 @@ fun SellerEditItemDialog(
                         val encoded = EmojiVisualCodec.encodeWithStock(variety, aOn, stkA, EmojiVisualCodec.TierState(bPi, bOn, stkB), EmojiVisualCodec.TierState(cPi, cOn, stkC), EmojiVisualCodec.TierState(dPi, dOn, stkD), toKg(s2Min), (s2Pct.toIntOrNull() ?: 0).coerceIn(0, 100), tracked)
                         onSave(prD, coD, firstGr, finalSt, totalMilli / 1000.0, toKg(bMin), bPrD, encoded)
                         onDismiss()
-                    }) { Text("✅ Save / சேமி") }
+                    }) { Text("✅ ${L.save}") }
                 }
             }
         }

@@ -212,13 +212,17 @@ fun MecheriRootApp(
     }
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     val scaledDensity = remember(baseDensity, textScalePct) { androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * (textScalePct / 100f)) }
-    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity, com.mecheri636.offline.ui.catalog.LocalUiExperienceMode provides uiMode, com.mecheri636.offline.ui.catalog.LocalIndiaLang provides com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(indiaLangCode)) {
+    val activeLangSpec = remember(indiaLangCode) { com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(indiaLangCode) }
+    val uiStr = remember(indiaLangCode) { com.mecheri636.offline.ui.catalog.PanIndiaStrings.forCode(indiaLangCode) }
+    LaunchedEffect(indiaLangCode) { com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.activeLangCode = indiaLangCode }
+    val appDir = if (activeLangSpec.isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity, androidx.compose.ui.platform.LocalLayoutDirection provides appDir, com.mecheri636.offline.ui.catalog.LocalUiExperienceMode provides uiMode, com.mecheri636.offline.ui.catalog.LocalIndiaLang provides activeLangSpec) {
     MaterialTheme(colorScheme = colors) {
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         if (isLocked && lockCfg.scope == LockScope.FULL_APP && !lockCfg.staffModeEnabled) { AppLockGateScreen(vm.appLockManager) { vm.unlockApp(); vaultUnlocked = true }; return@MaterialTheme }
         if (activeScanner != ActiveScanner.NONE) {
             OfflineQrScannerScreen(
-                title = when (activeScanner) { ActiveScanner.BUYER_SCAN_SHOP -> "Scan Shop QR"; ActiveScanner.BUYER_SCAN_RECEIPT -> "Scan Receipt QR"; ActiveScanner.SCAN_SOS -> "Scan SOS QR"; else -> "Scan Cart QR" },
+                title = when (activeScanner) { ActiveScanner.BUYER_SCAN_SHOP -> uiStr.scanShop; ActiveScanner.BUYER_SCAN_RECEIPT -> uiStr.scanReceipt; ActiveScanner.SCAN_SOS -> "SOS QR"; else -> uiStr.scanCart },
                 onQrComplete = { qr -> val m = activeScanner; activeScanner = ActiveScanner.NONE; when (m) { ActiveScanner.BUYER_SCAN_SHOP -> { vm.handleScannedShopBoardQr(qr); selectedTab = 1 }; ActiveScanner.BUYER_SCAN_RECEIPT -> vm.handleScannedReceiptQr(qr); ActiveScanner.SELLER_SCAN_CART -> { vm.handleScannedBuyerCartQr(qr); selectedTab = 1 }; ActiveScanner.SCAN_SOS -> vm.handleScannedSosQr(qr); else -> Unit } },
                 onCancel = { activeScanner = ActiveScanner.NONE },
                 preFilter = { qr -> val sm = when (activeScanner) { ActiveScanner.BUYER_SCAN_SHOP -> QrScanMode.BUYER_SHOP_BOARD; ActiveScanner.BUYER_SCAN_RECEIPT -> QrScanMode.BUYER_RECEIPT; ActiveScanner.SCAN_SOS -> QrScanMode.SOS_RELAY; else -> QrScanMode.SELLER_CART }; (qrGate.evaluate(sm, qr) as? QrGateResult.Reject)?.message }
@@ -243,30 +247,30 @@ fun MecheriRootApp(
             snackbarHost = { SnackbarHost(snack) },
             topBar = {
                 TopAppBar(
-                    title = { Column(Modifier.headerMultiTap({ scrollToTopTick += 1 }, { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock(); vm.showStatus("Panic Lock ON") } else { posOpen = false; adminOpen = false; vm.toggleRole() } })) { Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false); Text(if (role == UserRole.SELLER) "Seller • விற்பனையாளர்" else "Buyer • வாங்குபவர்", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+                    title = { Column(Modifier.headerMultiTap({ scrollToTopTick += 1 }, { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock(); vm.showStatus("Panic Lock ON") } else { posOpen = false; adminOpen = false; vm.toggleRole() } })) { Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false); Text(if (role == UserRole.SELLER) (if (bilingualEn && indiaLangCode != "en") "Seller • ${uiStr.seller}" else uiStr.seller) else (if (bilingualEn && indiaLangCode != "en") "Buyer • ${uiStr.buyer}" else uiStr.buyer), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
                     actions = {
-                        val curLogin = accountStore.activeId(if (role == UserRole.SELLER) "SELLER" else "BUYER").ifBlank { "Login" }
+                        val curLogin = accountStore.activeId(if (role == UserRole.SELLER) "SELLER" else "BUYER").ifBlank { uiStr.login }
                         TextButton({ showAccountDlg = true }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("👤 $curLogin", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                         if (role == UserRole.SELLER && sellerProfile != null) {
-                            if (featureConfig.walkInPosEnabled) { FilledTonalButton({ adminOpen = false; posOpen = !posOpen }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (posOpen) "Catalog" else "⚡ POS") }; Spacer(Modifier.width(4.dp)) }
+                            if (featureConfig.walkInPosEnabled) { FilledTonalButton({ adminOpen = false; posOpen = !posOpen }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (posOpen) uiStr.catalog else "⚡ ${uiStr.pos}") }; Spacer(Modifier.width(4.dp)) }
                         }
                         IconButton({ showControlCenter = true }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Tune, "Control Center") }
-                        FilledTonalButton(onClick = { posOpen = false; adminOpen = false; vm.toggleRole() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Icon(Icons.Default.SwapHoriz, null, Modifier.size(16.dp)); Spacer(Modifier.width(2.dp)); Text(if (role == UserRole.SELLER) "Buyer" else "Seller") }
+                        FilledTonalButton(onClick = { posOpen = false; adminOpen = false; vm.toggleRole() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Icon(Icons.Default.SwapHoriz, null, Modifier.size(16.dp)); Spacer(Modifier.width(2.dp)); Text(if (role == UserRole.SELLER) uiStr.buyer else uiStr.seller) }
                     }
                 )
             },
             bottomBar = {
                 NavigationBar {
                     if (role == UserRole.SELLER) {
-                        NavigationBarItem(selectedTab == 0 && !posOpen && !adminOpen, { posOpen = false; adminOpen = false; selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text("Catalog") })
-                        NavigationBarItem(selectedTab == 1 && !posOpen && !adminOpen, { posOpen = false; adminOpen = false; selectedTab = 1 }, { Icon(Icons.Default.QrCode, null) }, label = { Text("Shop QR") })
-                        NavigationBarItem(selectedTab == 2 && !posOpen && !adminOpen, { posOpen = false; adminOpen = false; selectedTab = 2 }, { Icon(Icons.Default.Assessment, null) }, label = { Text("Profit") })
-                        NavigationBarItem(selectedTab == 3 && !posOpen && !adminOpen, { posOpen = false; adminOpen = false; selectedTab = 3 }, { Icon(Icons.Default.VerifiedUser, null) }, label = { Text("0% Net") })
+                        NavigationBarItem(selectedTab == 0 && !posOpen && !adminOpen, { posOpen = false; adminOpen = false; selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text(uiStr.catalog, maxLines = 1) })
+                        NavigationBarItem(selectedTab == 1 && !posOpen && !adminOpen, { posOpen = false; adminOpen = false; selectedTab = 1 }, { Icon(Icons.Default.QrCode, null) }, label = { Text(uiStr.shopQr, maxLines = 1) })
+                        NavigationBarItem(selectedTab == 2 && !posOpen && !adminOpen, { posOpen = false; adminOpen = false; selectedTab = 2 }, { Icon(Icons.Default.Assessment, null) }, label = { Text(uiStr.profit, maxLines = 1) })
+                        NavigationBarItem(selectedTab == 3 && !posOpen && !adminOpen, { posOpen = false; adminOpen = false; selectedTab = 3 }, { Icon(Icons.Default.VerifiedUser, null) }, label = { Text(uiStr.netZero, maxLines = 1) })
                     } else {
-                        NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Store, null) }, label = { Text("Shops") })
-                        NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { Icon(Icons.Default.ViewList, null) }, label = { Text("Browse") })
-                        NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, { com.mecheri636.offline.ui.catalog.MarketBagCanvasIcon(22.dp) }, label = { Text("Cart (${buyerCart.size})") })
-                        NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, { Icon(Icons.Default.VerifiedUser, null) }, label = { Text("0% Net") })
+                        NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Store, null) }, label = { Text(uiStr.shops, maxLines = 1) })
+                        NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { Icon(Icons.Default.ViewList, null) }, label = { Text(uiStr.browse, maxLines = 1) })
+                        NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, { com.mecheri636.offline.ui.catalog.MarketBagCanvasIcon(22.dp) }, label = { Text("${uiStr.cart} (${buyerCart.size})", maxLines = 1) })
+                        NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, { Icon(Icons.Default.VerifiedUser, null) }, label = { Text(uiStr.netZero, maxLines = 1) })
                     }
                 }
             }

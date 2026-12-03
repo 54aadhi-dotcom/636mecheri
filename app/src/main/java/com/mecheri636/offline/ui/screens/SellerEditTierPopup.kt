@@ -35,6 +35,7 @@ internal fun SellerTierPopPanel(
     onDiscChange: (String) -> Unit, onClose: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val L = PanIndiaStrings.current()
     val tu = EmojiVisualCodec.uiFor(tierKey)
     val keys = listOf("A", "B", "C", "D")
     val stepM = if (isKg) 500L else 1000L
@@ -55,7 +56,7 @@ internal fun SellerTierPopPanel(
                     FilledTonalButton({ val i = keys.indexOf(tierKey); onSwitchTier(keys[(i + 3) % 4]) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("←", fontWeight = FontWeight.Bold) }
                     TierCanvasBadge(tierKey, soldOut = !isLive, sizeDp = 22.dp)
                     Column {
-                        Text(tu.taName, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(L.tierName(tierKey), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         if (baseRateD > 0.0) Text("₹${PillSliderMath.formatCleanDecimal(effRate)}/$unit${if (dPct > 0) " (-$dPct%)" else ""}", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                     }
                     FilledTonalButton({ val i = keys.indexOf(tierKey); onSwitchTier(keys[(i + 1) % 4]) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("→", fontWeight = FontWeight.Bold) }

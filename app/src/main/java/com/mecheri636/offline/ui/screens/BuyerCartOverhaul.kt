@@ -183,6 +183,7 @@ private fun cleanBlankNum(v: String): String {
 
 @Composable internal fun BuyerCartEditDialog(ci: BuyerCartItemEntity, prod: CatalogDisplayItem?, onApply: (Long, Long) -> Unit, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
+    val L = PanIndiaStrings.current()
     val unit = prod?.unit ?: "kg"; val isKg = unit == "kg"; val step = if (isKg) 250L else 1000L
     val isHomeList = ci.shopId == "HOME_LIST" || prod == null
     val baseP: Long = prod?.pricePaise ?: ci.snapshotPricePaise
@@ -303,7 +304,7 @@ private fun cleanBlankNum(v: String): String {
                                     FilledTonalButton({ stepTier(-1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("←", fontWeight = FontWeight.Bold) }
                                     TierCanvasBadge(selGr, bulkTier = if (activeBadge.contains("🚚")) 2 else if (activeBadge.contains("📦")) 1 else 0, sizeDp = 22.dp)
                                     Column {
-                                        Text(EmojiVisualCodec.uiFor(selGr).taName, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(L.tierName(selGr), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         val rateTxt = buildString {
                                             if (effUnitP > 0L) append("${CatalogFilterEngine.formatRs(effUnitP)}/$unit")
                                             if (curDisc > 0) append(" (-$curDisc%)")
@@ -425,7 +426,7 @@ private fun cleanBlankNum(v: String): String {
                         val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(baseP, pt, firstK, (draftMap[firstK] ?: 0L).coerceAtLeast(1000L), prod?.bulkMinQtyMilli ?: 0L, prod?.bulkPricePaise ?: 0L)
                         onApply(tot, uP)
                         onDismiss()
-                    }) { Text(if (totalMilli > 0L) "✅ Save / சேமி" else "🗑️ Remove") }
+                    }) { Text(if (totalMilli > 0L) "✅ ${L.save}" else "🗑️ Remove") }
                 }
             }
         }

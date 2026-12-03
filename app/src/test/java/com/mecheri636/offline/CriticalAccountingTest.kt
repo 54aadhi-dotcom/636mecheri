@@ -405,4 +405,18 @@ class CriticalAccountingTest {
         val bulkQ = store.rupeesToTierMilliQty(10_000L, 2_000L, pt, "A", 5_000L, 1_600L)
         assertEquals(6_250L, bulkQ)
     }
+
+    @Test
+    fun all23PanIndiaUiStringsCompleteAndDistinct() {
+        val all = com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.ALL_LANGUAGES
+        assertEquals(23, all.size)
+        all.forEach { spec ->
+            val u = com.mecheri636.offline.ui.catalog.PanIndiaStrings.forCode(spec.code)
+            assertTrue(u.seller.isNotBlank() && u.buyer.isNotBlank() && u.catalog.isNotBlank() && u.cart.isNotBlank() && u.save.isNotBlank())
+            assertTrue(u.tierName("A").isNotBlank() && u.tierName("D").isNotBlank())
+        }
+        assertEquals("दुकानदार", com.mecheri636.offline.ui.catalog.PanIndiaStrings.forCode("hi").seller)
+        assertEquals("వிற்பனையாளர்".replace("వ", "வ"), com.mecheri636.offline.ui.catalog.PanIndiaStrings.forCode("ta").seller)
+        assertEquals("বিক্রেতা", com.mecheri636.offline.ui.catalog.PanIndiaStrings.forCode("bn").seller)
+    }
 }

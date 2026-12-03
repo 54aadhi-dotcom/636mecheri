@@ -45,6 +45,7 @@ fun SellerShopSetupCard(existing: SellerProfileEntity?, onSave: (String, String,
 
 @Composable
 fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, onSaveUpi: (String, String) -> Unit, onOpenCartScanner: () -> Unit, isAdminLocked: Boolean = false, onRequestUnlock: () -> Unit = {}) {
+    val L = PanIndiaStrings.current()
     var editUpi by remember { mutableStateOf(false) }
     LaunchedEffect(isAdminLocked) { if (isAdminLocked) editUpi = false }
     var vpa by remember(profile.upiVpa) { mutableStateOf(profile.upiVpa) }
@@ -53,7 +54,7 @@ fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, 
         item {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${profile.shopName} (${profile.shopId})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("🏪 Shop QR")
+                Text("🏪 ${L.shopQr}")
             }
         }
         item {
@@ -63,7 +64,7 @@ fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, 
                 com.mecheri636.offline.qr.MultiFrameQrBox(frames, "Shop QR", 270.dp, { p -> if (p.startsWith("S1:")) "🏪 Shop QR" else "🏪 Shop QR" }, { c, t -> "Frame $c/$t" }, 512, 12.dp, 4.dp)
             }
         }
-        item { Button(onClick = onOpenCartScanner, modifier = Modifier.fillMaxWidth()) { Text("Scan Buyer Cart QR / பட்டியல் ஸ்கேன்") } }
+        item { Button(onClick = onOpenCartScanner, modifier = Modifier.fillMaxWidth()) { Text("📷 ${L.scanCart}") } }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,6 +92,7 @@ fun SellerCounterPackingScreen(
     onEditPackingLine: (Int, Long, Long) -> Unit = { _, _, _ -> }, onDeletePackingLine: (Int) -> Unit = {},
     onParkOrder: (() -> Unit)? = null
 ) {
+    val L = PanIndiaStrings.current()
     val defRs = remember(summary.activeBillPaise) { String.format(Locale.US, "%.2f", summary.activeBillPaise / 100.0) }
     var payMode by remember(summary.buyerAlias, summary.isWrongShop) { mutableStateOf("CASH") }
     var collStr by remember(summary.buyerAlias, summary.isWrongShop) { mutableStateOf("") }
@@ -105,7 +107,7 @@ fun SellerCounterPackingScreen(
     val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     if (summary.isWrongShop) { Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) { Text("WARNING: Cart QR belongs to a DIFFERENT shop!\nஎச்சரிக்கை: இது வேறொரு கடைக்கான QR!", Modifier.padding(16.dp), fontWeight = FontWeight.Bold) }; Button(onDone) { Text("Back / திரும்பு") } }; return }
     LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { val remKeys = summary.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && "${it.productId}_${it.tierKey}" !in packedKeys }.map { "${it.productId}_${it.tierKey}" }; Text("Packing (${packedKeys.size}/${summary.lines.count { it.status != LineStatus.SOLD_OUT_OR_HIDDEN }})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); if (receiptQr == null && remKeys.isNotEmpty()) OutlinedButton({ if (tap1All) { packedKeys = packedKeys + remKeys; tap1All = false } else { tap1All = true } }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (tap1All) "Tap Again: Pack All (${remKeys.size})" else "Pack All (${remKeys.size})", fontSize = 11.sp) }; if (receiptQr == null) OutlinedButton({ onParkOrder?.invoke() ?: onDone() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("⏸ Park → POS", fontSize = 11.sp) } } }
+        item { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { val remKeys = summary.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && "${it.productId}_${it.tierKey}" !in packedKeys }.map { "${it.productId}_${it.tierKey}" }; Text("${L.packing} (${packedKeys.size}/${summary.lines.count { it.status != LineStatus.SOLD_OUT_OR_HIDDEN }})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); if (receiptQr == null && remKeys.isNotEmpty()) OutlinedButton({ if (tap1All) { packedKeys = packedKeys + remKeys; tap1All = false } else { tap1All = true } }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (tap1All) "Tap Again: Pack All (${remKeys.size})" else "Pack All (${remKeys.size})", fontSize = 11.sp) }; if (receiptQr == null) OutlinedButton({ onParkOrder?.invoke() ?: onDone() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("⏸ Park → POS", fontSize = 11.sp) } } }
         if (summary.buyerMobile.isNotBlank() || summary.matchedCustomerId > 0L || summary.buyerArea.isNotBlank()) item {
             Card(colors = CardDefaults.cardColors(containerColor = if (summary.matchedUdhaarPaise > 0L) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -126,7 +128,7 @@ fun SellerCounterPackingScreen(
                 HorizontalDivider(thickness = 0.5.dp)
             }
         }
-        item { Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) { Text("LIVE BILL / மொத்த பில்:", fontWeight = FontWeight.Bold); Text(CatalogFilterEngine.formatRs(summary.activeBillPaise), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) } } }
+        item { Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) { Text("${L.liveBill}:", fontWeight = FontWeight.Bold); Text(CatalogFilterEngine.formatRs(summary.activeBillPaise), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) } } }
         if (receiptQr == null) item {
             val cD = cashStr.toDoubleOrNull() ?: 0.0; val uD = upiStr.toDoubleOrNull() ?: 0.0
             val collP = when (payMode) { "UDHAAR" -> 0L; "SPLIT" -> ((cD + uD) * 100).roundToLong().coerceAtLeast(0L); else -> ((collStr.toDoubleOrNull() ?: 0.0) * 100).roundToLong().coerceAtLeast(0L) }
@@ -140,9 +142,9 @@ fun SellerCounterPackingScreen(
                 if (diffP > 0L && payMode != "UDHAAR" && (collStr.isNotBlank() || cashStr.isNotBlank() || upiStr.isNotBlank())) { Text("Variance −${CatalogFilterEngine.formatRs(diffP)}:", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall); Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("ROUND_OFF" to "RoundOff", "BARGAIN_DISCOUNT" to "Bargain", "SHORT_FALSE_PAYMENT" to "ShortPay", "FAKE_UPI" to "FakeUPI", "UDHAAR_DUE" to "Udhaar").forEach { (c, l) -> FilterChip(varReason == c, { varReason = c }, { Text(l) }) } } }
                 if (payMode == "UPI" || payMode == "SPLIT") { if (upiUri != null) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text("Live Dynamic UPI: ${CatalogFilterEngine.formatRs(upiAmtP)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary); com.mecheri636.offline.qr.AsyncQrImageBox(upiUri, "UPI QR", 170.dp, 440, 6.dp) } } else Text("Set Shop UPI ID in 'Shop QR' tab for dynamic UPI QR.", style = MaterialTheme.typography.bodySmall); OutlinedTextField(utrNote, { utrNote = it }, label = { Text("UTR / Note") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
                 val unpacked = summary.lines.count { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && "${it.productId}_${it.tierKey}" !in packedKeys }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { OutlinedButton(onDone, Modifier.weight(1f)) { Text("Cancel") }; Button({ onConfirmPacked(collStr.toDoubleOrNull(), payMode, cashStr.toDoubleOrNull(), upiStr.toDoubleOrNull(), if ((payMode != "SPLIT" && collStr.isBlank()) || diffP == 0L) "EXACT" else varReason, utrNote) }, enabled = summary.activeBillPaise > 0L && unpacked == 0, modifier = Modifier.weight(1f)) { Text(if (unpacked == 0) "Confirm ✅" else "Pack $unpacked more") } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { OutlinedButton(onDone, Modifier.weight(1f)) { Text(L.cancel) }; Button({ onConfirmPacked(collStr.toDoubleOrNull(), payMode, cashStr.toDoubleOrNull(), upiStr.toDoubleOrNull(), if ((payMode != "SPLIT" && collStr.isBlank()) || diffP == 0L) "EXACT" else varReason, utrNote) }, enabled = summary.activeBillPaise > 0L && unpacked == 0, modifier = Modifier.weight(1f)) { Text(if (unpacked == 0) "${L.confirm} ✅" else "Pack $unpacked more") } }
             } }
-        } else item { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text(if (receiptQr.startsWith("R1:")) "✅ Receipt QR" else "✅ Receipt QR", fontWeight = FontWeight.Bold); com.mecheri636.offline.qr.AsyncQrImageBox(receiptQr, "Receipt", 180.dp, 460, 6.dp); Spacer(Modifier.height(8.dp)); Button(onDone, Modifier.fillMaxWidth()) { Text("Done / அடுத்த வாடிக்கையாளர்") } } }
+        } else item { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text(if (receiptQr.startsWith("R1:")) "✅ Receipt QR" else "✅ Receipt QR", fontWeight = FontWeight.Bold); com.mecheri636.offline.qr.AsyncQrImageBox(receiptQr, "Receipt", 180.dp, 460, 6.dp); Spacer(Modifier.height(8.dp)); Button(onDone, Modifier.fillMaxWidth()) { Text(L.done) } } }
     }
     if (showAddDlg) SellerPackingAddPickerDialog(allSellerItems, sellerScores, isTamil, onAddPackingLine) { showAddDlg = false }
     editLine?.let { ln -> SellerPackingEditLineDialog(ln, { q, p -> onEditPackingLine(ln.productId, q, p) }, { onEditPackingLine(ln.productId, 0L, ln.liveUnitPricePaise) }, { onDeletePackingLine(ln.productId) }) { editLine = null } }
@@ -158,6 +160,7 @@ fun SellerBusinessOpsScreen(
     onEditWaste: (Long, Double, Double, String) -> Unit = { _, _, _, _ -> }, onDeleteWaste: (Long) -> Unit = {},
     onEditStockInward: (Long, Double, Double, String) -> Unit = { _, _, _, _ -> }, onDeleteStockInward: (Long) -> Unit = {}
 ) {
+    val L = PanIndiaStrings.current()
     var openMod by remember { mutableStateOf<String?>(null) }
     var profitExpanded by remember { mutableStateOf(false) }
     var expAmt by remember { mutableStateOf("") }; var expNote by remember { mutableStateOf("") }; var expType by remember { mutableStateOf("MANDI") }; var expCash by remember { mutableStateOf(true) }
@@ -191,9 +194,9 @@ fun SellerBusinessOpsScreen(
         // Icon-First Collapsible Action Bar (All 3 forms start folded)
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(openMod == "EXP", { openMod = if (openMod == "EXP") null else "EXP" }, { Text("💸 Expense", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
-                FilterChip(openMod == "WASTE", { openMod = if (openMod == "WASTE") null else "WASTE" }, { Text("🥀 Waste", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
-                FilterChip(openMod == "IN", { openMod = if (openMod == "IN") null else "IN" }, { Text("🚚 Inward", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
+                FilterChip(openMod == "EXP", { openMod = if (openMod == "EXP") null else "EXP" }, { Text("💸 ${L.expense}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
+                FilterChip(openMod == "WASTE", { openMod = if (openMod == "WASTE") null else "WASTE" }, { Text("🥀 ${L.waste}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
+                FilterChip(openMod == "IN", { openMod = if (openMod == "IN") null else "IN" }, { Text("🚚 ${L.inward}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
             }
         }
         if (openMod == "EXP") item {
@@ -202,7 +205,7 @@ fun SellerBusinessOpsScreen(
                 OutlinedTextField(expAmt, { expAmt = it }, label = { Text("Amount ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
                 SmartSuggestTextField(expNote, { expNote = it }, "Note / குறிப்பு", suggestions = remember(expNote) { AutoSuggestCatalog.buildRanked(SuggestField.EXPENSE_NOTE, query = expNote) })
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(expCash, { expCash = true }, { Text("💵 Cash") }); FilterChip(!expCash, { expCash = false }, { Text("📱 UPI") }) }
-                Button({ expAmt.toDoubleOrNull()?.let { onAddExpense(expType, it, expNote, expCash); expAmt = ""; expNote = "" } }, Modifier.fillMaxWidth()) { Text("✅ Save Expense") }
+                Button({ expAmt.toDoubleOrNull()?.let { onAddExpense(expType, it, expNote, expCash); expAmt = ""; expNote = "" } }, Modifier.fillMaxWidth()) { Text("✅ ${L.save}") }
                 recentExpenses.take(6).forEach { e -> Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteExpense(e.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("${e.expenseType}: ${CatalogFilterEngine.formatRs(e.amountPaise)}${if (e.note.isNotBlank()) " (${e.note})" else ""}", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editExp = e }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✎") }; TextButton({ onDeleteExpense(e.id) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }
             } }
         }
@@ -210,7 +213,7 @@ fun SellerBusinessOpsScreen(
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton({ pickFor = "WASTE" }, Modifier.fillMaxWidth()) { Text("📦 $pLbl (${enabledItems.size})") }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(wQty, { wQty = it }, label = { Text("Spoiled Qty") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(wLoss, { wLoss = it }, label = { Text("Loss ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) }
-                Button({ val q = wQty.toDoubleOrNull() ?: 0.0; val l = wLoss.toDoubleOrNull() ?: 0.0; if (q > 0 || l > 0) { onAddWaste(selId, q, l, "Spoiled"); wQty = ""; wLoss = "" } }, Modifier.fillMaxWidth()) { Text("✅ Log Waste") }
+                Button({ val q = wQty.toDoubleOrNull() ?: 0.0; val l = wLoss.toDoubleOrNull() ?: 0.0; if (q > 0 || l > 0) { onAddWaste(selId, q, l, "Spoiled"); wQty = ""; wLoss = "" } }, Modifier.fillMaxWidth()) { Text("✅ ${L.save}") }
                 recentWaste.take(6).forEach { w -> val nm = itemMap[w.productId]?.nameTa ?: "#${w.productId}"; Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteWaste(w.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("$nm: ${w.wastedQtyMilli / 1000.0} (${CatalogFilterEngine.formatRs(w.lossPaise)})", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editW = w }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✎") }; TextButton({ onDeleteWaste(w.id) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }
             } }
         }
@@ -218,7 +221,7 @@ fun SellerBusinessOpsScreen(
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton({ pickFor = "INWARD" }, Modifier.fillMaxWidth()) { Text("📦 $pLbl (${enabledItems.size})") }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(inQty, { inQty = it }, label = { Text("Added Qty") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(inCost, { inCost = it }, label = { Text("Cost ₹/unit") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) }
-                Button({ val q = inQty.toDoubleOrNull() ?: 0.0; val c = inCost.toDoubleOrNull() ?: 0.0; if (q > 0) { onAddStockInward(selId, q, c, "Mandi"); inQty = ""; inCost = "" } }, Modifier.fillMaxWidth()) { Text("✅ Add Stock") }
+                Button({ val q = inQty.toDoubleOrNull() ?: 0.0; val c = inCost.toDoubleOrNull() ?: 0.0; if (q > 0) { onAddStockInward(selId, q, c, "Mandi"); inQty = ""; inCost = "" } }, Modifier.fillMaxWidth()) { Text("✅ ${L.save}") }
                 inwardRows.forEach { st -> val nm = itemMap[st.productId]?.nameTa ?: "#${st.productId}"; Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteStockInward(st.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("$nm: +${st.deltaMilli / 1000.0} @ ${CatalogFilterEngine.formatRs(st.unitCostPaise)}", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editIn = st }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✎") }; TextButton({ onDeleteStockInward(st.id) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }
             } }
         }

@@ -62,6 +62,7 @@ fun ControlCenterOverlayDialog(
     val langStore = remember { LangModeStore(ctx) }
     var langMode by remember { mutableStateOf(langStore.load()) }
     val activeLang = remember(indiaLangCode) { PanIndiaLanguageEngine.byCode(indiaLangCode) }
+    val L = remember(indiaLangCode) { PanIndiaStrings.forCode(indiaLangCode) }
 
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = RoundedCornerShape(18.dp), tonalElevation = 8.dp, modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 640.dp)) {
@@ -82,16 +83,16 @@ fun ControlCenterOverlayDialog(
 
                 // Icon-First 2x4 Grid (All sub-panels start collapsed)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CcTile(if (role == UserRole.SELLER) "⚡" else "📷", if (role == UserRole.SELLER) "POS" else "Scan", false, Modifier.weight(1f)) { onOpenPosOrScanner(); onDismiss() }
+                    CcTile(if (role == UserRole.SELLER) "⚡" else "📷", if (role == UserRole.SELLER) L.pos else L.scanShop, false, Modifier.weight(1f)) { onOpenPosOrScanner(); onDismiss() }
                     CcTile(uiMode.badge, uiMode.labelEn, openSec == "MODE", Modifier.weight(1f)) { openSec = if (openSec == "MODE") null else "MODE" }
                     CcTile("Aa", "$textScalePct%", false, Modifier.weight(1f)) { showScaleDlg = true }
                     CcTile("🌐", activeLang.nativeName.take(6), false, Modifier.weight(1f)) { showPanLang = true }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CcTile("☀️", "Display", openSec == "DISP", Modifier.weight(1f)) { openSec = if (openSec == "DISP") null else "DISP" }
-                    CcTile("🧮", "Tools", openSec == "TOOLS", Modifier.weight(1f)) { openSec = if (openSec == "TOOLS") null else "TOOLS" }
-                    CcTile(if (privacyVeilOn) "🔒" else "👁️", "Privacy", privacyVeilOn, Modifier.weight(1f)) { onTogglePrivacyVeil() }
-                    CcTile(if (role == UserRole.SELLER) "⚙️" else "🏪", if (role == UserRole.SELLER) "Admin" else "Shops", false, Modifier.weight(1f)) {
+                    CcTile("☀️", L.display, openSec == "DISP", Modifier.weight(1f)) { openSec = if (openSec == "DISP") null else "DISP" }
+                    CcTile("🧮", L.tools, openSec == "TOOLS", Modifier.weight(1f)) { openSec = if (openSec == "TOOLS") null else "TOOLS" }
+                    CcTile(if (privacyVeilOn) "🔒" else "👁️", L.privacy, privacyVeilOn, Modifier.weight(1f)) { onTogglePrivacyVeil() }
+                    CcTile(if (role == UserRole.SELLER) "⚙️" else "🏪", if (role == UserRole.SELLER) L.admin else L.shops, false, Modifier.weight(1f)) {
                         if (role == UserRole.SELLER) { onOpenAdmin(); onDismiss() } else { onSwitchShopOrRole(); onDismiss() }
                     }
                 }

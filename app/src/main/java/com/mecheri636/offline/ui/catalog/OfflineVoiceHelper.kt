@@ -8,10 +8,14 @@ import com.mecheri636.offline.ui.screens.OfflineSpeechEngine
 
 object OfflineVoiceHelper {
     var enabled: Boolean by mutableStateOf(true)
+    var activeLangCode: String by mutableStateOf("ta")
 
     fun speak(ctx: Context, textTa: String, textEn: String = textTa, preferTamil: Boolean = true) {
         if (!enabled) return
-        val useTa = preferTamil && textTa.isNotBlank()
-        OfflineSpeechEngine.speakOfflineOrChime(ctx, if (useTa) textTa else textEn, if (useTa) "ta" else "en")
+        val spec = PanIndiaLanguageEngine.byCode(activeLangCode)
+        val useTa = activeLangCode == "ta" && preferTamil && textTa.isNotBlank()
+        val spoken = if (useTa) textTa else textEn.ifBlank { textTa }
+        val tag = if (useTa) "ta" else if (activeLangCode == "en") "en" else spec.ttsTag
+        OfflineSpeechEngine.speakOfflineOrChime(ctx, spoken, tag)
     }
 }
