@@ -36,6 +36,9 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private val _textScalePct = MutableStateFlow(ShopFloorPowerMath.clampTextScalePct(prefs.getInt("ui_text_scale_pct", 100)))
     val textScalePct = _textScalePct.asStateFlow()
     fun updateTextScalePct(pct: Int) { val c = ShopFloorPowerMath.clampTextScalePct(pct); _textScalePct.value = c; prefs.edit().putInt("ui_text_scale_pct", c).apply() }
+    private val _uiMode = MutableStateFlow(com.mecheri636.offline.ui.catalog.UiExperienceMode.fromCode(prefs.getString("ui_experience_mode", "BASIC")))
+    val uiMode = _uiMode.asStateFlow()
+    fun updateUiMode(mode: com.mecheri636.offline.ui.catalog.UiExperienceMode) { _uiMode.value = mode; prefs.edit().putString("ui_experience_mode", mode.code).apply() }
     private val _filter = MutableStateFlow(CatalogFilterState())
     val filter = _filter.asStateFlow()
     private val _selectedBuyerShopId = MutableStateFlow<String?>(prefs.getString("last_shop_id", null))

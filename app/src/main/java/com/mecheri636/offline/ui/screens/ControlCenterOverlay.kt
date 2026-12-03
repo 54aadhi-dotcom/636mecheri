@@ -42,7 +42,9 @@ fun ControlCenterOverlayDialog(
     onTextScaleChange: (Int) -> Unit = {},
     privacyVeilOn: Boolean = false,
     onTogglePrivacyVeil: () -> Unit = {},
-    onOpenAdmin: () -> Unit = {}
+    onOpenAdmin: () -> Unit = {},
+    uiMode: com.mecheri636.offline.ui.catalog.UiExperienceMode = com.mecheri636.offline.ui.catalog.UiExperienceMode.BASIC,
+    onUiModeChange: (com.mecheri636.offline.ui.catalog.UiExperienceMode) -> Unit = {}
 ) {
     val ctx = LocalContext.current
     var qrBrightPct by remember { mutableIntStateOf(80) }
@@ -90,6 +92,12 @@ fun ControlCenterOverlayDialog(
                     FilterChip(flip180On, onToggleFlip180, { Text("180° Flip", fontSize = 11.sp) })
                     AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text("🔒 Lock", fontSize = 11.sp) })
                     AssistChip({ showPrintSmsHub = true }, { Text("🖨 Print/SMS", fontSize = 11.sp) })
+                    var showSymbolGuide by remember { mutableStateOf(false) }
+                    com.mecheri636.offline.ui.catalog.UiExperienceMode.values().forEach { m ->
+                        FilterChip(uiMode == m, { onUiModeChange(m) }, { Text("${m.badge} ${m.labelEn}", fontSize = 11.sp) })
+                    }
+                    AssistChip({ showSymbolGuide = true }, { Text("🔊👁️ Guide", fontSize = 11.sp) })
+                    if (showSymbolGuide) com.mecheri636.offline.ui.catalog.TapToExplainDialog { showSymbolGuide = false }
                     FilterChip(privacyVeilOn, onTogglePrivacyVeil, { Text(if (privacyVeilOn) "👁️‍🗨️ Masked" else "👁️ Privacy", fontSize = 11.sp) })
                     if (role == UserRole.SELLER) AssistChip({ onOpenAdmin(); onDismiss() }, { Text("⚙️ Admin", fontSize = 11.sp) })
                     AssistChip({ onOpenSurvival(); onDismiss() }, { Text("🛠 Survival", fontSize = 11.sp) })

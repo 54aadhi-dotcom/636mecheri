@@ -115,6 +115,8 @@ fun MecheriRootApp(
     val role by vm.role.collectAsStateWithLifecycle()
     val customization by vm.customization.collectAsStateWithLifecycle()
     val textScalePct by vm.textScalePct.collectAsStateWithLifecycle()
+    val uiMode by vm.uiMode.collectAsStateWithLifecycle()
+    val orbPosDrafts by vm.allPosDrafts.collectAsStateWithLifecycle()
     val featureConfig by vm.featureConfig.collectAsStateWithLifecycle()
     val customProducts by vm.customProducts.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
@@ -207,8 +209,9 @@ fun MecheriRootApp(
     }
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     val scaledDensity = remember(baseDensity, textScalePct) { androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * (textScalePct / 100f)) }
-    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity) {
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity, com.mecheri636.offline.ui.catalog.LocalUiExperienceMode provides uiMode) {
     MaterialTheme(colorScheme = colors) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         if (isLocked && lockCfg.scope == LockScope.FULL_APP && !lockCfg.staffModeEnabled) { AppLockGateScreen(vm.appLockManager) { vm.unlockApp(); vaultUnlocked = true }; return@MaterialTheme }
         if (activeScanner != ActiveScanner.NONE) {
             OfflineQrScannerScreen(
@@ -355,7 +358,9 @@ fun MecheriRootApp(
             onTextScaleChange = vm::updateTextScalePct,
             privacyVeilOn = privacyVeilOn,
             onTogglePrivacyVeil = { privacyVeilOn = !privacyVeilOn },
-            onOpenAdmin = { posOpen = false; adminOpen = true }
+            onOpenAdmin = { posOpen = false; adminOpen = true },
+            uiMode = uiMode,
+            onUiModeChange = vm::updateUiMode
         )
         if (showAccountDlg) OfflineAccountManagerDialog(accountStore, if (role == UserRole.SELLER) "SELLER" else "BUYER", { nm, mb, ar, bud -> vm.updateBuyerProfile(nm, bud); vm.updateBuyerContact(mb, ar); vm.setIncludeIdentityInCartQr(true); vm.showStatus("Logged in: $nm") }, { nm, ar, upi -> vm.createOrUpdateShop(nm, ar, upi, sellerProfile?.upiPayeeName ?: ""); vm.showStatus("Shop account: $nm") }) { showAccountDlg = false }
             if (showSurvival) HardwareSurvivalDialog(
@@ -372,6 +377,9 @@ fun MecheriRootApp(
         if (showFilter) FilterDialog(filter, { u -> vm.updateFilter { u } }, { showFilter = false })
         if (showCustom) VisualCustomizationDialog(customization, vm::updateCustomization, { showCustom = false })
         editItem?.let { it -> SellerEditItemDialog(it, { pr, co, gr, st, qty, bMin, bPr, vTag -> vm.updateSellerItemFull(it.productId, pr, co, gr, st, qty, bMin, bPr, vTag); liveEditDraft = null; loadedEditDraft = null; vm.clearDraft("edit_item_${it.productId}") }, { editItem = null }, loadedEditDraft?.takeIf { d -> d.first == it.productId }?.second, { d -> liveEditDraft = it.productId to d }) }
+        val orbBillP = remember(orbPosDrafts, activePosSlot) { orbPosDrafts.filter { it.slotId == activePosSlot }.sumOf { r -> r.overrideLineTotalPaise ?: com.mecheri636.offline.domain.SellerOperationsEngine.computeLinePaise(r.qtyMilli, r.unitPricePaise) } }
+        com.mecheri636.offline.ui.screens.SmartFloatingOverlay(uiMode = uiMode, visible = !isLocked && !showControlCenter && !showSurvival && !adminOpen, liveBillPaise = orbBillP, privacyVeilOn = privacyVeilOn, onTogglePos = { posOpen = !posOpen; adminOpen = false }, onOpenControlCenter = { showControlCenter = true }, onOpenAdmin = { posOpen = false; adminOpen = true }, onOpenSurvival = { showSurvival = true }, onTogglePrivacyVeil = { privacyVeilOn = !privacyVeilOn })
+    }
     }
     }
 }
