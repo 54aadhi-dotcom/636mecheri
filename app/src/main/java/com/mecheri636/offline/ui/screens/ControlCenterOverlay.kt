@@ -43,8 +43,8 @@ fun ControlCenterOverlayDialog(
     privacyVeilOn: Boolean = false,
     onTogglePrivacyVeil: () -> Unit = {},
     onOpenAdmin: () -> Unit = {},
-    uiMode: com.mecheri636.offline.ui.catalog.UiExperienceMode = com.mecheri636.offline.ui.catalog.UiExperienceMode.BASIC,
-    onUiModeChange: (com.mecheri636.offline.ui.catalog.UiExperienceMode) -> Unit = {},
+    uiMode: UiExperienceMode = UiExperienceMode.BASIC,
+    onUiModeChange: (UiExperienceMode) -> Unit = {},
     indiaLangCode: String = "ta",
     bilingualEn: Boolean = true,
     onIndiaLangChange: (String) -> Unit = {},
@@ -53,82 +53,129 @@ fun ControlCenterOverlayDialog(
     val ctx = LocalContext.current
     var qrBrightPct by remember { mutableIntStateOf(80) }
     var soundOn by remember { mutableStateOf(PosSoundFeedback.soundEnabled) }
+    var openSec by remember { mutableStateOf<String?>(null) }
     var activeTool by remember { mutableStateOf("") }
+    var showScaleDlg by remember { mutableStateOf(false) }
+    var showPanLang by remember { mutableStateOf(false) }
+    var showSymbolGuide by remember { mutableStateOf(false) }
     var showPrintSmsHub by remember { mutableStateOf(false) }
     val langStore = remember { LangModeStore(ctx) }
     var langMode by remember { mutableStateOf(langStore.load()) }
+    val activeLang = remember(indiaLangCode) { PanIndiaLanguageEngine.byCode(indiaLangCode) }
 
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 8.dp, modifier = Modifier.fillMaxWidth(0.95f).heightIn(max = 650.dp)) {
+        Surface(shape = RoundedCornerShape(18.dp), tonalElevation = 8.dp, modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 640.dp)) {
             Column(Modifier.padding(14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("636mecheri Control Center", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    TextButton(onDismiss) { Text("Close") }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ if (role == UserRole.SELLER) onToggleEvening() else onSwitchShopOrRole(); onDismiss() }, Modifier.weight(1f)) {
-                        Text(if (role == UserRole.SELLER) (if (eveningModeOn) "Evening ON" else "Shop Open") else "Switch Shop", fontSize = 12.sp)
+                    Column(Modifier.weight(1f)) {
+                        Text("🎛️ ${shopName.ifBlank { "636mecheri" }}", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+                        val pulse = if (role == UserRole.SELLER) {
+                            "🧾 $todayOrders • ${if (adminLocked || privacyVeilOn) "₹****" else CatalogFilterEngine.formatRs(todayNetPaise)}"
+                        } else {
+                            val loy = ShopFloorPowerMath.computeLoyaltyProgress(buyerReceiptCount)
+                            "🛍️ $buyerCartCount • ★${loy.stampsInCycle}/10"
+                        }
+                        Text(pulse, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
-                    FilledTonalButton({ onOpenPosOrScanner(); onDismiss() }, Modifier.weight(1f)) {
-                        Text(if (role == UserRole.SELLER) "⚡ Speed POS" else "📷 Scan QR", fontSize = 12.sp)
+                    IconButton(onDismiss, Modifier.size(32.dp)) { Text("✕", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                }
+
+                // Icon-First 2x4 Grid (All sub-panels start collapsed)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CcTile(if (role == UserRole.SELLER) "⚡" else "📷", if (role == UserRole.SELLER) "POS" else "Scan", false, Modifier.weight(1f)) { onOpenPosOrScanner(); onDismiss() }
+                    CcTile(uiMode.badge, uiMode.labelEn, openSec == "MODE", Modifier.weight(1f)) { openSec = if (openSec == "MODE") null else "MODE" }
+                    CcTile("Aa", "$textScalePct%", false, Modifier.weight(1f)) { showScaleDlg = true }
+                    CcTile("🌐", activeLang.nativeName.take(6), false, Modifier.weight(1f)) { showPanLang = true }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CcTile("☀️", "Display", openSec == "DISP", Modifier.weight(1f)) { openSec = if (openSec == "DISP") null else "DISP" }
+                    CcTile("🧮", "Tools", openSec == "TOOLS", Modifier.weight(1f)) { openSec = if (openSec == "TOOLS") null else "TOOLS" }
+                    CcTile(if (privacyVeilOn) "🔒" else "👁️", "Privacy", privacyVeilOn, Modifier.weight(1f)) { onTogglePrivacyVeil() }
+                    CcTile(if (role == UserRole.SELLER) "⚙️" else "🏪", if (role == UserRole.SELLER) "Admin" else "Shops", false, Modifier.weight(1f)) {
+                        if (role == UserRole.SELLER) { onOpenAdmin(); onDismiss() } else { onSwitchShopOrRole(); onDismiss() }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Card(Modifier.weight(1f)) {
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(if (role == UserRole.SELLER) "Live Pulse" else "Buyer Pulse", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            if (role == UserRole.SELLER) {
-                                Text("Orders: $todayOrders", fontSize = 12.sp)
-                                Text(if (adminLocked || privacyVeilOn) "Net: ₹****" else "Net: ${CatalogFilterEngine.formatRs(todayNetPaise)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
-                            } else {
-                                val loy = ShopFloorPowerMath.computeLoyaltyProgress(buyerReceiptCount)
-                                Text("Cart Items: $buyerCartCount", fontSize = 12.sp)
-                                Text("Stamps: ${loy.stampsInCycle}/10 (★${loy.rewardsEarned})", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AssistChip({ showSymbolGuide = true }, { Text("🔊👁️ Guide", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
+                    AssistChip({ onOpenSurvival(); onDismiss() }, { Text("🛠 Survival", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
+                    AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text("🔒 Lock", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
+                }
+
+                // Pop-on-Touch Active Section (only 1 expanded at a time)
+                when (openSec) {
+                    "MODE" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            UiExperienceMode.values().forEach { m ->
+                                FilterChip(uiMode == m, { onUiModeChange(m) }, { Text("${m.badge} ${m.labelEn}", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
                             }
                         }
                     }
-                    VerticalPillSlider("QR Lux", qrBrightPct, { p -> qrBrightPct = p; ScannerCameraHelper.setWindowBrightness(ctx, p / 100f) })
-                    var showScaleDlg by remember { mutableStateOf(false) }; Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) { FilledTonalButton({ showScaleDlg = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("Aa $textScalePct%", fontWeight = FontWeight.Bold, fontSize = 12.sp) }; Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { OutlinedButton({ onTextScaleChange(ShopFloorPowerMath.clampTextScalePct(textScalePct - 10)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("←", fontSize = 12.sp) }; OutlinedButton({ onTextScaleChange(ShopFloorPowerMath.clampTextScalePct(textScalePct + 10)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("→", fontSize = 12.sp) } }; Text("Scale", style = MaterialTheme.typography.labelSmall, fontSize = 10.sp) }; if (showScaleDlg) com.mecheri636.offline.ui.catalog.LagFreeTextScaleDialog(textScalePct, onTextScaleChange) { showScaleDlg = false }
-                }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(oledDarkOn, onToggleOled, { Text("OLED Black", fontSize = 11.sp) })
-                    FilterChip(soundOn, { soundOn = !soundOn; PosSoundFeedback.soundEnabled = soundOn }, { Text(if (soundOn) "🔊 Sound" else "🔇 Mute", fontSize = 11.sp) })
-                    FilterChip(flip180On, onToggleFlip180, { Text("180° Flip", fontSize = 11.sp) })
-                    AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text("🔒 Lock", fontSize = 11.sp) })
-                    AssistChip({ showPrintSmsHub = true }, { Text("🖨 Print/SMS", fontSize = 11.sp) })
-                    var showSymbolGuide by remember { mutableStateOf(false) }
-                    com.mecheri636.offline.ui.catalog.UiExperienceMode.values().forEach { m ->
-                        FilterChip(uiMode == m, { onUiModeChange(m) }, { Text("${m.badge} ${m.labelEn}", fontSize = 11.sp) })
+                    "DISP" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                                Text("☀️ QR Lux", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    FilledTonalButton({ qrBrightPct = (qrBrightPct - 15).coerceIn(20, 100); ScannerCameraHelper.setWindowBrightness(ctx, qrBrightPct / 100f) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("←") }
+                                    Text("$qrBrightPct%", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    FilledTonalButton({ qrBrightPct = (qrBrightPct + 15).coerceIn(20, 100); ScannerCameraHelper.setWindowBrightness(ctx, qrBrightPct / 100f) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("→") }
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(oledDarkOn, onToggleOled, { Text("OLED Black", fontSize = 11.sp) })
+                                FilterChip(soundOn, { soundOn = !soundOn; PosSoundFeedback.soundEnabled = soundOn }, { Text(if (soundOn) "🔊 On" else "🔇 Off", fontSize = 11.sp) })
+                                FilterChip(flip180On, onToggleFlip180, { Text("180° Flip", fontSize = 11.sp) })
+                                if (role == UserRole.SELLER) FilterChip(eveningModeOn, onToggleEvening, { Text("🌙 Eve", fontSize = 11.sp) })
+                            }
+                        }
                     }
-                    var showPanLang by remember { mutableStateOf(false) }; AssistChip({ showPanLang = true }, { Text("🌐 ${com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(indiaLangCode).nativeName}", fontSize = 11.sp) }); if (showPanLang) com.mecheri636.offline.ui.catalog.PanIndiaLanguagePickerDialog(indiaLangCode, bilingualEn, onIndiaLangChange, onToggleBilingualEn) { showPanLang = false }; AssistChip({ showSymbolGuide = true }, { Text("🔊👁️ Guide", fontSize = 11.sp) })
-                    if (showSymbolGuide) com.mecheri636.offline.ui.catalog.TapToExplainDialog { showSymbolGuide = false }
-                    FilterChip(privacyVeilOn, onTogglePrivacyVeil, { Text(if (privacyVeilOn) "👁️‍🗨️ Masked" else "👁️ Privacy", fontSize = 11.sp) })
-                    if (role == UserRole.SELLER) AssistChip({ onOpenAdmin(); onDismiss() }, { Text("⚙️ Admin", fontSize = 11.sp) })
-                    AssistChip({ onOpenSurvival(); onDismiss() }, { Text("🛠 Survival", fontSize = 11.sp) })
-                }
-                Text("15-Mode Language & Counter Flip / மொழி", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LangMode.values().forEach { m -> FilterChip(langMode == m, { langMode = m; langStore.save(m) }, { Text(m.label, fontSize = 11.sp) }) }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val flipPreview = remember(langMode, todayOrders, todayNetPaise) { MultiLangEngine.formatCounterFlipSummary(shopName.ifBlank { "636mecheri" }, todayOrders, todayNetPaise, langMode) }
-                    Text(flipPreview, fontSize = 11.sp, lineHeight = langMode.lineHeightSp.sp, modifier = Modifier.weight(1f))
-                    OutlinedButton({ OfflineSpeechEngine.speakOfflineOrChime(ctx, flipPreview, langMode.primaryLang) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("🔊 Read", fontSize = 11.sp) }
-                }
-                Text("Shop-Floor Power Tools (100% Offline)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("CHANGE" to "₹ Change", "DRAWER" to "Note Tally", "MANDI" to "Mandi Buy", "LOYALTY" to "★ Stamps").forEach { (k, lbl) ->
-                        FilterChip(activeTool == k, { activeTool = if (activeTool == k) "" else k }, { Text(lbl, fontSize = 11.sp) })
+                    "TOOLS" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("CHANGE" to "₹ Change", "DRAWER" to "💵 Tally", "MANDI" to "🚚 Mandi", "LOYALTY" to "★ Stamps", "FLIP" to "💬 Flip").forEach { (k, lbl) ->
+                                    FilterChip(activeTool == k, { activeTool = if (activeTool == k) "" else k }, { Text(lbl, fontSize = 11.sp) })
+                                }
+                                AssistChip({ showPrintSmsHub = true }, { Text("🖨 SMS/PDF", fontSize = 11.sp) })
+                            }
+                            when (activeTool) {
+                                "CHANGE" -> ChangeReturnToolCard()
+                                "DRAWER" -> NoteDrawerCounterCard()
+                                "MANDI" -> MandiReorderToolCard(rawSellerItems, sellerScores)
+                                "LOYALTY" -> LoyaltyStampCard(buyerReceiptCount)
+                                "FLIP" -> {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        LangMode.values().forEach { m -> FilterChip(langMode == m, { langMode = m; langStore.save(m) }, { Text(m.label, fontSize = 11.sp) }) }
+                                    }
+                                    val flipPreview = remember(langMode, todayOrders, todayNetPaise) { MultiLangEngine.formatCounterFlipSummary(shopName.ifBlank { "636mecheri" }, todayOrders, todayNetPaise, langMode) }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(flipPreview, fontSize = 11.sp, lineHeight = langMode.lineHeightSp.sp, modifier = Modifier.weight(1f))
+                                        OutlinedButton({ OfflineSpeechEngine.speakOfflineOrChime(ctx, flipPreview, langMode.primaryLang) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("🔊", fontSize = 12.sp) }
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
-                if (showPrintSmsHub) UnifiedPrintSmsHubDialog(shopName.ifBlank { "636mecheri" }, todayOrders, todayNetPaise) { showPrintSmsHub = false }
-                when (activeTool) {
-                    "CHANGE" -> ChangeReturnToolCard()
-                    "DRAWER" -> NoteDrawerCounterCard()
-                    "MANDI" -> MandiReorderToolCard(rawSellerItems, sellerScores)
-                    "LOYALTY" -> LoyaltyStampCard(buyerReceiptCount)
                 }
             }
+        }
+    }
+
+    if (showScaleDlg) LagFreeTextScaleDialog(textScalePct, onTextScaleChange) { showScaleDlg = false }
+    if (showPanLang) PanIndiaLanguagePickerDialog(indiaLangCode, bilingualEn, onIndiaLangChange, onToggleBilingualEn) { showPanLang = false }
+    if (showSymbolGuide) TapToExplainDialog { showSymbolGuide = false }
+    if (showPrintSmsHub) UnifiedPrintSmsHubDialog(shopName.ifBlank { "636mecheri" }, todayOrders, todayNetPaise) { showPrintSmsHub = false }
+}
+
+@Composable
+private fun CcTile(icon: String, label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        shape = RoundedCornerShape(12.dp),
+        border = if (active) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Column(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(icon, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -143,8 +190,10 @@ fun ControlCenterOverlayDialog(
                 OutlinedTextField(bill, { bill = it }, label = { Text("Bill ₹") }, singleLine = true, modifier = Modifier.weight(1f))
                 OutlinedTextField(recv, { recv = it }, label = { Text("Given ₹") }, singleLine = true, modifier = Modifier.weight(1f))
             }
-            Text("Return: ${CatalogFilterEngine.formatRs((rP - bP).coerceAtLeast(0L))}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text(ShopFloorPowerMath.formatChangeBreakdown(notes), fontSize = 12.sp)
+            if (bP > 0L && rP > 0L) {
+                Text("Return: ${CatalogFilterEngine.formatRs((rP - bP).coerceAtLeast(0L))}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(ShopFloorPowerMath.formatChangeBreakdown(notes), fontSize = 12.sp)
+            }
         }
     }
 }
@@ -155,7 +204,7 @@ fun ControlCenterOverlayDialog(
     val totalP = ShopFloorPowerMath.computeDrawerTotalPaise(counts)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Drawer Total: ${CatalogFilterEngine.formatRs(totalP)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("Drawer: ${CatalogFilterEngine.formatRs(totalP)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             denoms.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { d ->
@@ -164,7 +213,7 @@ fun ControlCenterOverlayDialog(
                     }
                 }
             }
-            TextButton({ counts.clear() }) { Text("Reset Drawer", fontSize = 11.sp) }
+            TextButton({ counts.clear() }) { Text("↺ Reset", fontSize = 11.sp) }
         }
     }
 }
@@ -173,9 +222,9 @@ fun ControlCenterOverlayDialog(
     val list = remember(items, scores) { ShopFloorPowerMath.buildMandiReorderList(items, scores, 8) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Morning Mandi Reorder (${list.size})", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            if (list.isEmpty()) Text("All enabled items well stocked.", fontSize = 12.sp)
-            list.forEach { r -> Text("• ${r.name}: Buy ${"%.1f".format(r.suggestedBuyMilli / 1000.0)} ${r.unit}", fontSize = 12.sp) }
+            Text("🚚 Mandi Reorder (${list.size})", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            if (list.isEmpty()) Text("All items stocked.", fontSize = 12.sp)
+            list.forEach { r -> Text("• ${r.name}: ${"%.1f".format(r.suggestedBuyMilli / 1000.0)} ${r.unit}", fontSize = 12.sp) }
         }
     }
 }
@@ -184,9 +233,8 @@ fun ControlCenterOverlayDialog(
     val loy = remember(receiptCount) { ShopFloorPowerMath.computeLoyaltyProgress(receiptCount) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Offline Loyalty Card (Signed Receipts)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text("Verified Receipts: ${loy.totalReceipts} • Rewards: ★${loy.rewardsEarned}", fontSize = 12.sp)
-            Text("${"★".repeat(loy.stampsInCycle)}${"☆".repeat(loy.stampsToNext)} (${loy.stampsToNext} to next reward)", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text("★ Loyalty (${loy.totalReceipts})", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("${"★".repeat(loy.stampsInCycle)}${"☆".repeat(loy.stampsToNext)} (★${loy.rewardsEarned})", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
     }
 }

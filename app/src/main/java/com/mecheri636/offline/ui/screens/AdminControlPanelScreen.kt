@@ -3,6 +3,7 @@ package com.mecheri636.offline.ui.screens
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,7 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mecheri636.offline.data.db.MasterProductEntity
 import com.mecheri636.offline.ui.catalog.ShopFeatureConfig
 import com.mecheri636.offline.ui.catalog.ShopPreset
@@ -39,11 +42,12 @@ fun AdminControlPanelScreen(
     var paper by remember { mutableStateOf(ExportPaperSize.A4) }
     var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
-    var evePct by remember(config.eveningDiscountPercent) { mutableStateOf(config.eveningDiscountPercent.toString()) }
-    var t1 by remember(config.tarePreset1Grams) { mutableStateOf(config.tarePreset1Grams.toString()) }
-    var t2 by remember(config.tarePreset2Grams) { mutableStateOf(config.tarePreset2Grams.toString()) }
+    var openSec by remember { mutableStateOf<String?>(null) }
+    var evePct by remember(config.eveningDiscountPercent) { mutableStateOf(if (config.eveningDiscountPercent > 0) config.eveningDiscountPercent.toString() else "") }
+    var t1 by remember(config.tarePreset1Grams) { mutableStateOf(if (config.tarePreset1Grams > 0) config.tarePreset1Grams.toString() else "") }
+    var t2 by remember(config.tarePreset2Grams) { mutableStateOf(if (config.tarePreset2Grams > 0) config.tarePreset2Grams.toString() else "") }
     var cNameEn by remember { mutableStateOf("") }; var cNameTa by remember { mutableStateOf("") }
-    var cUnit by remember { mutableStateOf("pc") }; var cSell by remember { mutableStateOf("0") }; var cCost by remember { mutableStateOf("0") }
+    var cUnit by remember { mutableStateOf("pc") }; var cSell by remember { mutableStateOf("") }; var cCost by remember { mutableStateOf("") }
     var editCustomId by remember { mutableStateOf<Int?>(null) }
     val numKb = KeyboardOptions(keyboardType = KeyboardType.Number)
     val decKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -57,109 +61,120 @@ fun AdminControlPanelScreen(
         pendingBytes = null
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Text("Admin Control Panel / நிர்வாக அமைப்பு", fontWeight = FontWeight.Bold)
-                        TextButton(onClick = onResetDefaults) { Text("Reset Defaults") }
+                        Text("⚙️ Admin / நிர்வாகம்", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        OutlinedButton(onClick = onResetDefaults, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)) {
+                            Text("↺ Reset", fontSize = 11.sp, maxLines = 1)
+                        }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ShopPreset.values().forEach { p -> FilterChip(config.preset == p, { onApplyPreset(p) }, { Text("${p.labelEn} (${p.labelTa})") }) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ShopPreset.values().forEachIndexed { idx, p ->
+                            FilterChip(config.preset == p, { onApplyPreset(p) }, { Text("${idx + 1}${p.labelEn}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
+                        }
                     }
-                    FeatureToggleRow("Walk-In POS / நேரடி பில்", config.walkInPosEnabled) { v -> onUpdateConfig { it.copy(walkInPosEnabled = v) } }
-                    FeatureToggleRow("Morning Rate Sweep / காலை விலை", config.morningRateSweepEnabled) { v -> onUpdateConfig { it.copy(morningRateSweepEnabled = v) } }
-                    FeatureToggleRow("Evening Discount / மாலை தள்ளுபடி", config.eveningModeEnabled) { v -> onUpdateConfig { it.copy(eveningModeEnabled = v) } }
-                    FeatureToggleRow("Basket Tare / கூடை கழிப்பு", config.tareWeightEnabled) { v -> onUpdateConfig { it.copy(tareWeightEnabled = v) } }
-                    FeatureToggleRow("Udhaar Ledger / கடன் கணக்கு", config.udhaarLedgerEnabled) { v -> onUpdateConfig { it.copy(udhaarLedgerEnabled = v) } }
-                    FeatureToggleRow("Beep Audio / பீப் ஒலி", config.soundFeedbackEnabled) { v -> onUpdateConfig { it.copy(soundFeedbackEnabled = v) } }
-                    FeatureToggleRow("Giant Buyer Bill / பெரிய பில்", config.buyerFlipViewEnabled) { v -> onUpdateConfig { it.copy(buyerFlipViewEnabled = v) } }
-                    FeatureToggleRow("Strict Stock Warning / இருப்பு எச்சரிக்கை", strictStockMode, onToggleStrictStockMode)
                 }
             }
         }
         item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Evening % / 🥣 Vessel Tare (g)", fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(evePct, { evePct = it }, label = { Text("Eve %") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(t1, { t1 = it }, label = { Text("Tare1 g") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(t2, { t2 = it }, label = { Text("Tare2 g") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+            AdminCollapsibleCard("🎚️ Features", openSec == "FEAT", { openSec = if (openSec == "FEAT") null else "FEAT" }) {
+                FeatureToggleRow("⚡ Walk-In POS / நேரடி பில்", config.walkInPosEnabled) { v -> onUpdateConfig { it.copy(walkInPosEnabled = v) } }
+                FeatureToggleRow("☀️ Morning Rate / காலை விலை", config.morningRateSweepEnabled) { v -> onUpdateConfig { it.copy(morningRateSweepEnabled = v) } }
+                FeatureToggleRow("🌙 Evening % / மாலை தள்ளுபடி", config.eveningModeEnabled) { v -> onUpdateConfig { it.copy(eveningModeEnabled = v) } }
+                FeatureToggleRow("🥣 Vessel Tare / பாத்திர எடை", config.tareWeightEnabled) { v -> onUpdateConfig { it.copy(tareWeightEnabled = v) } }
+                FeatureToggleRow("📒 Udhaar / கடன் கணக்கு", config.udhaarLedgerEnabled) { v -> onUpdateConfig { it.copy(udhaarLedgerEnabled = v) } }
+                FeatureToggleRow("🔊 Audio / பீப் ஒலி", config.soundFeedbackEnabled) { v -> onUpdateConfig { it.copy(soundFeedbackEnabled = v) } }
+                FeatureToggleRow("🖥️ Giant Bill / பெரிய பில்", config.buyerFlipViewEnabled) { v -> onUpdateConfig { it.copy(buyerFlipViewEnabled = v) } }
+                FeatureToggleRow("✋ Strict Stock / இருப்பு எச்சரிக்கை", strictStockMode, onToggleStrictStockMode)
+            }
+        }
+        item {
+            AdminCollapsibleCard("🌙 / 🥣 Presets", openSec == "PRESET", { openSec = if (openSec == "PRESET") null else "PRESET" }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(evePct, { evePct = it.filter(Char::isDigit).take(2) }, label = { Text("Eve %") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(t1, { t1 = it.filter(Char::isDigit).take(4) }, label = { Text("Tare1 g") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(t2, { t2 = it.filter(Char::isDigit).take(4) }, label = { Text("Tare2 g") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Button({
+                    onUpdateConfig {
+                        it.copy(
+                            eveningDiscountPercent = (evePct.toIntOrNull() ?: 0).coerceIn(0, 90),
+                            tarePreset1Grams = (t1.toIntOrNull() ?: 0).coerceIn(0, 5000),
+                            tarePreset2Grams = (t2.toIntOrNull() ?: 0).coerceIn(0, 5000)
+                        )
                     }
+                }, modifier = Modifier.fillMaxWidth()) { Text("✅ Save Presets") }
+            }
+        }
+        item {
+            AdminCollapsibleCard("➕ Custom Items (${customItems.size})", openSec == "CUSTOM", { openSec = if (openSec == "CUSTOM") null else "CUSTOM" }) {
+                OutlinedTextField(cNameEn, { cNameEn = it }, label = { Text("Name (English)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(cNameTa, { cNameTa = it }, label = { Text("தமிழ் பெயர்") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("kg", "pc", "bn", "pk").forEach { u -> FilterChip(cUnit == u, { cUnit = u }, { Text(u, fontSize = 11.sp) }) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(cSell, { cSell = it }, label = { Text("Sell ₹") }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(cCost, { cCost = it }, label = { Text("Cost ₹") }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Button({
+                    if (cNameEn.isNotBlank()) {
+                        onUpsertCustomItem(editCustomId, cNameEn, cNameTa, cUnit, cSell.toDoubleOrNull() ?: 0.0, cCost.toDoubleOrNull() ?: 0.0)
+                        editCustomId = null; cNameEn = ""; cNameTa = ""; cSell = ""; cCost = ""
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text(if (editCustomId == null) "+ Add Item" else "Update #$editCustomId") }
+                customItems.forEach { ci ->
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Text("#${ci.productId} ${ci.nameTa.ifBlank { ci.nameEn }} (${ci.defaultUnit})", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        TextButton({ editCustomId = ci.productId; cNameEn = ci.nameEn; cNameTa = ci.nameTa; cUnit = ci.defaultUnit; cSell = ""; cCost = "" }) { Text("✎") }
+                        TextButton({ onArchiveCustomItem(ci.productId) }) { Text("🗑️", color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
+        }
+        item {
+            AdminCollapsibleCard("🖨️ Print & Export", openSec == "PRINT", { openSec = if (openSec == "PRINT") null else "PRINT" }) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ExportPaperSize.values().forEach { ps -> FilterChip(paper == ps, { paper = ps }, { Text(ps.label, fontSize = 11.sp) }) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     Button({
-                        onUpdateConfig {
-                            it.copy(
-                                eveningDiscountPercent = evePct.toIntOrNull() ?: it.eveningDiscountPercent,
-                                tarePreset1Grams = t1.toIntOrNull() ?: it.tarePreset1Grams,
-                                tarePreset2Grams = t2.toIntOrNull() ?: it.tarePreset2Grams
-                            )
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Save POS Presets") }
+                        val bytes = buildDailyPdf(paper)
+                        exportMsg = OfflineExportEngine.printPdfLocally(ctx, "636mecheri-report", bytes).fold({ "Print opened (${paper.label})" }, { "Error: ${it.message}" })
+                    }, Modifier.weight(1f)) { Text("🖨️ Report", fontSize = 12.sp) }
+                    OutlinedButton({
+                        pendingBytes = buildDailyPdf(paper)
+                        saveDocLauncher.launch(OfflineExportEngine.createLocalOnlySaveIntent("application/pdf", "636mecheri-report-${paper.name}.pdf"))
+                    }, Modifier.weight(1f)) { Text("📄 PDF", fontSize = 12.sp) }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton({
+                        val bytes = buildQrPosterPdf(paper)
+                        exportMsg = if (bytes == null) "Add 1+ priced item first." else OfflineExportEngine.printPdfLocally(ctx, "636mecheri-qr-poster", bytes).fold({ "QR Poster opened" }, { "Error: ${it.message}" })
+                    }, Modifier.weight(1f)) { Text("📲 Poster", fontSize = 12.sp) }
+                    OutlinedButton({
+                        pendingBytes = buildSalesCsv()
+                        saveDocLauncher.launch(OfflineExportEngine.createLocalOnlySaveIntent("text/csv", "636mecheri-sales.csv"))
+                    }, Modifier.weight(1f)) { Text("📊 CSV", fontSize = 12.sp) }
+                }
+                exportMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
             }
         }
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Custom POS Items (10001+) • Soft Delete", fontWeight = FontWeight.Bold)
-                    OutlinedTextField(cNameEn, { cNameEn = it }, label = { Text("Item Name (English)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(cNameTa, { cNameTa = it }, label = { Text("Tamil Name / தமிழ் பெயர்") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("kg", "pc", "bn", "pk").forEach { u -> FilterChip(cUnit == u, { cUnit = u }, { Text(u) }) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(cSell, { cSell = it }, label = { Text("Sell ₹") }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(cCost, { cCost = it }, label = { Text("Cost ₹") }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.weight(1f))
-                    }
-                    Button({
-                        if (cNameEn.isNotBlank()) {
-                            onUpsertCustomItem(editCustomId, cNameEn, cNameTa, cUnit, cSell.toDoubleOrNull() ?: 0.0, cCost.toDoubleOrNull() ?: 0.0)
-                            editCustomId = null; cNameEn = ""; cNameTa = ""; cSell = "0"; cCost = "0"
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text(if (editCustomId == null) "+ Add Custom Item" else "Update #$editCustomId") }
-                    customItems.forEach { ci ->
-                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Text("#${ci.productId} ${ci.nameTa} (${ci.defaultUnit})", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                            TextButton({ editCustomId = ci.productId; cNameEn = ci.nameEn; cNameTa = ci.nameTa; cUnit = ci.defaultUnit }) { Text("Edit") }
-                            TextButton({ onArchiveCustomItem(ci.productId) }) { Text("Archive") }
-                        }
-                    }
-                }
+    }
+}
+
+@Composable
+private fun AdminCollapsibleCard(title: String, expanded: Boolean, onToggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().clickable(onClick = onToggle), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(if (expanded) "▾" else "▸", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
-        }
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Multi-Size Print & Local Export (0% Net)", fontWeight = FontWeight.Bold)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ExportPaperSize.values().forEach { ps -> FilterChip(paper == ps, { paper = ps }, { Text(ps.label) }) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button({
-                            val bytes = buildDailyPdf(paper)
-                            exportMsg = OfflineExportEngine.printPdfLocally(ctx, "636mecheri-report", bytes).fold({ "Print dialog opened (${paper.label})" }, { "Print error: ${it.message}" })
-                        }, Modifier.weight(1f)) { Text("Print Report") }
-                        OutlinedButton({
-                            pendingBytes = buildDailyPdf(paper)
-                            saveDocLauncher.launch(OfflineExportEngine.createLocalOnlySaveIntent("application/pdf", "636mecheri-report-${paper.name}.pdf"))
-                        }, Modifier.weight(1f)) { Text("Save PDF") }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton({
-                            val bytes = buildQrPosterPdf(paper)
-                            if (bytes == null) exportMsg = "Add 1+ priced item to create QR poster."
-                            else exportMsg = OfflineExportEngine.printPdfLocally(ctx, "636mecheri-qr-poster", bytes).fold({ "QR Poster print opened" }, { "Print error: ${it.message}" })
-                        }, Modifier.weight(1f)) { Text("Print QR Poster") }
-                        OutlinedButton({
-                            pendingBytes = buildSalesCsv()
-                            saveDocLauncher.launch(OfflineExportEngine.createLocalOnlySaveIntent("text/csv", "636mecheri-sales.csv"))
-                        }, Modifier.weight(1f)) { Text("Export CSV") }
-                    }
-                    exportMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                }
-            }
+            if (expanded) content()
         }
     }
 }
