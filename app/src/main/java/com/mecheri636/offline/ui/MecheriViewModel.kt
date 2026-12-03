@@ -178,7 +178,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val next = if (signedDeltaMilli < 0L) EmojiVisualCodec.deductTierStock(pt, tierKey, -signedDeltaMilli) else EmojiVisualCodec.addTierStock(pt, tierKey, signedDeltaMilli)
         val tot = EmojiVisualCodec.totalTierStockMilli(next)
         val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
-        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(96), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
+        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(256), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
     }
     fun adjustSellerTierStock(productId: Int, tierKey: String, signedDeltaMilli: Long, unitCostRs: Double = 0.0, asWaste: Boolean = false, note: String = "") = viewModelScope.launch {
         if (productId <= 0 || signedDeltaMilli == 0L) return@launch
@@ -187,7 +187,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val next = if (signedDeltaMilli < 0L) EmojiVisualCodec.deductTierStock(pt, tierKey, -signedDeltaMilli) else EmojiVisualCodec.addTierStock(pt, tierKey, signedDeltaMilli)
         val tot = EmojiVisualCodec.totalTierStockMilli(next)
         val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
-        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(96), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
+        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(256), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
         val costP = if (unitCostRs > 0.0) (unitCostRs * 100.0).roundToLong() else si.costPricePaise
         if (asWaste && signedDeltaMilli < 0L) {
             val wM = -signedDeltaMilli; val lossP = SellerOperationsEngine.computeLinePaise(wM, si.costPricePaise)
@@ -207,7 +207,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         if (moved <= 0L) return@launch
         val tot = EmojiVisualCodec.totalTierStockMilli(next)
         val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
-        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(96), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
+        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(256), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
         if (toKey == "WASTE") {
             val lossP = SellerOperationsEngine.computeLinePaise(moved, si.costPricePaise)
             dao.insertWaste(SellerWasteEntity(productId = productId, wastedQtyMilli = moved, lossPaise = lossP, reason = "$fromKey->$reason", createdAt = now))
@@ -343,8 +343,26 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
     fun setSellerItemEnabled(id: Int, en: Boolean) = viewModelScope.launch { dao.setSellerItemEnabled(id, en, System.currentTimeMillis()) }
     fun setCategoryEnabledForSeller(cat: String, en: Boolean) = viewModelScope.launch { dao.setCategoryEnabledForSeller(cat, en, System.currentTimeMillis()) }
-    fun updateSellerItemFull(id: Int, pr: Double, co: Double, gr: String, st: Int, qty: Double, bMin: Double = 0.0, bPr: Double = 0.0, vTag: String = "") = viewModelScope.launch {
-        val now = System.currentTimeMillis(); dao.updateSellerItemFull(id, (pr * 100).roundToLong().coerceAtLeast(0L), (co * 100).roundToLong().coerceAtLeast(0L), gr, st, (qty * 1000).roundToLong().coerceAtLeast(0L), (bMin * 1000).roundToLong().coerceAtLeast(0L), (bPr * 100).roundToLong().coerceAtLeast(0L), 100L, 100L, vTag.trim().take(96), now); dao.setSellerItemEnabled(id, true, now)
+    fun updateSellerItemFull(id: Int, pr: Double, co: Double, gr: String, st: Int, qty: Double, bMin: Double = 0.0, bPr: Double = 0.0, vTag: String = "", wasteMoves: List<Pair<String, Long>> = emptyList()) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        val lossP = dao.saveSellerItemWithLedgerAndWasteAtomically(
+            productId = id,
+            pricePaise = AccountingMath.safeRsToPaise(pr),
+            costPricePaise = AccountingMath.safeRsToPaise(co),
+            grade = gr,
+            stockStatus = st,
+            stockQtyMilli = AccountingMath.safeQtyToMilli(qty),
+            bulkMinQtyMilli = AccountingMath.safeQtyToMilli(bMin),
+            bulkPricePaise = AccountingMath.safeRsToPaise(bPr),
+            varietyTag = vTag.trim().take(256),
+            wasteMoves = wasteMoves,
+            now = now
+        )
+        if (wasteMoves.isNotEmpty()) {
+            val totWM = wasteMoves.sumOf { it.second }
+            _statusMessage.value = if (lossP > 0L) "Saved • Waste logged (−${CatalogFilterEngine.formatRs(lossP)})"
+            else "Saved • Waste ${CatalogFilterEngine.formatQty(totWM, "kg")} logged (set Cost ₹ for ₹ loss)"
+        }
     }
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     val sellerShopBoardQrFrames = combine(sellerProfile, rawSellerCatalog) { p, _ -> p }.debounce(150L).map { buildSellerShopBoardQrFrames() }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), emptyList())
@@ -396,9 +414,9 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             _statusMessage.value = "Order $code saved (${CatalogFilterEngine.formatRs(collP)})"
         }
     }
-    fun recordStockInward(id: Int, qty: Double, costRs: Double, note: String) = viewModelScope.launch { val now = System.currentTimeMillis(); val m = (qty * 1000).roundToLong(); val c = (costRs * 100).roundToLong().coerceAtLeast(0L); if (m <= 0L) return@launch; dao.batchStockInwardAtomically(listOf(StockInwardInput(id, m, c, note)), now); dao.insertAuditLog(AuditLogEntity(actionType = "INWARD", refId = "#$id", summary = "+$qty @ ₹$costRs", deltaPaise = -SellerOperationsEngine.computeLinePaise(m, c), createdAt = now)); _statusMessage.value = "Stock inward saved." }
-    fun recordExpense(type: String, amtRs: Double, note: String, isCash: Boolean = true) = viewModelScope.launch { val p = (amtRs * 100).roundToLong(); if (p <= 0L) return@launch; val now = System.currentTimeMillis(); dao.insertExpense(SellerExpenseEntity(expenseType = type, amountPaise = p, note = note, createdAt = now)); dao.insertShopExpense(ShopExpenseEntity(epochMs = now, category = type, note = note, amountPaise = p, isCash = isCash)); dao.insertAuditLog(AuditLogEntity(actionType = "EXPENSE", refId = type, summary = note.ifBlank { type }, deltaPaise = -p, createdAt = now)); _statusMessage.value = "Expense saved: ${CatalogFilterEngine.formatRs(p)}" }
-    fun recordWaste(id: Int, qty: Double, lossRs: Double, reason: String) = viewModelScope.launch { val now = System.currentTimeMillis(); val m = (qty * 1000).roundToLong().coerceAtLeast(0L); val p = (lossRs * 100).roundToLong().coerceAtLeast(0L); if (m <= 0L && p <= 0L) return@launch; dao.batchWasteLogAtomically(listOf(WasteLogInput(id, m.coerceAtLeast(1L), p, reason)), now); dao.insertAuditLog(AuditLogEntity(actionType = "WASTE", refId = "#$id", summary = reason, deltaPaise = -p, createdAt = now)); _statusMessage.value = "Waste logged." }
+    fun recordStockInward(id: Int, qty: Double, costRs: Double, note: String) = viewModelScope.launch { val now = System.currentTimeMillis(); val m = AccountingMath.safeQtyToMilli(qty); val c = AccountingMath.safeRsToPaise(costRs); if (m <= 0L) return@launch; dao.batchStockInwardAtomically(listOf(StockInwardInput(id, m, c, note)), now); dao.insertAuditLog(AuditLogEntity(actionType = "INWARD", refId = "#$id", summary = "+$qty @ ₹$costRs", deltaPaise = -SellerOperationsEngine.computeLinePaise(m, c), createdAt = now)); _statusMessage.value = "Stock inward saved (4-tier synced)." }
+    fun recordExpense(type: String, amtRs: Double, note: String, isCash: Boolean = true) = viewModelScope.launch { val p = AccountingMath.safeRsToPaise(amtRs); if (p <= 0L) return@launch; val now = System.currentTimeMillis(); dao.insertExpense(SellerExpenseEntity(expenseType = type, amountPaise = p, note = note, createdAt = now)); dao.insertShopExpense(ShopExpenseEntity(epochMs = now, category = type, note = note, amountPaise = p, isCash = isCash)); dao.insertAuditLog(AuditLogEntity(actionType = "EXPENSE", refId = type, summary = note.ifBlank { type }, deltaPaise = -p, createdAt = now)); _statusMessage.value = "Expense saved: ${CatalogFilterEngine.formatRs(p)}" }
+    fun recordWaste(id: Int, qty: Double, lossRs: Double, reason: String) = viewModelScope.launch { val now = System.currentTimeMillis(); val m = AccountingMath.safeQtyToMilli(qty); val p = AccountingMath.safeRsToPaise(lossRs); if (m <= 0L && p <= 0L) return@launch; val actualLoss = dao.batchWasteLogAtomically(listOf(WasteLogInput(id, m, p, reason.ifBlank { "Spoiled" })), now); dao.insertAuditLog(AuditLogEntity(actionType = "WASTE", refId = "#$id", summary = reason.ifBlank { "Spoiled" }, deltaPaise = -actualLoss, createdAt = now)); _statusMessage.value = if (actualLoss > 0L) "Waste logged (−${CatalogFilterEngine.formatRs(actualLoss)})" else "Waste qty logged (set Cost ₹ for ₹ loss)" }
     fun upsertUdhaarCustomer(alias: String, area: String, deltaRs: Double, risk: String = "NORMAL", ex: CustomerUdhaarEntity? = null) { val clean = alias.trim(); if (clean.isBlank()) return; viewModelScope.launch { val now = System.currentTimeMillis(); val dP = (deltaRs * 100).roundToLong(); val bal = ((ex?.balancePaise ?: 0L) + dP).coerceAtLeast(0L); dao.upsertCustomerUdhaar(CustomerUdhaarEntity(ex?.customerId ?: 0L, clean, area.trim(), bal, risk, now, ex?.isArchived ?: false)); dao.insertAuditLog(AuditLogEntity(actionType = "UDHAAR", refId = clean, summary = "Bal ${CatalogFilterEngine.formatRs(bal)}", deltaPaise = dP, createdAt = now)); _statusMessage.value = "Udhaar: $clean (${CatalogFilterEngine.formatRs(bal)})" } }
     fun voidSellerOrder(orderId: Long) = viewModelScope.launch { val now = System.currentTimeMillis(); val origLines = dao.getOrderItems(orderId); val voided = dao.voidOrderAtomically(orderId, now); if (voided != null) { origLines.filter { it.productId > 0 && it.qtyMilli > 0L }.forEach { li -> syncTierStockAfterSaleOrRestore(li.productId, EmojiVisualCodec.extractTierKeyFromSnapshot(li.productNameSnapshot), li.qtyMilli, now) }; PosSoundFeedback.beepError(); refreshSuggestionScores(); _statusMessage.value = "Order ${voided.receiptCode} VOIDED (stock & Udhaar reversed)." } else _statusMessage.value = "Order already voided or not found." }
     fun updateMorningRate(productId: Int, sellRs: Double, costRs: Double, outToday: Boolean) = viewModelScope.launch { val now = System.currentTimeMillis(); dao.updateMorningRate(productId, (sellRs * 100.0).roundToLong().coerceAtLeast(0L), (costRs * 100.0).roundToLong().coerceAtLeast(0L), if (outToday) 0 else 1, now); dao.insertAuditLog(AuditLogEntity(actionType = "MORNING_RATE", refId = "#$productId", summary = "Rate ₹$sellRs/₹$costRs", createdAt = now)); _statusMessage.value = "Rate updated (#$productId)" }
@@ -570,7 +588,10 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val u = unit.ifBlank { "pc" }
         dao.upsertMasterProduct(MasterProductEntity(pid, "CUSTOM", "Custom Shop Items", "கடை பொருட்கள்", cleanEn, cleanTa, u, "ic_prod_001", 1, "ROUND", "GREEN", 2, 2, "$cleanEn $cleanTa", false, if (u == "kg") 250L else 1000L, CatalogMetadataV3.resolveStepMode(pid, u), false))
         dao.initializeAllHiddenForSeller()
-        dao.updateSellerItemDetails(pid, (priceRs * 100.0).roundToLong().coerceAtLeast(0L), (costRs * 100.0).roundToLong().coerceAtLeast(0L), "A", 1, 10_000L, now)
+        val ex = if (existingId != null) dao.getSellerItemById(pid) else null
+        val sellP = AccountingMath.safeRsToPaise(priceRs).let { if (it > 0L || ex == null) it else ex.pricePaise }
+        val costP = AccountingMath.safeRsToPaise(costRs).let { if (it > 0L || ex == null) it else ex.costPricePaise }
+        dao.updateSellerItemDetails(pid, sellP, costP, ex?.qualityGrade ?: "A", ex?.stockStatus ?: 1, ex?.stockQtyMilli ?: 10_000L, now)
         dao.setSellerItemEnabled(pid, true, now)
         dao.insertAuditLog(AuditLogEntity(actionType = "CUSTOM_ITEM", refId = "#$pid", summary = cleanEn, createdAt = now))
         _statusMessage.value = "Custom item saved (#$pid $cleanEn)"
@@ -628,25 +649,19 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun editStockInwardEntry(id: Long, newQty: Double, newCostRs: Double, note: String) = viewModelScope.launch {
-        val newM = (newQty * 1000).roundToLong().coerceAtLeast(1L); val newC = (newCostRs * 100).roundToLong().coerceAtLeast(0L)
-        if (dao.editStockInwardAtomically(id, newM, newC, note, System.currentTimeMillis()) != null) _statusMessage.value = "Stock inward #$id updated (cost synced)."
+        val newM = AccountingMath.safeQtyToMilli(newQty).coerceAtLeast(1L); val newC = AccountingMath.safeRsToPaise(newCostRs)
+        if (dao.editStockInwardAtomically(id, newM, newC, note, System.currentTimeMillis()) != null) _statusMessage.value = "Stock inward #$id updated (4-tier & cost synced)."
     }
     fun deleteStockInwardEntry(id: Long) = viewModelScope.launch {
-        if (dao.deleteStockInwardAtomically(id, System.currentTimeMillis()) != null) _statusMessage.value = "Stock inward #$id deleted (stock & cost synced)."
+        if (dao.deleteStockInwardAtomically(id, System.currentTimeMillis()) != null) _statusMessage.value = "Stock inward #$id deleted (4-tier & cost synced)."
     }
     fun editWasteEntry(id: Long, newQty: Double, newLossRs: Double, reason: String) = viewModelScope.launch {
-        val old = dao.getWasteById(id) ?: return@launch; val now = System.currentTimeMillis()
-        val newM = (newQty * 1000).roundToLong().coerceAtLeast(1L); val newP = (newLossRs * 100).roundToLong().coerceAtLeast(0L)
-        dao.updateWasteEntry(id, newM, newP, reason.trim().ifBlank { "Spoiled" })
-        if (old.wastedQtyMilli != newM) dao.adjustStockDelta(old.productId, old.wastedQtyMilli - newM, now)
-        dao.insertAuditLog(AuditLogEntity(actionType = "EDIT_WASTE", refId = "#$id", summary = reason.ifBlank { "Spoiled" }, deltaPaise = old.lossPaise - newP, createdAt = now))
-        _statusMessage.value = "Waste #$id updated."
+        val newM = AccountingMath.safeQtyToMilli(newQty); val newP = AccountingMath.safeRsToPaise(newLossRs)
+        if (newM <= 0L && newP <= 0L) return@launch
+        if (dao.editWasteAtomically(id, newM, newP, reason, System.currentTimeMillis()) != null) _statusMessage.value = "Waste #$id updated (4-tier & profit synced)."
     }
     fun deleteWasteEntry(id: Long) = viewModelScope.launch {
-        val old = dao.getWasteById(id) ?: return@launch; val now = System.currentTimeMillis()
-        dao.deleteWasteEntry(id); dao.adjustStockDelta(old.productId, old.wastedQtyMilli, now)
-        dao.insertAuditLog(AuditLogEntity(actionType = "DEL_WASTE", refId = "#$id", summary = "Restored #${old.productId}", deltaPaise = old.lossPaise, createdAt = now))
-        _statusMessage.value = "Waste #$id deleted (stock restored)."
+        if (dao.deleteWasteAtomically(id, System.currentTimeMillis()) != null) _statusMessage.value = "Waste #$id deleted (4-tier stock restored)."
     }
     private suspend fun logAudit(t: String, r: String, s: String, d: Long = 0L) =
         dao.insertAuditLog(AuditLogEntity(actionType = t, refId = r, summary = s, deltaPaise = d, createdAt = System.currentTimeMillis()))

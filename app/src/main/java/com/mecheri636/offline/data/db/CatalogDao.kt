@@ -332,7 +332,15 @@ interface CatalogDao {
                 oldQty <= 0L || oldCost <= 0L -> e.unitCostPaise
                 else -> ((oldQty * oldCost) + (e.addedMilli * e.unitCostPaise) + (newQty / 2L)) / newQty
             }
-            addStockInward(e.productId, e.addedMilli, weightedCost, now)
+            if (current != null) {
+                val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, "A", e.addedMilli)
+                updateSellerTierStock(e.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+                if (weightedCost > 0L && weightedCost != current.costPricePaise) {
+                    updateSellerItemCostOnly(e.productId, weightedCost, now)
+                }
+            } else {
+                addStockInward(e.productId, e.addedMilli, weightedCost, now)
+            }
             insertStockLedger(
                 SellerStockLedgerEntity(
                     productId = e.productId, entryType = "INWARD",
@@ -344,15 +352,26 @@ interface CatalogDao {
     }
 
     @Transaction
-    suspend fun batchWasteLogAtomically(entries: List<WasteLogInput>, now: Long) {
-        entries.filter { it.wastedMilli > 0L }.forEach { e ->
+    suspend fun batchWasteLogAtomically(entries: List<WasteLogInput>, now: Long): Long {
+        var totalLoss = 0L
+        entries.filter { it.wastedMilli > 0L || it.lossPaise > 0L }.forEach { e ->
             val current = getSellerItemById(e.productId)
+            val costP = current?.costPricePaise ?: 0L
             val computedLoss = if (e.lossPaise > 0L) e.lossPaise
-            else ((e.wastedMilli * (current?.costPricePaise ?: 0L)) + 500L) / 1000L
-            deductStockOnWaste(e.productId, e.wastedMilli, now)
-            insertWaste(SellerWasteEntity(productId = e.productId, wastedQtyMilli = e.wastedMilli, lossPaise = computedLoss, reason = e.reason, createdAt = now))
-            insertStockLedger(SellerStockLedgerEntity(productId = e.productId, entryType = "WASTE", deltaMilli = -e.wastedMilli, unitCostPaise = current?.costPricePaise ?: 0L, note = e.reason, createdAt = now))
+            else com.mecheri636.offline.domain.SellerOperationsEngine.computeLinePaise(e.wastedMilli, costP)
+            totalLoss += computedLoss
+            if (e.wastedMilli > 0L) {
+                if (current != null) {
+                    val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, null, -e.wastedMilli)
+                    updateSellerTierStock(e.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+                } else {
+                    deductStockOnWaste(e.productId, e.wastedMilli, now)
+                }
+                insertStockLedger(SellerStockLedgerEntity(productId = e.productId, entryType = "WASTE", deltaMilli = -e.wastedMilli, unitCostPaise = costP, note = e.reason, createdAt = now))
+            }
+            insertWaste(SellerWasteEntity(productId = e.productId, wastedQtyMilli = e.wastedMilli, lossPaise = computedLoss, reason = e.reason.ifBlank { "Spoiled" }, createdAt = now))
         }
+        return totalLoss
     }
 
     @Query("SELECT * FROM seller_orders ORDER BY created_at DESC LIMIT 200")
@@ -785,11 +804,36 @@ interface CatalogDao {
     }
 
     @Transaction
+    suspend fun recomputeWeightedCostFromInwards(pid: Int, now: Long) {
+        val item = getSellerItemById(pid) ?: return
+        val inwards = getActiveInwardEntriesForProduct(pid)
+        val nextCost = if (inwards.isEmpty()) {
+            if (item.stockQtyMilli <= 0L) 0L else item.costPricePaise
+        } else {
+            com.mecheri636.offline.domain.AccountingMath.computeWeightedAverageCostPaise(
+                item.stockQtyMilli, inwards.map { it.deltaMilli to it.unitCostPaise },
+                Long.MAX_VALUE, 0L, item.costPricePaise
+            )
+        }
+        if (nextCost != item.costPricePaise) updateSellerItemCostOnly(pid, nextCost, now)
+    }
+
+    @Transaction
     suspend fun editStockInwardAtomically(id: Long, newQtyM: Long, newCostP: Long, note: String, now: Long): SellerStockLedgerEntity? {
         val old = getStockLedgerById(id) ?: return null
+        if (old.entryType != "INWARD") return null
         updateStockLedgerEntry(id, newQtyM, newCostP, note.trim())
-        if (newQtyM != old.deltaMilli) adjustStockDelta(old.productId, newQtyM - old.deltaMilli, now)
-        recomputeSafeWeightedCost(old.productId, now)
+        val delta = newQtyM - old.deltaMilli
+        if (delta != 0L) {
+            val current = getSellerItemById(old.productId)
+            if (current != null) {
+                val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, "A", delta)
+                updateSellerTierStock(old.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+            } else {
+                adjustStockDelta(old.productId, delta, now)
+            }
+        }
+        recomputeWeightedCostFromInwards(old.productId, now)
         insertAuditLog(AuditLogEntity(actionType = "EDIT_INWARD", refId = "#$id", summary = "#${old.productId} ${newQtyM / 1000.0}", createdAt = now))
         return old
     }
@@ -797,11 +841,113 @@ interface CatalogDao {
     @Transaction
     suspend fun deleteStockInwardAtomically(id: Long, now: Long): SellerStockLedgerEntity? {
         val old = getStockLedgerById(id) ?: return null
+        if (old.entryType != "INWARD") return null
         deleteStockLedgerEntry(id)
-        adjustStockDelta(old.productId, -old.deltaMilli, now)
-        recomputeSafeWeightedCost(old.productId, now)
+        val current = getSellerItemById(old.productId)
+        if (current != null) {
+            val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, "A", -old.deltaMilli)
+            updateSellerTierStock(old.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+        } else {
+            adjustStockDelta(old.productId, -old.deltaMilli, now)
+        }
+        recomputeWeightedCostFromInwards(old.productId, now)
         insertAuditLog(AuditLogEntity(actionType = "DEL_INWARD", refId = "#$id", summary = "Reversed #${old.productId}", createdAt = now))
         return old
+    }
+
+    @Transaction
+    suspend fun editWasteAtomically(id: Long, newQtyM: Long, newLossP: Long, reason: String, now: Long): SellerWasteEntity? {
+        val old = getWasteById(id) ?: return null
+        val current = getSellerItemById(old.productId)
+        val costP = current?.costPricePaise ?: 0L
+        val finalLoss = if (newLossP > 0L) newLossP
+        else com.mecheri636.offline.domain.SellerOperationsEngine.computeLinePaise(newQtyM, costP)
+        val cleanReason = reason.trim().ifBlank { "Spoiled" }
+        updateWasteEntry(id, newQtyM, finalLoss, cleanReason)
+        val stockDelta = old.wastedQtyMilli - newQtyM
+        if (stockDelta != 0L) {
+            if (current != null) {
+                val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, null, stockDelta)
+                updateSellerTierStock(old.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+            } else {
+                adjustStockDelta(old.productId, stockDelta, now)
+            }
+            insertStockLedger(SellerStockLedgerEntity(productId = old.productId, entryType = "WASTE_ADJ", deltaMilli = stockDelta, unitCostPaise = costP, note = "Edit Waste #$id: $cleanReason", createdAt = now))
+        }
+        insertAuditLog(AuditLogEntity(actionType = "EDIT_WASTE", refId = "#$id", summary = cleanReason, deltaPaise = old.lossPaise - finalLoss, createdAt = now))
+        return old
+    }
+
+    @Transaction
+    suspend fun deleteWasteAtomically(id: Long, now: Long): SellerWasteEntity? {
+        val old = getWasteById(id) ?: return null
+        deleteWasteEntry(id)
+        val current = getSellerItemById(old.productId)
+        val costP = current?.costPricePaise ?: 0L
+        if (old.wastedQtyMilli > 0L) {
+            if (current != null) {
+                val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, null, old.wastedQtyMilli)
+                updateSellerTierStock(old.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+            } else {
+                adjustStockDelta(old.productId, old.wastedQtyMilli, now)
+            }
+            insertStockLedger(SellerStockLedgerEntity(productId = old.productId, entryType = "WASTE_REVERT", deltaMilli = old.wastedQtyMilli, unitCostPaise = costP, note = "Deleted Waste #$id", createdAt = now))
+        }
+        insertAuditLog(AuditLogEntity(actionType = "DEL_WASTE", refId = "#$id", summary = "Restored #${old.productId}", deltaPaise = old.lossPaise, createdAt = now))
+        return old
+    }
+
+    @Transaction
+    suspend fun saveSellerItemWithLedgerAndWasteAtomically(
+        productId: Int,
+        pricePaise: Long,
+        costPricePaise: Long,
+        grade: String,
+        stockStatus: Int,
+        stockQtyMilli: Long,
+        bulkMinQtyMilli: Long,
+        bulkPricePaise: Long,
+        varietyTag: String,
+        wasteMoves: List<Pair<String, Long>>,
+        now: Long
+    ): Long {
+        val existing = getSellerItemById(productId)
+        val minOrd = existing?.minOrderMilli ?: 100L
+        val stepQ = existing?.stepQtyMilli ?: 100L
+        val prevStock = existing?.stockQtyMilli ?: 0L
+        updateSellerItemFull(
+            productId, pricePaise, costPricePaise, grade, stockStatus,
+            stockQtyMilli, bulkMinQtyMilli, bulkPricePaise, minOrd, stepQ,
+            varietyTag.trim().take(256), now
+        )
+        if (pricePaise > 0L || stockQtyMilli > 0L || existing?.isEnabled == true) {
+            setSellerItemEnabled(productId, true, now)
+        }
+        val effectiveCost = if (costPricePaise > 0L) costPricePaise else (existing?.costPricePaise ?: 0L)
+        var totalWasteLoss = 0L
+        var totalWasteMilli = 0L
+        wasteMoves.filter { it.second > 0L }.forEach { (tKey, wMilli) ->
+            val lossP = com.mecheri636.offline.domain.SellerOperationsEngine.computeLinePaise(wMilli, effectiveCost)
+            totalWasteLoss += lossP
+            totalWasteMilli += wMilli
+            insertWaste(SellerWasteEntity(productId = productId, wastedQtyMilli = wMilli, lossPaise = lossP, reason = "Tier $tKey->Waste", createdAt = now))
+            insertStockLedger(SellerStockLedgerEntity(productId = productId, entryType = "WASTE", deltaMilli = -wMilli, unitCostPaise = effectiveCost, note = "Tier $tKey->Waste", createdAt = now))
+            insertAuditLog(AuditLogEntity(actionType = "WASTE", refId = "#$productId", summary = "Tier $tKey->Waste (${wMilli / 1000.0})", deltaPaise = -lossP, createdAt = now))
+        }
+        val nonWasteDelta = stockQtyMilli - prevStock + totalWasteMilli
+        if (nonWasteDelta != 0L) {
+            insertStockLedger(
+                SellerStockLedgerEntity(
+                    productId = productId,
+                    entryType = if (nonWasteDelta > 0L) "INWARD" else "ADJUST",
+                    deltaMilli = nonWasteDelta,
+                    unitCostPaise = effectiveCost,
+                    note = if (nonWasteDelta > 0L) "Item Edit Stock+" else "Item Edit Adjust",
+                    createdAt = now
+                )
+            )
+        }
+        return totalWasteLoss
     }
 
     @Query("SELECT * FROM cash_z_reports WHERE id = :id LIMIT 1")

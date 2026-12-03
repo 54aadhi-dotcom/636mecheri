@@ -143,4 +143,25 @@ object AccountingMath {
         return ((rawPaise * (100 - pct).toLong()) + 50L) / 100L
     }
     fun validPositivePresets(vararg values: Int): List<Int> = values.filter { it > 0 }.distinct()
+
+    fun safeRsToPaise(rs: Double, maxPaise: Long = 100_000_000L): Long {
+        if (!rs.isFinite() || rs <= 0.0) return 0L
+        val scaled = rs * 100.0
+        if (!scaled.isFinite() || scaled >= maxPaise.toDouble()) return maxPaise
+        return kotlin.math.round(scaled).toLong().coerceIn(0L, maxPaise)
+    }
+
+    fun safeQtyToMilli(qty: Double, maxMilli: Long = 10_000_000L): Long {
+        if (!qty.isFinite() || qty <= 0.0) return 0L
+        val scaled = qty * 1000.0
+        if (!scaled.isFinite() || scaled >= maxMilli.toDouble()) return maxMilli
+        return kotlin.math.round(scaled).toLong().coerceIn(0L, maxMilli)
+    }
+
+    fun safeParseDecimal(raw: String): Double? {
+        val cleaned = raw.trim().replace(",", "")
+        if (cleaned.isEmpty() || cleaned == ".") return null
+        val v = cleaned.toDoubleOrNull() ?: return null
+        return if (v.isFinite() && v >= 0.0) v else null
+    }
 }

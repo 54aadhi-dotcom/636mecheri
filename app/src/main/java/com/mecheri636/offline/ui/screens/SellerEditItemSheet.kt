@@ -23,7 +23,8 @@ fun SellerEditItemDialog(
     onSave: (Double, Double, String, Int, Double, Double, Double, String) -> Unit,
     onDismiss: () -> Unit,
     initialDraft: String? = null,
-    onDraftChanged: (String) -> Unit = {}
+    onDraftChanged: (String) -> Unit = {},
+    onSaveWithWaste: ((Double, Double, String, Int, Double, Double, Double, String, List<Pair<String, Long>>) -> Unit)? = null
 ) {
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
@@ -53,6 +54,8 @@ fun SellerEditItemDialog(
     var s2Min by remember(item.productId) { mutableStateOf(if (initPt.bulk2MinKg > 0.0) PillSliderMath.formatCleanDecimal(initPt.bulk2MinKg) else "") }
     var s2Pct by remember(item.productId) { mutableStateOf(if (initPt.bulk2Pct > 0) "${initPt.bulk2Pct}" else "") }
     var st by remember(item.productId) { mutableIntStateOf(item.stockStatus) }
+    var userPickedOut by remember(item.productId) { mutableStateOf(false) }
+    var pendingWaste by remember(item.productId) { mutableStateOf<List<Pair<String, Long>>>(emptyList()) }
     var bagStr by remember { mutableStateOf("") }
     var openMod by remember(item.productId) { mutableStateOf<String?>(null) }
     var hyd by remember(item.productId) { mutableStateOf(false) }
@@ -73,6 +76,7 @@ fun SellerEditItemDialog(
     val prD = pr.toDoubleOrNull() ?: 0.0; val coD = co.toDoubleOrNull() ?: 0.0
     val bPrD = bPr.toDoubleOrNull() ?: 0.0; val uLbl = if (isKg && inGrams) "g" else item.unit
     val totalMilli = (stkA + stkB + stkC + stkD).coerceAtLeast(0L)
+    val liveTotalMilli = ((if (aOn) stkA else 0L) + (if (bOn) stkB else 0L) + (if (cOn) stkC else 0L) + (if (dOn) stkD else 0L)).coerceAtLeast(0L)
     val bagLeftMilli = (toMilli(bagStr) - totalMilli).coerceAtLeast(0L)
 
     fun stockOf(k: String): Long = when (k) { "A" -> stkA; "B" -> stkB; "C" -> stkC; else -> stkD }
@@ -93,7 +97,9 @@ fun SellerEditItemDialog(
                         Text(PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa), fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
                         val sum = buildString {
                             if (prD > 0.0) append("₹${PillSliderMath.formatCleanDecimal(prD)}/${item.unit}")
-                            if (totalMilli > 0L) { if (isNotEmpty()) append(" • "); append(CatalogFilterEngine.formatQty(totalMilli, item.unit)) }
+                            if (liveTotalMilli > 0L) { if (isNotEmpty()) append(" • "); append(CatalogFilterEngine.formatQty(liveTotalMilli, item.unit)) }
+                            val wTot = pendingWaste.sumOf { it.second }
+                            if (wTot > 0L) { if (isNotEmpty()) append(" • "); append("🥀${CatalogFilterEngine.formatQty(wTot, item.unit)}") }
                         }
                         if (sum.isNotEmpty()) Text(sum, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
@@ -142,7 +148,7 @@ fun SellerEditItemDialog(
                                 onSwitchTier = { openMod = it },
                                 onToggleLive = { setLive(k, !isLive(k)) },
                                 onSetStock = { setStockOf(k, it) },
-                                onMoveTo = { tgt, mv -> setStockOf(k, stockOf(k) - mv); if (tgt != "WASTE") setStockOf(tgt, stockOf(tgt) + mv) },
+                                onMoveTo = { tgt, mv -> setStockOf(k, stockOf(k) - mv); if (tgt == "WASTE") pendingWaste = pendingWaste + (k to mv) else setStockOf(tgt, stockOf(tgt) + mv) },
                                 onDiscChange = { setDiscStrOf(k, it) },
                                 onClose = { openMod = null }
                             )
@@ -196,7 +202,7 @@ fun SellerEditItemDialog(
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(variety, { variety = it }, label = { Text("🌱 Variety") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf(1 to "In", 2 to "Low", 0 to "Out").forEach { (k, l) -> FilterChip(st == k, { st = k }, { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { StockBatteryCanvas(k, 16.dp); Text(l, fontSize = 11.sp) } }) }
+                                    listOf(1 to "In", 2 to "Low", 0 to "Out").forEach { (k, l) -> FilterChip(st == k, { st = k; userPickedOut = (k == 0) }, { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { StockBatteryCanvas(k, 16.dp); Text(l, fontSize = 11.sp) } }) }
                                 }
                             }
                         }
@@ -209,12 +215,18 @@ fun SellerEditItemDialog(
                         val bPi = (bPct.toIntOrNull() ?: 0).coerceIn(0, 100)
                         val cPi = (cPct.toIntOrNull() ?: 0).coerceIn(0, 100)
                         val dPi = (dPct.toIntOrNull() ?: 0).coerceIn(0, 100)
-                        val tracked = totalMilli > 0L || initPt.hasTrackedTierStock
+                        val tracked = totalMilli > 0L || initPt.hasTrackedTierStock || pendingWaste.isNotEmpty()
                         val anyLive = (aOn && (!tracked || stkA > 0L)) || (bOn && (!tracked || stkB > 0L)) || (cOn && (!tracked || stkC > 0L)) || (dOn && (!tracked || stkD > 0L))
-                        val finalSt = if (!anyLive) 0 else if (st == 0 && totalMilli > 0L) 1 else st
+                        val finalSt = when {
+                            !anyLive || userPickedOut -> 0
+                            tracked && liveTotalMilli <= 0L -> 0
+                            tracked && liveTotalMilli <= 2000L -> 2
+                            else -> 1
+                        }
                         val firstGr = when { aOn && (!tracked || stkA > 0L) -> "A"; bOn && (!tracked || stkB > 0L) -> "B"; cOn && (!tracked || stkC > 0L) -> "C"; dOn && (!tracked || stkD > 0L) -> "D"; else -> "A" }
                         val encoded = EmojiVisualCodec.encodeWithStock(variety, aOn, stkA, EmojiVisualCodec.TierState(bPi, bOn, stkB), EmojiVisualCodec.TierState(cPi, cOn, stkC), EmojiVisualCodec.TierState(dPi, dOn, stkD), toKg(s2Min), (s2Pct.toIntOrNull() ?: 0).coerceIn(0, 100), tracked)
-                        onSave(prD, coD, firstGr, finalSt, totalMilli / 1000.0, toKg(bMin), bPrD, encoded)
+                        if (onSaveWithWaste != null) onSaveWithWaste(prD, coD, firstGr, finalSt, liveTotalMilli / 1000.0, toKg(bMin), bPrD, encoded, pendingWaste)
+                        else onSave(prD, coD, firstGr, finalSt, liveTotalMilli / 1000.0, toKg(bMin), bPrD, encoded)
                         onDismiss()
                     }) { Text("✅ ${L.save}") }
                 }

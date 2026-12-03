@@ -45,7 +45,8 @@ internal fun SellerTierPopPanel(
     fun toMilli(s: String): Long { val d = s.toDoubleOrNull() ?: 0.0; return ((if (isKg && inGrams) d else d * 1000.0)).roundToLong().coerceAtLeast(0L) }
 
     var mode by remember(tierKey) { mutableStateOf("EDIT") }
-    var exactStr by remember(tierKey, curMilli, inGrams) { mutableStateOf(toDisp(curMilli)) }
+    var exactStr by remember(tierKey, inGrams) { mutableStateOf(toDisp(curMilli)) }
+    LaunchedEffect(curMilli, inGrams) { if (toMilli(exactStr) != curMilli) exactStr = toDisp(curMilli) }
     val dPct = (discPctStr.toIntOrNull() ?: 0).coerceIn(0, 100)
     val effRate = baseRateD * (1.0 - dPct / 100.0)
 
