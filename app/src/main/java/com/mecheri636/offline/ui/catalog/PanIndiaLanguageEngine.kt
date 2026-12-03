@@ -139,7 +139,7 @@ fun LagFreeTextScaleDialog(currentPct: Int, onCommitPct: (Int) -> Unit, onDismis
                         FilterChip(draftPct == p, { draftPct = p; onCommitPct(p); onDismiss() }, { Text("$p%", fontSize = 12.sp) })
                     }
                 }
-                Row(Modifier.fillMaxWidth(), Arrangement.End, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     TextButton({ onCommitPct(100); onDismiss() }) { Text("100%") }
                     Button({ onCommitPct(draftPct); onDismiss() }) { Text("✅ Apply") }
                 }
