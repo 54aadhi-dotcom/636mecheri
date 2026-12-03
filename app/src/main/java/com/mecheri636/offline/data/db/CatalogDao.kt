@@ -424,6 +424,12 @@ interface CatalogDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPosDraft(row: PosDraftEntity): Long
 
+    @Query("SELECT * FROM pos_drafts WHERE slot_id = :slotId AND product_id = :productId AND custom_label = :customLabel LIMIT 1")
+    suspend fun findPosDraftRow(slotId: String, productId: Int, customLabel: String): PosDraftEntity?
+
+    @Query("UPDATE pos_drafts SET qty_milli = :qtyMilli, unit_price_paise = :unitPricePaise, override_line_total_paise = :overrideLineTotalPaise, updated_at = :updatedAt WHERE id = :id")
+    suspend fun updatePosDraftRow(id: Long, qtyMilli: Long, unitPricePaise: Long, overrideLineTotalPaise: Long?, updatedAt: Long)
+
     @Query("DELETE FROM pos_drafts WHERE id = :id")
     suspend fun deletePosDraftById(id: Long)
 

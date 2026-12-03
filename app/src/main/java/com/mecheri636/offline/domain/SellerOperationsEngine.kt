@@ -44,7 +44,8 @@ data class CounterPackingSummary(
     val buyerLangCode: String = "en",
     val matchedCustomerId: Long = 0L,
     val matchedUdhaarPaise: Long = 0L,
-    val matchedCustomerAlias: String = ""
+    val matchedCustomerAlias: String = "",
+    val sessionId: Long = System.nanoTime()
 )
 
 data class DailyProfitReport(
@@ -93,7 +94,8 @@ object SellerOperationsEngine {
         myShopId: String,
         cart: QrCodec.BuyerCartPayload,
         masterMap: Map<Int, MasterProductEntity>,
-        sellerItemsMap: Map<Int, SellerShopItemEntity>
+        sellerItemsMap: Map<Int, SellerShopItemEntity>,
+        reservedByProductTier: Map<Pair<Int, String>, Long> = emptyMap()
     ): CounterPackingSummary {
         if (cart.shopId != myShopId) {
             return CounterPackingSummary(
@@ -101,13 +103,22 @@ object SellerOperationsEngine {
                 lines = emptyList(), activeBillPaise = 0L, totalCogsPaise = 0L, unavailableCount = 0
             )
         }
-        val resolvedLines = cart.items.mapNotNull { cartLine ->
+        val mergedItems = LinkedHashMap<Pair<Int, String>, Long>()
+        cart.items.filter { it.productId > 0 && it.qtyMilli > 0L }.forEach { cl ->
+            val gk = cl.grade.ifBlank { "A" }.uppercase()
+            val key = cl.productId to gk
+            mergedItems[key] = (mergedItems[key] ?: 0L) + cl.qtyMilli
+        }
+        val resolvedLines = mergedItems.entries.mapNotNull { (key, mergedQty) ->
+            val cartLine = QrCodec.CartLine(key.first, mergedQty, key.second)
             val master = masterMap[cartLine.productId] ?: return@mapNotNull null
             val shopItem = sellerItemsMap[cartLine.productId]
             val pt = EmojiVisualCodec.decode(shopItem?.varietyTag.orEmpty(), shopItem?.stockQtyMilli ?: 0L)
             val g = cartLine.grade.ifBlank { "A" }
             val enabled = shopItem != null && shopItem.isEnabled && shopItem.stockStatus > 0 && EmojiVisualCodec.isTierAvail(pt, g)
-            val stockCap = if (shopItem == null) 0L else EmojiVisualCodec.tierStockMilli(pt, g, shopItem.stockQtyMilli)
+            val rawCap = if (shopItem == null) 0L else EmojiVisualCodec.tierStockMilli(pt, g, shopItem.stockQtyMilli)
+            val posRes = reservedByProductTier[cartLine.productId to g] ?: 0L
+            val stockCap = (rawCap - posRes).coerceAtLeast(0L)
             val gDisc = EmojiVisualCodec.tierDiscPct(pt, g)
             val gTag = if (g != "A") " [T:$g${if (gDisc > 0) " -$gDisc%" else ""}]" else ""
             val clampedQty = when {

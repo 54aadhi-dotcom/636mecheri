@@ -139,6 +139,28 @@ object AccountingMath {
         return StockCheckResult(lvl, 0L, rem)
     }
 
+    fun aggregateReservedByProductTier(drafts: List<Triple<Int, String, Long>>): Map<Pair<Int, String>, Long> =
+        drafts.filter { it.first > 0 && it.third > 0L }
+            .groupBy({ it.first to it.second.ifBlank { "A" }.uppercase() }, { it.third })
+            .mapValues { (_, qtys) -> qtys.sum() }
+
+    fun evaluateTierStock(
+        tierStockMilli: Long,
+        isTrackedStock: Boolean,
+        lowStockMilli: Long,
+        totalReservedMilli: Long
+    ): StockCheckResult {
+        if (!isTrackedStock) return StockCheckResult(StockWarningLevel.OK)
+        val safeStock = tierStockMilli.coerceAtLeast(0L)
+        val safeReq = totalReservedMilli.coerceAtLeast(0L)
+        if (safeReq > safeStock) {
+            return StockCheckResult(StockWarningLevel.EXCEEDS_STOCK, safeReq - safeStock, 0L)
+        }
+        val rem = (safeStock - safeReq).coerceAtLeast(0L)
+        val lvl = if (rem <= lowStockMilli) StockWarningLevel.LOW_STOCK else StockWarningLevel.OK
+        return StockCheckResult(lvl, 0L, rem)
+    }
+
     fun istRangeBoundsMs(nowMs: Long, range: ProfitRange): Pair<Long, Long> {
         val (todayStart, todayEnd) = istDayBoundsMs(nowMs)
         return when (range) {

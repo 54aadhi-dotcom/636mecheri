@@ -95,6 +95,14 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val rawSellerCatalog = dao.observeSellerCatalog().stateIn(viewModelScope, st, emptyList())
     val allPosDrafts = dao.observeAllPosDrafts().stateIn(viewModelScope, st, emptyList())
     val posReservedStockByProduct = allPosDrafts.map { list -> AccountingMath.aggregateReservedByProduct(list.map { it.productId to it.qtyMilli }) }.stateIn(viewModelScope, st, emptyMap())
+    val posReservedByProductTier = allPosDrafts.map { list ->
+        AccountingMath.aggregateReservedByProductTier(
+            list.map { r ->
+                val tk = if (r.productId > 0 && r.customLabel.startsWith("@T:")) r.customLabel.removePrefix("@T:").take(1) else "A"
+                Triple(r.productId, tk, r.qtyMilli)
+            }
+        )
+    }.stateIn(viewModelScope, st, emptyMap())
     val activePosDrafts = _activePosSlot.flatMapLatest { slot -> dao.observePosDraftsForSlot(slot) }.stateIn(viewModelScope, st, emptyList())
     val savedShops = dao.observeBuyerSavedShops().stateIn(viewModelScope, st, emptyList())
     val buyerHiddenIds = dao.observeBuyerHiddenIds().map { it.toSet() }.stateIn(viewModelScope, st, emptySet())
@@ -292,11 +300,52 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             dao.initializeAllHiddenForSeller(); _statusMessage.value = "Shop '$name' saved."
         }
     }
-    fun addOrUpdatePosItem(slotId: String, productId: Int, qtyMilli: Long, overrideLineTotalPaise: Long?, tierKey: String = "A") = viewModelScope.launch {
-        if (qtyMilli <= 0L && overrideLineTotalPaise == null) return@launch
+    fun addOrUpdatePosItem(slotId: String, productId: Int, qtyMilli: Long, overrideLineTotalPaise: Long?, tierKey: String = "A", mergeAdd: Boolean = false) = viewModelScope.launch {
+        if (qtyMilli <= 0L && overrideLineTotalPaise == null && !mergeAdd) return@launch
         val prod = rawSellerCatalog.value.firstOrNull { it.productId == productId } ?: return@launch
-        val tag = if (tierKey in setOf("B", "C", "D")) "@T:$tierKey" else ""
-        dao.upsertPosDraft(PosDraftEntity(slotId = slotId, productId = productId, customLabel = tag, qtyMilli = qtyMilli, unitPricePaise = prod.pricePaise, overrideLineTotalPaise = overrideLineTotalPaise, updatedAt = System.currentTimeMillis()))
+        val cleanTier = if (tierKey in setOf("A", "B", "C", "D")) tierKey else "A"
+        val tag = if (cleanTier in setOf("B", "C", "D")) "@T:$cleanTier" else ""
+        val existing = dao.findPosDraftRow(slotId, productId, tag)
+        val desiredQty = if (mergeAdd && existing != null) existing.qtyMilli + qtyMilli else qtyMilli
+        if (desiredQty <= 0L) {
+            if (existing != null) dao.deletePosDraftById(existing.id)
+            return@launch
+        }
+        val pt = EmojiVisualCodec.decode(prod.varietyTag, prod.stockQtyMilli)
+        val isTracked = pt.hasTrackedTierStock || prod.stockQtyMilli > 0L || prod.stockStatus == 0
+        val tierAvail = prod.stockStatus > 0 && EmojiVisualCodec.isTierAvail(pt, cleanTier)
+        val tierStock = if (!tierAvail) 0L else EmojiVisualCodec.tierStockMilli(pt, cleanTier, prod.stockQtyMilli)
+        val otherReserved = allPosDrafts.value.filter { r ->
+            r.productId == productId && r.id != (existing?.id ?: -1L) &&
+                (if (r.customLabel.startsWith("@T:")) r.customLabel.removePrefix("@T:").take(1) else "A") == cleanTier
+        }.sumOf { it.qtyMilli }
+        val maxAllowed = (tierStock - otherReserved).coerceAtLeast(0L)
+        val finalQty = if (isTracked) {
+            if (maxAllowed <= 0L) {
+                PosSoundFeedback.beepError()
+                _statusMessage.value = "Out of stock — Tier $cleanTier has 0 left across POS slots"
+                return@launch
+            }
+            if (desiredQty > maxAllowed) {
+                PosSoundFeedback.beepError()
+                _statusMessage.value = "Max Tier $cleanTier stock reached (${CatalogFilterEngine.formatQty(maxAllowed, prod.unit)})"
+                maxAllowed
+            } else desiredQty
+        } else desiredQty
+        val finalOverride = if (finalQty == desiredQty && overrideLineTotalPaise != null && !mergeAdd) {
+            overrideLineTotalPaise
+        } else {
+            val effU = EmojiVisualCodec.unitPriceWithBulkPaise(prod.pricePaise, pt, cleanTier, finalQty, prod.bulkMinQtyMilli, prod.bulkPricePaise).first
+            val autoP = SellerOperationsEngine.computeLinePaise(finalQty, effU)
+            val baseP = SellerOperationsEngine.computeLinePaise(finalQty, prod.pricePaise)
+            if (autoP != baseP) autoP else null
+        }
+        val now = System.currentTimeMillis()
+        if (existing != null) {
+            dao.updatePosDraftRow(existing.id, finalQty, prod.pricePaise, finalOverride, now)
+        } else {
+            dao.upsertPosDraft(PosDraftEntity(slotId = slotId, productId = productId, customLabel = tag, qtyMilli = finalQty, unitPricePaise = prod.pricePaise, overrideLineTotalPaise = finalOverride, updatedAt = now))
+        }
     }
     fun addPosMiscItem(slotId: String, label: String, amountPaise: Long) = viewModelScope.launch {
         if (amountPaise <= 0L) return@launch
@@ -373,7 +422,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
     fun buildDynamicUpiQrForOrder(amtP: Long, note: String): String? { val p = sellerProfile.value ?: return null; if (p.upiVpa.isBlank() || amtP <= 0L) return null; return runCatching { QrFirewall.buildDynamicUpiQr(p.upiVpa, p.upiPayeeName.ifBlank { p.shopName }, amtP, note) }.getOrNull() }
     fun handleScannedBuyerCartQr(qrText: String) = viewModelScope.launch {
-        try { val p = sellerProfile.value ?: run { _statusMessage.value = "Create Shop Name first."; return@launch }; val cart = QrCodec.decodeBuyerCart(qrText); activeCartNonce = cart.cartNonce; val base = SellerOperationsEngine.buildPackingChecklist(p.shopId, cart, dao.getAllMasterProducts().associateBy { it.productId }, dao.getAllSellerItems().associateBy { it.productId }); val matched = SellerOperationsEngine.matchUdhaarByMobile(cart.buyerMobile, customerUdhaar.value); _packingSummary.value = if (matched != null) base.copy(matchedCustomerId = matched.customerId, matchedUdhaarPaise = matched.balancePaise, matchedCustomerAlias = matched.alias) else base; _lastReceiptQr.value = null; if (matched != null && matched.balancePaise > 0L) _statusMessage.value = "Matched ${matched.alias} • Udhaar Due: ${CatalogFilterEngine.formatRs(matched.balancePaise)}" } catch (e: Exception) { _statusMessage.value = "Invalid Cart QR: ${e.message}" }
+        try { val p = sellerProfile.value ?: run { _statusMessage.value = "Create Shop Name first."; return@launch }; val cart = QrCodec.decodeBuyerCart(qrText); activeCartNonce = cart.cartNonce; val base = SellerOperationsEngine.buildPackingChecklist(p.shopId, cart, dao.getAllMasterProducts().associateBy { it.productId }, dao.getAllSellerItems().associateBy { it.productId }, posReservedByProductTier.value); val matched = SellerOperationsEngine.matchUdhaarByMobile(cart.buyerMobile, customerUdhaar.value); _packingSummary.value = if (matched != null) base.copy(matchedCustomerId = matched.customerId, matchedUdhaarPaise = matched.balancePaise, matchedCustomerAlias = matched.alias) else base; _lastReceiptQr.value = null; if (matched != null && matched.balancePaise > 0L) _statusMessage.value = "Matched ${matched.alias} • Udhaar Due: ${CatalogFilterEngine.formatRs(matched.balancePaise)}" } catch (e: Exception) { _statusMessage.value = "Invalid Cart QR: ${e.message}" }
     }
     fun clearPackingSession() { _packingSummary.value = null; _lastReceiptQr.value = null; activeCartNonce = "" }
     fun parkPackingSessionToPos() = viewModelScope.launch {
@@ -381,7 +430,12 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val activeLines = sum.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && it.qtyMilli > 0L }
         if (activeLines.isEmpty()) { clearPackingSession(); return@launch }
         val used = allPosDrafts.value.map { it.slotId }.toSet()
-        val slot = listOf("1", "2", "3").firstOrNull { it !in used } ?: "3"
+        val slot = listOf("1", "2", "3").firstOrNull { it !in used }
+        if (slot == null) {
+            PosSoundFeedback.beepError()
+            _statusMessage.value = "All 3 POS slots are busy — clear or bill a slot first."
+            return@launch
+        }
         val now = System.currentTimeMillis()
         activeLines.forEach { ln ->
             val tag = if (ln.tierKey in setOf("B", "C", "D")) "@T:${ln.tierKey}" else ""
@@ -793,19 +847,38 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
     fun addPackingLine(item: CatalogDisplayItem, qtyMilli: Long = if (item.unit == "kg") 500L else 1000L) {
         val sum = _packingSummary.value ?: return; val q = qtyMilli.coerceAtLeast(1L)
-        val ex = sum.lines.firstOrNull { it.productId == item.productId }
-        val lines = if (ex != null) sum.lines.map { if (it.productId != item.productId) it else { val nq = it.qtyMilli + q; it.copy(qtyMilli = nq, liveUnitPricePaise = item.pricePaise, lineTotalPaise = SellerOperationsEngine.computeLinePaise(nq, item.pricePaise), lineCogsPaise = SellerOperationsEngine.computeLinePaise(nq, item.costPricePaise), status = LineStatus.OK) } }
-        else sum.lines + CounterPackingLine(item.productId, item.nameEn, item.nameTa, item.unit, q, item.pricePaise, SellerOperationsEngine.computeLinePaise(q, item.pricePaise), SellerOperationsEngine.computeLinePaise(q, item.costPricePaise), LineStatus.OK, q, item.stockQtyMilli)
+        val pt = EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli)
+        val tKey = EmojiVisualCodec.firstAvailKey(pt)
+        val isTracked = pt.hasTrackedTierStock || item.stockQtyMilli > 0L || item.stockStatus == 0
+        val posRes = posReservedByProductTier.value[item.productId to tKey] ?: 0L
+        val avail = (EmojiVisualCodec.tierStockMilli(pt, tKey, item.stockQtyMilli) - posRes).coerceAtLeast(0L)
+        val ex = sum.lines.firstOrNull { it.productId == item.productId && it.tierKey == tKey }
+        val desired = (ex?.qtyMilli ?: 0L) + q
+        if (isTracked && avail <= 0L) { _statusMessage.value = "Out of stock (Tier $tKey)"; PosSoundFeedback.beepError(); return }
+        val capped = if (isTracked) desired.coerceAtMost(avail) else desired
+        if (isTracked && capped < desired) _statusMessage.value = "Capped at max available stock (${CatalogFilterEngine.formatQty(avail, item.unit)})"
+        val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(item.pricePaise, pt, tKey, capped, item.bulkMinQtyMilli, item.bulkPricePaise)
+        val gTag = if (tKey != "A") " [T:$tKey]" else ""
+        val lines = if (ex != null) sum.lines.map { if (it.productId == item.productId && it.tierKey == tKey) it.copy(qtyMilli = capped, liveUnitPricePaise = uP, lineTotalPaise = SellerOperationsEngine.computeLinePaise(capped, uP), lineCogsPaise = SellerOperationsEngine.computeLinePaise(capped, item.costPricePaise), status = LineStatus.OK, availableStockMilli = avail) else it }
+        else sum.lines + CounterPackingLine(item.productId, item.nameEn + gTag, item.nameTa + gTag, item.unit, capped, uP, SellerOperationsEngine.computeLinePaise(capped, uP), SellerOperationsEngine.computeLinePaise(capped, item.costPricePaise), LineStatus.OK, capped, avail, tierKey = tKey)
         _packingSummary.value = recalcPacking(sum, lines)
     }
-    fun editPackingLine(productId: Int, newQtyMilli: Long, newUnitPricePaise: Long) {
-        val sum = _packingSummary.value ?: return; val costP = rawSellerCatalog.value.firstOrNull { it.productId == productId }?.costPricePaise ?: 0L
-        val q = newQtyMilli.coerceAtLeast(0L); val p = newUnitPricePaise.coerceAtLeast(0L)
-        val lines = sum.lines.map { if (it.productId != productId) it else if (q == 0L) it.copy(qtyMilli = 0L, liveUnitPricePaise = p, lineTotalPaise = 0L, lineCogsPaise = 0L, status = LineStatus.SOLD_OUT_OR_HIDDEN) else it.copy(qtyMilli = q, liveUnitPricePaise = p, lineTotalPaise = SellerOperationsEngine.computeLinePaise(q, p), lineCogsPaise = SellerOperationsEngine.computeLinePaise(q, costP), status = LineStatus.OK) }
-        _packingSummary.value = recalcPacking(sum, lines)
-    }
-    fun deletePackingLine(productId: Int) {
+    fun editPackingLine(productId: Int, newQtyMilli: Long, newUnitPricePaise: Long, tierKey: String = "A") {
         val sum = _packingSummary.value ?: return
-        _packingSummary.value = recalcPacking(sum, sum.lines.filterNot { it.productId == productId })
+        val prod = rawSellerCatalog.value.firstOrNull { it.productId == productId }
+        val costP = prod?.costPricePaise ?: 0L
+        val pt = prod?.let { EmojiVisualCodec.decode(it.varietyTag, it.stockQtyMilli) }
+        val isTracked = prod != null && (pt?.hasTrackedTierStock == true || prod.stockQtyMilli > 0L || prod.stockStatus == 0)
+        val posRes = posReservedByProductTier.value[productId to tierKey] ?: 0L
+        val avail = if (prod != null && pt != null) (EmojiVisualCodec.tierStockMilli(pt, tierKey, prod.stockQtyMilli) - posRes).coerceAtLeast(0L) else Long.MAX_VALUE
+        val reqQ = newQtyMilli.coerceAtLeast(0L)
+        val q = if (isTracked && reqQ > avail) { _statusMessage.value = "Capped at max Tier $tierKey stock (${CatalogFilterEngine.formatQty(avail, prod?.unit ?: "kg")})"; avail } else reqQ
+        val p = newUnitPricePaise.coerceAtLeast(0L)
+        val lines = sum.lines.map { if (it.productId != productId || it.tierKey != tierKey) it else if (q == 0L) it.copy(qtyMilli = 0L, liveUnitPricePaise = p, lineTotalPaise = 0L, lineCogsPaise = 0L, status = LineStatus.SOLD_OUT_OR_HIDDEN) else it.copy(qtyMilli = q, liveUnitPricePaise = p, lineTotalPaise = SellerOperationsEngine.computeLinePaise(q, p), lineCogsPaise = SellerOperationsEngine.computeLinePaise(q, costP), status = LineStatus.OK, availableStockMilli = avail) }
+        _packingSummary.value = recalcPacking(sum, lines)
+    }
+    fun deletePackingLine(productId: Int, tierKey: String = "A") {
+        val sum = _packingSummary.value ?: return
+        _packingSummary.value = recalcPacking(sum, sum.lines.filterNot { it.productId == productId && it.tierKey == tierKey })
     }
 }

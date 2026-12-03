@@ -90,6 +90,7 @@ fun AdminControlPanelScreen(
                 FeatureToggleRow("📒 Udhaar / கடன் கணக்கு", config.udhaarLedgerEnabled) { v -> onUpdateConfig { it.copy(udhaarLedgerEnabled = v) } }
                 FeatureToggleRow("🔊 Audio / பீப் ஒலி", config.soundFeedbackEnabled) { v -> onUpdateConfig { it.copy(soundFeedbackEnabled = v) } }
                 FeatureToggleRow("🖥️ Giant Bill / பெரிய பில்", config.buyerFlipViewEnabled) { v -> onUpdateConfig { it.copy(buyerFlipViewEnabled = v) } }
+                FeatureToggleRow("🧺 Kooru / கூறு (1-Tap ₹→g)", config.kooruButtonsEnabled) { v -> onUpdateConfig { it.copy(kooruButtonsEnabled = v) } }
                 FeatureToggleRow("✋ Strict Stock / இருப்பு எச்சரிக்கை", strictStockMode, onToggleStrictStockMode)
             }
         }
