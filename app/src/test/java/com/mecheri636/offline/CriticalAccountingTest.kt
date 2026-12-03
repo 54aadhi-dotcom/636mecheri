@@ -347,4 +347,16 @@ class CriticalAccountingTest {
         val b1 = QrCodec.encodeBuyerCartBinary(QrCodec.BuyerCartPayload("SHP1", "Aadhi", 100L, listOf(QrCodec.CartLine(4, 1_000L, "D"))))[0]
         assertEquals("D", QrCodec.decodeBuyerCart(b1).items[0].grade)
     }
+
+    @Test
+    fun panIndia22ScheduledLanguagesAndEnglishSafety() {
+        val eng = com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine
+        assertEquals(23, eng.ALL_LANGUAGES.size)
+        assertEquals(23, eng.ALL_LANGUAGES.map { it.code }.toSet().size)
+        assertTrue(eng.ALL_LANGUAGES.all { it.nativeName.isNotBlank() && it.sellerWord.isNotBlank() && it.buyerWord.isNotBlank() })
+        assertTrue(eng.byCode("ur").isRtl)
+        assertEquals("ta", eng.byCode("unknown").code)
+        assertEquals("te", eng.stepCode("ta", 1).code)
+        assertEquals("en", eng.stepCode("ta", -1).code)
+    }
 }

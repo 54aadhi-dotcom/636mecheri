@@ -44,7 +44,11 @@ fun ControlCenterOverlayDialog(
     onTogglePrivacyVeil: () -> Unit = {},
     onOpenAdmin: () -> Unit = {},
     uiMode: com.mecheri636.offline.ui.catalog.UiExperienceMode = com.mecheri636.offline.ui.catalog.UiExperienceMode.BASIC,
-    onUiModeChange: (com.mecheri636.offline.ui.catalog.UiExperienceMode) -> Unit = {}
+    onUiModeChange: (com.mecheri636.offline.ui.catalog.UiExperienceMode) -> Unit = {},
+    indiaLangCode: String = "ta",
+    bilingualEn: Boolean = true,
+    onIndiaLangChange: (String) -> Unit = {},
+    onToggleBilingualEn: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     var qrBrightPct by remember { mutableIntStateOf(80) }
@@ -84,7 +88,7 @@ fun ControlCenterOverlayDialog(
                         }
                     }
                     VerticalPillSlider("QR Lux", qrBrightPct, { p -> qrBrightPct = p; ScannerCameraHelper.setWindowBrightness(ctx, p / 100f) })
-                    VerticalPillSlider("Scale", textScalePct, { p -> onTextScaleChange(ShopFloorPowerMath.clampTextScalePct(p)) }, minPct = 80, maxPct = 150)
+                    var showScaleDlg by remember { mutableStateOf(false) }; Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) { FilledTonalButton({ showScaleDlg = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("Aa $textScalePct%", fontWeight = FontWeight.Bold, fontSize = 12.sp) }; Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { OutlinedButton({ onTextScaleChange(ShopFloorPowerMath.clampTextScalePct(textScalePct - 10)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("←", fontSize = 12.sp) }; OutlinedButton({ onTextScaleChange(ShopFloorPowerMath.clampTextScalePct(textScalePct + 10)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("→", fontSize = 12.sp) } }; Text("Scale", style = MaterialTheme.typography.labelSmall, fontSize = 10.sp) }; if (showScaleDlg) com.mecheri636.offline.ui.catalog.LagFreeTextScaleDialog(textScalePct, onTextScaleChange) { showScaleDlg = false }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(oledDarkOn, onToggleOled, { Text("OLED Black", fontSize = 11.sp) })
@@ -96,7 +100,7 @@ fun ControlCenterOverlayDialog(
                     com.mecheri636.offline.ui.catalog.UiExperienceMode.values().forEach { m ->
                         FilterChip(uiMode == m, { onUiModeChange(m) }, { Text("${m.badge} ${m.labelEn}", fontSize = 11.sp) })
                     }
-                    AssistChip({ showSymbolGuide = true }, { Text("🔊👁️ Guide", fontSize = 11.sp) })
+                    var showPanLang by remember { mutableStateOf(false) }; AssistChip({ showPanLang = true }, { Text("🌐 ${com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(indiaLangCode).nativeName}", fontSize = 11.sp) }); if (showPanLang) com.mecheri636.offline.ui.catalog.PanIndiaLanguagePickerDialog(indiaLangCode, bilingualEn, onIndiaLangChange, onToggleBilingualEn) { showPanLang = false }; AssistChip({ showSymbolGuide = true }, { Text("🔊👁️ Guide", fontSize = 11.sp) })
                     if (showSymbolGuide) com.mecheri636.offline.ui.catalog.TapToExplainDialog { showSymbolGuide = false }
                     FilterChip(privacyVeilOn, onTogglePrivacyVeil, { Text(if (privacyVeilOn) "👁️‍🗨️ Masked" else "👁️ Privacy", fontSize = 11.sp) })
                     if (role == UserRole.SELLER) AssistChip({ onOpenAdmin(); onDismiss() }, { Text("⚙️ Admin", fontSize = 11.sp) })
@@ -130,7 +134,7 @@ fun ControlCenterOverlayDialog(
 }
 
 @Composable private fun ChangeReturnToolCard() {
-    var bill by remember { mutableStateOf("0") }; var recv by remember { mutableStateOf("0") }
+    var bill by remember { mutableStateOf("") }; var recv by remember { mutableStateOf("") }
     val bP = ((bill.toDoubleOrNull() ?: 0.0) * 100.0).toLong(); val rP = ((recv.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
     val notes = remember(bP, rP) { ShopFloorPowerMath.computeChangeBreakdown(bP, rP) }
     Card(Modifier.fillMaxWidth()) {

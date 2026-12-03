@@ -53,14 +53,14 @@ fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, 
         item {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${profile.shopName} (${profile.shopId})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Live Shop Price Board QR (0% Network)")
+                Text("🏪 Shop QR")
             }
         }
         item {
             if (frames.isEmpty()) {
                 Card(Modifier.fillMaxWidth()) { Text("Add 1+ item with ₹ price > 0 in Catalog to build QR.", Modifier.padding(16.dp)) }
             } else {
-                com.mecheri636.offline.qr.MultiFrameQrBox(frames, "Shop QR", 270.dp, { p -> if (p.startsWith("S1:")) "Single-Scan S1 Binary (${p.length}B)" else "Fast S2 QR (${p.length}B)" }, { c, t -> "Frame $c/$t" }, 512, 12.dp, 4.dp)
+                com.mecheri636.offline.qr.MultiFrameQrBox(frames, "Shop QR", 270.dp, { p -> if (p.startsWith("S1:")) "🏪 Shop QR" else "Fast S2 QR (${p.length}B)" }, { c, t -> "Frame $c/$t" }, 512, 12.dp, 4.dp)
             }
         }
         item { Button(onClick = onOpenCartScanner, modifier = Modifier.fillMaxWidth()) { Text("Scan Buyer Cart QR / பட்டியல் ஸ்கேன்") } }
@@ -122,7 +122,7 @@ fun SellerCounterPackingScreen(
                     Column(Modifier.weight(1f)) { Text("${line.nameTa} • ${line.nameEn}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp); if (line.status == LineStatus.PARTIAL_CLAMPED) Text("CLAMPED: ${CatalogFilterEngine.formatQty(line.requestedQtyMilli, line.unit)} → ${CatalogFilterEngine.formatQty(line.qtyMilli, line.unit)}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold); if (line.bulkApplied) Text("BULK RATE / மொத்த விலை", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold); Text(if (ok) "${CatalogFilterEngine.formatQty(line.qtyMilli, line.unit)} × ${CatalogFilterEngine.formatRs(line.liveUnitPricePaise)}" else "SOLD OUT / 0g", color = if (ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Text(if (ok) CatalogFilterEngine.formatRs(line.lineTotalPaise) else "₹0.00", fontWeight = FontWeight.Bold)
                 }
-                if (receiptQr == null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) { val isPacked = line.productId in packedIds; val isTap1 = tap1Pid == line.productId; if (ok) Button({ if (isPacked) { packedIds = packedIds - line.productId; tap1Pid = null } else if (isTap1) { packedIds = packedIds + line.productId; tap1Pid = null } else { tap1Pid = line.productId; tap1All = false } }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(26.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isPacked) MaterialTheme.colorScheme.primary else if (isTap1) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary)) { Text(if (isPacked) "✔ Packed" else if (isTap1) "Tap Again ✔" else "2x Tap Pack", fontSize = 11.sp) }; Text("Locked by Buyer B1 QR", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (receiptQr == null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) { val isPacked = line.productId in packedIds; val isTap1 = tap1Pid == line.productId; if (ok) Button({ if (isPacked) { packedIds = packedIds - line.productId; tap1Pid = null } else if (isTap1) { packedIds = packedIds + line.productId; tap1Pid = null } else { tap1Pid = line.productId; tap1All = false } }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(26.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isPacked) MaterialTheme.colorScheme.primary else if (isTap1) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary)) { Text(if (isPacked) "✔ Packed" else if (isTap1) "Tap Again ✔" else "2x Tap Pack", fontSize = 11.sp) }; Text("✓ Verified", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 HorizontalDivider(thickness = 0.5.dp)
             }
         }
@@ -142,7 +142,7 @@ fun SellerCounterPackingScreen(
                 val unpacked = summary.lines.count { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && it.productId !in packedIds }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { OutlinedButton(onDone, Modifier.weight(1f)) { Text("Cancel") }; Button({ onConfirmPacked(collStr.toDoubleOrNull(), payMode, cashStr.toDoubleOrNull(), upiStr.toDoubleOrNull(), if (diffP == 0L) "EXACT" else varReason, utrNote) }, enabled = summary.activeBillPaise > 0L && unpacked == 0 && (payMode == "UDHAAR" || collP > 0L), modifier = Modifier.weight(1f)) { Text(if (unpacked == 0) "Confirm ✅" else "Pack $unpacked more") } }
             } }
-        } else item { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text(if (receiptQr.startsWith("R1:")) "Packed! Single-Scan R1 Receipt QR:" else "Packed! Offline R2 Receipt QR:", fontWeight = FontWeight.Bold); com.mecheri636.offline.qr.AsyncQrImageBox(receiptQr, "Receipt", 180.dp, 460, 6.dp); Spacer(Modifier.height(8.dp)); Button(onDone, Modifier.fillMaxWidth()) { Text("Done / அடுத்த வாடிக்கையாளர்") } } }
+        } else item { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text(if (receiptQr.startsWith("R1:")) "✅ Receipt QR" else "Packed! Offline R2 Receipt QR:", fontWeight = FontWeight.Bold); com.mecheri636.offline.qr.AsyncQrImageBox(receiptQr, "Receipt", 180.dp, 460, 6.dp); Spacer(Modifier.height(8.dp)); Button(onDone, Modifier.fillMaxWidth()) { Text("Done / அடுத்த வாடிக்கையாளர்") } } }
     }
     if (showAddDlg) SellerPackingAddPickerDialog(allSellerItems, sellerScores, isTamil, onAddPackingLine) { showAddDlg = false }
     editLine?.let { ln -> SellerPackingEditLineDialog(ln, { q, p -> onEditPackingLine(ln.productId, q, p) }, { onEditPackingLine(ln.productId, 0L, ln.liveUnitPricePaise) }, { onDeletePackingLine(ln.productId) }) { editLine = null } }

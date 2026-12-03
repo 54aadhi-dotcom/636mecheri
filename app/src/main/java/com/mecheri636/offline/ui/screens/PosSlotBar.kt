@@ -62,8 +62,8 @@ fun PosSlotBar(
                 onClick = onOpenMiscDialog,
                 label = { Text("➕ இதர ₹", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             )
-            if (eveningModeEnabled) {
-                val pct = eveningDiscountPercent.coerceIn(1, 90)
+            if (eveningModeEnabled && eveningDiscountPercent > 0) {
+                val pct = eveningDiscountPercent.coerceIn(0, 90)
                 FilterChip(
                     selected = eveningModeOn,
                     onClick = onToggleEveningMode,

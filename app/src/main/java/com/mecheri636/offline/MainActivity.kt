@@ -116,6 +116,9 @@ fun MecheriRootApp(
     val customization by vm.customization.collectAsStateWithLifecycle()
     val textScalePct by vm.textScalePct.collectAsStateWithLifecycle()
     val uiMode by vm.uiMode.collectAsStateWithLifecycle()
+    val indiaLangCode by vm.indiaLangCode.collectAsStateWithLifecycle()
+    val bilingualEn by vm.bilingualEn.collectAsStateWithLifecycle()
+    var showQuickLang by remember { mutableStateOf(false) }
     val orbPosDrafts by vm.allPosDrafts.collectAsStateWithLifecycle()
     val featureConfig by vm.featureConfig.collectAsStateWithLifecycle()
     val customProducts by vm.customProducts.collectAsStateWithLifecycle()
@@ -209,7 +212,7 @@ fun MecheriRootApp(
     }
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     val scaledDensity = remember(baseDensity, textScalePct) { androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * (textScalePct / 100f)) }
-    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity, com.mecheri636.offline.ui.catalog.LocalUiExperienceMode provides uiMode) {
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity, com.mecheri636.offline.ui.catalog.LocalUiExperienceMode provides uiMode, com.mecheri636.offline.ui.catalog.LocalIndiaLang provides com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(indiaLangCode)) {
     MaterialTheme(colorScheme = colors) {
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         if (isLocked && lockCfg.scope == LockScope.FULL_APP && !lockCfg.staffModeEnabled) { AppLockGateScreen(vm.appLockManager) { vm.unlockApp(); vaultUnlocked = true }; return@MaterialTheme }
@@ -262,7 +265,7 @@ fun MecheriRootApp(
                     } else {
                         NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Store, null) }, label = { Text("Shops") })
                         NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { Icon(Icons.Default.ViewList, null) }, label = { Text("Browse") })
-                        NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingCart, null) }, label = { Text("Cart (${buyerCart.size})") })
+                        NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, { com.mecheri636.offline.ui.catalog.MarketBagCanvasIcon(22.dp) }, label = { Text("Cart (${buyerCart.size})") })
                         NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, { Icon(Icons.Default.VerifiedUser, null) }, label = { Text("0% Net") })
                     }
                 }
@@ -360,7 +363,11 @@ fun MecheriRootApp(
             onTogglePrivacyVeil = { privacyVeilOn = !privacyVeilOn },
             onOpenAdmin = { posOpen = false; adminOpen = true },
             uiMode = uiMode,
-            onUiModeChange = vm::updateUiMode
+            onUiModeChange = vm::updateUiMode,
+            indiaLangCode = indiaLangCode,
+            bilingualEn = bilingualEn,
+            onIndiaLangChange = vm::updateIndiaLang,
+            onToggleBilingualEn = vm::toggleBilingualEn
         )
         if (showAccountDlg) OfflineAccountManagerDialog(accountStore, if (role == UserRole.SELLER) "SELLER" else "BUYER", { nm, mb, ar, bud -> vm.updateBuyerProfile(nm, bud); vm.updateBuyerContact(mb, ar); vm.setIncludeIdentityInCartQr(true); vm.showStatus("Logged in: $nm") }, { nm, ar, upi -> vm.createOrUpdateShop(nm, ar, upi, sellerProfile?.upiPayeeName ?: ""); vm.showStatus("Shop account: $nm") }) { showAccountDlg = false }
             if (showSurvival) HardwareSurvivalDialog(
@@ -378,7 +385,8 @@ fun MecheriRootApp(
         if (showCustom) VisualCustomizationDialog(customization, vm::updateCustomization, { showCustom = false })
         editItem?.let { it -> SellerEditItemDialog(it, { pr, co, gr, st, qty, bMin, bPr, vTag -> vm.updateSellerItemFull(it.productId, pr, co, gr, st, qty, bMin, bPr, vTag); liveEditDraft = null; loadedEditDraft = null; vm.clearDraft("edit_item_${it.productId}") }, { editItem = null }, loadedEditDraft?.takeIf { d -> d.first == it.productId }?.second, { d -> liveEditDraft = it.productId to d }) }
         val orbBillP = remember(orbPosDrafts, activePosSlot) { orbPosDrafts.filter { it.slotId == activePosSlot }.sumOf { r -> r.overrideLineTotalPaise ?: com.mecheri636.offline.domain.SellerOperationsEngine.computeLinePaise(r.qtyMilli, r.unitPricePaise) } }
-        com.mecheri636.offline.ui.screens.SmartFloatingOverlay(uiMode = uiMode, visible = !isLocked && !showControlCenter && !showSurvival && !adminOpen, liveBillPaise = orbBillP, privacyVeilOn = privacyVeilOn, onTogglePos = { posOpen = !posOpen; adminOpen = false }, onOpenControlCenter = { showControlCenter = true }, onOpenAdmin = { posOpen = false; adminOpen = true }, onOpenSurvival = { showSurvival = true }, onTogglePrivacyVeil = { privacyVeilOn = !privacyVeilOn })
+        com.mecheri636.offline.ui.screens.SmartFloatingOverlay(uiMode = uiMode, visible = !isLocked && !showControlCenter && !showSurvival && !adminOpen, liveBillPaise = orbBillP, privacyVeilOn = privacyVeilOn, onTogglePos = { posOpen = !posOpen; adminOpen = false }, onOpenControlCenter = { showControlCenter = true }, onOpenAdmin = { posOpen = false; adminOpen = true }, onOpenSurvival = { showSurvival = true }, onTogglePrivacyVeil = { privacyVeilOn = !privacyVeilOn }, isPosOpen = posOpen, isSeller = (role == UserRole.SELLER), onOpenLang = { showQuickLang = true })
+        if (showQuickLang) com.mecheri636.offline.ui.catalog.PanIndiaLanguagePickerDialog(indiaLangCode, bilingualEn, vm::updateIndiaLang, vm::toggleBilingualEn) { showQuickLang = false }
     }
     }
     }

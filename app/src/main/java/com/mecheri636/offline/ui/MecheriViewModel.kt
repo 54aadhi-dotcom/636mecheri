@@ -39,6 +39,12 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private val _uiMode = MutableStateFlow(com.mecheri636.offline.ui.catalog.UiExperienceMode.fromCode(prefs.getString("ui_experience_mode", "BASIC")))
     val uiMode = _uiMode.asStateFlow()
     fun updateUiMode(mode: com.mecheri636.offline.ui.catalog.UiExperienceMode) { _uiMode.value = mode; prefs.edit().putString("ui_experience_mode", mode.code).apply() }
+    private val _indiaLangCode = MutableStateFlow(prefs.getString("india_lang_code", "ta") ?: "ta")
+    val indiaLangCode = _indiaLangCode.asStateFlow()
+    private val _bilingualEn = MutableStateFlow(prefs.getBoolean("india_bilingual_en", true))
+    val bilingualEn = _bilingualEn.asStateFlow()
+    fun updateIndiaLang(code: String) { val c = com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(code).code; _indiaLangCode.value = c; prefs.edit().putString("india_lang_code", c).apply() }
+    fun toggleBilingualEn() { val nxt = !_bilingualEn.value; _bilingualEn.value = nxt; prefs.edit().putBoolean("india_bilingual_en", nxt).apply() }
     private val _filter = MutableStateFlow(CatalogFilterState())
     val filter = _filter.asStateFlow()
     private val _selectedBuyerShopId = MutableStateFlow<String?>(prefs.getString("last_shop_id", null))

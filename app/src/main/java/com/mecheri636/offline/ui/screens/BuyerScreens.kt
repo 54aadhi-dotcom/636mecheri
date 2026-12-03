@@ -160,11 +160,11 @@ fun BuyerCartAndQrScreen(
             }
         } else item {
             Card(Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Show This QR to Seller / கடைக்காரரிடம் காட்டவும்", fontWeight = FontWeight.Bold); Spacer(Modifier.height(6.dp))
-                com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "Buyer Cart QR", 210.dp, { p -> if (p.startsWith("B1:")) "Single-Scan B1 Binary (${p.length}B)" else "Legacy C2 QR (${p.length}B)" }, { c, t -> "Cart QR $c/$t" }, 512, 10.dp)
+                Text("📲 Show QR / காட்டவும்", fontWeight = FontWeight.Bold); Spacer(Modifier.height(6.dp))
+                com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "Buyer Cart QR", 210.dp, { p -> if (p.startsWith("B1:")) "🛍️ Cart QR" else "Old QR (${p.length}B)" }, { c, t -> "Cart QR $c/$t" }, 512, 10.dp)
                 Spacer(Modifier.height(6.dp)); Text("Bill: ${CatalogFilterEngine.formatRs(estTotal)} (${activeCart.size}/${cartItems.size} active • ${qrFrames.sumOf { it.length }}B)", fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("Include Name & Mobile in Cart QR", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f)); Switch(checked = includeIdentityInQr, onCheckedChange = onToggleIncludeIdentity) }
-                Spacer(Modifier.height(4.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ useLegacyQr = !useLegacyQr }) { Text(if (useLegacyQr) "Use Fast B1 QR" else "Legacy C2 QR", fontSize = 11.sp) }; OutlinedButton(onClearCart) { Text("Clear Cart / அழி", fontSize = 11.sp) } }
+                Spacer(Modifier.height(4.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ useLegacyQr = !useLegacyQr }) { Text(if (useLegacyQr) "Use Fast B1 QR" else "Old QR", fontSize = 11.sp) }; OutlinedButton(onClearCart) { Text("Clear Cart / அழி", fontSize = 11.sp) } }
             } }
         }
         if (cartItems.isNotEmpty()) items(cartItems, key = { "${it.shopId}_${it.productId}" }) { ci ->
