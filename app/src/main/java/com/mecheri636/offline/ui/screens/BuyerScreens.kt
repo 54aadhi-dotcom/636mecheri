@@ -85,25 +85,13 @@ fun BuyerCartAndQrScreen(
     var gradeTick by remember { mutableIntStateOf(0) }
     val activeCart = remember(cartItems, heldCartIds) { cartItems.filter { it.productId !in heldCartIds } }
     val estTotal = remember(activeCart, catalogMap, gradeTick) {
-        activeCart.sumOf { ci ->
-            val p = catalogMap[ci.productId]; if (p != null && !p.isEnabledInShop) 0L else {
-                val baseP = if (p != null && p.pricePaise > 0L) p.pricePaise else ci.snapshotPricePaise
-                val pt = EmojiVisualCodec.decode(p?.varietyTag.orEmpty(), p?.stockQtyMilli ?: 0L)
-                val gr = gPrefsB.getString("${ci.shopId}_${ci.productId}", null) ?: gPrefsB.getString("SHOP_${ci.productId}", null) ?: gPrefsB.getString("HOME_LIST_${ci.productId}", "A") ?: "A"
-                val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(baseP, pt, gr, ci.qtyMilli, p?.bulkMinQtyMilli ?: 0L, p?.bulkPricePaise ?: 0L)
-                com.mecheri636.offline.domain.SellerOperationsEngine.computeLinePaise(ci.qtyMilli, uP)
-            }
-        }
+        activeCart.sumOf { ci -> BuyerMultiTierCartStore.computeItemTotalPaise(ctxB, ci, catalogMap[ci.productId]) }
+    }
+    val activeTierLinesCount = remember(activeCart, gradeTick) {
+        activeCart.sumOf { ci -> BuyerMultiTierCartStore.resolveLines(ctxB, ci).size }
     }
     val mismatchItems = remember(activeCart, catalogMap, isHomeList, gradeTick) {
-        if (isHomeList) emptyList() else activeCart.filter { ci ->
-            val p = catalogMap[ci.productId]
-            val pt = EmojiVisualCodec.decode(p?.varietyTag.orEmpty(), p?.stockQtyMilli ?: 0L)
-            val gr = gPrefsB.getString("${ci.shopId}_${ci.productId}", null) ?: gPrefsB.getString("SHOP_${ci.productId}", null) ?: gPrefsB.getString("HOME_LIST_${ci.productId}", "A") ?: "A"
-            val tStk = EmojiVisualCodec.tierStockMilli(pt, gr, p?.stockQtyMilli ?: 0L)
-            val tracked = pt.hasTrackedTierStock || (p?.stockQtyMilli ?: 0L) > 0L
-            p == null || !p.isEnabledInShop || p.stockStatus == 0 || !EmojiVisualCodec.isTierAvail(pt, gr) || (tracked && tStk > 0L && ci.qtyMilli > tStk)
-        }
+        if (isHomeList) emptyList() else activeCart.filter { ci -> BuyerMultiTierCartStore.hasMismatch(ctxB, ci, catalogMap[ci.productId]) }
     }
     val monthExp = remember(receipts) { BuyerRecipeAndTemplates.computeCurrentMonthExpenses(receipts) }
     var useLegacyQr by remember { mutableStateOf(false) }
@@ -140,31 +128,33 @@ fun BuyerCartAndQrScreen(
                     Text("Stock or tier changed at this shop. Tap below to auto-cap & hold unavailable items.", style = MaterialTheme.typography.bodySmall)
                     Button({
                         mismatchItems.forEach { ci ->
-                            val p = catalogMap[ci.productId]
-                            val pt = EmojiVisualCodec.decode(p?.varietyTag.orEmpty(), p?.stockQtyMilli ?: 0L)
-                            val gr = gPrefsB.getString("${ci.shopId}_${ci.productId}", null) ?: gPrefsB.getString("SHOP_${ci.productId}", null) ?: gPrefsB.getString("HOME_LIST_${ci.productId}", "A") ?: "A"
-                            val availGr = if (EmojiVisualCodec.isTierAvail(pt, gr)) gr else EmojiVisualCodec.firstAvailKey(pt)
-                            val tStk = EmojiVisualCodec.tierStockMilli(pt, availGr, p?.stockQtyMilli ?: 0L)
-                            if (p == null || !p.isEnabledInShop || p.stockStatus == 0 || !EmojiVisualCodec.anyTierAvail(pt)) {
-                                onToggleHoldItem(ci.productId)
-                            } else {
-                                gPrefsB.edit().putString("${ci.shopId}_${ci.productId}", availGr).apply()
-                                val capQ = if ((pt.hasTrackedTierStock || p.stockQtyMilli > 0L) && tStk > 0L) minOf(ci.qtyMilli, tStk) else ci.qtyMilli
-                                val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(p.pricePaise, pt, availGr, capQ, p.bulkMinQtyMilli, p.bulkPricePaise)
-                                onSetCartQty(ci.productId, capQ, uP)
-                            }
+                            val fixed = BuyerMultiTierCartStore.autoFixItem(ctxB, ci, catalogMap[ci.productId])
+                            if (fixed == null) onToggleHoldItem(ci.productId)
+                            else onSetCartQty(ci.productId, fixed.first, fixed.second)
                         }
                         gradeTick++
                     }, Modifier.fillMaxWidth()) { Text("✅ Auto-Fix & Unlock 📲 QR") }
                 }
             }
         } else item {
-            Card(Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("📲 Show QR / காட்டவும்", fontWeight = FontWeight.Bold); Spacer(Modifier.height(6.dp))
-                com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "Buyer Cart QR", 210.dp, { p -> if (p.startsWith("B1:")) "🛍️ Cart QR" else "Old QR (${p.length}B)" }, { c, t -> "Cart QR $c/$t" }, 512, 10.dp)
-                Spacer(Modifier.height(6.dp)); Text("Bill: ${CatalogFilterEngine.formatRs(estTotal)} (${activeCart.size}/${cartItems.size} active • ${qrFrames.sumOf { it.length }}B)", fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("Include Name & Mobile in Cart QR", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f)); Switch(checked = includeIdentityInQr, onCheckedChange = onToggleIncludeIdentity) }
-                Spacer(Modifier.height(4.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ useLegacyQr = !useLegacyQr }) { Text(if (useLegacyQr) "Use Fast B1 QR" else "Old QR", fontSize = 11.sp) }; OutlinedButton(onClearCart) { Text("Clear Cart / அழி", fontSize = 11.sp) } }
+            var showQrOpts by remember { mutableStateOf(false) }
+            Card(Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "Cart QR", 210.dp, { "" }, { c, t -> "$c/$t" }, 512, 10.dp)
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text(CatalogFilterEngine.formatRs(estTotal), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) { Text("🛍️ $activeTierLinesCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)) }
+                        FilledTonalButton({ showQrOpts = !showQrOpts }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) { Text(if (showQrOpts) "⚙️ ▴" else "⚙️ ▾", fontSize = 12.sp) }
+                    }
+                }
+                if (showQrOpts) {
+                    HorizontalDivider(thickness = 0.5.dp)
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("👤 Mobile in QR", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f)); Switch(checked = includeIdentityInQr, onCheckedChange = onToggleIncludeIdentity) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton({ useLegacyQr = !useLegacyQr }, Modifier.weight(1f)) { Text(if (useLegacyQr) "Fast QR" else "Old QR", fontSize = 11.sp) }
+                        OutlinedButton({ BuyerMultiTierCartStore.clearShop(ctxB, activeCart.firstOrNull()?.shopId ?: "HOME_LIST"); onClearCart() }, Modifier.weight(1f)) { Text("🗑️ Clear", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
+                    }
+                }
             } }
         }
         if (cartItems.isNotEmpty()) items(cartItems, key = { "${it.shopId}_${it.productId}" }) { ci ->
@@ -213,7 +203,7 @@ fun BuyerCartAndQrScreen(
         var aStr by remember(buyerProfile) { mutableStateOf(buyerProfile?.buyerAlias ?: "B636") }
         var mStr by remember(buyerMobile) { mutableStateOf(buyerMobile) }
         var areaStr by remember(buyerArea) { mutableStateOf(buyerArea) }
-        var bStr by remember(buyerProfile) { mutableStateOf(if ((buyerProfile?.monthlyBudgetPaise ?: 0L) > 0L) "${buyerProfile!!.monthlyBudgetPaise / 100.0}" else "0") }
+        var bStr by remember(buyerProfile) { mutableStateOf(if ((buyerProfile?.monthlyBudgetPaise ?: 0L) > 0L) "${buyerProfile!!.monthlyBudgetPaise / 100.0}" else "") }
         AlertDialog(onDismissRequest = { showProfileDlg = false }, title = { Text("Buyer Profile & Budget") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(aStr, { aStr = it }, label = { Text("Buyer Alias (max 12 chars)") }, singleLine = true); OutlinedTextField(mStr, { mStr = it }, label = { Text("Mobile (10-digit, Optional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true); SmartSuggestTextField(areaStr, { areaStr = it }, "Area / Landmark", suggestions = remember(areaStr) { AutoSuggestCatalog.buildRanked(SuggestField.BUYER_AREA, query = areaStr) }); SmartSuggestTextField(bStr, { bStr = it }, "Monthly Budget ₹ (Optional)", suggestions = listOf("2000", "5000", "10000").map { SuggestChip("₹$it", it) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), forceShowControls = true, sliderSlot = { TenStopCapsuleSlider("Budget", bStr.toDoubleOrNull() ?: 0.0, 0.0, 25000.0, 500.0, 0.0, "₹", onValueCommitted = { v -> bStr = PillSliderMath.formatCleanDecimal(v) }) }) } }, dismissButton = { TextButton({ showProfileDlg = false }) { Text("Cancel") } }, confirmButton = { Button({ onSaveBuyerProfile(aStr, bStr.toDoubleOrNull() ?: 0.0); onSaveBuyerContact(mStr, areaStr); showProfileDlg = false }) { Text("Save") } })
     }
 }

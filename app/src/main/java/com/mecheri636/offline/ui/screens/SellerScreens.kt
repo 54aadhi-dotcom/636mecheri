@@ -115,7 +115,7 @@ fun SellerCounterPackingScreen(
             }
         }
         if (summary.unavailableCount > 0 || summary.clampedCount > 0) item { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) { Text("Stock Guard: ${summary.clampedCount} clamped, ${summary.unavailableCount} sold out/hidden.", Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall) } }
-        items(summary.lines, key = { it.productId }) { line ->
+        items(summary.lines, key = { "${it.productId}_${it.tierKey}" }) { line ->
             val ok = line.status != LineStatus.SOLD_OUT_OR_HIDDEN
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {

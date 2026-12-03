@@ -359,4 +359,30 @@ class CriticalAccountingTest {
         assertEquals("te", eng.stepCode("ta", 1).code)
         assertEquals("en", eng.stepCode("ta", -1).code)
     }
+
+    @Test
+    fun multiQualitySameProductBuyerCartAndB1QrRoundtrip() {
+        val store = com.mecheri636.offline.ui.catalog.BuyerMultiTierCartStore
+        val raw = store.serializeTierMap(mapOf("A" to 1_000L, "B" to 500L, "C" to 2_000L, "D" to 0L))
+        assertEquals("A:1000|B:500|C:2000", raw)
+        val parsed = store.parseTierMap(raw)
+        assertEquals(3, parsed.size)
+        assertEquals(3_500L, parsed.values.sum())
+
+        // Same productId=1 with 3 different quality tiers encodes and decodes cleanly in single B1: QR
+        val lines = listOf(
+            QrCodec.CartLine(1, 1_000L, "A"),
+            QrCodec.CartLine(1, 500L, "B"),
+            QrCodec.CartLine(1, 2_000L, "C")
+        )
+        val b1 = QrCodec.encodeBuyerCartBinary(QrCodec.BuyerCartPayload("SHP1", "Aadhi", 100L, lines))[0]
+        val dec = QrCodec.decodeBuyerCart(b1)
+        assertEquals(3, dec.items.size)
+        assertEquals("A", dec.items[0].grade)
+        assertEquals("B", dec.items[1].grade)
+        assertEquals("C", dec.items[2].grade)
+        assertEquals(1_000L, dec.items[0].qtyMilli)
+        assertEquals(500L, dec.items[1].qtyMilli)
+        assertEquals(2_000L, dec.items[2].qtyMilli)
+    }
 }

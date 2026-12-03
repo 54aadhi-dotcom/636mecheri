@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
                 }
             }
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (role == UserRole.SELLER) { FilterChip(filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } }, { Text("My Shop", fontSize = 12.sp) }); FilterChip(!filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } }, { Text("+ Pick 160", fontSize = 12.sp) }) }
+                if (role == UserRole.SELLER) { FilterChip(filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } }, { Text("My Shop", fontSize = 12.sp) }); FilterChip(!filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } }, { Text("+160", fontSize = 12.sp) }) }
                 AssistChip({ val m = ViewMode.values(); onUpdateFilter { it.copy(viewMode = m[(it.viewMode.ordinal + 1) % m.size]) } }, { Text(filter.viewMode.labelEn, fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.GridView, null, Modifier.size(15.dp)) })
                 AssistChip(onOpenSortSheet, { Text("Sort", fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(15.dp)) })
                 AssistChip(onOpenFilterSheet, { Text("Filter", fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(15.dp)) })

@@ -35,9 +35,9 @@ fun PosCheckoutDialog(
     onDismiss: () -> Unit
 ) {
     var mode by remember { mutableStateOf("CASH") }
-    var cashStr by remember(billPaise) { mutableStateOf("0") }
-    var splitCashStr by remember(billPaise) { mutableStateOf("0") }
-    var splitUpiStr by remember(billPaise) { mutableStateOf("0") }
+    var cashStr by remember(billPaise) { mutableStateOf("") }
+    var splitCashStr by remember(billPaise) { mutableStateOf("") }
+    var splitUpiStr by remember(billPaise) { mutableStateOf("") }
     var splitCashPct by remember(billPaise) { mutableIntStateOf(0) }
     var splitLocked by remember { mutableStateOf(true) }
     var utrLast4 by remember { mutableStateOf("") }

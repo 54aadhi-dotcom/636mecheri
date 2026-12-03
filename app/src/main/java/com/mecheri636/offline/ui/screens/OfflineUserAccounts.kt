@@ -71,8 +71,8 @@ fun OfflineAccountManagerDialog(store: OfflineAccountStore, role: String, onAppl
     var pwStr by remember { mutableStateOf("") }; var newPwStr by remember { mutableStateOf("") }
     var nmStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.name ?: "" else "") }
     var mbStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.mobile ?: "" else "") }
-    var arStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.area ?: "Mecheri" else "Mecheri") }
-    var exStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.extra ?: (if (role == "BUYER") "0" else "") else if (role == "BUYER") "0" else "") }
+    var arStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.area ?: "" else "") }
+    var exStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.extra ?: ("") else "") }
     var err by remember { mutableStateOf("") }
     fun applyAcc(a: OfflineUserAccount) { if (role == "BUYER") onApplyBuyer(a.name.ifBlank { a.loginId }, a.mobile, a.area, a.extra.toDoubleOrNull() ?: 0.0) else onApplySeller(a.name.ifBlank { a.loginId }, a.area, a.extra) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (role == "BUYER") "Buyer Offline Login & Accounts" else "Seller Offline Login & Accounts", fontWeight = FontWeight.Bold, fontSize = 15.sp) }, text = {
@@ -98,7 +98,7 @@ fun OfflineAccountManagerDialog(store: OfflineAccountStore, role: String, onAppl
                 OutlinedTextField(nmStr, { nmStr = it.replace("|", "") }, label = { Text(if (role == "BUYER") "Full Name / Alias" else "Shop / Staff Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(mbStr, { mbStr = it.filter(Char::isDigit).take(10) }, label = { Text("Mobile (10-digit)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(arStr, { arStr = it.replace("|", "") }, label = { Text("Area / Landmark") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(exStr, { exStr = it.replace("|", "") }, label = { Text(if (role == "BUYER") "Monthly Budget ₹ (0 = None)" else "Shop UPI ID (Optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(exStr, { exStr = it.replace("|", "") }, label = { Text(if (role == "BUYER") "Monthly Budget ₹ (Optional)" else "Shop UPI ID (Optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             if (err.isNotEmpty()) Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (activeAcc != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
