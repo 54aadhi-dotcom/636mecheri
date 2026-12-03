@@ -317,7 +317,7 @@ class CriticalAccountingTest {
         val c = com.mecheri636.offline.ui.catalog.EmojiVisualCodec
         val tag = c.encodeWithStock(
             "Naatu", true, 40_000L,
-            c.TierState(10, true, 7_000L), c.TierState(25, true, 2_000L), c.TierState(50, true, 1_000L),
+            com.mecheri636.offline.ui.catalog.EmojiVisualCodec.TierState(10, true, 7_000L), com.mecheri636.offline.ui.catalog.EmojiVisualCodec.TierState(25, true, 2_000L), com.mecheri636.offline.ui.catalog.EmojiVisualCodec.TierState(50, true, 1_000L),
             5.0, 10, tracked = true
         )
         val dec = c.decode(tag)
