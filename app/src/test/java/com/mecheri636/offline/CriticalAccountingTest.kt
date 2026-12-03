@@ -385,4 +385,24 @@ class CriticalAccountingTest {
         assertEquals(500L, dec.items[1].qtyMilli)
         assertEquals(2_000L, dec.items[2].qtyMilli)
     }
+
+    @Test
+    fun buyer4TierBatchTotalAndBulkRupeesToQty() {
+        val store = com.mecheri636.offline.ui.catalog.BuyerMultiTierCartStore
+        val codec = com.mecheri636.offline.ui.catalog.EmojiVisualCodec
+        val tag = codec.encodeWithStock(
+            "", true, 10_000L,
+            codec.TierState(10, true, 10_000L),
+            codec.TierState(20, true, 10_000L),
+            codec.TierState(30, true, 10_000L),
+            0.0, 0, true
+        )
+        val pt = codec.decode(tag, 40_000L)
+        // Base ₹20/kg: 1kg Tier1 (₹20) + 1kg Tier2 (₹18) + 1kg Tier3 (₹16) + 1kg Tier4 (₹14) = ₹68.00
+        val totP = store.computeMultiTierTotalPaise(2_000L, pt, mapOf("A" to 1_000L, "B" to 1_000L, "C" to 1_000L, "D" to 1_000L), 5_000L, 1_600L)
+        assertEquals(6_800L, totP)
+        // ₹100 on Tier1 with Bulk1 >=5kg @ ₹16/kg triggers bulk slab -> 6.25kg (6250g)
+        val bulkQ = store.rupeesToTierMilliQty(10_000L, 2_000L, pt, "A", 5_000L, 1_600L)
+        assertEquals(6_250L, bulkQ)
+    }
 }

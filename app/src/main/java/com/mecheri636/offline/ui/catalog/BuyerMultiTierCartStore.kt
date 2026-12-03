@@ -5,12 +5,17 @@ import com.mecheri636.offline.data.db.BuyerCartItemEntity
 import com.mecheri636.offline.data.db.CatalogDisplayItem
 import com.mecheri636.offline.domain.SellerOperationsEngine
 import com.mecheri636.offline.qr.QrCodec
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 data class BuyerTierLine(val tierKey: String, val qtyMilli: Long)
 
 object BuyerMultiTierCartStore {
     private const val PREFS = "mecheri636_multi_tier_cart"
     private val ORDER = listOf("A", "B", "C", "D")
+    private val _version = MutableStateFlow(0)
+    val version = _version.asStateFlow()
+    private fun bump() { _version.value = _version.value + 1 }
 
     fun parseTierMap(raw: String?): LinkedHashMap<String, Long> {
         val out = LinkedHashMap<String, Long>()
@@ -29,12 +34,46 @@ object BuyerMultiTierCartStore {
     fun serializeTierMap(map: Map<String, Long>): String =
         ORDER.mapNotNull { k -> (map[k] ?: 0L).takeIf { it > 0L }?.let { "$k:$it" } }.joinToString("|")
 
+    fun computeMultiTierTotalPaise(
+        basePricePaise: Long,
+        pt: EmojiVisualCodec.ParsedTag,
+        tierMap: Map<String, Long>,
+        bulkMinQtyMilli: Long,
+        bulkPricePaise: Long
+    ): Long = ORDER.sumOf { k ->
+        val q = (tierMap[k] ?: 0L).coerceAtLeast(0L)
+        if (q <= 0L) 0L else {
+            val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(basePricePaise, pt, k, q, bulkMinQtyMilli, bulkPricePaise)
+            SellerOperationsEngine.computeLinePaise(q, uP)
+        }
+    }
+
+    fun rupeesToTierMilliQty(
+        targetPaise: Long,
+        basePricePaise: Long,
+        pt: EmojiVisualCodec.ParsedTag,
+        tierKey: String,
+        bulkMinQtyMilli: Long,
+        bulkPricePaise: Long
+    ): Long {
+        if (targetPaise <= 0L || basePricePaise <= 0L) return 0L
+        val singleP = (basePricePaise * (100L - EmojiVisualCodec.tierDiscPct(pt, tierKey))) / 100L
+        if (singleP <= 0L) return 0L
+        val q1 = SellerOperationsEngine.rupeesToMilliQty(targetPaise, singleP)
+        val (effP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(basePricePaise, pt, tierKey, q1, bulkMinQtyMilli, bulkPricePaise)
+        return if (effP in 1L until singleP) SellerOperationsEngine.rupeesToMilliQty(targetPaise, effP) else q1
+    }
+
     fun getTierMap(ctx: Context, shopId: String, productId: Int, fallbackQtyMilli: Long): LinkedHashMap<String, Long> {
         if (fallbackQtyMilli <= 0L) return LinkedHashMap()
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val raw = p.getString("${shopId}_$productId", null) ?: p.getString("HOME_LIST_$productId", null)
-        val parsed = parseTierMap(raw)
+        val exactRaw = p.getString("${shopId}_$productId", null)
+        val parsed = parseTierMap(exactRaw)
         if (parsed.isNotEmpty()) return parsed
+        if (shopId != "HOME_LIST") {
+            val homeParsed = parseTierMap(p.getString("HOME_LIST_$productId", null))
+            if (homeParsed.isNotEmpty()) return homeParsed
+        }
         val gp = ctx.getSharedPreferences("mecheri636_grades", Context.MODE_PRIVATE)
         val g = gp.getString("${shopId}_$productId", null)
             ?: gp.getString("SHOP_$productId", null)
@@ -50,14 +89,18 @@ object BuyerMultiTierCartStore {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val gp = ctx.getSharedPreferences("mecheri636_grades", Context.MODE_PRIVATE)
         if (clean.isEmpty()) {
-            p.edit().remove("${shopId}_$productId").remove("HOME_LIST_$productId").apply()
-            gp.edit().remove("${shopId}_$productId").remove("HOME_LIST_$productId").apply()
+            p.edit().remove("${shopId}_$productId").apply()
+            gp.edit().remove("${shopId}_$productId").apply()
+            bump()
             return 0L
         }
         val enc = serializeTierMap(clean)
         val firstK = clean.keys.first()
-        p.edit().putString("${shopId}_$productId", enc).apply()
+        val ed = p.edit().putString("${shopId}_$productId", enc)
+        if (shopId != "HOME_LIST") ed.remove("HOME_LIST_$productId")
+        ed.apply()
         gp.edit().putString("${shopId}_$productId", firstK).apply()
+        bump()
         return clean.values.sum()
     }
 
@@ -85,6 +128,7 @@ object BuyerMultiTierCartStore {
     fun clearProduct(ctx: Context, shopId: String, productId: Int) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("${shopId}_$productId").remove("HOME_LIST_$productId").apply()
         ctx.getSharedPreferences("mecheri636_grades", Context.MODE_PRIVATE).edit().remove("${shopId}_$productId").remove("HOME_LIST_$productId").apply()
+        bump()
     }
 
     fun clearShop(ctx: Context, shopId: String) {
@@ -92,6 +136,7 @@ object BuyerMultiTierCartStore {
         val ed = p.edit()
         p.all.keys.filter { it.startsWith("${shopId}_") || (shopId != "HOME_LIST" && it.startsWith("HOME_LIST_")) }.forEach { ed.remove(it) }
         ed.apply()
+        bump()
     }
 
     fun resolveLines(ctx: Context, ci: BuyerCartItemEntity): List<BuyerTierLine> {
@@ -108,10 +153,7 @@ object BuyerMultiTierCartStore {
         if (prod != null && !prod.isEnabledInShop) return 0L
         val baseP = if (prod != null && prod.pricePaise > 0L) prod.pricePaise else ci.snapshotPricePaise
         val pt = EmojiVisualCodec.decode(prod?.varietyTag.orEmpty(), prod?.stockQtyMilli ?: 0L)
-        return resolveLines(ctx, ci).sumOf { ln ->
-            val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(baseP, pt, ln.tierKey, ln.qtyMilli, prod?.bulkMinQtyMilli ?: 0L, prod?.bulkPricePaise ?: 0L)
-            SellerOperationsEngine.computeLinePaise(ln.qtyMilli, uP)
-        }
+        return computeMultiTierTotalPaise(baseP, pt, getTierMap(ctx, ci.shopId, ci.productId, ci.qtyMilli), prod?.bulkMinQtyMilli ?: 0L, prod?.bulkPricePaise ?: 0L)
     }
 
     fun hasMismatch(ctx: Context, ci: BuyerCartItemEntity, prod: CatalogDisplayItem?): Boolean {
