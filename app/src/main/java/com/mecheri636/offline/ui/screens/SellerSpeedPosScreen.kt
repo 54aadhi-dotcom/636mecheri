@@ -30,7 +30,8 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     strictStockMode: Boolean = false, reservedByProduct: Map<Int, Long> = emptyMap(),
     eveningDiscountPercent: Int = 20, eveningModeEnabled: Boolean = true, buyerFlipViewEnabled: Boolean = true,
     tareWeightEnabled: Boolean = true, tarePresetsGrams: List<Int> = listOf(150, 200),
-    kooruButtonsEnabled: Boolean = true, kooruPresetsRs: List<Int> = listOf(10, 20, 30)
+    kooruButtonsEnabled: Boolean = true, kooruPresetsRs: List<Int> = listOf(10, 20, 30),
+    onAddOrUpdateItemWithTier: ((Int, Long, Long?, String) -> Unit)? = null
 ) {
     val catalogMap = remember(allCatalog) { allCatalog.associateBy { it.productId } }
     val enabledList = remember(allCatalog) { allCatalog.filter { it.isEnabledInShop }.ifEmpty { allCatalog } }
@@ -52,8 +53,8 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
             if (draftRows.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("Tap '🔍 Pick All', a staple chip above, or '+ இதர ₹' to start billing.", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall) } }
             items(draftRows, key = { it.id }) { row ->
                 val prod = catalogMap[row.productId]; val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
-                val isMisc = row.customLabel.isNotBlank() || prod == null; val lbl = if (row.customLabel.isNotBlank()) row.customLabel else (prod?.nameTa ?: "#${row.productId}")
-                val pTag = if (row.overrideLineTotalPaise != null) " • Gr B/C Disc" else if (eveningModeEnabled && eveningModeOn && prod?.isPerishable == true) " • Evening -${eveningDiscountPercent.coerceIn(1, 90)}%" else " • Gr A"
+                val isMisc = row.productId <= 0 || prod == null; val rowTier = if (row.customLabel.startsWith("@T:")) row.customLabel.removePrefix("@T:").take(1) else "A"; val lbl = if (isMisc) row.customLabel.ifBlank { "இதர" } else "${EmojiVisualCodec.uiFor(rowTier).icon} ${prod?.nameTa ?: "#${row.productId}"}"
+                val pTag = if (rowTier != "A") " • ${EmojiVisualCodec.uiFor(rowTier).icon}" else if (eveningModeEnabled && eveningModeOn && prod?.isPerishable == true) " • Evening -${eveningDiscountPercent.coerceIn(1, 90)}%" else if (row.overrideLineTotalPaise != null) " • Exact ₹" else ""
                 var prev by remember { mutableStateOf<String?>(null) }; val presets = remember(unit) { if (unit == "kg") TouchPresets.WEIGHT_KG else TouchPresets.QTY_UNIT }
                 val ci = presets.indexOfFirst { it.second >= row.qtyMilli }.let { if (it < 0) presets.lastIndex else it }
                 Card(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onRemoveDraftRow(row.id) }).clickable(enabled = !isMisc) { keypadItem = prod }) {
@@ -69,9 +70,9 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
         Surface(tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Column { Text("Total (${draftRows.size} items)", style = MaterialTheme.typography.labelSmall); Text(CatalogFilterEngine.formatRs(billPaise), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ onClearSlot(activeSlot) }, enabled = draftRows.isNotEmpty()) { Text("Clear") }; Button({ if (strictStockMode && slotExceeds.isNotEmpty()) showForceSellDialog = true else showCheckout = true }, enabled = draftRows.isNotEmpty() && billPaise > 0L) { Text(if (strictStockMode && slotExceeds.isNotEmpty()) "⚠ Pay" else "Pay / பில்", fontWeight = FontWeight.Bold) } } } }
     }
     if (showPicker) Dialog({ showPicker = false }) { Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) { Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(if (isTamil) "பொருள் தேர்வு" else "Pick POS Item", fontWeight = FontWeight.Bold); TextButton({ showPicker = false }) { Text("✕") } }; UnifiedWheelSearchPicker(enabledList, sellerScores, isTamil, { it -> keypadItem = it; showPicker = false }) } } }
-    keypadItem?.let { item -> val stepMode = item.unitStepMode.ifBlank { CatalogMetadataV3.resolveStepMode(item.productId, item.unit) }; val curQ = draftRows.firstOrNull { it.productId == item.productId }?.qtyMilli ?: 0L; PosWeightKeypadDialog(item.nameTa.ifBlank { item.nameEn }, item.unit, stepMode, item.pricePaise, curQ, { qM, ovP -> onAddOrUpdateItem(item.productId, qM, ovP); PosSoundFeedback.beepAdd(); keypadItem = null }, { keypadItem = null }, tareWeightEnabled, tarePresetsGrams, kooruButtonsEnabled, kooruPresetsRs, item.varietyTag, item.stockQtyMilli, item.bulkMinQtyMilli, item.bulkPricePaise) }
+    keypadItem?.let { item -> val stepMode = item.unitStepMode.ifBlank { CatalogMetadataV3.resolveStepMode(item.productId, item.unit) }; val curQ = draftRows.firstOrNull { it.productId == item.productId }?.qtyMilli ?: 0L; PosWeightKeypadDialog(item.nameTa.ifBlank { item.nameEn }, item.unit, stepMode, item.pricePaise, curQ, { qM, ovP -> onAddOrUpdateItem(item.productId, qM, ovP); PosSoundFeedback.beepAdd(); keypadItem = null }, { keypadItem = null }, tareWeightEnabled, tarePresetsGrams, kooruButtonsEnabled, kooruPresetsRs, item.varietyTag, item.stockQtyMilli, item.bulkMinQtyMilli, item.bulkPricePaise) { qM, ovP, tK -> if (onAddOrUpdateItemWithTier != null) onAddOrUpdateItemWithTier(item.productId, qM, ovP, tK) else onAddOrUpdateItem(item.productId, qM, ovP); PosSoundFeedback.beepAdd(); keypadItem = null } }
     if (showMisc) {
-        var mLabel by remember { mutableStateOf("") }; var mRs by remember { mutableStateOf("") }
+        var mLabel by remember { mutableStateOf("") }; var mRs by remember { mutableStateOf("0") }
         AlertDialog(
             onDismissRequest = { showMisc = false },
             title = { Text("➕ இதர (Misc ₹)") },

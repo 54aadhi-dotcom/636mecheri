@@ -26,12 +26,13 @@ fun PosWeightKeypadDialog(
     onDismiss: () -> Unit, tareEnabled: Boolean = true, tarePresetsGrams: List<Int> = listOf(150, 200),
     kooruEnabled: Boolean = false, kooruPresetsRs: List<Int> = emptyList(),
     varietyTag: String = "", stockAMilli: Long = -1L,
-    bulk1MinMilli: Long = 0L, bulk1Paise: Long = 0L
+    bulk1MinMilli: Long = 0L, bulk1Paise: Long = 0L,
+    onConfirmWithTier: ((qtyMilli: Long, overrideLineTotalPaise: Long?, tierKey: String) -> Unit)? = null
 ) {
     val ctx = LocalContext.current
     val isWeight = unitStepMode == CatalogMetadataV3.STEP_WEIGHT_GRAMS
     val isHalfPc = unitStepMode == CatalogMetadataV3.STEP_HALF_ALLOWED_PC
-    val pt = remember(varietyTag) { EmojiVisualCodec.decode(varietyTag) }
+    val pt = remember(varietyTag, stockAMilli) { EmojiVisualCodec.decode(varietyTag, stockAMilli.coerceAtLeast(0L)) }
     var selKey by remember(varietyTag) { mutableStateOf(EmojiVisualCodec.firstAvailKey(pt)) }
     var byRs by remember { mutableStateOf(false) }
     var inputInKg by remember { mutableStateOf(false) }
@@ -103,7 +104,8 @@ fun PosWeightKeypadDialog(
                         val av = EmojiVisualCodec.isTierAvail(pt, tu.key)
                         val dPct = EmojiVisualCodec.tierDiscPct(pt, tu.key)
                         val tPaise = (unitPricePaise * (100L - dPct)) / 100L
-                        FilterChip(selKey == tu.key, { if (av) { selKey = tu.key; OfflineVoiceHelper.speak(ctx, "${tu.taName}, ${CatalogFilterEngine.formatRs(tPaise)}", tu.enName) } }, { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(if (av) tu.icon else "${tu.icon}⛔", fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1); Text(CatalogFilterEngine.formatRs(tPaise), fontSize = 9.sp, maxLines = 1) } }, enabled = av, modifier = Modifier.weight(1f))
+                        val tStk = EmojiVisualCodec.tierStockMilli(pt, tu.key, stockAMilli.coerceAtLeast(0L))
+                        FilterChip(selKey == tu.key, { if (av) { selKey = tu.key; OfflineVoiceHelper.speak(ctx, "${tu.taName}, ${CatalogFilterEngine.formatRs(tPaise)}", tu.enName) } }, { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(if (av) tu.icon else "${tu.icon}⛔", fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1); Text(CatalogFilterEngine.formatRs(tPaise), fontSize = 9.sp, maxLines = 1); if (pt.hasTrackedTierStock) Text(if (tStk > 0L) CatalogFilterEngine.formatQty(tStk, unit) else "0", fontSize = 8.sp, maxLines = 1) } }, enabled = av, modifier = Modifier.weight(1f))
                     }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -136,7 +138,7 @@ fun PosWeightKeypadDialog(
                 if (computedMilli > 0L) {
                     OfflineVoiceHelper.speak(ctx, "$itemName, ${CatalogFilterEngine.formatQty(finalMilli, unit)}, ${CatalogFilterEngine.formatRs(estPaise)}", itemName)
                     val isCustomPrice = effUnitP != unitPricePaise || bonusQtyPct > 0 || byRs
-                    onConfirm(finalMilli, if (isCustomPrice) estPaise else null)
+                    val ov = if (isCustomPrice) estPaise else null; if (onConfirmWithTier != null) onConfirmWithTier(finalMilli, ov, selKey) else onConfirm(finalMilli, ov)
                 }
             }, enabled = computedMilli > 0L) { Text("✅") }
         }

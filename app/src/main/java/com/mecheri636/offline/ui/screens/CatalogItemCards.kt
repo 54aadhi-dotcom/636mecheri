@@ -40,10 +40,11 @@ private fun stepMilliFor(unit: String): Long = if (unit == "kg") 250L else 1000L
         Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = (customization.iconDensity.rowDp - 10).dp), verticalAlignment = Alignment.CenterVertically) {
             ProductVectorIcon(item.productId, item.nameEn, customization.iconDensity.iconDp); Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) { Text(if (customization.language == AppLanguage.ENGLISH) item.nameEn else item.nameTa, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, lineHeight = 15.sp, overflow = TextOverflow.Ellipsis); if (customization.language == AppLanguage.BILINGUAL) Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis); val st = when (item.stockStatus) { 1 -> "In"; 2 -> "Low"; else -> "Out" }; val sub = when { unavail -> "Not in shop / கடையில் இல்லை"; role == UserRole.BUYER && item.pricePaise == 0L -> "Home List • ${item.unit}"; else -> buildString {
-                    append("${ratePrev ?: priceStr} • ${item.qualityGrade}:${String.format(java.util.Locale.US, "%.1f", item.stockQtyMilli / 1000.0)}${item.unit}")
-                    val b = item.varietyTag.substringAfter("|B:", "").substringBefore("|"); if (b.contains(":")) { val (bp, bq) = b.split(":"); if (bp.isNotBlank()) append(" | B:-$bp%(${bq.ifBlank { "0" }})") }
-                    val c = item.varietyTag.substringAfter("|C:", "").substringBefore("|"); if (c.contains(":")) { val (cp, cq) = c.split(":"); if (cp.isNotBlank()) append(" | C:-$cp%(${cq.ifBlank { "0" }})") }
-                    if (item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) append(" • ${item.bulkMinQtyMilli / 1000}+:₹${item.bulkPricePaise / 100}")
+                    val pt = EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli)
+                    append("${ratePrev ?: priceStr}")
+                    val live = EmojiVisualCodec.ALL_TIERS.filter { EmojiVisualCodec.isTierAvail(pt, it.key) }
+                    if (live.isNotEmpty()) append(" • " + live.joinToString(" ") { tu -> val s = EmojiVisualCodec.tierStockMilli(pt, tu.key, item.stockQtyMilli); if (pt.hasTrackedTierStock) "${tu.icon}:${CatalogFilterEngine.formatQty(s, item.unit)}" else tu.icon })
+                    if (item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) append(" • 📦${CatalogFilterEngine.formatQty(item.bulkMinQtyMilli, item.unit)}+")
                 } }; Text(sub, fontSize = 11.sp, color = if (ratePrev != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (ratePrev != null) FontWeight.Bold else FontWeight.Normal, maxLines = 1, modifier = if (role == UserRole.SELLER) Modifier.touchHoldSlideScrub(TouchPresets.RATE_DELTA, 2, true, { onSellerEditItem(item) }, { ratePrev = it }, { d -> if (d != 0L) onSellerQuickPriceDelta(item, d) }) else Modifier) }
             if (role == UserRole.SELLER) FilledTonalButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text(if (item.isEnabledInShop) "Hide" else "+ Add") } else if (unavail) Text("N/A", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) else InPlaceBuyerStepper(item, false, onBuyerSetQty, onTap)
         }
@@ -86,14 +87,16 @@ internal fun ExpandedProductDetailPanel(
         if (role == UserRole.BUYER) {
             val gPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE)
             val gKey = "${if (item.pricePaise > 0L) "SHOP" else "HOME_LIST"}_${item.productId}"
-            val vt = item.varietyTag; val bDisc = vt.substringAfter("|B:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0; val cDisc = vt.substringAfter("|C:", "").substringBefore("|").substringBefore(":").toIntOrNull() ?: 0
-            val s2R = vt.substringAfter("|S2:", "").substringBefore("|"); val s2Q = ((s2R.substringBefore(":").toDoubleOrNull() ?: 0.0) * 1000.0).toLong(); val s2P = s2R.substringAfter(":", "").toIntOrNull() ?: 0
-            var selGr by remember(item.productId) { mutableStateOf(gPrefs.getString(gKey, null) ?: gPrefs.getString("HOME_LIST_${item.productId}", "A") ?: "A") }
-            val grP = when (selGr) { "B" -> (item.pricePaise * (100 - bDisc)) / 100L; "C" -> (item.pricePaise * (100 - cDisc)) / 100L; else -> item.pricePaise }
+            val pt = remember(item.varietyTag, item.stockQtyMilli) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
+            val s2Q = (pt.bulk2MinKg * 1000.0).toLong(); val s2P = pt.bulk2Pct
+            var selGr by remember(item.productId) { mutableStateOf(gPrefs.getString(gKey, null) ?: gPrefs.getString("HOME_LIST_${item.productId}", EmojiVisualCodec.firstAvailKey(pt)) ?: "A") }
+            val grP = (item.pricePaise * (100L - EmojiVisualCodec.tierDiscPct(pt, selGr))) / 100L
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selGr == "A", { selGr = "A"; gPrefs.edit().putString(gKey, "A").putString("HOME_LIST_${item.productId}", "A").apply() }, { Text("Gr A (Fresh)", fontSize = 11.sp) })
-                FilterChip(selGr == "B", { selGr = "B"; gPrefs.edit().putString(gKey, "B").putString("HOME_LIST_${item.productId}", "B").apply() }, { Text(if (bDisc > 0) "Gr B (-$bDisc%)" else "Gr B (Reg)", fontSize = 11.sp) })
-                FilterChip(selGr == "C", { selGr = "C"; gPrefs.edit().putString(gKey, "C").putString("HOME_LIST_${item.productId}", "C").apply() }, { Text(if (cDisc > 0) "Gr C (-$cDisc%)" else "Gr C (Offer)", fontSize = 11.sp) })
+                EmojiVisualCodec.ALL_TIERS.forEach { tu ->
+                    val av = item.pricePaise == 0L || EmojiVisualCodec.isTierAvail(pt, tu.key)
+                    val d = EmojiVisualCodec.tierDiscPct(pt, tu.key)
+                    FilterChip(selGr == tu.key, { if (av) { selGr = tu.key; gPrefs.edit().putString(gKey, tu.key).putString("HOME_LIST_${item.productId}", tu.key).apply() } }, enabled = av, label = { Text("${tu.icon}${if (!av) "⛔" else if (d > 0) " -$d%" else ""}", fontSize = 11.sp) })
+                }
             }
             if ((item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) || (s2Q > 0L && s2P > 0)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
