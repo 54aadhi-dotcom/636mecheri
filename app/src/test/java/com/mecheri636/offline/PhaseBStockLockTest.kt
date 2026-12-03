@@ -60,4 +60,31 @@ class PhaseBStockLockTest {
             assertFalse(ShopFeatureConfig.forPreset(p).kooruButtonsEnabled)
         }
     }
+
+    @Test
+    fun buyerCapTierQtyBlocksZeroStockAndNormalizesHomeKey() {
+        val store = com.mecheri636.offline.ui.catalog.BuyerMultiTierCartStore
+        assertEquals("__HOME__", store.normShop("HOME_LIST"))
+        assertEquals("__HOME__", store.normShop(""))
+        assertEquals("__HOME__", store.normShop("__HOME__"))
+        assertEquals("SHP1", store.normShop("SHP1"))
+
+        val tag = EmojiVisualCodec.encodeWithStock(
+            "", true, 0L,
+            EmojiVisualCodec.TierState(10, true, 500L),
+            EmojiVisualCodec.TierState(0, false, 0L),
+            EmojiVisualCodec.TierState(30, false, 0L),
+            0.0, 0, true
+        )
+        val prod = com.mecheri636.offline.data.db.CatalogDisplayItem(
+            1, "VEG", "Veg", "காய்", "Tomato", "தக்காளி", "kg", "ic_prod_001",
+            true, 2000L, 1200L, "B", 1, 500L, 0, 0L, varietyTag = tag
+        )
+        // Tier A has 0g tracked -> MUST block (0L), never unlimited
+        assertEquals(0L, store.capTierQty(prod, "A", 1000L, false))
+        // Tier B has 500g tracked -> caps 1000g down to 500g
+        assertEquals(500L, store.capTierQty(prod, "B", 1000L, false))
+        // Home list allows any quantity before scanning a shop
+        assertEquals(1000L, store.capTierQty(prod, "A", 1000L, true))
+    }
 }

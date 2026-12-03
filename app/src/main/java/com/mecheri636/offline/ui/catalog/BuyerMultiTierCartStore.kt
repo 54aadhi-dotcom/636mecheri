@@ -12,7 +12,22 @@ data class BuyerTierLine(val tierKey: String, val qtyMilli: Long)
 
 object BuyerMultiTierCartStore {
     private const val PREFS = "mecheri636_multi_tier_cart"
+    const val HOME_SHOP_KEY = "__HOME__"
     private val ORDER = listOf("A", "B", "C", "D")
+    fun normShop(shopId: String): String = if (shopId.isBlank() || shopId == "HOME_LIST" || shopId == HOME_SHOP_KEY) HOME_SHOP_KEY else shopId
+    fun isHomeShop(shopId: String): Boolean = normShop(shopId) == HOME_SHOP_KEY
+
+    fun capTierQty(prod: CatalogDisplayItem?, tierKey: String, desiredMilli: Long, isHomeList: Boolean): Long {
+        val safeReq = desiredMilli.coerceAtLeast(0L)
+        if (isHomeList || prod == null || safeReq <= 0L) return safeReq
+        if (!prod.isEnabledInShop || prod.stockStatus == 0) return 0L
+        val pt = EmojiVisualCodec.decode(prod.varietyTag, prod.stockQtyMilli)
+        if (!EmojiVisualCodec.isTierAvail(pt, tierKey)) return 0L
+        val tracked = pt.hasTrackedTierStock || prod.stockQtyMilli > 0L
+        if (!tracked) return safeReq
+        val tierStk = EmojiVisualCodec.tierStockMilli(pt, tierKey, prod.stockQtyMilli).coerceAtLeast(0L)
+        return safeReq.coerceAtMost(tierStk)
+    }
     private val _version = MutableStateFlow(0)
     val version = _version.asStateFlow()
     private fun bump() { _version.value = _version.value + 1 }
@@ -64,19 +79,26 @@ object BuyerMultiTierCartStore {
         return if (effP in 1L until singleP) SellerOperationsEngine.rupeesToMilliQty(targetPaise, effP) else q1
     }
 
+    fun getExistingTotal(ctx: Context, shopId: String, productId: Int): Long {
+        val ns = normShop(shopId)
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = p.getString("${ns}_$productId", null)
+            ?: if (ns == HOME_SHOP_KEY) p.getString("HOME_LIST_$productId", null) else null
+        return parseTierMap(raw).values.sum()
+    }
+
     fun getTierMap(ctx: Context, shopId: String, productId: Int, fallbackQtyMilli: Long): LinkedHashMap<String, Long> {
         if (fallbackQtyMilli <= 0L) return LinkedHashMap()
+        val ns = normShop(shopId)
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val exactRaw = p.getString("${shopId}_$productId", null)
+        val exactRaw = p.getString("${ns}_$productId", null)
+            ?: if (ns == HOME_SHOP_KEY) p.getString("HOME_LIST_$productId", null) else null
         val parsed = parseTierMap(exactRaw)
         if (parsed.isNotEmpty()) return parsed
-        if (shopId != "HOME_LIST") {
-            val homeParsed = parseTierMap(p.getString("HOME_LIST_$productId", null))
-            if (homeParsed.isNotEmpty()) return homeParsed
-        }
         val gp = ctx.getSharedPreferences("mecheri636_grades", Context.MODE_PRIVATE)
-        val g = gp.getString("${shopId}_$productId", null)
+        val g = gp.getString("${ns}_$productId", null)
             ?: gp.getString("SHOP_$productId", null)
+            ?: gp.getString("${HOME_SHOP_KEY}_$productId", null)
             ?: gp.getString("HOME_LIST_$productId", "A")
             ?: "A"
         val cleanG = if (g in ORDER) g else "A"
@@ -84,24 +106,65 @@ object BuyerMultiTierCartStore {
     }
 
     fun saveTierMap(ctx: Context, shopId: String, productId: Int, map: Map<String, Long>): Long {
+        val ns = normShop(shopId)
         val clean = LinkedHashMap<String, Long>()
         ORDER.forEach { k -> val q = (map[k] ?: 0L).coerceAtLeast(0L); if (q > 0L) clean[k] = q }
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val gp = ctx.getSharedPreferences("mecheri636_grades", Context.MODE_PRIVATE)
         if (clean.isEmpty()) {
-            p.edit().remove("${shopId}_$productId").apply()
-            gp.edit().remove("${shopId}_$productId").apply()
+            p.edit().remove("${ns}_$productId").apply()
+            gp.edit().remove("${ns}_$productId").apply()
             bump()
             return 0L
         }
         val enc = serializeTierMap(clean)
         val firstK = clean.keys.first()
-        val ed = p.edit().putString("${shopId}_$productId", enc)
-        if (shopId != "HOME_LIST") ed.remove("HOME_LIST_$productId")
+        val ed = p.edit().putString("${ns}_$productId", enc)
+        if (ns == HOME_SHOP_KEY) ed.remove("HOME_LIST_$productId")
         ed.apply()
-        gp.edit().putString("${shopId}_$productId", firstK).apply()
+        gp.edit().putString("${ns}_$productId", firstK).apply()
         bump()
         return clean.values.sum()
+    }
+
+    fun migrateShopTiers(ctx: Context, fromShopId: String, toShopId: String, productIds: List<Int>) {
+        val src = normShop(fromShopId); val dst = normShop(toShopId)
+        if (src == dst || productIds.isEmpty()) return
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val ed = p.edit()
+        productIds.forEach { pid ->
+            val raw = p.getString("${src}_$pid", null)
+                ?: if (src == HOME_SHOP_KEY) p.getString("HOME_LIST_$pid", null) else null
+            if (!raw.isNullOrBlank()) {
+                ed.putString("${dst}_$pid", raw)
+                ed.remove("${src}_$pid")
+                if (src == HOME_SHOP_KEY) ed.remove("HOME_LIST_$pid")
+            }
+        }
+        ed.apply(); bump()
+    }
+
+    fun snapshotShopTiers(ctx: Context, shopId: String): Map<Int, String> {
+        val ns = normShop(shopId)
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val out = LinkedHashMap<Int, String>()
+        val prefix = "${ns}_"
+        p.all.forEach { (k, v) ->
+            if (k.startsWith(prefix) && v is String && v.isNotBlank()) {
+                k.removePrefix(prefix).toIntOrNull()?.let { pid -> out[pid] = v }
+            }
+        }
+        return out
+    }
+
+    fun restoreShopTiers(ctx: Context, shopId: String, snapshot: Map<Int, String>) {
+        val ns = normShop(shopId)
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val ed = p.edit()
+        val prefix = "${ns}_"
+        p.all.keys.filter { it.startsWith(prefix) }.forEach { ed.remove(it) }
+        snapshot.forEach { (pid, raw) -> ed.putString("${ns}_$pid", raw) }
+        ed.apply(); bump()
     }
 
     fun setTierQty(ctx: Context, shopId: String, productId: Int, tierKey: String, newQtyMilli: Long, fallbackQtyMilli: Long = 0L): Long {
@@ -126,15 +189,18 @@ object BuyerMultiTierCartStore {
     }
 
     fun clearProduct(ctx: Context, shopId: String, productId: Int) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("${shopId}_$productId").remove("HOME_LIST_$productId").apply()
-        ctx.getSharedPreferences("mecheri636_grades", Context.MODE_PRIVATE).edit().remove("${shopId}_$productId").remove("HOME_LIST_$productId").apply()
-        bump()
+        val ns = normShop(shopId)
+        val ed = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("${ns}_$productId")
+        val ged = ctx.getSharedPreferences("mecheri636_grades", Context.MODE_PRIVATE).edit().remove("${ns}_$productId")
+        if (ns == HOME_SHOP_KEY) { ed.remove("HOME_LIST_$productId"); ged.remove("HOME_LIST_$productId") }
+        ed.apply(); ged.apply(); bump()
     }
 
     fun clearShop(ctx: Context, shopId: String) {
+        val ns = normShop(shopId)
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val ed = p.edit()
-        p.all.keys.filter { it.startsWith("${shopId}_") || (shopId != "HOME_LIST" && it.startsWith("HOME_LIST_")) }.forEach { ed.remove(it) }
+        p.all.keys.filter { it.startsWith("${ns}_") || (ns == HOME_SHOP_KEY && it.startsWith("HOME_LIST_")) }.forEach { ed.remove(it) }
         ed.apply()
         bump()
     }
@@ -163,7 +229,7 @@ object BuyerMultiTierCartStore {
         return resolveLines(ctx, ci).any { ln ->
             val av = EmojiVisualCodec.isTierAvail(pt, ln.tierKey)
             val tStk = EmojiVisualCodec.tierStockMilli(pt, ln.tierKey, prod.stockQtyMilli)
-            !av || (tracked && tStk > 0L && ln.qtyMilli > tStk)
+            !av || (tracked && ln.qtyMilli > tStk)
         }
     }
 
@@ -176,7 +242,7 @@ object BuyerMultiTierCartStore {
             val targetK = if (EmojiVisualCodec.isTierAvail(pt, ln.tierKey)) ln.tierKey else EmojiVisualCodec.firstAvailKey(pt)
             val tStk = EmojiVisualCodec.tierStockMilli(pt, targetK, prod.stockQtyMilli)
             val merged = (next[targetK] ?: 0L) + ln.qtyMilli
-            val capped = if (tracked && tStk > 0L) minOf(merged, tStk) else merged
+            val capped = if (tracked) minOf(merged, tStk) else merged
             if (capped > 0L) next[targetK] = capped
         }
         val tot = saveTierMap(ctx, ci.shopId, ci.productId, next)

@@ -153,7 +153,7 @@ fun BuyerCartAndQrScreen(
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("👤 Mobile in QR", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f)); Switch(checked = includeIdentityInQr, onCheckedChange = onToggleIncludeIdentity) }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton({ useLegacyQr = !useLegacyQr }, Modifier.weight(1f)) { Text(if (useLegacyQr) "Fast QR" else "Old QR", fontSize = 11.sp) }
-                        OutlinedButton({ BuyerMultiTierCartStore.clearShop(ctxB, activeCart.firstOrNull()?.shopId ?: "HOME_LIST"); onClearCart() }, Modifier.weight(1f)) { Text("🗑️ Clear", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
+                        OutlinedButton({ BuyerMultiTierCartStore.clearShop(ctxB, activeCart.firstOrNull()?.shopId ?: HOME_MARKET_SHOP_ID); onClearCart() }, Modifier.weight(1f)) { Text("🗑️ Clear", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
                     }
                 }
             } }
@@ -197,7 +197,26 @@ fun BuyerCartAndQrScreen(
     }
     if (showBudgetSplit) BudgetSplitDialog(activeCart, catalogMap, { list -> list.forEach { (pid, qM, r) -> onSetCartQty(pid, qM, r) } }) { showBudgetSplit = false }
     if (showAddPicker) BuyerCartPickerDialog(if (isTamil) "பொருள் சேர்" else "Add Item to Cart", allBuyerItems, buyerScores, isTamil, { it -> val st = if (it.unit == "kg") 250L else 1000L; onSetCartQty(it.productId, it.buyerCartQtyMilli + st, it.pricePaise) }, { showAddPicker = false })
-    swapTarget?.let { old -> val gPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE); val swapList = if (isHomeList) allBuyerItems else allBuyerItems.filter { it.isEnabledInShop && it.stockStatus != 0 }; BuyerCartPickerDialog(if (isTamil) "🔍 மாற்று பொருள் தேர்வு" else "🔍 Swap Substitute", swapList, buyerScores, isTamil, { nxt -> val oldU = catalogMap[old.productId]?.unit ?: "kg"; val sameU = oldU == nxt.unit; val keepGr = if (sameU) (gPrefs.getString("${old.shopId}_${old.productId}", null) ?: gPrefs.getString("HOME_LIST_${old.productId}", "A") ?: "A") else "A"; val keepQ = if (sameU) old.qtyMilli else 1000L; gPrefs.edit().putString("${old.shopId}_${nxt.productId}", keepGr).putString("HOME_LIST_${nxt.productId}", keepGr).apply(); val ptN = EmojiVisualCodec.decode(nxt.varietyTag, nxt.stockQtyMilli); val finalGr = if (EmojiVisualCodec.isTierAvail(ptN, keepGr)) keepGr else EmojiVisualCodec.firstAvailKey(ptN); gPrefs.edit().putString("${old.shopId}_${nxt.productId}", finalGr).apply(); val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(nxt.pricePaise, ptN, finalGr, keepQ, nxt.bulkMinQtyMilli, nxt.bulkPricePaise); onSwapCartItem(old.productId, nxt.productId, keepQ, uP); gradeTick++ }, { swapTarget = null }) }
+    swapTarget?.let { old ->
+        val swapList = if (isHomeList) allBuyerItems else allBuyerItems.filter { it.isEnabledInShop && it.stockStatus != 0 }
+        BuyerCartPickerDialog(if (isTamil) "🔍 மாற்று பொருள் தேர்வு" else "🔍 Swap Substitute", swapList, buyerScores, isTamil, { nxt ->
+            val oldU = catalogMap[old.productId]?.unit ?: "kg"
+            val sameU = oldU == nxt.unit
+            val oldTier = BuyerMultiTierCartStore.resolveLines(ctxB, old).firstOrNull()?.tierKey ?: "A"
+            val keepGr = if (sameU) oldTier else "A"
+            val rawQ = if (sameU) old.qtyMilli else 1000L
+            val ptN = EmojiVisualCodec.decode(nxt.varietyTag, nxt.stockQtyMilli)
+            val finalGr = if (isHomeList || EmojiVisualCodec.isTierAvail(ptN, keepGr)) keepGr else EmojiVisualCodec.firstAvailKey(ptN)
+            val finalQ = BuyerMultiTierCartStore.capTierQty(nxt, finalGr, rawQ, isHomeList)
+            if (finalQ > 0L) {
+                BuyerMultiTierCartStore.clearProduct(ctxB, old.shopId, old.productId)
+                BuyerMultiTierCartStore.saveTierMap(ctxB, old.shopId, nxt.productId, mapOf(finalGr to finalQ))
+                val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(nxt.pricePaise, ptN, finalGr, finalQ, nxt.bulkMinQtyMilli, nxt.bulkPricePaise)
+                onSwapCartItem(old.productId, nxt.productId, finalQ, uP)
+                gradeTick++
+            }
+        }, { swapTarget = null })
+    }
     editTarget?.let { ci -> BuyerCartEditDialog(ci, catalogMap[ci.productId], { m, uP -> onSetCartQty(ci.productId, m, uP); gradeTick++ }, { editTarget = null }) }
     renameTarget?.let { old -> TemplateRenameDialog(old, { nn -> onRenameTemplate(old, nn) }, { renameTarget = null }) }
     if (showProfileDlg) {

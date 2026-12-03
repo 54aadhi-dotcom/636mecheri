@@ -68,14 +68,17 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val clockDriftDetected = _clockDriftDetected.asStateFlow()
     private val _bundleUndoLabel = MutableStateFlow<String?>(null)
     val bundleUndoLabel = _bundleUndoLabel.asStateFlow()
-    private var bundleUndoSnapshot: Pair<String, List<BuyerCartItemEntity>>? = null
+    private var bundleUndoSnapshot: Triple<String, List<BuyerCartItemEntity>, Map<Int, String>>? = null
     private var bundleUndoJob: Job? = null
     private val _cartUndoLabel = MutableStateFlow<String?>(null)
     val cartUndoLabel = _cartUndoLabel.asStateFlow()
-    private var cartUndoSnapshot: Pair<String, List<BuyerCartItemEntity>>? = null
+    private var cartUndoSnapshot: Triple<String, List<BuyerCartItemEntity>, Map<Int, String>>? = null
     private var cartUndoJob: Job? = null
-    private val _heldCartIds = MutableStateFlow(prefs.getStringSet("buyer_held_ids", emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet())
-    val heldCartIds = _heldCartIds.asStateFlow()
+    private val _heldByShopTick = MutableStateFlow(0)
+    val heldCartIds = combine(_selectedBuyerShopId, _heldByShopTick) { sid, _ ->
+        val key = "buyer_held_ids_${BuyerMultiTierCartStore.normShop(sid.orEmpty())}"
+        prefs.getStringSet(key, emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
     private val _savedTemplates = MutableStateFlow<List<SavedShoppingTemplate>>(emptyList())
     val savedTemplates = _savedTemplates.asStateFlow()
     private val _sellerSuggestionScores = MutableStateFlow(mapOf(0 to 0).minus(0))
@@ -498,6 +501,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             val homeCart = dao.getCartForShopOnce(HOME_MARKET_SHOP_ID)
             if (homeCart.isNotEmpty()) {
                 val pMap = b.items.associate { it.productId to it.pricePaise }
+                BuyerMultiTierCartStore.migrateShopTiers(getApplication(), HOME_MARKET_SHOP_ID, b.shopId, homeCart.map { it.productId })
                 homeCart.forEach { hc -> dao.upsertCartItem(BuyerCartItemEntity(b.shopId, hc.productId, hc.qtyMilli, pMap[hc.productId] ?: 0L, now)) }
                 dao.clearShopCart(HOME_MARKET_SHOP_ID)
             }
@@ -508,7 +512,38 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun setBuyerCartQuantity(id: Int, qtyM: Long, priceP: Long) {
         clearBundleUndoSnapshot()
         val sid = activeBuyerShopKey()
-        viewModelScope.launch { if (qtyM <= 0L) dao.removeCartItem(sid, id) else dao.upsertCartItem(BuyerCartItemEntity(sid, id, qtyM, priceP, System.currentTimeMillis())) }
+        val isHome = BuyerMultiTierCartStore.isHomeShop(sid)
+        viewModelScope.launch {
+            if (qtyM <= 0L) {
+                BuyerMultiTierCartStore.clearProduct(getApplication(), sid, id)
+                dao.removeCartItem(sid, id)
+                return@launch
+            }
+            val ctx = getApplication<Application>()
+            val existingSum = BuyerMultiTierCartStore.getExistingTotal(ctx, sid, id)
+            val prod = rawBuyerCatalog.value.firstOrNull { it.productId == id }
+            val finalQty = if (existingSum == qtyM) {
+                qtyM
+            } else {
+                val curMap = BuyerMultiTierCartStore.getTierMap(ctx, sid, id, qtyM)
+                val targetTier = if (curMap.size == 1) curMap.keys.first()
+                else {
+                    val pt = prod?.let { EmojiVisualCodec.decode(it.varietyTag, it.stockQtyMilli) }
+                    if (pt != null) EmojiVisualCodec.firstAvailKey(pt) else "A"
+                }
+                val capped = BuyerMultiTierCartStore.capTierQty(prod, targetTier, qtyM, isHome)
+                if (capped <= 0L) {
+                    _statusMessage.value = "Out of stock — cannot add more"
+                    return@launch
+                }
+                if (capped < qtyM) {
+                    _statusMessage.value = "Capped at max available stock (${CatalogFilterEngine.formatQty(capped, prod?.unit ?: "kg")})"
+                }
+                BuyerMultiTierCartStore.saveTierMap(ctx, sid, id, mapOf(targetTier to capped))
+            }
+            if (finalQty <= 0L) dao.removeCartItem(sid, id)
+            else dao.upsertCartItem(BuyerCartItemEntity(sid, id, finalQty, priceP, System.currentTimeMillis()))
+        }
     }
     private fun clearCartUndoSnapshot() { cartUndoJob?.cancel(); cartUndoJob = null; cartUndoSnapshot = null; _cartUndoLabel.value = null }
     fun clearActiveBuyerCart() {
@@ -517,10 +552,12 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val visible = activeBuyerCart.value
         viewModelScope.launch {
             val prior = dao.getCartForShopOnce(sid).ifEmpty { visible }
+            val tierSnap = BuyerMultiTierCartStore.snapshotShopTiers(getApplication(), sid)
             val keys = (prior.map { it.shopId } + sid + if (sid == HOME_MARKET_SHOP_ID) "" else sid).distinct()
             keys.forEach { dao.clearShopCart(it) }
+            BuyerMultiTierCartStore.clearShop(getApplication(), sid)
             if (prior.isNotEmpty()) {
-                cartUndoJob?.cancel(); cartUndoSnapshot = sid to prior
+                cartUndoJob?.cancel(); cartUndoSnapshot = Triple(sid, prior, tierSnap)
                 _cartUndoLabel.value = "Cleared ${prior.size} items"
                 _statusMessage.value = "Cart cleared (${prior.size} items)"
                 cartUndoJob = viewModelScope.launch { delay(5000L); clearCartUndoSnapshot() }
@@ -530,18 +567,25 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun undoLastCartAction() = viewModelScope.launch {
         val snap = cartUndoSnapshot ?: return@launch
         clearCartUndoSnapshot()
+        BuyerMultiTierCartStore.restoreShopTiers(getApplication(), snap.first, snap.third)
         dao.replaceShopCartSnapshot(snap.first, snap.second)
         _statusMessage.value = "Restored ${snap.second.size} items"
     }
     fun applyRecipeBundle(bundle: RecipeBundleDef) = viewModelScope.launch {
-        val sid = activeBuyerShopKey(); val now = System.currentTimeMillis()
+        val sid = activeBuyerShopKey(); val now = System.currentTimeMillis(); val isHome = BuyerMultiTierCartStore.isHomeShop(sid)
         val prior = dao.getCartForShopOnce(sid); val catMap = rawBuyerCatalog.value.associateBy { it.productId }
-        bundleUndoJob?.cancel(); bundleUndoSnapshot = sid to prior; _bundleUndoLabel.value = bundle.nameEn
+        val tierSnap = BuyerMultiTierCartStore.snapshotShopTiers(getApplication(), sid)
+        bundleUndoJob?.cancel(); bundleUndoSnapshot = Triple(sid, prior, tierSnap); _bundleUndoLabel.value = bundle.nameEn
         bundle.productIds.forEach { pid ->
             val prod = catMap[pid]
-            val qty = prod?.defBundleMilli?.takeIf { it > 0L } ?: 250L
-            val price = prod?.pricePaise ?: 0L
-            dao.upsertCartItem(BuyerCartItemEntity(sid, pid, qty, price, now))
+            val rawQ = prod?.defBundleMilli?.takeIf { it > 0L } ?: 250L
+            val pt = prod?.let { EmojiVisualCodec.decode(it.varietyTag, it.stockQtyMilli) }
+            val tKey = if (pt != null) EmojiVisualCodec.firstAvailKey(pt) else "A"
+            val qty = BuyerMultiTierCartStore.capTierQty(prod, tKey, rawQ, isHome)
+            if (qty > 0L) {
+                BuyerMultiTierCartStore.saveTierMap(getApplication(), sid, pid, mapOf(tKey to qty))
+                dao.upsertCartItem(BuyerCartItemEntity(sid, pid, qty, prod?.pricePaise ?: 0L, now))
+            }
         }
         _statusMessage.value = "Added ${bundle.nameEn} (${bundle.productIds.size} items)"
         bundleUndoJob = viewModelScope.launch { delay(5000L); clearBundleUndoSnapshot() }
@@ -549,6 +593,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun undoLastRecipeBundle() = viewModelScope.launch {
         val snap = bundleUndoSnapshot ?: return@launch
         clearBundleUndoSnapshot()
+        BuyerMultiTierCartStore.restoreShopTiers(getApplication(), snap.first, snap.third)
         dao.replaceShopCartSnapshot(snap.first, snap.second)
         _statusMessage.value = "Bundle undone — previous cart restored."
     }
@@ -580,7 +625,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val sid = _selectedBuyerShopId.value?.takeIf { it.isNotBlank() && it != HOME_MARKET_SHOP_ID } ?: return null
         val c = activeBuyerCart.value; if (c.isEmpty()) return null
         val catMap = rawBuyerCatalog.value.associateBy { it.productId }
-        val held = _heldCartIds.value
+        val held = heldCartIds.value
         val avail = c.filter { it.productId !in held && catMap[it.productId]?.isEnabledInShop != false }
         if (avail.isEmpty()) return null
         val alias = buyerProfile.value?.buyerAlias?.ifBlank { "B636" } ?: "B636"
@@ -590,7 +635,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun buildBuyerCartQrFrames(): List<String> {
         val sid = _selectedBuyerShopId.value?.takeIf { it.isNotBlank() && it != HOME_MARKET_SHOP_ID } ?: return emptyList()
         val c = activeBuyerCart.value; if (c.isEmpty()) return emptyList()
-        val catMap = rawBuyerCatalog.value.associateBy { it.productId }; val held = _heldCartIds.value
+        val catMap = rawBuyerCatalog.value.associateBy { it.productId }; val held = heldCartIds.value
         val avail = c.filter { it.productId !in held && catMap[it.productId]?.isEnabledInShop != false }
         if (avail.isEmpty()) return emptyList()
         val alias = buyerProfile.value?.buyerAlias?.ifBlank { "B636" } ?: "B636"
@@ -684,6 +729,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
     fun deleteSavedShop(shopId: String) = viewModelScope.launch {
         dao.deleteSavedShopAndData(shopId)
+        BuyerMultiTierCartStore.clearShop(getApplication(), shopId)
+        prefs.edit().remove("buyer_held_ids_${BuyerMultiTierCartStore.normShop(shopId)}").apply()
         if (_selectedBuyerShopId.value == shopId) selectBuyerShop(null)
         _statusMessage.value = "Saved shop removed."
     }
@@ -814,29 +861,33 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         return OfflineExportEngine.buildUtf8BomCsvBytes(headers, rows)
     }
     fun toggleHoldCartItem(productId: Int) {
-        val cur = _heldCartIds.value
+        val key = "buyer_held_ids_${BuyerMultiTierCartStore.normShop(activeBuyerShopKey())}"
+        val cur = prefs.getStringSet(key, emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
         val next = if (productId in cur) cur - productId else cur + productId
-        _heldCartIds.value = next
-        prefs.edit().putStringSet("buyer_held_ids", next.map { it.toString() }.toSet()).apply()
+        prefs.edit().putStringSet(key, next.map { it.toString() }.toSet()).apply()
+        _heldByShopTick.value = _heldByShopTick.value + 1
         _statusMessage.value = if (productId in next) "Held for next visit (paused from QR)" else "Restored to Counter QR"
     }
     fun removeBuyerCartItemWithUndo(productId: Int) {
         clearBundleUndoSnapshot(); val sid = activeBuyerShopKey()
-        val label = rawBuyerCatalog.value.firstOrNull { it.productId == productId }?.nameTa ?: "#$productId"
+        val label = rawBuyerCatalog.value.firstOrNull { it.productId == productId }?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#$productId"
         viewModelScope.launch {
             val prior = dao.getCartForShopOnce(sid).ifEmpty { activeBuyerCart.value }
+            val tierSnap = BuyerMultiTierCartStore.snapshotShopTiers(getApplication(), sid)
+            BuyerMultiTierCartStore.clearProduct(getApplication(), sid, productId)
             dao.removeCartItem(sid, productId)
-            if (prior.isNotEmpty()) { cartUndoJob?.cancel(); cartUndoSnapshot = sid to prior; _cartUndoLabel.value = "Removed $label"; cartUndoJob = viewModelScope.launch { delay(5000L); clearCartUndoSnapshot() } }
+            if (prior.isNotEmpty()) { cartUndoJob?.cancel(); cartUndoSnapshot = Triple(sid, prior, tierSnap); _cartUndoLabel.value = "Removed $label"; cartUndoJob = viewModelScope.launch { delay(5000L); clearCartUndoSnapshot() } }
         }
     }
     fun swapBuyerCartItem(oldId: Int, newId: Int, qtyMilli: Long, newPricePaise: Long) {
         if (oldId == newId) return; clearBundleUndoSnapshot(); val sid = activeBuyerShopKey()
         viewModelScope.launch {
             val prior = dao.getCartForShopOnce(sid).ifEmpty { activeBuyerCart.value }
+            val tierSnap = BuyerMultiTierCartStore.snapshotShopTiers(getApplication(), sid)
             dao.removeCartItem(sid, oldId)
-            if (newId in _heldCartIds.value) toggleHoldCartItem(newId)
+            if (newId in heldCartIds.value) toggleHoldCartItem(newId)
             dao.upsertCartItem(BuyerCartItemEntity(sid, newId, qtyMilli.coerceAtLeast(1L), newPricePaise, System.currentTimeMillis()))
-            cartUndoJob?.cancel(); cartUndoSnapshot = sid to prior; _cartUndoLabel.value = "Swapped item"
+            cartUndoJob?.cancel(); cartUndoSnapshot = Triple(sid, prior, tierSnap); _cartUndoLabel.value = "Swapped item"
             cartUndoJob = viewModelScope.launch { delay(5000L); clearCartUndoSnapshot() }
             _statusMessage.value = "Item swapped in cart."
         }

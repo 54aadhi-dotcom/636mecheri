@@ -82,7 +82,7 @@ private fun cleanBlankNum(v: String): String {
                 val lineP = SellerOperationsEngine.computeLinePaise(ln.qtyMilli, effP)
                 val tierAvail = isHomeList || EmojiVisualCodec.isTierAvail(pt, ln.tierKey)
                 val tierStkM = EmojiVisualCodec.tierStockMilli(pt, ln.tierKey, prod?.stockQtyMilli ?: 0L)
-                val overStock = !isHomeList && !unavail && tierAvail && tracked && tierStkM > 0L && ln.qtyMilli > tierStkM
+                val overStock = !isHomeList && !unavail && tierAvail && tracked && ln.qtyMilli > tierStkM
                 val bulkLvl = if (activeBadge.contains("🚚")) 2 else if (activeBadge.contains("📦")) 1 else 0
 
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -102,7 +102,7 @@ private fun cleanBlankNum(v: String): String {
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(28.dp)) { Text("−", fontWeight = FontWeight.Bold) }
                                 FilledTonalButton({
                                     val nextM = ln.qtyMilli + step
-                                    val cappedM = if (tracked && tierStkM > 0L) minOf(nextM, tierStkM) else nextM
+                                    val cappedM = if (tracked) minOf(nextM, tierStkM) else nextM
                                     val tot = BuyerMultiTierCartStore.setTierQty(ctx, ci.shopId, ci.productId, ln.tierKey, cappedM, ci.qtyMilli)
                                     syncAfterTierEdit(tot, ln.tierKey)
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(28.dp)) { Text("+", fontWeight = FontWeight.Bold) }
@@ -185,7 +185,7 @@ private fun cleanBlankNum(v: String): String {
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
     val unit = prod?.unit ?: "kg"; val isKg = unit == "kg"; val step = if (isKg) 250L else 1000L
-    val isHomeList = ci.shopId == "HOME_LIST" || prod == null
+    val isHomeList = BuyerMultiTierCartStore.isHomeShop(ci.shopId) || prod == null
     val baseP: Long = prod?.pricePaise ?: ci.snapshotPricePaise
     val pt = remember(prod?.varietyTag, prod?.stockQtyMilli) { EmojiVisualCodec.decode(prod?.varietyTag.orEmpty(), prod?.stockQtyMilli ?: 0L) }
     val tracked = !isHomeList && (pt.hasTrackedTierStock || (prod?.stockQtyMilli ?: 0L) > 0L)
@@ -206,7 +206,7 @@ private fun cleanBlankNum(v: String): String {
     fun fmtDisp(m: Long, gramsMode: Boolean): String = if (m <= 0L) "" else if (isKg && gramsMode) "$m" else PillSliderMath.formatCleanDecimal(m / 1000.0)
     fun setDraftOf(k: String, rawM: Long): Long {
         val mx = maxStockOf(k)
-        val c = if (mx > 0L) rawM.coerceIn(0L, mx) else rawM.coerceAtLeast(0L)
+        val c = if (tracked && prod != null) rawM.coerceIn(0L, mx) else rawM.coerceAtLeast(0L)
         when (k) { "A" -> dA = c; "B" -> dB = c; "C" -> dC = c; else -> dD = c }
         return c
     }
@@ -453,7 +453,7 @@ private fun cleanBlankNum(v: String): String {
     val ctx = LocalContext.current
     var budgetStr by remember { mutableStateOf("") }; var equalWeight by remember { mutableStateOf(false) }
     val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-    val shopId = activeCart.firstOrNull()?.shopId ?: "HOME_LIST"
+    val shopId = activeCart.firstOrNull()?.shopId ?: HOME_MARKET_SHOP_ID
     val priced = remember(activeCart, catalogMap) {
         activeCart.mapNotNull { ci ->
             val p = catalogMap[ci.productId] ?: return@mapNotNull null
@@ -464,10 +464,24 @@ private fun cleanBlankNum(v: String): String {
         }
     }
     val budPaise = ((budgetStr.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().coerceAtLeast(0L)
-    val breakdown = remember(priced, budPaise, equalWeight) {
+    val isHomeShop = BuyerMultiTierCartStore.isHomeShop(shopId)
+    val breakdown = remember(priced, budPaise, equalWeight, isHomeShop) {
         if (priced.isEmpty() || budPaise <= 0L) emptyList()
-        else if (equalWeight) { val sumRate = priced.sumOf { it.third }; val qM = ((budPaise * 1000.0) / sumRate).roundToLong().coerceAtLeast(10L); priced.map { (ci, gr, r) -> Triple(ci.productId, qM, r) to gr } }
-        else { val perItemP = budPaise / priced.size; priced.map { (ci, gr, r) -> Triple(ci.productId, ((perItemP * 1000.0) / r).roundToLong().coerceAtLeast(10L), r) to gr } }
+        else if (equalWeight) {
+            val sumRate = priced.sumOf { it.third }
+            val rawQ = ((budPaise * 1000.0) / sumRate).roundToLong().coerceAtLeast(10L)
+            priced.mapNotNull { (ci, gr, r) ->
+                val capQ = BuyerMultiTierCartStore.capTierQty(catalogMap[ci.productId], gr, rawQ, isHomeShop)
+                if (capQ > 0L) Triple(ci.productId, capQ, r) to gr else null
+            }
+        } else {
+            val perItemP = budPaise / priced.size
+            priced.mapNotNull { (ci, gr, r) ->
+                val rawQ = ((perItemP * 1000.0) / r).roundToLong().coerceAtLeast(10L)
+                val capQ = BuyerMultiTierCartStore.capTierQty(catalogMap[ci.productId], gr, rawQ, isHomeShop)
+                if (capQ > 0L) Triple(ci.productId, capQ, r) to gr else null
+            }
+        }
     }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("🎯₹ Budget Split → ⚖️", fontWeight = FontWeight.Bold, fontSize = 15.sp) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
