@@ -311,4 +311,40 @@ class CriticalAccountingTest {
         val html = m.buildOfflineHtmlDossier("Shop Rates", "Mecheri", listOf("Tomato" to "Rs.40"), inkSaverBw = true)
         org.junit.Assert.assertTrue(html.startsWith("<!DOCTYPE html>") && !html.contains("http://") && !html.contains("https://"))
     }
+
+    @Test
+    fun perTier50KgBagAutoOffMoveAndBinaryQrPreservation() {
+        val c = com.mecheri636.offline.ui.catalog.EmojiVisualCodec
+        val tag = c.encodeWithStock(
+            "Naatu", true, 40_000L,
+            c.TierState(10, true, 7_000L), c.TierState(25, true, 2_000L), c.TierState(50, true, 1_000L),
+            5.0, 10, tracked = true
+        )
+        val dec = c.decode(tag)
+        assertTrue(dec.hasTrackedTierStock)
+        assertEquals(50_000L, c.totalTierStockMilli(dec))
+        assertEquals(40_000L, c.tierStockMilli(dec, "A"))
+        assertEquals(7_000L, c.tierStockMilli(dec, "B"))
+
+        // Selling all 40kg of Tier 1 auto-turns Tier 1 OFF without manual tap
+        val afterSoldA = c.deductTierStock(dec, "A", 40_000L)
+        assertFalse(c.isTierAvail(afterSoldA, "A"))
+        assertEquals(0L, c.tierStockMilli(afterSoldA, "A"))
+        assertEquals("B", c.firstAvailKey(afterSoldA))
+        assertEquals(10_000L, c.totalTierStockMilli(afterSoldA))
+
+        // Move 2kg from Tier 1 -> Tier 2 keeps total balanced at 50kg
+        val (afterMove, moved) = c.moveTierStock(dec, "A", "B", 2_000L)
+        assertEquals(2_000L, moved)
+        assertEquals(38_000L, c.tierStockMilli(afterMove, "A"))
+        assertEquals(9_000L, c.tierStockMilli(afterMove, "B"))
+        assertEquals(50_000L, c.totalTierStockMilli(afterMove))
+
+        // S1: Binary QR preserves | and : inside varietyTag, and B1: preserves Tier D
+        val s1 = QrCodec.encodeSellerBoardBinary(QrCodec.SellerBoardPayload(1, "SHP1", "Mecheri", 100L, listOf(QrCodec.SellerItemQuote(4, 4000L, "A", 1, 50_000L, 5_000L, 3600L, 100L, 100L, tag))))[0]
+        val decS1 = QrCodec.decodeSellerBoard(s1)
+        assertEquals(tag, decS1.items[0].varietyTag)
+        val b1 = QrCodec.encodeBuyerCartBinary(QrCodec.BuyerCartPayload("SHP1", "Aadhi", 100L, listOf(QrCodec.CartLine(4, 1_000L, "D"))))[0]
+        assertEquals("D", QrCodec.decodeBuyerCart(b1).items[0].grade)
+    }
 }

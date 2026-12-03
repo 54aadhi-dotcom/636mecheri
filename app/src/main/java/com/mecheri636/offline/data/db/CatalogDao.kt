@@ -844,7 +844,7 @@ interface CatalogDao {
             COALESCE(MAX(m.name_en), '') AS nameEn,
             COALESCE(MAX(m.default_unit), 'kg') AS unit,
             COALESCE(SUM(i.qty_milli - i.returned_qty_milli), 0) AS netQtyMilli,
-            COALESCE(SUM(i.line_total_paise), 0) AS grossSalesPaise,
+            COALESCE(SUM(CASE WHEN i.qty_milli > 0 THEN i.line_total_paise * (i.qty_milli - i.returned_qty_milli) / i.qty_milli ELSE 0 END), 0) AS grossSalesPaise,
             COALESCE(SUM(i.unit_cogs_paise * (i.qty_milli - i.returned_qty_milli) / 1000), 0) AS totalCogsPaise,
             COUNT(DISTINCT i.order_id) AS billCount
         FROM seller_order_items i
@@ -859,6 +859,9 @@ interface CatalogDao {
 
     @Query("SELECT * FROM seller_stock_ledger WHERE created_at BETWEEN :startMs AND :endMs ORDER BY created_at DESC")
     fun observeStockLedgerBetween(startMs: Long, endMs: Long): Flow<List<SellerStockLedgerEntity>>
+
+    @Query("UPDATE seller_shop_items SET variety_tag = :varietyTag, stock_qty_milli = :stockQtyMilli, stock_status = :stockStatus, quality_grade = :grade, updated_at = :now WHERE product_id = :productId")
+    suspend fun updateSellerTierStock(productId: Int, varietyTag: String, stockQtyMilli: Long, stockStatus: Int, grade: String, now: Long)
 
     @Query("UPDATE seller_order_items SET returned_qty_milli = MIN(qty_milli, returned_qty_milli + :returnDeltaMilli) WHERE id = :itemRowId")
     suspend fun incrementOrderItemReturnedQty(itemRowId: Long, returnDeltaMilli: Long)

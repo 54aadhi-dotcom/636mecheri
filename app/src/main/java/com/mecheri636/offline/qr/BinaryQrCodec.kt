@@ -93,7 +93,7 @@ object BinaryQrCodec {
             writeVarInt(out, (item.productId - prevPid).toLong())
             prevPid = item.productId
             writeQuantized10g(out, item.qtyMilli)
-            out.write(when (item.grade) { "B" -> 1; "C" -> 2; else -> 0 })
+            out.write(when (item.grade) { "B" -> 1; "C" -> 2; "D" -> 3; else -> 0 })
         }
         return frameBinary("B1", out.toByteArray())
     }
@@ -117,7 +117,7 @@ object BinaryQrCodec {
             pid += r.readVarInt().toInt()
             val qty = r.readQuantized10g()
             require(pid > 0 && qty > 0L) { "Invalid B1 cart line bounds" }
-            val g = if ((flags and 4) != 0) when (r.readU8()) { 1 -> "B"; 2 -> "C"; else -> "A" } else "A"
+            val g = if ((flags and 4) != 0) when (r.readU8()) { 1 -> "B"; 2 -> "C"; 3 -> "D"; else -> "A" } else "A"
             items.add(QrCodec.CartLine(pid, qty, g))
         }
         return QrCodec.BuyerCartPayload(shopId, alias, epoch, items, nonce, mobile, area, lang)
@@ -146,7 +146,7 @@ object BinaryQrCodec {
                 "A" -> 0; "B" -> 1; "C" -> 2; else -> 3
             }
             val stockBits = q.stockStatus.coerceIn(0, 3)
-            val cleanTag = QrFirewall.sanitizeText(q.varietyTag, 64)
+            val cleanTag = q.varietyTag.replace("~", " ").replace(";", " ").replace(",", " ").replace("\n", " ").replace("\r", " ").filter { it >= ' ' && it != '\u007F' }.trim().take(96)
             var f = 0
             if (q.stockQtyMilli > 0L) f = f or 1
             if (q.bulkMinQtyMilli > 0L || q.bulkPricePaise > 0L) f = f or 2
@@ -187,7 +187,7 @@ object BinaryQrCodec {
             pid += r.readVarInt().toInt()
             val price = r.readQuantized50p()
             val meta = r.readU8()
-            val grade = when ((meta ushr 6) and 0x03) { 0 -> "A"; 1 -> "B"; 2 -> "C"; else -> "S" }
+            val grade = when ((meta ushr 6) and 0x03) { 0 -> "A"; 1 -> "B"; 2 -> "C"; else -> "D" }
             val stockStatus = (meta ushr 4) and 0x03
             val f = meta and 0x0F
             val stockQty = if ((f and 1) != 0) r.readQuantized10g() else 0L
@@ -195,7 +195,7 @@ object BinaryQrCodec {
             val bulkPrice = if ((f and 2) != 0) r.readQuantized50p() else 0L
             val minOrd = if ((f and 4) != 0) r.readQuantized10g() else 100L
             val stepQty = if ((f and 4) != 0) r.readQuantized10g() else 100L
-            val tag = if ((f and 8) != 0) r.readStr(72) else ""
+            val tag = if ((f and 8) != 0) r.readStr(104) else ""
             if (pid > 0) {
                 items.add(QrCodec.SellerItemQuote(pid, price, grade, stockStatus, stockQty, bulkMin, bulkPrice, minOrd, stepQty, tag))
             }

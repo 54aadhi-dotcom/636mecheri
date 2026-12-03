@@ -157,9 +157,58 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun getOrderItemsOnce(orderId: Long): List<SellerOrderItemEntity> = withContext(Dispatchers.IO) { dao.getOrderItems(orderId) }
 
+
+    private suspend fun syncTierStockAfterSaleOrRestore(productId: Int, tierKey: String, signedDeltaMilli: Long, now: Long) {
+        if (productId <= 0 || signedDeltaMilli == 0L) return
+        val si = dao.getSellerItemById(productId) ?: return
+        val pt = EmojiVisualCodec.decode(si.varietyTag)
+        if (!pt.hasTrackedTierStock) return
+        val next = if (signedDeltaMilli < 0L) EmojiVisualCodec.deductTierStock(pt, tierKey, -signedDeltaMilli) else EmojiVisualCodec.addTierStock(pt, tierKey, signedDeltaMilli)
+        val tot = EmojiVisualCodec.totalTierStockMilli(next)
+        val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
+        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(96), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
+    }
+    fun adjustSellerTierStock(productId: Int, tierKey: String, signedDeltaMilli: Long, unitCostRs: Double = 0.0, asWaste: Boolean = false, note: String = "") = viewModelScope.launch {
+        if (productId <= 0 || signedDeltaMilli == 0L) return@launch
+        val si = dao.getSellerItemById(productId) ?: return@launch; val now = System.currentTimeMillis()
+        val pt = EmojiVisualCodec.decode(si.varietyTag, si.stockQtyMilli)
+        val next = if (signedDeltaMilli < 0L) EmojiVisualCodec.deductTierStock(pt, tierKey, -signedDeltaMilli) else EmojiVisualCodec.addTierStock(pt, tierKey, signedDeltaMilli)
+        val tot = EmojiVisualCodec.totalTierStockMilli(next)
+        val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
+        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(96), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
+        val costP = if (unitCostRs > 0.0) (unitCostRs * 100.0).roundToLong() else si.costPricePaise
+        if (asWaste && signedDeltaMilli < 0L) {
+            val wM = -signedDeltaMilli; val lossP = SellerOperationsEngine.computeLinePaise(wM, si.costPricePaise)
+            dao.insertWaste(SellerWasteEntity(productId = productId, wastedQtyMilli = wM, lossPaise = lossP, reason = note.ifBlank { "Tier $tierKey waste" }, createdAt = now))
+            dao.insertStockLedger(SellerStockLedgerEntity(productId = productId, entryType = "WASTE", deltaMilli = -wM, unitCostPaise = si.costPricePaise, note = "Tier $tierKey ${note}".trim(), createdAt = now))
+        } else {
+            dao.insertStockLedger(SellerStockLedgerEntity(productId = productId, entryType = if (signedDeltaMilli > 0L) "INWARD" else "ADJUST", deltaMilli = signedDeltaMilli, unitCostPaise = costP, note = "Tier $tierKey ${note}".trim(), createdAt = now))
+            if (signedDeltaMilli > 0L && unitCostRs > 0.0) dao.recomputeSafeWeightedCost(productId, now)
+        }
+        _statusMessage.value = "Tier $tierKey stock updated (${CatalogFilterEngine.formatQty(EmojiVisualCodec.tierStockMilli(next, tierKey), "kg")})"
+    }
+    fun moveSellerTierStock(productId: Int, fromKey: String, toKey: String, moveMilli: Long, reason: String = "Re-grade") = viewModelScope.launch {
+        if (productId <= 0 || moveMilli <= 0L || fromKey == toKey) return@launch
+        val si = dao.getSellerItemById(productId) ?: return@launch; val now = System.currentTimeMillis()
+        val pt = EmojiVisualCodec.decode(si.varietyTag, si.stockQtyMilli)
+        val (next, moved) = EmojiVisualCodec.moveTierStock(pt, fromKey, toKey, moveMilli)
+        if (moved <= 0L) return@launch
+        val tot = EmojiVisualCodec.totalTierStockMilli(next)
+        val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
+        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(96), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
+        if (toKey == "WASTE") {
+            val lossP = SellerOperationsEngine.computeLinePaise(moved, si.costPricePaise)
+            dao.insertWaste(SellerWasteEntity(productId = productId, wastedQtyMilli = moved, lossPaise = lossP, reason = "$fromKey->$reason", createdAt = now))
+            dao.insertStockLedger(SellerStockLedgerEntity(productId = productId, entryType = "WASTE", deltaMilli = -moved, unitCostPaise = si.costPricePaise, note = "$fromKey->Waste", createdAt = now))
+        }
+        dao.insertAuditLog(AuditLogEntity(actionType = "TIER_MOVE", refId = "#$productId", summary = "$fromKey->$toKey (${moved / 1000.0})", createdAt = now))
+        _statusMessage.value = "Moved ${CatalogFilterEngine.formatQty(moved, "kg")} ($fromKey → $toKey)"
+    }
     fun returnSingleOrderItem(orderId: Long, itemRowId: Long, productId: Int, returnDeltaMilli: Long, refundPaise: Long) = viewModelScope.launch {
         val now = System.currentTimeMillis()
+        val snap = dao.getOrderItems(orderId).firstOrNull { it.id == itemRowId }?.productNameSnapshot.orEmpty()
         dao.returnSingleOrderItemAtomically(orderId, itemRowId, productId, returnDeltaMilli, refundPaise, now)
+        syncTierStockAfterSaleOrRestore(productId, EmojiVisualCodec.extractTierKeyFromSnapshot(snap), returnDeltaMilli, now)
         refreshSuggestionScores()
         _statusMessage.value = "Returned item & restored stock (-${CatalogFilterEngine.formatRs(refundPaise)})"
     }
@@ -257,14 +306,20 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             val isPerish = r.productId > 0 && eveOn && (catMap[r.productId]?.isPerishable == true) && r.overrideLineTotalPaise == null
             if (isPerish) eveApplied = true
             val lineTotal = if (isPerish) AccountingMath.applyEveningDiscountPaise(rawLine, evePct) else rawLine
-            if (lineTotal <= 0L && r.qtyMilli <= 0L) null else SellerOrderItemEntity(0L, 0L, r.productId, r.qtyMilli, r.unitPricePaise, lineTotal, r.customLabel.ifBlank { catMap[r.productId]?.nameEn ?: "Misc" }, if (r.productId > 0) SellerOperationsEngine.computeLinePaise(r.qtyMilli, catMap[r.productId]?.costPricePaise ?: 0L) else 0L, false, 0L)
+            val tKey = if (r.productId > 0 && r.customLabel.startsWith("@T:")) r.customLabel.removePrefix("@T:").take(1) else "A"
+            val snapNm = if (r.productId > 0) "${catMap[r.productId]?.nameEn ?: "Item"} [T:$tKey]" else r.customLabel.ifBlank { "Misc" }
+            if (lineTotal <= 0L && r.qtyMilli <= 0L) null else SellerOrderItemEntity(0L, 0L, r.productId, r.qtyMilli, r.unitPricePaise, lineTotal, snapNm, if (r.productId > 0) (catMap[r.productId]?.costPricePaise ?: 0L) else 0L, false, 0L)
         }
         if (lineItems.isEmpty()) return@launch
-        val totalP = lineItems.sumOf { it.lineTotalPaise }; val cogsP = lineItems.sumOf { it.unitCogsPaise }
+        val totalP = lineItems.sumOf { it.lineTotalPaise }
+        val cogsP = lineItems.sumOf { if (it.productId > 0) SellerOperationsEngine.computeLinePaise(it.qtyMilli, it.unitCogsPaise) else 0L }
         val nextSeq = maxOf(prof.lastOrderSeq, dao.getTotalOrderCount()) + 1; val code = "ORD%04d".format(nextSeq)
-        val collP = when (payMode) { "UDHAAR" -> 0L; "SPLIT" -> cashPaise + upiPaise; else -> totalP }
-        val order = SellerOrderEntity(receiptCode = code, buyerAlias = if (customerId > 0L) "UDH#$customerId" else "WALKIN", totalPaise = totalP, cogsPaise = cogsP, itemCount = lineItems.size, createdAt = now, originalTotalPaise = totalP, collectedPaise = collP, cashPaise = if (payMode == "CASH") totalP else cashPaise, upiPaise = if (payMode == "UPI") totalP else upiPaise, variancePaise = (totalP - collP).coerceAtLeast(0L), varianceReason = if (payMode == "UDHAAR") "UDHAAR_DUE" else "EXACT", paymentStatus = if (payMode == "UDHAAR") "PENDING_PAYMENT" else "PAID", paymentMode = payMode, utrNote = buildString { if (utrLast4.isNotBlank()) append(utrLast4.trim()); if (eveApplied) append(" [Eve -${evePct}%]"); append(" [Staff: ${_activeCashier.value}]") }.trim(), cartNonce = "POS_${slotId}_${now}", orderStatus = "COMPLETED", utrLast4 = utrLast4, customerId = customerId)
-        dao.commitSaleAtomically(order, lineItems, now); dao.updateLastOrderSeq(nextSeq); dao.insertAuditLog(AuditLogEntity(actionType = "SALE", refId = code, summary = if (eveApplied) "POS/$payMode Eve-${evePct}%" else "POS/$payMode", deltaPaise = collP, createdAt = now)); refreshSuggestionScores()
+        val effCashP = if (payMode == "CASH") cashPaise.coerceAtLeast(totalP) else cashPaise
+        val collP = when (payMode) { "UDHAAR" -> 0L; "SPLIT" -> cashPaise + upiPaise; "CASH" -> effCashP; else -> totalP }
+        val order = SellerOrderEntity(receiptCode = code, buyerAlias = if (customerId > 0L) "UDH#$customerId" else "WALKIN", totalPaise = totalP, cogsPaise = cogsP, itemCount = lineItems.size, createdAt = now, originalTotalPaise = totalP, collectedPaise = collP, cashPaise = effCashP, upiPaise = if (payMode == "UPI") totalP else upiPaise, variancePaise = (totalP - collP).coerceAtLeast(0L), varianceReason = if (payMode == "UDHAAR") "UDHAAR_DUE" else "EXACT", paymentStatus = if (payMode == "UDHAAR") "PENDING_PAYMENT" else "PAID", paymentMode = payMode, utrNote = buildString { if (utrLast4.isNotBlank()) append(utrLast4.trim()); if (eveApplied) append(" [Eve -${evePct}%]"); append(" [Staff: ${_activeCashier.value}]") }.trim(), cartNonce = "POS_${slotId}_${now}", orderStatus = "COMPLETED", utrLast4 = utrLast4, customerId = customerId)
+        dao.commitSaleAtomically(order, lineItems, now)
+        lineItems.filter { it.productId > 0 }.forEach { li -> syncTierStockAfterSaleOrRestore(li.productId, EmojiVisualCodec.extractTierKeyFromSnapshot(li.productNameSnapshot), -li.qtyMilli, now) }
+        dao.updateLastOrderSeq(nextSeq); dao.insertAuditLog(AuditLogEntity(actionType = "SALE", refId = code, summary = if (eveApplied) "POS/$payMode Eve-${evePct}%" else "POS/$payMode", deltaPaise = collP, createdAt = now)); refreshSuggestionScores()
         if (payMode == "UDHAAR" && customerId > 0L) customerUdhaar.value.firstOrNull { it.customerId == customerId }?.let { ex -> dao.upsertCustomerUdhaar(ex.copy(balancePaise = ex.balancePaise + totalP, updatedAt = now)) }
         dao.clearPosDraftSlot(slotId); PosSoundFeedback.beepPaid(); _statusMessage.value = "Bill $code saved (${CatalogFilterEngine.formatRs(totalP)})"
     }
@@ -303,6 +358,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             val ord = SellerOrderEntity(receiptCode = code, buyerAlias = sum.buyerAlias, totalPaise = orig, cogsPaise = sum.totalCogsPaise, itemCount = lines.size, createdAt = now, originalTotalPaise = orig, collectedPaise = collP, cashPaise = cashP, upiPaise = upiP, variancePaise = varP, varianceReason = rsn, paymentStatus = pStat, paymentMode = payMode, utrNote = utr.trim().take(40), cartNonce = activeCartNonce, customerId = cid)
             val items = lines.map { SellerOrderItemEntity(0L, 0L, it.productId, it.qtyMilli, it.liveUnitPricePaise, it.lineTotalPaise, it.nameEn, sMap[it.productId]?.costPricePaise ?: 0L, it.isFreebie, 0L) }
             if (dao.commitSaleAtomically(ord, items, now) == -1L) { _statusMessage.value = "Duplicate Cart QR!"; return@launch }
+            lines.forEach { ln -> syncTierStockAfterSaleOrRestore(ln.productId, ln.tierKey, -ln.qtyMilli, now) }
             val dueAdded = if (rsn == "UDHAAR_DUE") varP.coerceAtLeast(0L) else 0L
             if (cid > 0L && dueAdded > 0L) dao.applySignedUdhaarDelta(cid, dueAdded, now)
             val postUdhaar = (sum.matchedUdhaarPaise + dueAdded).coerceAtLeast(0L)
@@ -317,7 +373,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun recordExpense(type: String, amtRs: Double, note: String, isCash: Boolean = true) = viewModelScope.launch { val p = (amtRs * 100).roundToLong(); if (p <= 0L) return@launch; val now = System.currentTimeMillis(); dao.insertExpense(SellerExpenseEntity(expenseType = type, amountPaise = p, note = note, createdAt = now)); dao.insertShopExpense(ShopExpenseEntity(epochMs = now, category = type, note = note, amountPaise = p, isCash = isCash)); dao.insertAuditLog(AuditLogEntity(actionType = "EXPENSE", refId = type, summary = note.ifBlank { type }, deltaPaise = -p, createdAt = now)); _statusMessage.value = "Expense saved: ${CatalogFilterEngine.formatRs(p)}" }
     fun recordWaste(id: Int, qty: Double, lossRs: Double, reason: String) = viewModelScope.launch { val now = System.currentTimeMillis(); val m = (qty * 1000).roundToLong().coerceAtLeast(0L); val p = (lossRs * 100).roundToLong().coerceAtLeast(0L); if (m <= 0L && p <= 0L) return@launch; dao.batchWasteLogAtomically(listOf(WasteLogInput(id, m.coerceAtLeast(1L), p, reason)), now); dao.insertAuditLog(AuditLogEntity(actionType = "WASTE", refId = "#$id", summary = reason, deltaPaise = -p, createdAt = now)); _statusMessage.value = "Waste logged." }
     fun upsertUdhaarCustomer(alias: String, area: String, deltaRs: Double, risk: String = "NORMAL", ex: CustomerUdhaarEntity? = null) { val clean = alias.trim(); if (clean.isBlank()) return; viewModelScope.launch { val now = System.currentTimeMillis(); val dP = (deltaRs * 100).roundToLong(); val bal = ((ex?.balancePaise ?: 0L) + dP).coerceAtLeast(0L); dao.upsertCustomerUdhaar(CustomerUdhaarEntity(ex?.customerId ?: 0L, clean, area.trim(), bal, risk, now, ex?.isArchived ?: false)); dao.insertAuditLog(AuditLogEntity(actionType = "UDHAAR", refId = clean, summary = "Bal ${CatalogFilterEngine.formatRs(bal)}", deltaPaise = dP, createdAt = now)); _statusMessage.value = "Udhaar: $clean (${CatalogFilterEngine.formatRs(bal)})" } }
-    fun voidSellerOrder(orderId: Long) = viewModelScope.launch { val voided = dao.voidOrderAtomically(orderId, System.currentTimeMillis()); if (voided != null) { PosSoundFeedback.beepError(); refreshSuggestionScores(); _statusMessage.value = "Order ${voided.receiptCode} VOIDED (stock & Udhaar reversed)." } else _statusMessage.value = "Order already voided or not found." }
+    fun voidSellerOrder(orderId: Long) = viewModelScope.launch { val now = System.currentTimeMillis(); val origLines = dao.getOrderItems(orderId); val voided = dao.voidOrderAtomically(orderId, now); if (voided != null) { origLines.filter { it.productId > 0 && it.qtyMilli > 0L }.forEach { li -> syncTierStockAfterSaleOrRestore(li.productId, EmojiVisualCodec.extractTierKeyFromSnapshot(li.productNameSnapshot), li.qtyMilli, now) }; PosSoundFeedback.beepError(); refreshSuggestionScores(); _statusMessage.value = "Order ${voided.receiptCode} VOIDED (stock & Udhaar reversed)." } else _statusMessage.value = "Order already voided or not found." }
     fun updateMorningRate(productId: Int, sellRs: Double, costRs: Double, outToday: Boolean) = viewModelScope.launch { val now = System.currentTimeMillis(); dao.updateMorningRate(productId, (sellRs * 100.0).roundToLong().coerceAtLeast(0L), (costRs * 100.0).roundToLong().coerceAtLeast(0L), if (outToday) 0 else 1, now); dao.insertAuditLog(AuditLogEntity(actionType = "MORNING_RATE", refId = "#$productId", summary = "Rate ₹$sellRs/₹$costRs", createdAt = now)); _statusMessage.value = "Rate updated (#$productId)" }
     fun recordCashZReportIst(openRs: Double, countedRs: Double, note: String = "") = viewModelScope.launch {
         val now = System.currentTimeMillis(); val (startMs, endMs) = AccountingMath.istDayBoundsMs(now)

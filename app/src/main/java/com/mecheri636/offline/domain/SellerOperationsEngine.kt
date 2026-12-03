@@ -8,6 +8,7 @@ import com.mecheri636.offline.data.db.SellerWasteEntity
 import com.mecheri636.offline.data.db.CustomerUdhaarEntity
 import com.mecheri636.offline.qr.BinaryQrCodec
 import com.mecheri636.offline.qr.QrCodec
+import com.mecheri636.offline.ui.catalog.EmojiVisualCodec
 
 enum class LineStatus { OK, PARTIAL_CLAMPED, SOLD_OUT_OR_HIDDEN }
 
@@ -26,7 +27,8 @@ data class CounterPackingLine(
     val requestedQtyMilli: Long = qtyMilli,
     val availableStockMilli: Long = qtyMilli,
     val bulkApplied: Boolean = false,
-    val isFreebie: Boolean = false
+    val isFreebie: Boolean = false,
+    val tierKey: String = "A"
 )
 
 data class CounterPackingSummary(
@@ -100,14 +102,12 @@ object SellerOperationsEngine {
         val resolvedLines = cart.items.mapNotNull { cartLine ->
             val master = masterMap[cartLine.productId] ?: return@mapNotNull null
             val shopItem = sellerItemsMap[cartLine.productId]
-            val enabled = shopItem != null && shopItem.isEnabled && shopItem.stockStatus > 0
-            val vt = shopItem?.varietyTag.orEmpty(); val g = cartLine.grade
-            val gInfo = if (g == "B") vt.substringAfter("|B:", "").substringBefore("|") else if (g == "C") vt.substringAfter("|C:", "").substringBefore("|") else ""
-            val gDisc = gInfo.substringBefore(":").toIntOrNull() ?: 0
-            val gStkMilli = ((gInfo.substringAfter(":", "").toDoubleOrNull() ?: 0.0) * 1000.0).toLong()
-            val stockCap = if (shopItem == null) 0L else if (g == "B" || g == "C") gStkMilli.coerceAtLeast(0L) else shopItem.stockQtyMilli.coerceAtLeast(0L)
-            val effBaseP = if (shopItem != null && (g == "B" || g == "C") && gDisc > 0) (shopItem.pricePaise * (100 - gDisc)) / 100L else (shopItem?.pricePaise ?: 0L)
-            val gTag = if (g == "B" || g == "C") " [Gr $g -$gDisc%]" else "" 
+            val pt = EmojiVisualCodec.decode(shopItem?.varietyTag.orEmpty(), shopItem?.stockQtyMilli ?: 0L)
+            val g = cartLine.grade.ifBlank { "A" }
+            val enabled = shopItem != null && shopItem.isEnabled && shopItem.stockStatus > 0 && EmojiVisualCodec.isTierAvail(pt, g)
+            val stockCap = if (shopItem == null) 0L else EmojiVisualCodec.tierStockMilli(pt, g, shopItem.stockQtyMilli)
+            val gDisc = EmojiVisualCodec.tierDiscPct(pt, g)
+            val gTag = if (g != "A") " [T:$g${if (gDisc > 0) " -$gDisc%" else ""}]" else ""
             val clampedQty = when {
                 !enabled -> 0L
                 stockCap <= 0L -> 0L
@@ -119,9 +119,10 @@ object SellerOperationsEngine {
                 clampedQty < cartLine.qtyMilli -> LineStatus.PARTIAL_CLAMPED
                 else -> LineStatus.OK
             }
-            val (unitPrice, bulkApplied) = if (shopItem != null && status != LineStatus.SOLD_OUT_OR_HIDDEN) {
-                resolveEffectiveUnitPrice(clampedQty, effBaseP, shopItem.bulkMinQtyMilli, shopItem.bulkPricePaise)
-            } else 0L to false
+            val (unitPrice, badgeIcon) = if (shopItem != null && status != LineStatus.SOLD_OUT_OR_HIDDEN) {
+                EmojiVisualCodec.unitPriceWithBulkPaise(shopItem.pricePaise, pt, g, clampedQty, shopItem.bulkMinQtyMilli, shopItem.bulkPricePaise)
+            } else 0L to ""
+            val bulkApplied = badgeIcon.contains("📦") || badgeIcon.contains("🚚")
             val lineTotal = computeLinePaise(clampedQty, unitPrice)
             val lineCogs = if (shopItem != null && status != LineStatus.SOLD_OUT_OR_HIDDEN) {
                 computeLinePaise(clampedQty, shopItem.costPricePaise)
@@ -131,7 +132,8 @@ object SellerOperationsEngine {
                 unit = master.defaultUnit, qtyMilli = clampedQty, liveUnitPricePaise = unitPrice,
                 lineTotalPaise = lineTotal, lineCogsPaise = lineCogs, status = status,
                 requestedQtyMilli = cartLine.qtyMilli, availableStockMilli = stockCap,
-                bulkApplied = bulkApplied
+                bulkApplied = bulkApplied,
+                tierKey = g
             )
         }
         return CounterPackingSummary(
