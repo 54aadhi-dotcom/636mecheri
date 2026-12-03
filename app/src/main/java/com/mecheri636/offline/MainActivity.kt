@@ -212,6 +212,8 @@ fun MecheriRootApp(
     }
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     val scaledDensity = remember(baseDensity, textScalePct) { androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * (textScalePct / 100f)) }
+    val ctxLang = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.init(ctxLang) }
     val activeLangSpec = remember(indiaLangCode) { com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(indiaLangCode) }
     val uiStr = remember(indiaLangCode) { com.mecheri636.offline.ui.catalog.PanIndiaStrings.forCode(indiaLangCode) }
     LaunchedEffect(indiaLangCode) { com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.activeLangCode = indiaLangCode }

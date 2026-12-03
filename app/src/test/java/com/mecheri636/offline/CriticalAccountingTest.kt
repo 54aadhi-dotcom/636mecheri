@@ -419,4 +419,20 @@ class CriticalAccountingTest {
         assertEquals("వிற்பனையாளர்".replace("వ", "வ"), com.mecheri636.offline.ui.catalog.PanIndiaStrings.forCode("ta").seller)
         assertEquals("বিক্রেতা", com.mecheri636.offline.ui.catalog.PanIndiaStrings.forCode("bn").seller)
     }
+
+    @Test
+    fun all160ProduceTranslatedAcrossAll23PanIndiaLanguages() {
+        val f = listOf(java.io.File("src/main/assets/produce_i18n.tsv"), java.io.File("app/src/main/assets/produce_i18n.tsv")).first { it.exists() }
+        com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.loadFromText(f.readText(Charsets.UTF_8))
+        val all = com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.ALL_LANGUAGES
+        for (pid in 1..160) {
+            all.forEach { spec ->
+                val nm = com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode(spec.code, pid, "ItemEn", "பொருள்")
+                assertTrue("Missing name for pid=$pid lang=${spec.code}", nm.isNotBlank() && nm != "ItemEn" || spec.code == "en")
+            }
+        }
+        assertEquals("देसी टमाटर", com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode("hi", 1, "Tomato", "நாட்டு தக்காளி"))
+        assertEquals("నాటు టమాటా", com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode("te", 1, "Tomato", "நாட்டு தக்காளி"))
+        assertEquals("দেশি টমেটো", com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode("bn", 1, "Tomato", "நாட்டு தக்காளி"))
+    }
 }

@@ -17,6 +17,7 @@ import com.mecheri636.offline.data.db.*
 import com.mecheri636.offline.domain.ProfitRange
 import com.mecheri636.offline.ui.catalog.CatalogFilterEngine
 import com.mecheri636.offline.ui.catalog.EmojiVisualCodec
+import com.mecheri636.offline.ui.catalog.PanIndiaProduceNames
 import com.mecheri636.offline.ui.catalog.PanIndiaStrings
 import com.mecheri636.offline.ui.catalog.TierCanvasBadge
 import java.text.SimpleDateFormat
@@ -117,7 +118,7 @@ private fun ItemwiseReportPane(rows: List<ItemwiseSalesRow>, enabledItems: List<
             val qtyStr = if (r.unit == "kg") String.format(Locale.US, "%.2f kg", r.netQtyMilli / 1000.0) else "${r.netQtyMilli / 1000L} ${r.unit}"
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text(r.itemName, fontWeight = FontWeight.Bold); Text("$qtyStr • ${r.billCount} bills", style = MaterialTheme.typography.bodySmall) }
+                    Column(Modifier.weight(1f)) { Text(PanIndiaProduceNames.displayName(r.productId, r.nameEn, r.itemName), fontWeight = FontWeight.Bold); Text("$qtyStr • ${r.billCount} bills", style = MaterialTheme.typography.bodySmall) }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(fmtRs(r.grossSalesPaise), fontWeight = FontWeight.Bold)
                         Text("Profit: ${fmtRs(r.netProfitPaise)}", style = MaterialTheme.typography.labelSmall, color = if (r.netProfitPaise >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
@@ -128,7 +129,7 @@ private fun ItemwiseReportPane(rows: List<ItemwiseSalesRow>, enabledItems: List<
         if (deadStock.isNotEmpty()) {
             item { Text("Zero-Sale Stock (${deadStock.size})", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp)) }
             items(deadStock.take(25), key = { "dead_${it.productId}" }) { d ->
-                Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween) { Text(d.nameTa.ifBlank { d.nameEn }); Text(CatalogFilterEngine.formatQty(d.stockQtyMilli, d.unit), style = MaterialTheme.typography.bodySmall) } }
+                Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween) { Text(PanIndiaProduceNames.displayName(d.productId, d.nameEn, d.nameTa)); Text(CatalogFilterEngine.formatQty(d.stockQtyMilli, d.unit), style = MaterialTheme.typography.bodySmall) } }
             }
         }
     }
@@ -198,7 +199,7 @@ private fun DaywiseStockPane(enabledItems: List<CatalogDisplayItem>, ledger: Lis
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Text(item.nameTa.ifBlank { item.nameEn }, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text(CatalogFilterEngine.formatQty(item.stockQtyMilli, item.unit), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +218,7 @@ private fun DaywiseStockPane(enabledItems: List<CatalogDisplayItem>, ledger: Lis
             }
         }
         items(ledger.take(60), key = { "ldg_${it.id}" }) { e ->
-            val nm = nameMap[e.productId]?.let { it.nameTa.ifBlank { it.nameEn } } ?: "Item #${e.productId}"
+            val nm = nameMap[e.productId]?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "Item #${e.productId}"
             Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween) { Column(Modifier.weight(1f)) { Text("$nm [${e.entryType}]", fontWeight = FontWeight.SemiBold); Text("${fmt.format(Date(e.createdAt))} ${e.note}", style = MaterialTheme.typography.bodySmall) }; Text("${if (e.deltaMilli >= 0) "+" else ""}${String.format(Locale.US, "%.2f", e.deltaMilli / 1000.0)}", fontWeight = FontWeight.Bold) } }
         }
     }

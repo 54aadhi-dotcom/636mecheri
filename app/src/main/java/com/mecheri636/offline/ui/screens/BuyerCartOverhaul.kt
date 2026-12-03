@@ -53,7 +53,7 @@ private fun cleanBlankNum(v: String): String {
         }
     }
     val tracked = !isHomeList && (pt.hasTrackedTierStock || (prod?.stockQtyMilli ?: 0L) > 0L)
-    val name = prod?.let { it.nameTa.ifBlank { it.nameEn } } ?: "#${ci.productId}"
+    val name = prod?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#${ci.productId}"
 
     fun syncAfterTierEdit(newTotalMilli: Long, tierKeyForPrice: String) {
         if (newTotalMilli <= 0L) {
@@ -146,7 +146,7 @@ private fun cleanBlankNum(v: String): String {
                             onRemove(ci.productId)
                             val tot = BuyerMultiTierCartStore.addTierQty(ctx, ci.shopId, alt.productId, "A", ci.qtyMilli, 0L)
                             onSetQty(alt.productId, tot, alt.pricePaise)
-                        }, { Text("👉 ${alt.nameTa.ifBlank { alt.nameEn }}", fontSize = 11.sp) })
+                        }, { Text("👉 ${PanIndiaProduceNames.displayName(alt.productId, alt.nameEn, alt.nameTa)}", fontSize = 11.sp) })
                     }
                 }
             }
@@ -254,7 +254,7 @@ private fun cleanBlankNum(v: String): String {
                 // Header mirroring Seller Edit: Title + Combined 4-Tier Weight & ₹ + g/kg toggle
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(prod?.let { it.nameTa.ifBlank { it.nameEn } } ?: "#${ci.productId}", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(prod?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#${ci.productId}", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val sum = buildString {
                             if (totalMilli > 0L) append(CatalogFilterEngine.formatQty(totalMilli, unit))
                             if (totalPaise > 0L) { if (isNotEmpty()) append(" • "); append(CatalogFilterEngine.formatRs(totalPaise)) }
@@ -475,7 +475,7 @@ private fun cleanBlankNum(v: String): String {
             OutlinedTextField(budgetStr, { budgetStr = cleanBlankNum(it) }, label = { Text("Total Cash Budget ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(!equalWeight, { equalWeight = false }, { Text("Equal ₹ Share") }, Modifier.weight(1f)); FilterChip(equalWeight, { equalWeight = true }, { Text("Equal Weight") }, Modifier.weight(1f)) }
             if (priced.isEmpty()) Text("Scan Shop QR first to load live item rates.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            else breakdown.forEach { (tr, _) -> val (pid, qM, r) = tr; val nm = catalogMap[pid]?.let { it.nameTa.ifBlank { it.nameEn } } ?: "#$pid"; val totP = SellerOperationsEngine.computeLinePaise(qM, r); Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(nm, fontSize = 12.sp); Text("${CatalogFilterEngine.formatQty(qM, catalogMap[pid]?.unit ?: "kg")} (${CatalogFilterEngine.formatRs(totP)})", fontWeight = FontWeight.Bold, fontSize = 12.sp) } }
+            else breakdown.forEach { (tr, _) -> val (pid, qM, r) = tr; val nm = catalogMap[pid]?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#$pid"; val totP = SellerOperationsEngine.computeLinePaise(qM, r); Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(nm, fontSize = 12.sp); Text("${CatalogFilterEngine.formatQty(qM, catalogMap[pid]?.unit ?: "kg")} (${CatalogFilterEngine.formatRs(totP)})", fontWeight = FontWeight.Bold, fontSize = 12.sp) } }
         }
     }, dismissButton = { TextButton(onDismiss) { Text("✕") } }, confirmButton = { Button({
         breakdown.forEach { (tr, gr) -> BuyerMultiTierCartStore.saveTierMap(ctx, shopId, tr.first, mapOf(gr to tr.second)) }

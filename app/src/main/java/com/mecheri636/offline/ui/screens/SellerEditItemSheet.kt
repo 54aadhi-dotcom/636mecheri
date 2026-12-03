@@ -90,7 +90,7 @@ fun SellerEditItemDialog(
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(item.nameTa.ifBlank { item.nameEn }, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+                        Text(PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa), fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
                         val sum = buildString {
                             if (prD > 0.0) append("₹${PillSliderMath.formatCleanDecimal(prD)}/${item.unit}")
                             if (totalMilli > 0L) { if (isNotEmpty()) append(" • "); append(CatalogFilterEngine.formatQty(totalMilli, item.unit)) }
