@@ -1,4 +1,5 @@
 package com.mecheri636.offline.ui.screens
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
