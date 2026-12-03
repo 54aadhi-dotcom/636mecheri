@@ -36,7 +36,7 @@ object BuyerMultiTierCartStore {
 
     fun computeMultiTierTotalPaise(
         basePricePaise: Long,
-        pt: EmojiVisualCodec.ParsedTag,
+        pt: EmojiVisualCodec.ParsedTiers,
         tierMap: Map<String, Long>,
         bulkMinQtyMilli: Long,
         bulkPricePaise: Long
@@ -51,7 +51,7 @@ object BuyerMultiTierCartStore {
     fun rupeesToTierMilliQty(
         targetPaise: Long,
         basePricePaise: Long,
-        pt: EmojiVisualCodec.ParsedTag,
+        pt: EmojiVisualCodec.ParsedTiers,
         tierKey: String,
         bulkMinQtyMilli: Long,
         bulkPricePaise: Long
