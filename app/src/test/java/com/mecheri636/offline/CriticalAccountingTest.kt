@@ -435,4 +435,14 @@ class CriticalAccountingTest {
         assertEquals("నాటు టమాటా", com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode("te", 1, "Tomato", "நாட்டு தக்காளி"))
         assertEquals("দেশি টমেটো", com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode("bn", 1, "Tomato", "நாட்டு தக்காளி"))
     }
+
+    @Test
+    fun systemCameraQrDownsampleMathCovers2MpTo64Mp() {
+        val m = com.mecheri636.offline.qr.SystemCameraQrMath
+        assertEquals(1, m.computeSampleSize(1600, 1200))
+        assertEquals(2, m.computeSampleSize(3280, 2464))
+        assertEquals(4, m.computeSampleSize(4624, 3472))
+        assertEquals(8, m.computeSampleSize(9248, 6944))
+        assertEquals(1, m.computeSampleSize(0, 0))
+    }
 }

@@ -39,7 +39,13 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.Result as ZxingResult
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.core.content.FileProvider
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -168,6 +174,47 @@ fun OfflineQrScannerScreen(
                 if (!decoded.isNullOrBlank()) handleRaw(decoded)
                 else { alertText = "No QR found in image"; statusMsg = "Try a clearer screenshot" }
             }
+        }
+    }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = File(context.cacheDir, SystemCameraQrMath.CACHE_FILE_NAME)
+        if (!ok || !f.exists() || f.length() <= 0L) {
+            runCatching { if (f.exists()) f.delete() }
+            isPaused = false
+            statusMsg = "Align QR in frame (100% offline)"
+        } else {
+            touchActivity()
+            statusMsg = "Scanning photo..."
+            scope.launch {
+                val decoded = withContext(Dispatchers.IO) { decodeQrFromFileDownsampled(f) }
+                if (!decoded.isNullOrBlank()) {
+                    handleRaw(decoded)
+                    isPaused = false
+                } else {
+                    isPaused = false
+                    alertText = "No QR found in photo"
+                    statusMsg = "Try closer or clearer photo"
+                }
+            }
+        }
+    }
+
+    fun launchSystemCamera() {
+        touchActivity()
+        isPaused = true
+        runCatching { camRef?.cameraControl?.enableTorch(false) }
+        runCatching { cameraProviderRef?.unbindAll() }
+        camRef = null
+        runCatching {
+            val f = File(context.cacheDir, SystemCameraQrMath.CACHE_FILE_NAME)
+            if (f.exists()) f.delete()
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
+            statusMsg = "Opening phone camera..."
+            takePhoto.launch(uri)
+        }.onFailure {
+            isPaused = false
+            alertText = "System camera unavailable — use Live or Img"
+            statusMsg = "Align QR in frame (100% offline)"
         }
     }
 
@@ -336,12 +383,15 @@ fun OfflineQrScannerScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            OutlinedButton({ pickImage.launch(arrayOf("image/*")) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                Text("From Image", fontSize = 11.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+            OutlinedButton({ launchSystemCamera() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                Text("📸 Cam", fontSize = 11.sp, maxLines = 1)
             }
-            TextButton(onClick = onCancel) { Text("Close") }
+            OutlinedButton({ pickImage.launch(arrayOf("image/*")) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                Text("🖼️ Img", fontSize = 11.sp, maxLines = 1)
+            }
+            TextButton(onClick = onCancel, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) { Text("✕", fontWeight = FontWeight.Bold) }
         }
 
         if (lenses.isNotEmpty()) {
@@ -503,4 +553,66 @@ private fun extractLuminanceInto(plane: ImageProxy.PlaneProxy, width: Int, heigh
         }
     }
     return out
+}
+
+
+object SystemCameraQrMath {
+    const val CACHE_FILE_NAME = "qr_sys_cam.jpg"
+    const val MAX_DECODE_SIDE_PX = 1800
+
+    fun computeSampleSize(srcW: Int, srcH: Int, maxSide: Int = MAX_DECODE_SIDE_PX): Int {
+        if (srcW <= 0 || srcH <= 0 || maxSide <= 0) return 1
+        var sample = 1
+        val longest = maxOf(srcW, srcH)
+        while ((longest / sample) > maxSide) {
+            sample *= 2
+        }
+        return sample
+    }
+}
+
+private fun decodeQrFromFileDownsampled(file: File): String? {
+    var bmp: Bitmap? = null
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = SystemCameraQrMath.computeSampleSize(bounds.outWidth, bounds.outHeight)
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        val decodedBmp = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return null
+        bmp = decodedBmp
+        val w = decodedBmp.width
+        val h = decodedBmp.height
+        val pixels = IntArray(w * h)
+        decodedBmp.getPixels(pixels, 0, w, 0, 0, w, h)
+        val src = RGBLuminanceSource(w, h, pixels)
+        val reader = MultiFormatReader().apply {
+            setHints(
+                mapOf(
+                    DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                    DecodeHintType.TRY_HARDER to true,
+                    DecodeHintType.ALSO_INVERTED to true
+                )
+            )
+        }
+        try {
+            reader.decodeWithState(BinaryBitmap(HybridBinarizer(src))).text
+        } catch (_: Exception) {
+            reader.reset()
+            try {
+                reader.decodeWithState(BinaryBitmap(GlobalHistogramBinarizer(src))).text
+            } catch (_: Exception) {
+                null
+            }
+        } finally {
+            reader.reset()
+        }
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { bmp?.recycle() }
+        runCatching { if (file.exists()) file.delete() }
+    }
 }
