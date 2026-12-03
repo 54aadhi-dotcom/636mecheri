@@ -203,6 +203,12 @@ interface CatalogDao {
     )
     suspend fun deductStockOnSale(productId: Int, soldMilli: Long, now: Long)
 
+    @Query("UPDATE seller_shop_items SET order_count = order_count + 1 WHERE product_id = :productId")
+    suspend fun incrementOrderCount(productId: Int)
+
+    @Query("UPDATE seller_shop_items SET order_count = MAX(0, order_count - 1) WHERE product_id = :productId")
+    suspend fun decrementOrderCount(productId: Int)
+
     @Query(
         """
         UPDATE seller_shop_items
@@ -304,8 +310,16 @@ interface CatalogDao {
         if (order.cartNonce.isNotEmpty() && countOrdersByNonce(order.cartNonce) > 0) return -1L
         val orderId = insertSellerOrder(order)
         insertSellerOrderItems(items.map { it.copy(orderId = orderId) })
-        items.forEach { item ->
-            deductStockOnSale(item.productId, item.qtyMilli, now)
+        items.filter { it.productId > 0 && it.qtyMilli > 0L }.forEach { item ->
+            val current = getSellerItemById(item.productId)
+            if (current != null) {
+                val tKey = com.mecheri636.offline.domain.TierStockSyncHelper.extractTierKey(item.productNameSnapshot)
+                val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, tKey, -item.qtyMilli)
+                updateSellerTierStock(item.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+                incrementOrderCount(item.productId)
+            } else {
+                deductStockOnSale(item.productId, item.qtyMilli, now)
+            }
             insertStockLedger(
                 SellerStockLedgerEntity(
                     productId = item.productId,
@@ -539,10 +553,20 @@ interface CatalogDao {
         val order = getOrderById(orderId) ?: return null
         if (order.orderStatus == "VOIDED" || order.paymentStatus == "VOID") return null
         markOrderVoided(orderId)
-        getOrderItems(orderId).filter { it.productId > 0 && it.qtyMilli > 0L }.groupBy { it.productId }.forEach { (pid, lines) ->
-            val restoreQty = lines.sumOf { it.qtyMilli }
-            restoreStockOnVoid(pid, restoreQty, now)
-            insertStockLedger(SellerStockLedgerEntity(productId = pid, entryType = "VOID_RESTORE", deltaMilli = restoreQty, unitCostPaise = lines.first().unitCogsPaise, note = order.receiptCode, createdAt = now))
+        getOrderItems(orderId).filter { it.productId > 0 && it.qtyMilli > 0L }.forEach { li ->
+            val restoreQty = (li.qtyMilli - li.returnedQtyMilli).coerceAtLeast(0L)
+            if (restoreQty > 0L) {
+                val current = getSellerItemById(li.productId)
+                if (current != null) {
+                    val tKey = com.mecheri636.offline.domain.TierStockSyncHelper.extractTierKey(li.productNameSnapshot)
+                    val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, tKey, restoreQty)
+                    updateSellerTierStock(li.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+                    decrementOrderCount(li.productId)
+                } else {
+                    restoreStockOnVoid(li.productId, restoreQty, now)
+                }
+                insertStockLedger(SellerStockLedgerEntity(productId = li.productId, entryType = "VOID_RESTORE", deltaMilli = restoreQty, unitCostPaise = li.unitCogsPaise, note = order.receiptCode, createdAt = now))
+            }
         }
         if (order.customerId > 0L && (order.paymentMode == "UDHAAR" || order.varianceReason == "UDHAAR_DUE")) {
             reduceUdhaarBalance(order.customerId, if (order.variancePaise > 0L) order.variancePaise else order.totalPaise, now)
@@ -749,7 +773,7 @@ interface CatalogDao {
     @Query("SELECT COUNT(*) FROM cash_z_reports WHERE day_key = :dayKey")
     suspend fun countZReportsForDay(dayKey: String): Int
 
-    @Query("UPDATE customer_udhaar SET balance_paise = balance_paise + :signedDeltaPaise, updated_at = :now WHERE customer_id = :customerId")
+    @Query("UPDATE customer_udhaar SET balance_paise = MAX(0, balance_paise + :signedDeltaPaise), updated_at = :now WHERE customer_id = :customerId")
     suspend fun applySignedUdhaarDelta(customerId: Long, signedDeltaPaise: Long, now: Long)
 
     @Query("UPDATE seller_orders SET customer_id = :cid, buyer_alias = :alias, payment_mode = :mode, cash_paise = :cashP, upi_paise = :upiP, collected_paise = :collP, variance_paise = :varP, variance_reason = :varReason, payment_status = :payStat, utr_last4 = :utr4, utr_note = :note WHERE order_id = :orderId")
@@ -776,7 +800,7 @@ interface CatalogDao {
             if (newCid > 0L && newDue > 0L) applySignedUdhaarDelta(newCid, newDue, now)
         }
         val alias = when { newCid > 0L -> newAlias.ifBlank { "UDH#$newCid" }; ord.customerId > 0L -> "WALKIN"; else -> ord.buyerAlias }
-        updateOrderPaymentFull(orderId, newCid, alias, newMode, if (newMode == "UDHAAR") 0L else cashP, if (newMode == "UDHAAR") 0L else upiP, calc.collectedPaise, calc.variancePaise, calc.varianceReason, calc.paymentStatus, utr4.trim().take(4), note.trim())
+        val fCash = if (newMode == "CASH" || newMode == "SPLIT") cashP else 0L; val fUpi = if (newMode == "UPI" || newMode == "SPLIT") upiP else 0L; updateOrderPaymentFull(orderId, newCid, alias, newMode, fCash, fUpi, calc.collectedPaise, calc.variancePaise, calc.varianceReason, calc.paymentStatus, utr4.trim().take(4), note.trim())
         insertAuditLog(AuditLogEntity(actionType = "EDIT_BILL", refId = ord.receiptCode, summary = "${ord.paymentMode}->$newMode/${calc.varianceReason}", deltaPaise = calc.collectedPaise - ord.collectedPaise, createdAt = now))
         val zDone = countZReportsForDay(com.mecheri636.offline.domain.AccountingMath.istDayKey(ord.createdAt)) > 0
         return ord to zDone
@@ -988,10 +1012,10 @@ interface CatalogDao {
         SELECT i.product_id AS productId,
             COALESCE(MAX(NULLIF(i.product_name_snapshot, '')), MAX(m.name_ta), MAX(m.name_en), 'Item #' || i.product_id) AS itemName,
             COALESCE(MAX(m.name_en), '') AS nameEn,
-            COALESCE(MAX(m.default_unit), 'kg') AS unit,
+            COALESCE(MAX(m.default_unit), CASE WHEN i.product_id = 0 THEN 'pc' ELSE 'kg' END) AS unit,
             COALESCE(SUM(i.qty_milli - i.returned_qty_milli), 0) AS netQtyMilli,
-            COALESCE(SUM(CASE WHEN i.qty_milli > 0 THEN i.line_total_paise * (i.qty_milli - i.returned_qty_milli) / i.qty_milli ELSE 0 END), 0) AS grossSalesPaise,
-            COALESCE(SUM(i.unit_cogs_paise * (i.qty_milli - i.returned_qty_milli) / 1000), 0) AS totalCogsPaise,
+            COALESCE(SUM(CASE WHEN i.qty_milli > 0 THEN ((i.line_total_paise * (i.qty_milli - i.returned_qty_milli)) + (i.qty_milli / 2)) / i.qty_milli ELSE 0 END), 0) AS grossSalesPaise,
+            COALESCE(SUM(((i.unit_cogs_paise * (i.qty_milli - i.returned_qty_milli)) + 500) / 1000), 0) AS totalCogsPaise,
             COUNT(DISTINCT i.order_id) AS billCount
         FROM seller_order_items i
         INNER JOIN seller_orders o ON o.order_id = i.order_id
@@ -1012,25 +1036,73 @@ interface CatalogDao {
     @Query("UPDATE seller_order_items SET returned_qty_milli = MIN(qty_milli, returned_qty_milli + :returnDeltaMilli) WHERE id = :itemRowId")
     suspend fun incrementOrderItemReturnedQty(itemRowId: Long, returnDeltaMilli: Long)
 
+    @Query("""
+        UPDATE seller_orders
+        SET total_paise = :totalPaise,
+            original_total_paise = :originalTotalPaise,
+            cogs_paise = :cogsPaise,
+            collected_paise = :collectedPaise,
+            cash_paise = :cashPaise,
+            upi_paise = :upiPaise,
+            variance_paise = :variancePaise
+        WHERE order_id = :orderId
+    """)
+    suspend fun applyOrderPartialReturn(
+        orderId: Long,
+        totalPaise: Long,
+        originalTotalPaise: Long,
+        cogsPaise: Long,
+        collectedPaise: Long,
+        cashPaise: Long,
+        upiPaise: Long,
+        variancePaise: Long
+    )
+
     @Transaction
     suspend fun returnSingleOrderItemAtomically(
         orderId: Long, itemRowId: Long, productId: Int, returnDeltaMilli: Long, refundPaise: Long, now: Long
     ) {
         if (returnDeltaMilli <= 0L) return
-        incrementOrderItemReturnedQty(itemRowId, returnDeltaMilli)
+        val ord = getOrderById(orderId) ?: return
+        if (ord.orderStatus == "VOIDED" || ord.paymentStatus == "VOID") return
+        val line = getOrderItems(orderId).firstOrNull { it.id == itemRowId } ?: return
+        val remQty = (line.qtyMilli - line.returnedQtyMilli).coerceAtLeast(0L)
+        val actualReturn = returnDeltaMilli.coerceIn(0L, remQty)
+        if (actualReturn <= 0L) return
+        incrementOrderItemReturnedQty(itemRowId, actualReturn)
+        val returnedCogs = if (productId > 0) com.mecheri636.offline.domain.SellerOperationsEngine.computeLinePaise(actualReturn, line.unitCogsPaise) else 0L
+        val adj = com.mecheri636.offline.domain.AccountingMath.computePartialReturnAdjustment(
+            ord.totalPaise, ord.originalTotalPaise, ord.cogsPaise, ord.collectedPaise,
+            ord.cashPaise, ord.upiPaise, ord.variancePaise, ord.paymentMode, ord.varianceReason,
+            refundPaise, returnedCogs
+        )
+        applyOrderPartialReturn(
+            orderId, adj.newTotalPaise, adj.newOriginalTotalPaise, adj.newCogsPaise,
+            adj.newCollectedPaise, adj.newCashPaise, adj.newUpiPaise, adj.newVariancePaise
+        )
+        if (ord.customerId > 0L && adj.udhaarReductionPaise > 0L) {
+            reduceUdhaarBalance(ord.customerId, adj.udhaarReductionPaise, now)
+        }
         if (productId > 0) {
-            adjustStockDelta(productId, returnDeltaMilli, now)
+            val current = getSellerItemById(productId)
+            if (current != null) {
+                val tKey = com.mecheri636.offline.domain.TierStockSyncHelper.extractTierKey(line.productNameSnapshot)
+                val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, tKey, actualReturn)
+                updateSellerTierStock(productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+            } else {
+                adjustStockDelta(productId, actualReturn, now)
+            }
             insertStockLedger(
                 SellerStockLedgerEntity(
-                    productId = productId, entryType = "RETURN_IN", deltaMilli = returnDeltaMilli,
-                    unitCostPaise = 0L, note = "Partial return Order #$orderId", createdAt = now
+                    productId = productId, entryType = "RETURN_IN", deltaMilli = actualReturn,
+                    unitCostPaise = line.unitCogsPaise, note = "Return ${ord.receiptCode}", createdAt = now
                 )
             )
         }
         insertAuditLog(
             AuditLogEntity(
-                actionType = "PARTIAL_RETURN", refId = "ORD#$orderId",
-                summary = "Returned #${productId} (${returnDeltaMilli / 1000.0}) -Rs.${refundPaise / 100.0}",
+                actionType = "PARTIAL_RETURN", refId = ord.receiptCode,
+                summary = "Returned #${productId} (${actualReturn / 1000.0}) -Rs.${refundPaise / 100.0}",
                 deltaPaise = -refundPaise, createdAt = now
             )
         )

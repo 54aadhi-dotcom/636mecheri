@@ -26,6 +26,17 @@ data class StockCheckResult(
 enum class ProfitRange(val labelEn: String, val labelTa: String) {
     TODAY("Today", "இன்று"), YESTERDAY("Yesterday", "நேற்று"), LAST_7_DAYS("7 Days", "7 நாட்கள்")
 }
+data class PartialReturnAdjustment(
+    val newTotalPaise: Long,
+    val newOriginalTotalPaise: Long,
+    val newCogsPaise: Long,
+    val newCollectedPaise: Long,
+    val newCashPaise: Long,
+    val newUpiPaise: Long,
+    val newVariancePaise: Long,
+    val udhaarReductionPaise: Long
+)
+
 data class MidShiftXReport(
     val istDayKey: String = "", val openingFloatPaise: Long = 0L, val cashSalesPaise: Long = 0L,
     val upiSalesPaise: Long = 0L, val cashExpensesPaise: Long = 0L,
@@ -163,5 +174,36 @@ object AccountingMath {
         if (cleaned.isEmpty() || cleaned == ".") return null
         val v = cleaned.toDoubleOrNull() ?: return null
         return if (v.isFinite() && v >= 0.0) v else null
+    }
+
+    fun computePartialReturnAdjustment(
+        totalPaise: Long,
+        originalTotalPaise: Long,
+        cogsPaise: Long,
+        collectedPaise: Long,
+        cashPaise: Long,
+        upiPaise: Long,
+        variancePaise: Long,
+        paymentMode: String,
+        varianceReason: String,
+        refundPaise: Long,
+        returnedCogsPaise: Long
+    ): PartialReturnAdjustment {
+        val ref = refundPaise.coerceIn(0L, totalPaise.coerceAtLeast(0L))
+        val newTotal = (totalPaise - ref).coerceAtLeast(0L)
+        val baseOrig = if (originalTotalPaise > 0L) originalTotalPaise else totalPaise
+        val newOrig = (baseOrig - ref).coerceAtLeast(0L)
+        val newCogs = (cogsPaise - returnedCogsPaise.coerceAtLeast(0L)).coerceAtLeast(0L)
+        val isUdhaar = paymentMode == "UDHAAR" || varianceReason == "UDHAAR_DUE"
+        val udhaarRed = if (isUdhaar) minOf(ref, variancePaise.coerceAtLeast(0L)) else 0L
+        val remCashUpiRefund = (ref - udhaarRed).coerceAtLeast(0L)
+        val collRed = minOf(remCashUpiRefund, collectedPaise.coerceAtLeast(0L))
+        val newColl = (collectedPaise - collRed).coerceAtLeast(0L)
+        val cashRed = minOf(collRed, cashPaise.coerceAtLeast(0L))
+        val newCash = (cashPaise - cashRed).coerceAtLeast(0L)
+        val upiRed = minOf((collRed - cashRed).coerceAtLeast(0L), upiPaise.coerceAtLeast(0L))
+        val newUpi = (upiPaise - upiRed).coerceAtLeast(0L)
+        val newVar = (newTotal - newColl).coerceAtLeast(0L)
+        return PartialReturnAdjustment(newTotal, newOrig, newCogs, newColl, newCash, newUpi, newVar, udhaarRed)
     }
 }

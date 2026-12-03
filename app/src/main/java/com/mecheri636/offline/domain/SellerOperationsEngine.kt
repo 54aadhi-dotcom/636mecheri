@@ -68,7 +68,9 @@ object SellerOperationsEngine {
     // Half-up paise rounding prevents silent truncation drift on 125g / 333g / 750g weights.
     fun computeLinePaise(qtyMilli: Long, unitPricePaise: Long): Long {
         if (qtyMilli <= 0L || unitPricePaise <= 0L) return 0L
-        return ((qtyMilli * unitPricePaise) + 500L) / 1000L
+        val safeQ = qtyMilli.coerceAtMost(10_000_000L)
+        val safeP = unitPricePaise.coerceAtMost(100_000_000L)
+        return ((safeQ * safeP) + 500L) / 1000L
     }
 
     // Reverse calculator: "Give me ₹20 beans" at ₹70/kg -> 286 milli (286 g).
@@ -184,14 +186,14 @@ object SellerOperationsEngine {
         expenses: List<SellerExpenseEntity>,
         waste: List<SellerWasteEntity>
     ): DailyProfitReport {
-        val active = orders.filter { it.paymentStatus != "VOID" }
+        val active = orders.filter { it.orderStatus != "VOIDED" && it.paymentStatus != "VOID" }
         val collected = active.sumOf { it.collectedPaise }
         val original = active.sumOf { if (it.originalTotalPaise > 0L) it.originalTotalPaise else it.totalPaise }
         val cogs = active.sumOf { it.cogsPaise }
         val exp = expenses.sumOf { it.amountPaise }
         val wasteLoss = waste.sumOf { it.lossPaise }
-        val shortOrders = active.filter { it.varianceReason == "SHORT_FALSE_PAYMENT" || it.varianceReason == "FAKE_UPI" }
-        val roundOff = active.filter { it.varianceReason == "ROUND_OFF" || it.varianceReason == "BARGAIN_DISCOUNT" }.sumOf { it.variancePaise.coerceAtLeast(0L) }
+        val shortOrders = active.filter { it.varianceReason in setOf("SHORT_FALSE_PAYMENT", "FAKE_UPI", "SHORT_CASH") }
+        val roundOff = active.filter { it.varianceReason in setOf("ROUND_OFF", "BARGAIN_DISCOUNT", "DISCOUNT_GIVEN") }.sumOf { it.variancePaise.coerceAtLeast(0L) }
         val udhaar = active.filter { it.varianceReason == "UDHAAR_DUE" }.sumOf { it.variancePaise.coerceAtLeast(0L) }
         return DailyProfitReport(
             totalSalesPaise = collected, totalCogsPaise = cogs,
@@ -203,7 +205,7 @@ object SellerOperationsEngine {
             shortFalsePayPaise = shortOrders.sumOf { it.variancePaise.coerceAtLeast(0L) },
             shortFalsePayCount = shortOrders.size,
             udhaarPendingPaise = udhaar,
-            pendingPaymentCount = active.count { it.paymentStatus == "PENDING_PAYMENT" || it.paymentStatus == "UPI_PENDING" }
+            pendingPaymentCount = active.count { it.paymentStatus in setOf("PENDING_PAYMENT", "UPI_PENDING", "PARTIAL") }
         )
     }
 }
