@@ -53,7 +53,8 @@ fun PosWeightKeypadDialog(
     val computedMilli = if (isWeight && !byRs) (grossMilli - tareGrams).coerceAtLeast(0L) else grossMilli.coerceAtLeast(0L)
     val finalMilli = (computedMilli * (100L + bonusQtyPct)) / 100L
     val (effUnitP, activeBadge) = EmojiVisualCodec.unitPriceWithBulkPaise(unitPricePaise, pt, selKey, finalMilli, bulk1MinMilli, bulk1Paise)
-    val estPaise = SellerOperationsEngine.computeLinePaise(computedMilli, effUnitP)
+    val reqRsPaise = if (byRs) ((rawInput.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong().coerceAtLeast(0L) else 0L
+    val estPaise = if (byRs && reqRsPaise > 0L && effUnitP == tierOnlyPaise) reqRsPaise else SellerOperationsEngine.computeLinePaise(computedMilli, effUnitP)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -69,7 +70,7 @@ fun PosWeightKeypadDialog(
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column {
                         Text(CatalogFilterEngine.formatQty(finalMilli, unit), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                        if (isWeight && tareGrams > 0L) Text("⚖️${CatalogFilterEngine.formatQty(grossMilli, unit)} ➖ 🥣${CatalogFilterEngine.formatQty(tareGrams, unit)}", fontSize = 10.sp)
+                        if (isWeight && tareGrams > 0L) Text(if (byRs) "⚖️${CatalogFilterEngine.formatQty(finalMilli + tareGrams, unit)} (${CatalogFilterEngine.formatQty(finalMilli, unit)} ➕ 🥣${CatalogFilterEngine.formatQty(tareGrams, unit)})" else "⚖️${CatalogFilterEngine.formatQty(grossMilli, unit)} ➖ 🥣${CatalogFilterEngine.formatQty(tareGrams, unit)}", fontSize = 10.sp)
                     }
                     Text(CatalogFilterEngine.formatRs(estPaise), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
@@ -134,7 +135,7 @@ fun PosWeightKeypadDialog(
             Button({
                 if (computedMilli > 0L) {
                     OfflineVoiceHelper.speak(ctx, "$itemName, ${CatalogFilterEngine.formatQty(finalMilli, unit)}, ${CatalogFilterEngine.formatRs(estPaise)}", itemName)
-                    val isCustomPrice = effUnitP != unitPricePaise
+                    val isCustomPrice = effUnitP != unitPricePaise || bonusQtyPct > 0 || byRs
                     onConfirm(finalMilli, if (isCustomPrice) estPaise else null)
                 }
             }, enabled = computedMilli > 0L) { Text("✅") }
