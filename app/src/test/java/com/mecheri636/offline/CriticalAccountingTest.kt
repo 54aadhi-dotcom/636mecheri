@@ -392,9 +392,9 @@ class CriticalAccountingTest {
         val codec = com.mecheri636.offline.ui.catalog.EmojiVisualCodec
         val tag = codec.encodeWithStock(
             "", true, 10_000L,
-            codec.TierState(10, true, 10_000L),
-            codec.TierState(20, true, 10_000L),
-            codec.TierState(30, true, 10_000L),
+            com.mecheri636.offline.ui.catalog.EmojiVisualCodec.TierState(10, true, 10_000L),
+            com.mecheri636.offline.ui.catalog.EmojiVisualCodec.TierState(20, true, 10_000L),
+            com.mecheri636.offline.ui.catalog.EmojiVisualCodec.TierState(30, true, 10_000L),
             0.0, 0, true
         )
         val pt = codec.decode(tag, 40_000L)
