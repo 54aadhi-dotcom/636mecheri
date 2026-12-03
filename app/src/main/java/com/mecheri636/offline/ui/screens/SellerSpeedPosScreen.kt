@@ -94,6 +94,6 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
         PosCheckoutDialog(billPaise, customers, buildUpiQr, onAddUdhaarCustomer, { mode, cashP, upiP, custId, utr -> onCheckout(activeSlot, mode, cashP, upiP, custId, utr, eveningModeOn); showCheckout = false }, { showCheckout = false })
     }
     if (showFlipView) {
-        GiantBuyerBillFlipDialog(shopName, draftRows, { r -> if (r.customLabel.isNotBlank()) r.customLabel else (catalogMap[r.productId]?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#${r.productId}") }, billPaise, buildUpiQr(billPaise, shopName), { showFlipView = false })
+        com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code.let { lc -> GiantBuyerBillFlipDialog(shopName, draftRows, { r -> if (r.customLabel.isNotBlank()) r.customLabel else (catalogMap[r.productId]?.let { PanIndiaProduceNames.nameForCode(lc, it.productId, it.nameEn, it.nameTa) } ?: "#${r.productId}") }, billPaise, buildUpiQr(billPaise, shopName), { showFlipView = false }) }
     }
 }
