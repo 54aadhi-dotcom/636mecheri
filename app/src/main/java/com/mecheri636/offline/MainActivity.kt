@@ -114,6 +114,7 @@ fun MecheriRootApp(
 ) {
     val role by vm.role.collectAsStateWithLifecycle()
     val customization by vm.customization.collectAsStateWithLifecycle()
+    val textScalePct by vm.textScalePct.collectAsStateWithLifecycle()
     val featureConfig by vm.featureConfig.collectAsStateWithLifecycle()
     val customProducts by vm.customProducts.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
@@ -204,6 +205,9 @@ fun MecheriRootApp(
     } else {
         lightColorScheme(primary = Color(0xFF1B5E20), secondaryContainer = Color(0xFFE8F5E9), background = Color(0xFFF5F5F5), surface = Color(0xFFFFFFFF), surfaceVariant = Color(0xFFFFFFFF), outline = Color(0xFFE0E0E0), outlineVariant = Color(0xFFE0E0E0))
     }
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    val scaledDensity = remember(baseDensity, textScalePct) { androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * (textScalePct / 100f)) }
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity) {
     MaterialTheme(colorScheme = colors) {
         if (isLocked && lockCfg.scope == LockScope.FULL_APP && !lockCfg.staffModeEnabled) { AppLockGateScreen(vm.appLockManager) { vm.unlockApp(); vaultUnlocked = true }; return@MaterialTheme }
         if (activeScanner != ActiveScanner.NONE) {
@@ -239,10 +243,8 @@ fun MecheriRootApp(
                         TextButton({ showAccountDlg = true }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("👤 $curLogin", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                         if (role == UserRole.SELLER && sellerProfile != null) {
                             if (featureConfig.walkInPosEnabled) { FilledTonalButton({ adminOpen = false; posOpen = !posOpen }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (posOpen) "Catalog" else "⚡ POS") }; Spacer(Modifier.width(4.dp)) }
-                            IconButton({ posOpen = false; adminOpen = !adminOpen }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Settings, "Admin") }
                         }
                         IconButton({ showControlCenter = true }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Tune, "Control Center") }
-                        IconButton({ showSurvival = true }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Build, "Survival") }
                         FilledTonalButton(onClick = { posOpen = false; adminOpen = false; vm.toggleRole() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Icon(Icons.Default.SwapHoriz, null, Modifier.size(16.dp)); Spacer(Modifier.width(2.dp)); Text(if (role == UserRole.SELLER) "Buyer" else "Seller") }
                     }
                 )
@@ -275,7 +277,7 @@ fun MecheriRootApp(
                         if (adminLocked) AppLockGateScreen(vm.appLockManager, "Admin Unlock / நிர்வாக பூட்டு") { vm.unlockApp(); vaultUnlocked = true }
                         else AdminControlPanelScreen(featureConfig, customProducts, vm::applyShopPreset, vm::updateFeatureConfig, vm::resetFeatureDefaults, vm::upsertCustomPosItem, vm::archiveCustomPosItem, vm::buildDailySummaryPdfBytes, vm::buildShopQrPosterPdfBytes, vm::buildSalesCsvBytes, prof.strictStockMode, vm::updateStrictStockMode)
                     }
-                    else if (packingSummary != null) SellerCounterPackingScreen(packingSummary!!, lastReceiptQr, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, { col, mode, c, u, rsn, utr -> vm.confirmCounterOrderPacked(col, mode, c, u, rsn, utr) }, { vm.clearPackingSession() }, rawSellerItems, sellerScores, customization.language != AppLanguage.ENGLISH, { it -> vm.addPackingLine(it) }, vm::editPackingLine, vm::deletePackingLine)
+                    else if (packingSummary != null) SellerCounterPackingScreen(packingSummary!!, lastReceiptQr, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, { col, mode, c, u, rsn, utr -> vm.confirmCounterOrderPacked(col, mode, c, u, rsn, utr) }, { vm.clearPackingSession() }, rawSellerItems, sellerScores, customization.language != AppLanguage.ENGLISH, { it -> vm.addPackingLine(it) }, vm::editPackingLine, vm::deletePackingLine, onParkOrder = { vm.parkPackingSessionToPos() })
                     else if (posOpen) SellerSpeedPosScreen(prof.shopName, activePosSlot, slotCounts, activePosDrafts, rawSellerItems, udhaarList, eveningModeOn, clockDriftDetected, vm::selectPosSlot, vm::toggleEveningMode, { pId, qM, ovP -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP) }, { lbl, amtP -> vm.addPosMiscItem(activePosSlot, lbl, amtP) }, vm::removePosDraftRow, vm::clearPosDraftSlot, { al, ar, cb -> vm.addUdhaarCustomerImmediate(al, ar, cb) }, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, vm::completePosCheckout, { posOpen = false }, sellerScores, customization.language != AppLanguage.ENGLISH, prof.strictStockMode, posReserved, featureConfig.eveningDiscountPercent, featureConfig.eveningModeEnabled, featureConfig.buyerFlipViewEnabled, featureConfig.tareWeightEnabled, listOf(featureConfig.tarePreset1Grams, featureConfig.tarePreset2Grams), featureConfig.kooruButtonsEnabled, listOf(featureConfig.kooruPreset1Rs, featureConfig.kooruPreset2Rs, featureConfig.kooruPreset3Rs), onAddOrUpdateItemWithTier = { pId, qM, ovP, tK -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK) })
                     else when (selectedTab) {
                         0 -> Column(Modifier.fillMaxSize()) {
@@ -347,7 +349,13 @@ fun MecheriRootApp(
             onToggleFlip180 = { val n = survivalCfg.copy(flip180 = !survivalCfg.flip180); survivalCfg = n; survivalStore.save(n) },
             onLockNow = { if (lockEnabled) { vaultUnlocked = false; vm.checkAppLock() } },
             onOpenSurvival = { showSurvival = true },
-            onDismiss = { showControlCenter = false }
+            onDismiss = { showControlCenter = false },
+            shopName = sellerProfile?.shopName ?: "636mecheri",
+            textScalePct = textScalePct,
+            onTextScaleChange = vm::updateTextScalePct,
+            privacyVeilOn = privacyVeilOn,
+            onTogglePrivacyVeil = { privacyVeilOn = !privacyVeilOn },
+            onOpenAdmin = { posOpen = false; adminOpen = true }
         )
         if (showAccountDlg) OfflineAccountManagerDialog(accountStore, if (role == UserRole.SELLER) "SELLER" else "BUYER", { nm, mb, ar, bud -> vm.updateBuyerProfile(nm, bud); vm.updateBuyerContact(mb, ar); vm.setIncludeIdentityInCartQr(true); vm.showStatus("Logged in: $nm") }, { nm, ar, upi -> vm.createOrUpdateShop(nm, ar, upi, sellerProfile?.upiPayeeName ?: ""); vm.showStatus("Shop account: $nm") }) { showAccountDlg = false }
             if (showSurvival) HardwareSurvivalDialog(
@@ -364,5 +372,6 @@ fun MecheriRootApp(
         if (showFilter) FilterDialog(filter, { u -> vm.updateFilter { u } }, { showFilter = false })
         if (showCustom) VisualCustomizationDialog(customization, vm::updateCustomization, { showCustom = false })
         editItem?.let { it -> SellerEditItemDialog(it, { pr, co, gr, st, qty, bMin, bPr, vTag -> vm.updateSellerItemFull(it.productId, pr, co, gr, st, qty, bMin, bPr, vTag); liveEditDraft = null; loadedEditDraft = null; vm.clearDraft("edit_item_${it.productId}") }, { editItem = null }, loadedEditDraft?.takeIf { d -> d.first == it.productId }?.second, { d -> liveEditDraft = it.productId to d }) }
+    }
     }
 }

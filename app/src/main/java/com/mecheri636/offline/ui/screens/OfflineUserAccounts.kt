@@ -1,6 +1,7 @@
 package com.mecheri636.offline.ui.screens
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,12 +16,36 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 data class OfflineUserAccount(val loginId: String, val role: String, val passHash: String, val name: String, val mobile: String, val area: String, val extra: String)
 
 class OfflineAccountStore(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("mecheri636_accounts", Context.MODE_PRIVATE)
-    fun hashPass(raw: String): String = MessageDigest.getInstance("SHA-256").digest(raw.trim().toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun legacySha256(raw: String): String =
+        MessageDigest.getInstance("SHA-256").digest(raw.trim().toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun pbkdf2Hex(raw: String, salt: ByteArray): String {
+        val algo = if (Build.VERSION.SDK_INT >= 26) "PBKDF2WithHmacSHA256" else "PBKDF2WithHmacSHA1"
+        val spec = PBEKeySpec(raw.trim().toCharArray(), salt, 40_000, 256)
+        return try { SecretKeyFactory.getInstance(algo).generateSecret(spec).encoded.joinToString("") { "%02x".format(it) } } finally { spec.clearPassword() }
+    }
+    fun hashPass(raw: String): String {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val sHex = salt.joinToString("") { "%02x".format(it) }
+        return "v2:$sHex:${pbkdf2Hex(raw, salt)}"
+    }
+    fun verifyPass(raw: String, stored: String): Boolean {
+        if (stored.startsWith("v2:")) {
+            val parts = stored.split(":")
+            if (parts.size != 3) return false
+            val salt = parts[1].chunked(2).mapNotNull { it.toIntOrNull(16)?.toByte() }.toByteArray()
+            if (salt.size != 16) return false
+            return MessageDigest.isEqual(pbkdf2Hex(raw, salt).toByteArray(), parts[2].toByteArray())
+        }
+        return MessageDigest.isEqual(legacySha256(raw).toByteArray(), stored.toByteArray())
+    }
     fun listAccounts(role: String): List<OfflineUserAccount> = (prefs.getString("accts_$role", "") ?: "").lines().filter { it.contains("|") }.mapNotNull { ln ->
         val p = ln.split("|"); if (p.size >= 7) OfflineUserAccount(p[0], p[1], p[2], p[3], p[4], p[5], p[6]) else null
     }
@@ -47,18 +72,24 @@ fun OfflineAccountManagerDialog(store: OfflineAccountStore, role: String, onAppl
     var nmStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.name ?: "" else "") }
     var mbStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.mobile ?: "" else "") }
     var arStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.area ?: "Mecheri" else "Mecheri") }
-    var exStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.extra ?: "" else "") }
+    var exStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.extra ?: (if (role == "BUYER") "0" else "") else if (role == "BUYER") "0" else "") }
     var err by remember { mutableStateOf("") }
     fun applyAcc(a: OfflineUserAccount) { if (role == "BUYER") onApplyBuyer(a.name.ifBlank { a.loginId }, a.mobile, a.area, a.extra.toDoubleOrNull() ?: 0.0) else onApplySeller(a.name.ifBlank { a.loginId }, a.area, a.extra) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (role == "BUYER") "Buyer Offline Login & Accounts" else "Seller Offline Login & Accounts", fontWeight = FontWeight.Bold, fontSize = 15.sp) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (accounts.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                accounts.forEach { a -> FilterChip(a.loginId == activeId && mode == "EDIT", { store.setActive(role, a.loginId); activeId = a.loginId; mode = "EDIT"; applyAcc(a); err = "" }, { Text("👤 ${a.loginId}") }) }
+                accounts.forEach { a ->
+                    val isCur = a.loginId.equals(activeId, true)
+                    FilterChip(isCur && mode == "EDIT", {
+                        if (isCur) { mode = "EDIT"; idStr = a.loginId; pwStr = ""; err = "" }
+                        else { mode = "LOGIN"; idStr = a.loginId; pwStr = ""; err = "Enter password for ${a.loginId}" }
+                    }, { Text("👤 ${a.loginId}${if (!isCur) " 🔒" else ""}") })
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(mode == "LOGIN", { mode = "LOGIN"; err = "" }, { Text("Login") })
-                FilterChip(mode == "REGISTER", { mode = "REGISTER"; err = "" }, { Text("+ New ID") })
-                if (activeAcc != null) FilterChip(mode == "EDIT", { mode = "EDIT"; err = "" }, { Text("Edit Profile") })
+                FilterChip(mode == "LOGIN", { mode = "LOGIN"; pwStr = ""; err = "" }, { Text("Login") })
+                FilterChip(mode == "REGISTER", { mode = "REGISTER"; idStr = ""; pwStr = ""; err = "" }, { Text("+ New ID") })
+                if (activeAcc != null) FilterChip(mode == "EDIT", { mode = "EDIT"; pwStr = ""; err = "" }, { Text("Edit Profile") })
             }
             OutlinedTextField(idStr, { idStr = it.replace("|", "") }, label = { Text("Login ID (e.g. karthik01)") }, enabled = mode != "EDIT", singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(pwStr, { pwStr = it }, label = { Text(if (mode == "EDIT") "Current Password / PIN" else "Password / PIN") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -67,17 +98,19 @@ fun OfflineAccountManagerDialog(store: OfflineAccountStore, role: String, onAppl
                 OutlinedTextField(nmStr, { nmStr = it.replace("|", "") }, label = { Text(if (role == "BUYER") "Full Name / Alias" else "Shop / Staff Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(mbStr, { mbStr = it.filter(Char::isDigit).take(10) }, label = { Text("Mobile (10-digit)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(arStr, { arStr = it.replace("|", "") }, label = { Text("Area / Landmark") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(exStr, { exStr = it.replace("|", "") }, label = { Text(if (role == "BUYER") "Monthly Budget ₹ (Optional)" else "Shop UPI ID (Optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(exStr, { exStr = it.replace("|", "") }, label = { Text(if (role == "BUYER") "Monthly Budget ₹ (0 = None)" else "Shop UPI ID (Optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             if (err.isNotEmpty()) Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            if (activeAcc != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ store.setActive(role, ""); activeId = ""; mode = "LOGIN"; idStr = ""; pwStr = ""; onDismiss() }) { Text("Log Out") }; if (mode == "EDIT") TextButton({ store.delete(role, activeAcc.loginId); accounts = store.listAccounts(role); activeId = store.activeId(role); mode = "REGISTER" }) { Text("Delete Account", color = MaterialTheme.colorScheme.error, fontSize = 12.sp) } }
-            if (false && mode == "EDIT" && activeAcc != null) TextButton({ store.delete(role, activeAcc.loginId); accounts = store.listAccounts(role); activeId = store.activeId(role); mode = "REGISTER" }) { Text("Delete This Account", color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            if (activeAcc != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ store.setActive(role, ""); activeId = ""; mode = "LOGIN"; idStr = ""; pwStr = ""; onDismiss() }) { Text("Log Out") }
+                if (mode == "EDIT") TextButton({ store.delete(role, activeAcc.loginId); accounts = store.listAccounts(role); activeId = store.activeId(role); mode = "REGISTER" }) { Text("Delete Account", color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            }
         }
     }, dismissButton = { TextButton(onDismiss) { Text("Close") } }, confirmButton = {
         Button({
             val cleanId = idStr.trim(); if (cleanId.isEmpty() || pwStr.isEmpty()) { err = "Enter Login ID and Password"; return@Button }
             if (mode == "LOGIN") {
-                val found = accounts.firstOrNull { it.loginId.equals(cleanId, true) && it.passHash == store.hashPass(pwStr) }
+                val found = accounts.firstOrNull { it.loginId.equals(cleanId, true) && store.verifyPass(pwStr, it.passHash) }
                 if (found == null) { err = "Invalid ID or Password"; return@Button }
                 store.setActive(role, found.loginId); applyAcc(found); onDismiss()
             } else if (mode == "REGISTER") {
@@ -85,7 +118,7 @@ fun OfflineAccountManagerDialog(store: OfflineAccountStore, role: String, onAppl
                 val acc = OfflineUserAccount(cleanId, role, store.hashPass(pwStr), nmStr.trim(), mbStr.trim(), arStr.trim(), exStr.trim())
                 store.upsert(acc); applyAcc(acc); onDismiss()
             } else if (activeAcc != null) {
-                if (activeAcc.passHash != store.hashPass(pwStr)) { err = "Current password incorrect"; return@Button }
+                if (!store.verifyPass(pwStr, activeAcc.passHash)) { err = "Current password incorrect"; return@Button }
                 val finalHash = if (newPwStr.isNotBlank()) store.hashPass(newPwStr) else activeAcc.passHash
                 val acc = OfflineUserAccount(activeAcc.loginId, role, finalHash, nmStr.trim(), mbStr.trim(), arStr.trim(), exStr.trim())
                 store.upsert(acc); applyAcc(acc); onDismiss()

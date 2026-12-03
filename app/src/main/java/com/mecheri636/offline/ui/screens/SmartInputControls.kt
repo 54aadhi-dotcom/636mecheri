@@ -136,25 +136,29 @@ fun InfiniteRulerSlider(
 }
 
 @Composable
-fun VerticalPillSlider(label: String, percent: Int, onPercentChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun VerticalPillSlider(label: String, percent: Int, onPercentChange: (Int) -> Unit, modifier: Modifier = Modifier, minPct: Int = 10, maxPct: Int = 100) {
     val view = LocalView.current; val primary = MaterialTheme.colorScheme.primary; val track = MaterialTheme.colorScheme.surfaceVariant
-    val frac = percent.coerceIn(10, 100) / 100f; var lastStop by remember { mutableStateOf<Int?>(null) }
+    val span = (maxPct - minPct).coerceAtLeast(1)
+    val clamped = percent.coerceIn(minPct, maxPct)
+    val frac = (clamped - minPct).toFloat() / span.toFloat()
+    var lastStop by remember { mutableStateOf<Int?>(null) }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.width(44.dp).height(120.dp).pointerInput(Unit) {
+        Box(Modifier.width(44.dp).height(120.dp).pointerInput(minPct, maxPct) {
             detectVerticalDragGestures { ch, _ ->
                 ch.consume()
-                val (sn, st) = PillSliderMath.snapFractionToTenStop(1f - (ch.position.y / size.height.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f))
+                val rawF = (1f - (ch.position.y / size.height.toFloat().coerceAtLeast(1f))).coerceIn(0f, 1f)
+                val (sn, st) = PillSliderMath.snapFractionToTenStop(rawF)
                 if (st != null && st != lastStop) { lastStop = st; runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } }
-                onPercentChange((sn * 100f).toInt().coerceIn(10, 100))
+                onPercentChange((minPct + (sn * span + 0.5f).toInt()).coerceIn(minPct, maxPct))
             }
         }) {
             Canvas(Modifier.fillMaxSize()) {
-                val r = size.width / 2f; val fh = (size.height * frac).coerceIn(size.width.coerceAtMost(size.height), size.height)
+                val r = size.width / 2f; val fh = (size.height * frac).coerceIn(size.width.coerceAtMost(size.height) * 0.4f, size.height)
                 drawRoundRect(track, cornerRadius = CornerRadius(r, r), size = size)
                 drawRoundRect(primary.copy(alpha = 0.88f), Offset(0f, size.height - fh), Size(size.width, fh), CornerRadius(r, r))
             }
         }
-        Text("$percent%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = primary)
+        Text("$clamped%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = primary)
         Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp)
     }
 }

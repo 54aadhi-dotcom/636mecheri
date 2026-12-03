@@ -39,14 +39,11 @@ fun AdminControlPanelScreen(
     var paper by remember { mutableStateOf(ExportPaperSize.A4) }
     var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
-    var k1 by remember(config.kooruPreset1Rs) { mutableStateOf(config.kooruPreset1Rs.toString()) }
-    var k2 by remember(config.kooruPreset2Rs) { mutableStateOf(config.kooruPreset2Rs.toString()) }
-    var k3 by remember(config.kooruPreset3Rs) { mutableStateOf(config.kooruPreset3Rs.toString()) }
     var evePct by remember(config.eveningDiscountPercent) { mutableStateOf(config.eveningDiscountPercent.toString()) }
     var t1 by remember(config.tarePreset1Grams) { mutableStateOf(config.tarePreset1Grams.toString()) }
     var t2 by remember(config.tarePreset2Grams) { mutableStateOf(config.tarePreset2Grams.toString()) }
     var cNameEn by remember { mutableStateOf("") }; var cNameTa by remember { mutableStateOf("") }
-    var cUnit by remember { mutableStateOf("pc") }; var cSell by remember { mutableStateOf("") }; var cCost by remember { mutableStateOf("") }
+    var cUnit by remember { mutableStateOf("pc") }; var cSell by remember { mutableStateOf("0") }; var cCost by remember { mutableStateOf("0") }
     var editCustomId by remember { mutableStateOf<Int?>(null) }
     val numKb = KeyboardOptions(keyboardType = KeyboardType.Number)
     val decKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -74,7 +71,6 @@ fun AdminControlPanelScreen(
                     FeatureToggleRow("Walk-In POS / நேரடி பில்", config.walkInPosEnabled) { v -> onUpdateConfig { it.copy(walkInPosEnabled = v) } }
                     FeatureToggleRow("Morning Rate Sweep / காலை விலை", config.morningRateSweepEnabled) { v -> onUpdateConfig { it.copy(morningRateSweepEnabled = v) } }
                     FeatureToggleRow("Evening Discount / மாலை தள்ளுபடி", config.eveningModeEnabled) { v -> onUpdateConfig { it.copy(eveningModeEnabled = v) } }
-                    FeatureToggleRow("Kooru Quick Buttons / கூறு", config.kooruButtonsEnabled) { v -> onUpdateConfig { it.copy(kooruButtonsEnabled = v) } }
                     FeatureToggleRow("Basket Tare / கூடை கழிப்பு", config.tareWeightEnabled) { v -> onUpdateConfig { it.copy(tareWeightEnabled = v) } }
                     FeatureToggleRow("Udhaar Ledger / கடன் கணக்கு", config.udhaarLedgerEnabled) { v -> onUpdateConfig { it.copy(udhaarLedgerEnabled = v) } }
                     FeatureToggleRow("Beep Audio / பீப் ஒலி", config.soundFeedbackEnabled) { v -> onUpdateConfig { it.copy(soundFeedbackEnabled = v) } }
@@ -86,12 +82,7 @@ fun AdminControlPanelScreen(
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Kooru ₹ / Evening % / Tare (g)", fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(k1, { k1 = it }, label = { Text("K1 ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(k2, { k2 = it }, label = { Text("K2 ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(k3, { k3 = it }, label = { Text("K3 ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                    }
+                    Text("Evening % / 🥣 Vessel Tare (g)", fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedTextField(evePct, { evePct = it }, label = { Text("Eve %") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(t1, { t1 = it }, label = { Text("Tare1 g") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
@@ -100,9 +91,6 @@ fun AdminControlPanelScreen(
                     Button({
                         onUpdateConfig {
                             it.copy(
-                                kooruPreset1Rs = k1.toIntOrNull() ?: it.kooruPreset1Rs,
-                                kooruPreset2Rs = k2.toIntOrNull() ?: it.kooruPreset2Rs,
-                                kooruPreset3Rs = k3.toIntOrNull() ?: it.kooruPreset3Rs,
                                 eveningDiscountPercent = evePct.toIntOrNull() ?: it.eveningDiscountPercent,
                                 tarePreset1Grams = t1.toIntOrNull() ?: it.tarePreset1Grams,
                                 tarePreset2Grams = t2.toIntOrNull() ?: it.tarePreset2Grams
@@ -128,7 +116,7 @@ fun AdminControlPanelScreen(
                     Button({
                         if (cNameEn.isNotBlank()) {
                             onUpsertCustomItem(editCustomId, cNameEn, cNameTa, cUnit, cSell.toDoubleOrNull() ?: 0.0, cCost.toDoubleOrNull() ?: 0.0)
-                            editCustomId = null; cNameEn = ""; cNameTa = ""; cSell = ""; cCost = ""
+                            editCustomId = null; cNameEn = ""; cNameTa = ""; cSell = "0"; cCost = "0"
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text(if (editCustomId == null) "+ Add Custom Item" else "Update #$editCustomId") }
                     customItems.forEach { ci ->

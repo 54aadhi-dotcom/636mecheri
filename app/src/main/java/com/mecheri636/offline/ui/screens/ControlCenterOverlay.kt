@@ -36,11 +36,16 @@ fun ControlCenterOverlayDialog(
     onToggleFlip180: () -> Unit,
     onLockNow: () -> Unit,
     onOpenSurvival: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    shopName: String = "636mecheri",
+    textScalePct: Int = 100,
+    onTextScaleChange: (Int) -> Unit = {},
+    privacyVeilOn: Boolean = false,
+    onTogglePrivacyVeil: () -> Unit = {},
+    onOpenAdmin: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     var qrBrightPct by remember { mutableIntStateOf(80) }
-    var textScalePct by remember { mutableIntStateOf(100) }
     var soundOn by remember { mutableStateOf(PosSoundFeedback.soundEnabled) }
     var activeTool by remember { mutableStateOf("") }
     var showPrintSmsHub by remember { mutableStateOf(false) }
@@ -68,7 +73,7 @@ fun ControlCenterOverlayDialog(
                             Text(if (role == UserRole.SELLER) "Live Pulse" else "Buyer Pulse", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             if (role == UserRole.SELLER) {
                                 Text("Orders: $todayOrders", fontSize = 12.sp)
-                                Text(if (adminLocked) "Net: •••• (Locked)" else "Net: ${CatalogFilterEngine.formatRs(todayNetPaise)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+                                Text(if (adminLocked || privacyVeilOn) "Net: ₹****" else "Net: ${CatalogFilterEngine.formatRs(todayNetPaise)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
                             } else {
                                 val loy = ShopFloorPowerMath.computeLoyaltyProgress(buyerReceiptCount)
                                 Text("Cart Items: $buyerCartCount", fontSize = 12.sp)
@@ -77,7 +82,7 @@ fun ControlCenterOverlayDialog(
                         }
                     }
                     VerticalPillSlider("QR Lux", qrBrightPct, { p -> qrBrightPct = p; ScannerCameraHelper.setWindowBrightness(ctx, p / 100f) })
-                    VerticalPillSlider("Scale", textScalePct, { p -> textScalePct = p })
+                    VerticalPillSlider("Scale", textScalePct, { p -> onTextScaleChange(ShopFloorPowerMath.clampTextScalePct(p)) }, minPct = 80, maxPct = 150)
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(oledDarkOn, onToggleOled, { Text("OLED Black", fontSize = 11.sp) })
@@ -85,6 +90,8 @@ fun ControlCenterOverlayDialog(
                     FilterChip(flip180On, onToggleFlip180, { Text("180° Flip", fontSize = 11.sp) })
                     AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text("🔒 Lock", fontSize = 11.sp) })
                     AssistChip({ showPrintSmsHub = true }, { Text("🖨 Print/SMS", fontSize = 11.sp) })
+                    FilterChip(privacyVeilOn, onTogglePrivacyVeil, { Text(if (privacyVeilOn) "👁️‍🗨️ Masked" else "👁️ Privacy", fontSize = 11.sp) })
+                    if (role == UserRole.SELLER) AssistChip({ onOpenAdmin(); onDismiss() }, { Text("⚙️ Admin", fontSize = 11.sp) })
                     AssistChip({ onOpenSurvival(); onDismiss() }, { Text("🛠 Survival", fontSize = 11.sp) })
                 }
                 Text("15-Mode Language & Counter Flip / மொழி", fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -92,7 +99,7 @@ fun ControlCenterOverlayDialog(
                     LangMode.values().forEach { m -> FilterChip(langMode == m, { langMode = m; langStore.save(m) }, { Text(m.label, fontSize = 11.sp) }) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val flipPreview = remember(langMode, todayOrders, todayNetPaise) { MultiLangEngine.formatCounterFlipSummary("636mecheri", todayOrders, todayNetPaise, langMode) }
+                    val flipPreview = remember(langMode, todayOrders, todayNetPaise) { MultiLangEngine.formatCounterFlipSummary(shopName.ifBlank { "636mecheri" }, todayOrders, todayNetPaise, langMode) }
                     Text(flipPreview, fontSize = 11.sp, lineHeight = langMode.lineHeightSp.sp, modifier = Modifier.weight(1f))
                     OutlinedButton({ OfflineSpeechEngine.speakOfflineOrChime(ctx, flipPreview, langMode.primaryLang) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("🔊 Read", fontSize = 11.sp) }
                 }
@@ -102,7 +109,7 @@ fun ControlCenterOverlayDialog(
                         FilterChip(activeTool == k, { activeTool = if (activeTool == k) "" else k }, { Text(lbl, fontSize = 11.sp) })
                     }
                 }
-                if (showPrintSmsHub) UnifiedPrintSmsHubDialog("636mecheri", todayOrders, todayNetPaise) { showPrintSmsHub = false }
+                if (showPrintSmsHub) UnifiedPrintSmsHubDialog(shopName.ifBlank { "636mecheri" }, todayOrders, todayNetPaise) { showPrintSmsHub = false }
                 when (activeTool) {
                     "CHANGE" -> ChangeReturnToolCard()
                     "DRAWER" -> NoteDrawerCounterCard()
@@ -115,7 +122,7 @@ fun ControlCenterOverlayDialog(
 }
 
 @Composable private fun ChangeReturnToolCard() {
-    var bill by remember { mutableStateOf("137") }; var recv by remember { mutableStateOf("500") }
+    var bill by remember { mutableStateOf("0") }; var recv by remember { mutableStateOf("0") }
     val bP = ((bill.toDoubleOrNull() ?: 0.0) * 100.0).toLong(); val rP = ((recv.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
     val notes = remember(bP, rP) { ShopFloorPowerMath.computeChangeBreakdown(bP, rP) }
     Card(Modifier.fillMaxWidth()) {

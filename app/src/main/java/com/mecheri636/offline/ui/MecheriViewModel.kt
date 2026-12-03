@@ -33,6 +33,9 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val role = _role.asStateFlow()
     private val _customization = MutableStateFlow(loadCustomization())
     val customization = _customization.asStateFlow()
+    private val _textScalePct = MutableStateFlow(ShopFloorPowerMath.clampTextScalePct(prefs.getInt("ui_text_scale_pct", 100)))
+    val textScalePct = _textScalePct.asStateFlow()
+    fun updateTextScalePct(pct: Int) { val c = ShopFloorPowerMath.clampTextScalePct(pct); _textScalePct.value = c; prefs.edit().putInt("ui_text_scale_pct", c).apply() }
     private val _filter = MutableStateFlow(CatalogFilterState())
     val filter = _filter.asStateFlow()
     private val _selectedBuyerShopId = MutableStateFlow<String?>(prefs.getString("last_shop_id", null))
@@ -346,6 +349,20 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         try { val p = sellerProfile.value ?: run { _statusMessage.value = "Create Shop Name first."; return@launch }; val cart = QrCodec.decodeBuyerCart(qrText); activeCartNonce = cart.cartNonce; val base = SellerOperationsEngine.buildPackingChecklist(p.shopId, cart, dao.getAllMasterProducts().associateBy { it.productId }, dao.getAllSellerItems().associateBy { it.productId }); val matched = SellerOperationsEngine.matchUdhaarByMobile(cart.buyerMobile, customerUdhaar.value); _packingSummary.value = if (matched != null) base.copy(matchedCustomerId = matched.customerId, matchedUdhaarPaise = matched.balancePaise, matchedCustomerAlias = matched.alias) else base; _lastReceiptQr.value = null; if (matched != null && matched.balancePaise > 0L) _statusMessage.value = "Matched ${matched.alias} • Udhaar Due: ${CatalogFilterEngine.formatRs(matched.balancePaise)}" } catch (e: Exception) { _statusMessage.value = "Invalid Cart QR: ${e.message}" }
     }
     fun clearPackingSession() { _packingSummary.value = null; _lastReceiptQr.value = null; activeCartNonce = "" }
+    fun parkPackingSessionToPos() = viewModelScope.launch {
+        val sum = _packingSummary.value ?: return@launch
+        val activeLines = sum.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && it.qtyMilli > 0L }
+        if (activeLines.isEmpty()) { clearPackingSession(); return@launch }
+        val used = allPosDrafts.value.map { it.slotId }.toSet()
+        val slot = listOf("1", "2", "3").firstOrNull { it !in used } ?: "3"
+        val now = System.currentTimeMillis()
+        activeLines.forEach { ln ->
+            val tag = if (ln.tierKey in setOf("B", "C", "D")) "@T:${ln.tierKey}" else ""
+            dao.upsertPosDraft(PosDraftEntity(slotId = slot, productId = ln.productId, customLabel = tag, qtyMilli = ln.qtyMilli, unitPricePaise = ln.liveUnitPricePaise, overrideLineTotalPaise = ln.lineTotalPaise, updatedAt = now))
+        }
+        _activePosSlot.value = slot; clearPackingSession()
+        _statusMessage.value = "Parked ${sum.buyerAlias.ifBlank { "Order" }} (${activeLines.size}) → POS Slot $slot"
+    }
     fun confirmCounterOrderPacked(collectedRs: Double? = null, payMode: String = "CASH", cashRs: Double? = null, upiRs: Double? = null, varReason: String = "EXACT", utr: String = "") {
         val sum = _packingSummary.value ?: return; val p = sellerProfile.value ?: return; if (sum.isWrongShop || sum.activeBillPaise <= 0L) return
         viewModelScope.launch {

@@ -48,8 +48,8 @@ private fun MorningRateSweepPanel(
             item { Card(Modifier.fillMaxWidth()) { Text("Enable items in Catalog ('+ Pick from 160') first.", Modifier.padding(14.dp)) } }
         }
         items(items, key = { it.productId }) { item ->
-            var sellStr by remember(item.productId, item.pricePaise) { mutableStateOf(if (item.pricePaise > 0L) "${item.pricePaise / 100.0}" else "") }
-            var costStr by remember(item.productId, item.costPricePaise) { mutableStateOf(if (item.costPricePaise > 0L) "${item.costPricePaise / 100.0}" else "") }
+            var sellStr by remember(item.productId, item.pricePaise) { mutableStateOf(if (item.pricePaise > 0L) "${item.pricePaise / 100.0}" else "0") }
+            var costStr by remember(item.productId, item.costPricePaise) { mutableStateOf(if (item.costPricePaise > 0L) "${item.costPricePaise / 100.0}" else "0") }
             var outToday by remember(item.productId, item.stockStatus) { mutableStateOf(item.stockStatus == 0) }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.Flow
     }
 }
 @Composable private fun BuyerCompareAndCalcPanel(allProducts: List<CatalogDisplayItem>, scores: Map<Int, Int>, isTamil: Boolean, observeComparison: (Int) -> Flow<List<ShopPriceComparisonRow>>, computeQty: (Double, Long) -> Long, onSelectShop: (String) -> Unit, onAddFromCompare: (String, Int, Long, Long) -> Unit) {
-    var selId by remember { mutableStateOf(1) }; var pickOpen by remember { mutableStateOf(false) }; var targetRsStr by remember { mutableStateOf("20") }
+    var selId by remember { mutableStateOf(1) }; var pickOpen by remember { mutableStateOf(false) }; var targetRsStr by remember { mutableStateOf("0") }
     val prod = allProducts.firstOrNull { it.productId == selId } ?: allProducts.firstOrNull(); val unit = prod?.unit ?: "kg"
     val rows by remember(selId) { observeComparison(selId) }.collectAsState(initial = emptyList())
     val now = remember(rows) { System.currentTimeMillis() }; val freshRows = remember(rows, now) { rows.filter { it.pricePaise > 0L && (now - it.lastSyncedAt) <= SAVINGS_FRESHNESS_MAX_MS } }

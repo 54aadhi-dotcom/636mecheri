@@ -35,11 +35,10 @@ fun PosCheckoutDialog(
     onDismiss: () -> Unit
 ) {
     var mode by remember { mutableStateOf("CASH") }
-    var cashStr by remember(billPaise) { mutableStateOf(String.format(Locale.US, "%.2f", billPaise / 100.0)) }
-    var upiStr by remember(billPaise) { mutableStateOf(String.format(Locale.US, "%.2f", billPaise / 100.0)) }
-    var splitCashStr by remember(billPaise) { mutableStateOf(PillSliderMath.formatCleanDecimal((billPaise / 2L) / 100.0)) }
-    var splitUpiStr by remember(billPaise) { mutableStateOf(PillSliderMath.formatCleanDecimal((billPaise - billPaise / 2L) / 100.0)) }
-    var splitCashPct by remember(billPaise) { mutableIntStateOf(50) }
+    var cashStr by remember(billPaise) { mutableStateOf("0") }
+    var splitCashStr by remember(billPaise) { mutableStateOf("0") }
+    var splitUpiStr by remember(billPaise) { mutableStateOf("0") }
+    var splitCashPct by remember(billPaise) { mutableIntStateOf(0) }
     var splitLocked by remember { mutableStateOf(true) }
     var utrLast4 by remember { mutableStateOf("") }
     var selectedCustomerId by remember { mutableStateOf(customers.firstOrNull()?.customerId ?: 0L) }
