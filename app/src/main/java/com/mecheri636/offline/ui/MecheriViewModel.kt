@@ -89,7 +89,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val sellerProfile = dao.observeSellerProfile().stateIn(viewModelScope, st, null)
     val buyerProfile = dao.observeBuyerProfile().stateIn(viewModelScope, st, null)
     private val _sellerMobile = MutableStateFlow(_sellerMobile.value)
-    fun updateSellerMobile(mobile: String) { val m = com.mecheri636.offline.qr.BinaryQrCodec.normalizeMobile10(mobile); _sellerMobile.value = m; prefs.edit().putString("seller_mobile", m).apply() }
+    fun updateSellerMobile(mobile: String) { val m = mobile.filter { it.isDigit() }.takeLast(10); _sellerMobile.value = m; prefs.edit().putString("seller_mobile", m).apply() }
     private val _buyerMobile = MutableStateFlow(prefs.getString("buyer_mobile", "") ?: "")
     val buyerMobile = _buyerMobile.asStateFlow()
     private val _buyerArea = MutableStateFlow(prefs.getString("buyer_area", "Mecheri") ?: "Mecheri")
@@ -98,7 +98,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val includeIdentityInCartQr = _includeIdentityInCartQr.asStateFlow()
     private fun activeLangCode(): String = when (_customization.value.language) { AppLanguage.TAMIL -> "ta"; AppLanguage.ENGLISH -> "en"; else -> "ta" }
     fun setIncludeIdentityInCartQr(include: Boolean) { _includeIdentityInCartQr.value = include; prefs.edit().putBoolean("buyer_qr_identity", include).apply() }
-    fun updateBuyerContact(mobile: String, area: String) { val m = com.mecheri636.offline.qr.BinaryQrCodec.normalizeMobile10(mobile); val a = area.trim().take(24); _buyerMobile.value = m; _buyerArea.value = a; prefs.edit().putString("buyer_mobile", m).putString("buyer_area", a).apply() }
+    fun updateBuyerContact(mobile: String, area: String) { val m = mobile.filter { it.isDigit() }.takeLast(10); val a = area.trim().take(24); _buyerMobile.value = m; _buyerArea.value = a; prefs.edit().putString("buyer_mobile", m).putString("buyer_area", a).apply() }
     val rawSellerCatalog = dao.observeSellerCatalog().stateIn(viewModelScope, st, emptyList())
     val allPosDrafts = dao.observeAllPosDrafts().stateIn(viewModelScope, st, emptyList())
     val posReservedStockByProduct = allPosDrafts.map { list -> AccountingMath.aggregateReservedByProduct(list.map { it.productId to it.qtyMilli }) }.stateIn(viewModelScope, st, emptyMap())
