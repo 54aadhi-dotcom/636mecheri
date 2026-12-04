@@ -870,7 +870,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
     fun removeBuyerCartItemWithUndo(productId: Int) {
         clearBundleUndoSnapshot(); val sid = activeBuyerShopKey()
-        val label = rawBuyerCatalog.value.firstOrNull { it.productId == productId }?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#$productId"
+        val label = rawBuyerCatalog.value.firstOrNull { it.productId == productId }?.let { PanIndiaProduceNames.nameForCode(_indiaLangCode.value, it.productId, it.nameEn, it.nameTa) } ?: "#$productId"
         viewModelScope.launch {
             val prior = dao.getCartForShopOnce(sid).ifEmpty { activeBuyerCart.value }
             val tierSnap = BuyerMultiTierCartStore.snapshotShopTiers(getApplication(), sid)
