@@ -34,7 +34,10 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     onAddOrUpdateItemWithTier: ((Int, Long, Long?, String) -> Unit)? = null,
     reservedByProductTier: Map<Pair<Int, String>, Long> = emptyMap(),
     onAddOrUpdateItemMerged: ((Int, Long, Long?, String, Boolean) -> Unit)? = null,
-    onSetItemAllTiers: ((Int, List<PosTierBatchLine>) -> Unit)? = null
+    onSetItemAllTiers: ((Int, List<PosTierBatchLine>) -> Unit)? = null,
+    activeCashier: String = "Owner",
+    cashierRoster: List<Pair<String, String>> = listOf("Owner" to ""),
+    onSwitchCashierWithPin: ((String, String) -> Pair<Boolean, String>)? = null
 ) {
     val catalogMap = remember(allCatalog) { allCatalog.associateBy { it.productId } }
     val enabledList = remember(allCatalog) { allCatalog.filter { it.isEnabledInShop }.ifEmpty { allCatalog } }
@@ -43,6 +46,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     var showPicker by remember { mutableStateOf(false) }
     var showMisc by remember { mutableStateOf(false) }; var showCheckout by remember { mutableStateOf(false) }; var showFlipView by remember { mutableStateOf(false) }
     var showForceSellDialog by remember { mutableStateOf(false) }
+    var showShiftDlg by remember { mutableStateOf(false) }
     fun rowTierOf(r: PosDraftEntity): String = if (r.productId > 0 && r.customLabel.startsWith("@T:")) r.customLabel.removePrefix("@T:").take(1) else "A"
     fun checkItemTierStock(pr: CatalogDisplayItem, tKey: String, reqMilli: Long): com.mecheri636.offline.domain.StockCheckResult {
         val pt = EmojiVisualCodec.decode(pr.varietyTag, pr.stockQtyMilli)
@@ -66,7 +70,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     val billPaise = remember(draftRows, eveningModeOn, catalogMap) { draftRows.sumOf(::effectiveRowPaise) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text("Walk-In POS", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { Text("POS", fontWeight = FontWeight.Bold, fontSize = 15.sp); if (onSwitchCashierWithPin != null) OutlinedButton({ showShiftDlg = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("👤 $activeCashier", fontSize = 11.sp, maxLines = 1) } }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { FilledTonalButton({ showPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)) { Text("🔍 Pick All", fontSize = 11.sp) }; TextButton(onExitPos) { Text("← Catalog") } }
         }
         PosSlotBar(activeSlot, slotCounts, eveningModeEnabled && eveningModeOn, clockDriftDetected, onSelectSlot, { if (eveningModeEnabled) onToggleEveningMode() }, { showMisc = true }, { if (buyerFlipViewEnabled) showFlipView = true }, draftRows.isNotEmpty() && buyerFlipViewEnabled, eveningModeEnabled, eveningDiscountPercent)
@@ -92,7 +96,42 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
         }
         Surface(tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Column { Text("Total (${draftRows.size} items)", style = MaterialTheme.typography.labelSmall); Text(CatalogFilterEngine.formatRs(billPaise), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ onClearSlot(activeSlot) }, enabled = draftRows.isNotEmpty()) { Text("Clear") }; Button({ if (slotExceeds.isNotEmpty()) showForceSellDialog = true else showCheckout = true }, enabled = draftRows.isNotEmpty() && billPaise > 0L) { Text(if (slotExceeds.isNotEmpty()) "⛔ Stock" else "Pay / பில்", fontWeight = FontWeight.Bold) } } } }
     }
-    if (showPicker) Dialog({ showPicker = false }) { Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) { Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(if (isTamil) "பொருள் தேர்வு" else "Pick POS Item", fontWeight = FontWeight.Bold); TextButton({ showPicker = false }) { Text("✕") } }; UnifiedWheelSearchPicker(enabledList, sellerScores, isTamil, { it -> keypadItem = it; keypadTier = null; keypadIsEdit = false; showPicker = false }) } } }
+    if (showPicker) {
+        var useAz by remember { mutableStateOf(!isTamil) }
+        var pQuery by remember { mutableStateOf("") }
+        var pLetter by remember { mutableStateOf<String?>(null) }
+        val pLetters = remember(enabledList) { com.mecheri636.offline.domain.AZIndexHelper.letterCounts(enabledList, { it.nameEn }, { it.nameTa }) }
+        val pFiltered = remember(enabledList, pQuery, pLetter) { com.mecheri636.offline.domain.AZIndexHelper.filterAndSortAZ(enabledList, pLetter, pQuery, { it.nameEn }, { it.nameTa }) }
+        Dialog({ showPicker = false }) {
+            Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp)) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Text(if (isTamil) "பொருள் தேர்வு" else "Pick POS Item", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(useAz, { useAz = !useAz }, { Text(if (useAz) "A-Z" else "அ-ன", fontSize = 10.sp) })
+                            TextButton({ showPicker = false }, contentPadding = PaddingValues(0.dp)) { Text("✕") }
+                        }
+                    }
+                    if (!useAz) {
+                        UnifiedWheelSearchPicker(enabledList, sellerScores, isTamil, { it -> keypadItem = it; keypadTier = null; keypadIsEdit = false; showPicker = false })
+                    } else {
+                        CompactSearchAndAZBar(pQuery, { pQuery = it }, pLetters, pLetter, { pLetter = it }, "🔍 Search POS Item A-Z")
+                        LazyColumn(Modifier.weight(1f, false).heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            items(pFiltered, key = { it.productId }) { it ->
+                                Card(Modifier.fillMaxWidth().clickable { keypadItem = it; keypadTier = null; keypadIsEdit = false; showPicker = false }) {
+                                    Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                                        Text(PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
+                                        Text("${CatalogFilterEngine.formatRs(it.pricePaise)}/${it.unit}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showShiftDlg && onSwitchCashierWithPin != null) PosShiftSwitcherDialog(activeCashier, cashierRoster, onSwitchCashierWithPin) { showShiftDlg = false }
     keypadItem?.let { item ->
         val stepMode = item.unitStepMode.ifBlank { CatalogMetadataV3.resolveStepMode(item.productId, item.unit) }
         val slotTierQtys = draftRows.filter { it.productId == item.productId }

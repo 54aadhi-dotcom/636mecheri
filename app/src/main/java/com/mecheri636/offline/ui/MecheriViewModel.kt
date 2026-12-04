@@ -422,6 +422,34 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         return com.mecheri636.offline.ui.screens.OfflineExportEngine.buildUtf8BomCsvBytes(headers, data)
     }
 
+    fun buildStaffBataPdfBytes(staffFilter: String? = null, dateLabel: String = _profitRange.value.name): ByteArray {
+        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
+        val cfg = _bataConfig.value
+        val shop = sellerProfile.value?.shopName?.ifBlank { "636mecheri" } ?: "636mecheri"
+        val allRows = com.mecheri636.offline.domain.StaffBataAndRadarEngine.computeStaffItemBataRows(reportStaffLines.value, cfg, ownerName)
+        val filtered = if (staffFilter.isNullOrBlank() || staffFilter == "ALL") allRows
+            else allRows.filter { com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(it.staffName) == com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(staffFilter) }
+        val summaries = com.mecheri636.offline.domain.StaffBataAndRadarEngine.computeStaffSummaries(reportOrders.value, allRows, _cashierRoster.value, cfg)
+        val body = buildString {
+            appendLine("$shop — Staff Sales & Collection Bata")
+            appendLine("Period: $dateLabel | Base: ${cfg.basePct}% | GST Excl: ${cfg.taxGstPct}% | Udhaar: ${if (cfg.excludeUnpaidUdhaar) "Excluded" else "Included"}")
+            appendLine("----------------------------------------")
+            appendLine("STAFF PAYOUT SUMMARY:")
+            summaries.forEach { s ->
+                appendLine("• ${s.staffName}: ${s.completedBills} bills | Net ${CatalogFilterEngine.formatRs(s.netExclTaxPaise)} | Bata ${CatalogFilterEngine.formatRs(s.bataPayablePaise)}")
+            }
+            appendLine("TOTAL PAYABLE BATA: ${CatalogFilterEngine.formatRs(summaries.sumOf { it.bataPayablePaise })}")
+            appendLine("----------------------------------------")
+            appendLine("STAFF x ITEM BREAKDOWN (${filtered.size}):")
+            filtered.take(120).forEach { r ->
+                appendLine("${r.staffName} | ${r.itemName} (${CatalogFilterEngine.formatQty(r.netQtyMilli, r.unit)}) | Net ${CatalogFilterEngine.formatRs(r.netExclTaxPaise)} | ${"%.1f".format(r.appliedBataPct)}% = ${CatalogFilterEngine.formatRs(r.bataPayablePaise)}")
+            }
+            appendLine("")
+            appendLine("Owner Sign: ____________   Staff Sign: ____________")
+        }
+        return com.mecheri636.offline.ui.screens.OfflineExportEngine.buildTextPdfBytes("$shop Bata Sheet", body, com.mecheri636.offline.ui.screens.ExportPaperSize.A4)
+    }
+
     suspend fun getOrderItemsOnce(orderId: Long): List<SellerOrderItemEntity> = withContext(Dispatchers.IO) { dao.getOrderItems(orderId) }
 
 

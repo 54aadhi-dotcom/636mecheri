@@ -155,6 +155,9 @@ fun MecheriRootApp(
     val lastReceiptQr by vm.lastReceiptQr.collectAsStateWithLifecycle()
     val lastReceiptQrFrames by vm.lastReceiptQrFrames.collectAsStateWithLifecycle()
     val reportOrders by vm.reportOrders.collectAsStateWithLifecycle()
+    val reportStaffLines by vm.reportStaffLines.collectAsStateWithLifecycle()
+    val reportAuditLogs by vm.reportAuditLogs.collectAsStateWithLifecycle()
+    val bataConfig by vm.bataConfig.collectAsStateWithLifecycle()
     val selectedReportDayMs by vm.selectedReportDayMs.collectAsStateWithLifecycle()
     val istDayTick by vm.istDayTick.collectAsStateWithLifecycle()
     val auditReport by vm.auditReport.collectAsStateWithLifecycle()
@@ -312,7 +315,7 @@ fun MecheriRootApp(
                         else AdminControlPanelScreen(featureConfig, customProducts, vm::applyShopPreset, vm::updateFeatureConfig, vm::resetFeatureDefaults, vm::upsertCustomPosItem, vm::archiveCustomPosItem, vm::buildDailySummaryPdfBytes, vm::buildShopQrPosterPdfBytes, vm::buildSalesCsvBytes, prof.strictStockMode, vm::updateStrictStockMode)
                     }
                     else if (packingSummary != null) SellerCounterPackingScreen(packingSummary!!, lastReceiptQr, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, { col, mode, c, u, rsn, utr -> vm.confirmCounterOrderPacked(col, mode, c, u, rsn, utr) }, { qrGate.clearRecent(); vm.clearPackingSession() }, rawSellerItems, sellerScores, indiaLangCode == "ta", { it -> vm.addPackingLine(it) }, vm::editPackingLine, vm::deletePackingLine, onParkOrder = { vm.parkPackingSessionToPos() }, onEditPackingLineWithTier = { pid, tk, q, p -> vm.editPackingLine(pid, q, p, tk) }, onDeletePackingLineWithTier = { pid, tk -> vm.deletePackingLine(pid, tk) }, receiptQrFrames = lastReceiptQrFrames)
-                    else if (posOpen) SellerSpeedPosScreen(prof.shopName, activePosSlot, slotCounts, activePosDrafts, rawSellerItems, udhaarList, eveningModeOn, clockDriftDetected, vm::selectPosSlot, vm::toggleEveningMode, { pId, qM, ovP -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP) }, { lbl, amtP -> vm.addPosMiscItem(activePosSlot, lbl, amtP) }, vm::removePosDraftRow, vm::clearPosDraftSlot, { al, ar, cb -> vm.addUdhaarCustomerImmediate(al, ar, cb) }, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, vm::completePosCheckout, { posOpen = false }, sellerScores, indiaLangCode == "ta", prof.strictStockMode, posReserved, featureConfig.eveningDiscountPercent, featureConfig.eveningModeEnabled, featureConfig.buyerFlipViewEnabled, featureConfig.tareWeightEnabled, listOf(featureConfig.tarePreset1Grams, featureConfig.tarePreset2Grams), featureConfig.kooruButtonsEnabled, listOf(featureConfig.kooruPreset1Rs, featureConfig.kooruPreset2Rs, featureConfig.kooruPreset3Rs), onAddOrUpdateItemWithTier = { pId, qM, ovP, tK -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK, false) }, reservedByProductTier = posReservedByTier, onAddOrUpdateItemMerged = { pId, qM, ovP, tK, merge -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK, merge) }, onSetItemAllTiers = { pId, batch -> vm.setPosItemAllTiers(activePosSlot, pId, batch) })
+                    else if (posOpen) SellerSpeedPosScreen(prof.shopName, activePosSlot, slotCounts, activePosDrafts, rawSellerItems, udhaarList, eveningModeOn, clockDriftDetected, vm::selectPosSlot, vm::toggleEveningMode, { pId, qM, ovP -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP) }, { lbl, amtP -> vm.addPosMiscItem(activePosSlot, lbl, amtP) }, vm::removePosDraftRow, vm::clearPosDraftSlot, { al, ar, cb -> vm.addUdhaarCustomerImmediate(al, ar, cb) }, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, vm::completePosCheckout, { posOpen = false }, sellerScores, indiaLangCode == "ta", prof.strictStockMode, posReserved, featureConfig.eveningDiscountPercent, featureConfig.eveningModeEnabled, featureConfig.buyerFlipViewEnabled, featureConfig.tareWeightEnabled, listOf(featureConfig.tarePreset1Grams, featureConfig.tarePreset2Grams), featureConfig.kooruButtonsEnabled, listOf(featureConfig.kooruPreset1Rs, featureConfig.kooruPreset2Rs, featureConfig.kooruPreset3Rs), onAddOrUpdateItemWithTier = { pId, qM, ovP, tK -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK, false) }, reservedByProductTier = posReservedByTier, onAddOrUpdateItemMerged = { pId, qM, ovP, tK, merge -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK, merge) }, onSetItemAllTiers = { pId, batch -> vm.setPosItemAllTiers(activePosSlot, pId, batch) }, activeCashier = activeCashier, cashierRoster = cashierRoster, onSwitchCashierWithPin = vm::switchCashierWithPin)
                     else when (selectedTab) {
                         0 -> Column(Modifier.fillMaxSize()) {
                             CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, rawSellerItems, sellerScores, indiaLangCode == "ta") { it -> if (adminLocked) adminOpen = true else editItem = it }
@@ -329,7 +332,17 @@ fun MecheriRootApp(
                                 onSwitchCashier = vm::switchCashier, onAddCashier = vm::addOrUpdateCashier, onRemoveCashier = vm::removeCashier,
                                 onLoadOrderItems = vm::getOrderItemsOnce, onReturnSingleItem = vm::returnSingleOrderItem,
                                 privacyVeilOn = privacyVeilOn,
-                                selectedDayMs = selectedReportDayMs, onSelectDayMs = vm::selectReportDayMs, istDayTick = istDayTick
+                                selectedDayMs = selectedReportDayMs, onSelectDayMs = vm::selectReportDayMs, istDayTick = istDayTick,
+                                staffOrderLines = reportStaffLines, auditLogs = reportAuditLogs,
+                                bataConfig = bataConfig, onUpdateBataConfig = vm::updateBataConfig,
+                                onSwitchCashierWithPin = vm::switchCashierWithPin,
+                                onSetupOwner = vm::setupOrUpdateOwnerAccount,
+                                onAddStaffWithOwnerPin = vm::addStaffWithOwnerPin,
+                                onEditStaffWithOwnerPin = vm::editStaffWithOwnerPin,
+                                onRemoveStaffWithOwnerPin = vm::removeStaffWithOwnerPin,
+                                onChangeOwnPin = vm::changeOwnStaffPin,
+                                onBuildStaffBataCsv = vm::buildStaffBataCsvBytes,
+                                onBuildStaffBataPdf = vm::buildStaffBataPdfBytes
                             )
                         }) {
                             SellerOpsHubScreen(profitReport, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, udhaarList, zReports, auditLogs, { t, a, n, c -> vm.recordExpense(t, a, n, c) }, { id, q, l, r -> vm.recordWaste(id, q, l, r) }, { id, q, c, n -> vm.recordStockInward(id, q, c, n) }, { al, ar, d, r, ex -> vm.upsertUdhaarCustomer(al, ar, d, r, ex) }, { o, c, n -> vm.recordCashZReportIst(o, c, n) }, { k, j -> vm.saveDraft(k, j) }, { k, cb -> vm.loadDraft(k, cb) }, { k -> vm.clearDraft(k) }, indiaLangCode == "ta", volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, recentExpenses, recentWaste, recentStockLedger, sellerScores, vm::editExpenseEntry, vm::deleteExpenseEntry, vm::editWasteEntry, vm::deleteWasteEntry, vm::editStockInwardEntry, vm::deleteStockInwardEntry, vm::editUdhaarCustomer, vm::deleteUdhaarCustomer, vm::editCashZReport, vm::deleteCashZReport, featureConfig.udhaarLedgerEnabled, profitRange, vm::selectProfitRange, xReport)
