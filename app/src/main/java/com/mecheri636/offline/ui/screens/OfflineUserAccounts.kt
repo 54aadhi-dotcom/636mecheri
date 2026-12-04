@@ -62,7 +62,7 @@ class OfflineAccountStore(ctx: Context) {
 }
 
 @Composable
-fun OfflineAccountManagerDialog(store: OfflineAccountStore, role: String, onApplyBuyer: (String, String, String, Double) -> Unit, onApplySeller: (String, String, String) -> Unit, onDismiss: () -> Unit) {
+fun OfflineAccountManagerDialog(store: OfflineAccountStore, role: String, onApplyBuyer: (String, String, String, Double) -> Unit, onApplySeller: (String, String, String) -> Unit, onApplySellerMobile: (String) -> Unit = {}, onDismiss: () -> Unit) {
     var accounts by remember(role) { mutableStateOf(store.listAccounts(role)) }
     var activeId by remember(role) { mutableStateOf(store.activeId(role)) }
     val activeAcc = remember(accounts, activeId) { accounts.firstOrNull { it.loginId.equals(activeId, true) } }
@@ -74,7 +74,7 @@ fun OfflineAccountManagerDialog(store: OfflineAccountStore, role: String, onAppl
     var arStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.area ?: "" else "") }
     var exStr by remember(mode, activeAcc) { mutableStateOf(if (mode == "EDIT") activeAcc?.extra ?: ("") else "") }
     var err by remember { mutableStateOf("") }
-    fun applyAcc(a: OfflineUserAccount) { if (role == "BUYER") onApplyBuyer(a.name.ifBlank { a.loginId }, a.mobile, a.area, a.extra.toDoubleOrNull() ?: 0.0) else onApplySeller(a.name.ifBlank { a.loginId }, a.area, a.extra) }
+    fun applyAcc(a: OfflineUserAccount) { if (role == "BUYER") onApplyBuyer(a.name.ifBlank { a.loginId }, a.mobile, a.area, a.extra.toDoubleOrNull() ?: 0.0) else { onApplySeller(a.name.ifBlank { a.loginId }, a.area, a.extra); onApplySellerMobile(a.mobile) } }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (role == "BUYER") "Buyer Offline Login & Accounts" else "Seller Offline Login & Accounts", fontWeight = FontWeight.Bold, fontSize = 15.sp) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (accounts.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

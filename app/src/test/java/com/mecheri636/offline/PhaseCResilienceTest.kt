@@ -74,4 +74,34 @@ class PhaseCResilienceTest {
         val csv = String(bytes, Charsets.UTF_8)
         assertTrue(csv.contains("'=CMD()"))
     }
+
+    @Test
+    fun backupVaultV2BundlePreservesDbAndAllSharedPreferences() {
+        val fakeDb = ("SQLite format 3\u0000" + "X".repeat(200)).toByteArray(Charsets.US_ASCII)
+        val prefsIn = mapOf(
+            "mecheri636_prefs" to mapOf(
+                "india_lang_code" to "ta",
+                "india_bilingual_en" to true,
+                "ui_text_scale_pct" to 115,
+                "last_order_epoch_ms" to 1764800000000L,
+                "buyer_held_ids_SHP1" to setOf("1", "7", "14")
+            ),
+            "mecheri636_multi_tier_cart" to mapOf("SHP1_1" to "A:500|D:1000"),
+            "mecheri636_accounts" to mapOf("accts_SELLER" to "aadhi|SELLER|v2:salt:hash|மேச்சேரி கடை|9876543210|Mecheri|shop@okaxis")
+        )
+        val prefBytes = BackupVault.serializePrefStores(prefsIn)
+        val bundle = BackupVault.packVaultBundle(fakeDb, prefBytes)
+        val enc = BackupVault.encryptBytes(bundle, "test1234".toCharArray())
+        val dec = BackupVault.decryptBytes(enc, "test1234".toCharArray())
+        val (dbOut, prefOutBytes) = BackupVault.unpackVaultBundle(dec)!!
+        assertEquals(fakeDb.size, dbOut.size)
+        val prefsOut = BackupVault.deserializePrefStores(prefOutBytes)
+        assertEquals("ta", prefsOut["mecheri636_prefs"]?.get("india_lang_code"))
+        assertEquals(true, prefsOut["mecheri636_prefs"]?.get("india_bilingual_en"))
+        assertEquals(115, prefsOut["mecheri636_prefs"]?.get("ui_text_scale_pct"))
+        assertEquals(1764800000000L, prefsOut["mecheri636_prefs"]?.get("last_order_epoch_ms"))
+        assertEquals(setOf("1", "7", "14"), prefsOut["mecheri636_prefs"]?.get("buyer_held_ids_SHP1"))
+        assertEquals("A:500|D:1000", prefsOut["mecheri636_multi_tier_cart"]?.get("SHP1_1"))
+        assertTrue((prefsOut["mecheri636_accounts"]?.get("accts_SELLER") as String).contains("மேச்சேரி கடை"))
+    }
 }

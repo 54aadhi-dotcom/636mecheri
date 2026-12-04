@@ -88,6 +88,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private val st = SharingStarted.WhileSubscribed(5000)
     val sellerProfile = dao.observeSellerProfile().stateIn(viewModelScope, st, null)
     val buyerProfile = dao.observeBuyerProfile().stateIn(viewModelScope, st, null)
+    private val _sellerMobile = MutableStateFlow(_sellerMobile.value)
+    fun updateSellerMobile(mobile: String) { val m = com.mecheri636.offline.qr.BinaryQrCodec.normalizeMobile10(mobile); _sellerMobile.value = m; prefs.edit().putString("seller_mobile", m).apply() }
     private val _buyerMobile = MutableStateFlow(prefs.getString("buyer_mobile", "") ?: "")
     val buyerMobile = _buyerMobile.asStateFlow()
     private val _buyerArea = MutableStateFlow(prefs.getString("buyer_area", "Mecheri") ?: "Mecheri")
@@ -428,7 +430,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         }
     }
     @OptIn(kotlinx.coroutines.FlowPreview::class)
-    val sellerShopBoardQrFrames = combine(sellerProfile, rawSellerCatalog) { p, _ -> p }.debounce(150L).map { buildSellerShopBoardQrFrames() }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), emptyList())
+    val sellerShopBoardQrFrames = combine(sellerProfile, rawSellerCatalog, _sellerMobile, _indiaLangCode) { p, _, _, _ -> p }.debounce(150L).map { buildSellerShopBoardQrFrames() }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), emptyList())
     fun buildSellerShopBoardQrFrames(): List<String> {
         val p = sellerProfile.value ?: return emptyList()
         val quotes = rawSellerCatalog.value.filter { it.isEnabledInShop && it.pricePaise > 0L }.map { QrCodec.SellerItemQuote(it.productId, it.pricePaise, it.qualityGrade, it.stockStatus.coerceIn(0, 2), it.stockQtyMilli, it.bulkMinQtyMilli, it.bulkPricePaise, it.minOrderMilli, it.stepQtyMilli, it.varietyTag) }

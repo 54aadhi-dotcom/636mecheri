@@ -384,7 +384,7 @@ fun MecheriRootApp(
             onIndiaLangChange = vm::updateIndiaLang,
             onToggleBilingualEn = vm::toggleBilingualEn
         )
-        if (showAccountDlg) OfflineAccountManagerDialog(accountStore, if (role == UserRole.SELLER) "SELLER" else "BUYER", { nm, mb, ar, bud -> vm.updateBuyerProfile(nm, bud); vm.updateBuyerContact(mb, ar); vm.setIncludeIdentityInCartQr(true); vm.showStatus("Logged in: $nm") }, { nm, ar, upi -> vm.createOrUpdateShop(nm, ar, upi, sellerProfile?.upiPayeeName ?: ""); vm.showStatus("Shop account: $nm") }) { showAccountDlg = false }
+        if (showAccountDlg) OfflineAccountManagerDialog(accountStore, if (role == UserRole.SELLER) "SELLER" else "BUYER", { nm, mb, ar, bud -> vm.updateBuyerProfile(nm, bud); vm.updateBuyerContact(mb, ar); vm.setIncludeIdentityInCartQr(true); vm.showStatus("Logged in: $nm") }, { nm, ar, upi -> vm.createOrUpdateShop(nm, ar, upi, sellerProfile?.upiPayeeName ?: ""); vm.showStatus("Shop account: $nm") }, onApplySellerMobile = vm::updateSellerMobile) { showAccountDlg = false }
             if (showSurvival) HardwareSurvivalDialog(
             config = survivalCfg,
             batteryPct = batStatus.first,

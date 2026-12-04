@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.dp
 import com.mecheri636.offline.BackupVault
 import com.mecheri636.offline.data.db.AppDatabase
 import com.mecheri636.offline.security.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val SEVEN_DAYS_MS = 7L * 24L * 60L * 60L * 1000L
 
@@ -41,6 +44,8 @@ fun TrustVerifierScreen(
     var vaultPass by remember { mutableStateOf("") }
     var vaultMsg by remember { mutableStateOf<String?>(null) }
     var showRelaunchDialog by remember { mutableStateOf(false) }
+    var vaultBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     DisposableEffect(Unit) { onDispose { vaultPass = "" } }
 
     val backupDue = lastBackupEpochMs == 0L || (System.currentTimeMillis() - lastBackupEpochMs) > SEVEN_DAYS_MS
@@ -59,18 +64,33 @@ fun TrustVerifierScreen(
     val expL = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val uri = res.data?.data
         if (res.resultCode == Activity.RESULT_OK && uri != null) {
-            runCatching { AppDatabase.getInstance(ctx).openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").close() }
-            vaultMsg = BackupVault.exportDbToSafUri(ctx, AppDatabase.DB_NAME, uri, vaultPass.toCharArray())
-                .fold({ vaultPass = ""; onBackupExported(); "Backup saved locally ($it B)" }, { "Export failed: ${it.message}" })
+            val pwChars = vaultPass.toCharArray()
+            vaultBusy = true
+            scope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    runCatching { AppDatabase.getInstance(ctx).openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").close() }
+                    BackupVault.exportDbToSafUri(ctx, AppDatabase.DB_NAME, uri, pwChars)
+                }
+                vaultBusy = false
+                vaultMsg = r.fold({ vaultPass = ""; onBackupExported(); "Backup saved locally ($it B, DB + settings)" }, { "Export failed: ${it.message}" })
+            }
         }
     }
     val impL = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            AppDatabase.checkpointAndClose()
-            BackupVault.importDbFromSafUri(ctx, AppDatabase.DB_NAME, uri, vaultPass.toCharArray()).fold(
-                onSuccess = { vaultPass = ""; vaultMsg = "Verified & restored ($it B)"; showRelaunchDialog = true },
-                onFailure = { vaultMsg = "Restore failed: ${it.message}" }
-            )
+            val pwChars = vaultPass.toCharArray()
+            vaultBusy = true
+            scope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    AppDatabase.checkpointAndClose()
+                    BackupVault.importDbFromSafUri(ctx, AppDatabase.DB_NAME, uri, pwChars)
+                }
+                vaultBusy = false
+                r.fold(
+                    onSuccess = { vaultPass = ""; vaultMsg = "Verified & restored ($it B, DB + settings)"; showRelaunchDialog = true },
+                    onFailure = { vaultMsg = "Restore failed: ${it.message}" }
+                )
+            }
         }
     }
     LazyColumn(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -126,8 +146,8 @@ fun TrustVerifierScreen(
                     if (backupDue) Text("⚠ Reminder: Export an offline .m636 backup (7-day safety check).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(vaultPass, { vaultPass = it }, label = { Text("Passphrase (min 4)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button({ if (vaultPass.length < 4) vaultMsg = "Min 4 chars" else expL.launch(OfflineExportEngine.createLocalOnlySaveIntent("application/octet-stream", "636mecheri.m636")) }, Modifier.weight(1f)) { Text("Export .m636") }
-                        OutlinedButton({ if (vaultPass.length < 4) vaultMsg = "Min 4 chars" else impL.launch(arrayOf("*/*")) }, Modifier.weight(1f)) { Text("Restore") }
+                        Button({ if (vaultPass.length < 4) vaultMsg = "Min 4 chars" else { lockManager.markExternalAppSwitch(); expL.launch(OfflineExportEngine.createLocalOnlySaveIntent("application/octet-stream", "636mecheri.m636")) } }, Modifier.weight(1f), enabled = !vaultBusy) { Text(if (vaultBusy) "..." else "Export .m636") }
+                        OutlinedButton({ if (vaultPass.length < 4) vaultMsg = "Min 4 chars" else { lockManager.markExternalAppSwitch(); impL.launch(arrayOf("*/*")) } }, Modifier.weight(1f), enabled = !vaultBusy) { Text(if (vaultBusy) "..." else "Restore") }
                     }
                     vaultMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
