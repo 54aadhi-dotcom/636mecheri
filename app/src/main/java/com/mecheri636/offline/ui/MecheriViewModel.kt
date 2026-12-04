@@ -162,30 +162,228 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private val _activeCashier = MutableStateFlow(prefs.getString("active_cashier_name", "Owner") ?: "Owner")
     val activeCashier = _activeCashier.asStateFlow()
     private val _cashierRoster = MutableStateFlow(
-        (prefs.getString("cashier_roster_csv", "Owner|") ?: "Owner|")
-            .split(";").filter { it.contains("|") }.map { val p = it.split("|"); p[0] to p.getOrElse(1) { "" } }
-            .ifEmpty { listOf("Owner" to "") }
+        com.mecheri636.offline.domain.StaffBataAndRadarEngine.migrateRosterPinsToHashes(
+            (prefs.getString("cashier_roster_csv", "Owner|") ?: "Owner|")
+                .split(";").filter { it.contains("|") }.map { val p = it.split("|"); p[0] to p.getOrElse(1) { "" } }
+                .ifEmpty { listOf("Owner" to "") }
+        )
     )
     val cashierRoster = _cashierRoster.asStateFlow()
-    fun saveCashierRoster(list: List<Pair<String, String>>) {
-        val clean = list.filter { it.first.isNotBlank() }.ifEmpty { listOf("Owner" to "") }
-        _cashierRoster.value = clean
-        prefs.edit().putString("cashier_roster_csv", clean.joinToString(";") { "${it.first.trim().take(16)}|${it.second.trim().take(6)}" }).apply()
+    private val _pinFailCount = MutableStateFlow(0)
+    private val _pinLockoutUntilMs = MutableStateFlow(0L)
+
+    private val _bataConfig = MutableStateFlow(
+        com.mecheri636.offline.domain.StaffBataAndRadarEngine.deserializeBataConfig(prefs.getString("bata_config_v1", null))
+    )
+    val bataConfig = _bataConfig.asStateFlow()
+    fun updateBataConfig(transform: (com.mecheri636.offline.domain.BataConfig) -> com.mecheri636.offline.domain.BataConfig) {
+        val next = transform(_bataConfig.value)
+        _bataConfig.value = next
+        prefs.edit().putString("bata_config_v1", com.mecheri636.offline.domain.StaffBataAndRadarEngine.serializeBataConfig(next)).apply()
     }
+
+    private fun logStaffAudit(action: String, refId: String, summary: String) {
+        viewModelScope.launch {
+            dao.insertAuditLog(
+                com.mecheri636.offline.data.db.AuditLogEntity(
+                    actionType = action,
+                    refId = refId.take(24),
+                    summary = summary.take(120),
+                    deltaPaise = 0L,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    fun pinLockoutRemainingSec(): Long {
+        val rem = com.mecheri636.offline.domain.StaffBataAndRadarEngine.checkLockoutRemainingMs(
+            _pinFailCount.value, _pinLockoutUntilMs.value, System.currentTimeMillis()
+        )
+        return (rem + 999L) / 1000L
+    }
+
+    private fun recordPinResult(targetName: String, ok: Boolean) {
+        if (ok) {
+            _pinFailCount.value = 0
+            _pinLockoutUntilMs.value = 0L
+        } else {
+            val next = _pinFailCount.value + 1
+            _pinFailCount.value = next
+            if (next >= com.mecheri636.offline.domain.StaffBataAndRadarEngine.MAX_PIN_ATTEMPTS) {
+                _pinLockoutUntilMs.value = System.currentTimeMillis() + com.mecheri636.offline.domain.StaffBataAndRadarEngine.LOCKOUT_DURATION_MS
+            }
+            logStaffAudit("STAFF_PIN_FAIL", targetName, "Wrong PIN attempt #$next for $targetName")
+        }
+    }
+
+    fun isOwnerPinConfigured(): Boolean =
+        com.mecheri636.offline.domain.StaffBataAndRadarEngine.isOwnerPinConfigured(_cashierRoster.value)
+
+    fun verifyCashierPin(name: String, enteredPin: String): Boolean {
+        if (pinLockoutRemainingSec() > 0L) return false
+        val entry = _cashierRoster.value.firstOrNull {
+            com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(it.first) ==
+                com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(name)
+        } ?: return false
+        val ok = com.mecheri636.offline.domain.StaffBataAndRadarEngine.verifyPin(enteredPin, entry.second)
+        recordPinResult(entry.first, ok)
+        return ok
+    }
+
+    fun saveCashierRoster(list: List<Pair<String, String>>) {
+        val clean = list.map { com.mecheri636.offline.domain.StaffBataAndRadarEngine.sanitizeName(it.first) to it.second.trim() }
+            .filter { it.first.isNotBlank() }
+            .ifEmpty { listOf("Owner" to "") }
+        _cashierRoster.value = clean
+        prefs.edit().putString("cashier_roster_csv", clean.joinToString(";") { "${it.first}|${it.second}" }).apply()
+    }
+
+    fun setupOrUpdateOwnerAccount(currentOwnerPin: String, newName: String, newPin: String): Pair<Boolean, String> {
+        if (pinLockoutRemainingSec() > 0L) return false to "Locked ${pinLockoutRemainingSec()}s after wrong PINs"
+        val oldOwner = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
+        val res = com.mecheri636.offline.domain.StaffBataAndRadarEngine.setupOrUpdateOwner(_cashierRoster.value, currentOwnerPin, newName, newPin)
+        if (!res.ok) {
+            if (res.message.contains("Wrong")) recordPinResult(oldOwner, false)
+            return false to res.message
+        }
+        recordPinResult(oldOwner, true)
+        res.updatedRoster?.let { r ->
+            saveCashierRoster(r)
+            if (com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(_activeCashier.value) ==
+                com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(oldOwner)
+            ) {
+                val updatedOwner = r.first().first
+                _activeCashier.value = updatedOwner
+                prefs.edit().putString("active_cashier_name", updatedOwner).apply()
+            }
+        }
+        if (res.auditAction != null && res.auditSummary != null) logStaffAudit(res.auditAction, newName, res.auditSummary)
+        _statusMessage.value = res.message
+        return true to res.message
+    }
+
+    fun addStaffWithOwnerPin(ownerPin: String, staffName: String, staffPin: String): Pair<Boolean, String> {
+        if (pinLockoutRemainingSec() > 0L) return false to "Locked ${pinLockoutRemainingSec()}s after wrong PINs"
+        val ownerNm = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
+        val res = com.mecheri636.offline.domain.StaffBataAndRadarEngine.addStaffByOwner(_cashierRoster.value, ownerPin, staffName, staffPin)
+        if (!res.ok) {
+            if (res.message.contains("Wrong")) recordPinResult(ownerNm, false)
+            return false to res.message
+        }
+        recordPinResult(ownerNm, true)
+        res.updatedRoster?.let { saveCashierRoster(it) }
+        if (res.auditAction != null && res.auditSummary != null) logStaffAudit(res.auditAction, staffName, res.auditSummary)
+        _statusMessage.value = res.message
+        return true to res.message
+    }
+
+    fun editStaffWithOwnerPin(ownerPin: String, oldName: String, newName: String, newPinOrBlank: String): Pair<Boolean, String> {
+        if (pinLockoutRemainingSec() > 0L) return false to "Locked ${pinLockoutRemainingSec()}s after wrong PINs"
+        val ownerNm = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
+        val res = com.mecheri636.offline.domain.StaffBataAndRadarEngine.editStaffByOwner(_cashierRoster.value, ownerPin, oldName, newName, newPinOrBlank)
+        if (!res.ok) {
+            if (res.message.contains("Wrong")) recordPinResult(ownerNm, false)
+            return false to res.message
+        }
+        recordPinResult(ownerNm, true)
+        res.updatedRoster?.let { r ->
+            saveCashierRoster(r)
+            if (com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(_activeCashier.value) ==
+                com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(oldName)
+            ) {
+                val cleanNew = com.mecheri636.offline.domain.StaffBataAndRadarEngine.sanitizeName(newName)
+                _activeCashier.value = cleanNew
+                prefs.edit().putString("active_cashier_name", cleanNew).apply()
+            }
+        }
+        if (res.auditAction != null && res.auditSummary != null) logStaffAudit(res.auditAction, newName, res.auditSummary)
+        _statusMessage.value = res.message
+        return true to res.message
+    }
+
+    fun removeStaffWithOwnerPin(ownerPin: String, targetName: String): Pair<Boolean, String> {
+        if (pinLockoutRemainingSec() > 0L) return false to "Locked ${pinLockoutRemainingSec()}s after wrong PINs"
+        val ownerNm = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
+        val res = com.mecheri636.offline.domain.StaffBataAndRadarEngine.removeStaffByOwner(_cashierRoster.value, ownerPin, targetName)
+        if (!res.ok) {
+            if (res.message.contains("Wrong")) recordPinResult(ownerNm, false)
+            return false to res.message
+        }
+        recordPinResult(ownerNm, true)
+        res.updatedRoster?.let { saveCashierRoster(it) }
+        if (com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(_activeCashier.value) ==
+            com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(targetName)
+        ) {
+            _activeCashier.value = ownerNm
+            prefs.edit().putString("active_cashier_name", ownerNm).apply()
+        }
+        if (res.auditAction != null && res.auditSummary != null) logStaffAudit(res.auditAction, targetName, res.auditSummary)
+        _statusMessage.value = res.message
+        return true to res.message
+    }
+
+    fun changeOwnStaffPin(staffName: String, oldPin: String, newPin: String): Pair<Boolean, String> {
+        if (pinLockoutRemainingSec() > 0L) return false to "Locked ${pinLockoutRemainingSec()}s after wrong PINs"
+        val res = com.mecheri636.offline.domain.StaffBataAndRadarEngine.changeOwnStaffPin(_cashierRoster.value, staffName, oldPin, newPin)
+        if (!res.ok) {
+            if (res.message.contains("Wrong")) recordPinResult(staffName, false)
+            return false to res.message
+        }
+        recordPinResult(staffName, true)
+        res.updatedRoster?.let { saveCashierRoster(it) }
+        if (res.auditAction != null && res.auditSummary != null) logStaffAudit(res.auditAction, staffName, res.auditSummary)
+        _statusMessage.value = res.message
+        return true to res.message
+    }
+
+    fun switchCashierWithPin(targetName: String, enteredPin: String): Pair<Boolean, String> {
+        val lockSec = pinLockoutRemainingSec()
+        if (lockSec > 0L) return false to "Too many wrong PINs. Wait ${lockSec}s"
+        val entry = _cashierRoster.value.firstOrNull {
+            com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(it.first) ==
+                com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(targetName)
+        } ?: return false to "Staff not found"
+        val ok = com.mecheri636.offline.domain.StaffBataAndRadarEngine.verifyPin(enteredPin, entry.second)
+        recordPinResult(entry.first, ok)
+        if (!ok) {
+            val rem = pinLockoutRemainingSec()
+            return false to if (rem > 0L) "Locked ${rem}s (5 failed tries)" else "Wrong PIN"
+        }
+        val prev = _activeCashier.value
+        if (!prev.equals(entry.first, ignoreCase = true)) {
+            _activeCashier.value = entry.first
+            prefs.edit().putString("active_cashier_name", entry.first).apply()
+            logStaffAudit("SHIFT_SWITCH", entry.first, "Shift: $prev -> ${entry.first}")
+        }
+        _statusMessage.value = "Active Cashier: ${entry.first}"
+        return true to "Switched to ${entry.first}"
+    }
+
     fun addOrUpdateCashier(name: String, pin: String) {
-        val n = name.trim().take(16); if (n.isBlank()) return
-        val updated = _cashierRoster.value.filterNot { it.first.equals(n, ignoreCase = true) } + (n to pin.filter { it.isDigit() }.take(6))
-        saveCashierRoster(updated)
+        val n = com.mecheri636.offline.domain.StaffBataAndRadarEngine.sanitizeName(name); if (n.isBlank()) return
+        if (com.mecheri636.offline.domain.StaffBataAndRadarEngine.hasDuplicateName(_cashierRoster.value, n)) {
+            _statusMessage.value = "Name '$n' already exists"
+            return
+        }
+        val storedPin = if (com.mecheri636.offline.domain.StaffBataAndRadarEngine.isValidPinFormat(pin)) {
+            com.mecheri636.offline.domain.StaffBataAndRadarEngine.hashPin(pin)
+        } else ""
+        saveCashierRoster(_cashierRoster.value + (n to storedPin))
     }
     fun removeCashier(name: String) {
-        if (name.equals("Owner", ignoreCase = true)) return
+        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
+        if (name.equals(ownerName, ignoreCase = true)) return
         saveCashierRoster(_cashierRoster.value.filterNot { it.first.equals(name, ignoreCase = true) })
-        if (_activeCashier.value.equals(name, ignoreCase = true)) switchCashier("Owner")
+        if (_activeCashier.value.equals(name, ignoreCase = true)) switchCashier(ownerName)
     }
     fun switchCashier(name: String) {
-        val clean = name.trim().ifBlank { "Owner" }
+        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
+        val prev = _activeCashier.value
+        val clean = com.mecheri636.offline.domain.StaffBataAndRadarEngine.sanitizeName(name).ifBlank { ownerName }
         _activeCashier.value = clean
         prefs.edit().putString("active_cashier_name", clean).apply()
+        if (!prev.equals(clean, ignoreCase = true)) logStaffAudit("SHIFT_SWITCH", clean, "Shift: $prev -> $clean")
         _statusMessage.value = "Active Cashier: $clean"
     }
 
@@ -203,6 +401,26 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
         dao.observeOrdersBetween(sMs, eMs)
     }.stateIn(viewModelScope, st, emptyList())
+
+    val reportStaffLines = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
+        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
+        dao.observeStaffOrderLinesBetween(sMs, eMs)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    val reportAuditLogs = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
+        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
+        dao.observeAuditLogsBetween(sMs, eMs)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    fun buildStaffBataCsvBytes(staffFilter: String? = null, dateLabel: String = _profitRange.value.name): ByteArray {
+        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
+        val cfg = _bataConfig.value
+        val allRows = com.mecheri636.offline.domain.StaffBataAndRadarEngine.computeStaffItemBataRows(reportStaffLines.value, cfg, ownerName)
+        val filtered = if (staffFilter.isNullOrBlank() || staffFilter == "ALL") allRows
+            else allRows.filter { com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(it.staffName) == com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(staffFilter) }
+        val (headers, data) = com.mecheri636.offline.domain.StaffBataAndRadarEngine.buildStaffBataCsvTable(dateLabel, filtered, cfg.taxGstPct)
+        return com.mecheri636.offline.ui.screens.OfflineExportEngine.buildUtf8BomCsvBytes(headers, data)
+    }
 
     suspend fun getOrderItemsOnce(orderId: Long): List<SellerOrderItemEntity> = withContext(Dispatchers.IO) { dao.getOrderItems(orderId) }
 

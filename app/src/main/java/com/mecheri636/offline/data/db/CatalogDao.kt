@@ -1036,6 +1036,42 @@ interface CatalogDao {
     @Query("SELECT * FROM seller_stock_ledger WHERE created_at BETWEEN :startMs AND :endMs ORDER BY created_at DESC")
     fun observeStockLedgerBetween(startMs: Long, endMs: Long): Flow<List<SellerStockLedgerEntity>>
 
+    @Query("""
+        SELECT o.order_id AS orderId,
+            o.receipt_code AS receiptCode,
+            o.created_at AS createdAt,
+            o.total_paise AS orderTotalPaise,
+            o.collected_paise AS orderCollectedPaise,
+            o.cash_paise AS orderCashPaise,
+            o.upi_paise AS orderUpiPaise,
+            o.variance_paise AS orderVariancePaise,
+            o.variance_reason AS orderVarianceReason,
+            o.payment_mode AS paymentMode,
+            o.payment_status AS paymentStatus,
+            o.order_status AS orderStatus,
+            o.utr_note AS utrNote,
+            i.product_id AS productId,
+            COALESCE(NULLIF(i.product_name_snapshot, ''), m.name_ta, m.name_en, 'Item #' || i.product_id) AS itemName,
+            COALESCE(m.name_en, '') AS nameEn,
+            COALESCE(m.category_code, 'MISC') AS categoryCode,
+            COALESCE(m.default_unit, CASE WHEN i.product_id = 0 THEN 'pc' ELSE 'kg' END) AS unit,
+            i.qty_milli AS qtyMilli,
+            i.returned_qty_milli AS returnedQtyMilli,
+            i.unit_price_paise AS unitPricePaise,
+            i.line_total_paise AS lineTotalPaise,
+            i.unit_cogs_paise AS unitCogsPaise,
+            i.is_freebie AS isFreebie
+        FROM seller_order_items i
+        INNER JOIN seller_orders o ON o.order_id = i.order_id
+        LEFT JOIN master_products m ON m.product_id = i.product_id
+        WHERE o.created_at BETWEEN :startMs AND :endMs
+        ORDER BY o.created_at DESC
+    """)
+    fun observeStaffOrderLinesBetween(startMs: Long, endMs: Long): Flow<List<StaffOrderItemJoinedRow>>
+
+    @Query("SELECT * FROM audit_log WHERE created_at BETWEEN :startMs AND :endMs ORDER BY created_at DESC LIMIT 300")
+    fun observeAuditLogsBetween(startMs: Long, endMs: Long): Flow<List<AuditLogEntity>>
+
     @Query("UPDATE seller_shop_items SET variety_tag = :varietyTag, stock_qty_milli = :stockQtyMilli, stock_status = :stockStatus, quality_grade = :grade, updated_at = :now WHERE product_id = :productId")
     suspend fun updateSellerTierStock(productId: Int, varietyTag: String, stockQtyMilli: Long, stockStatus: Int, grade: String, now: Long)
 

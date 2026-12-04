@@ -364,3 +364,30 @@ data class CatalogDisplayItem(
     val unitStepMode: String = "WEIGHT_GRAMS",
     val isArchived: Boolean = false
 )
+
+data class StaffOrderItemJoinedRow(
+    val orderId: Long,
+    val receiptCode: String,
+    val createdAt: Long,
+    val orderTotalPaise: Long,
+    val orderCollectedPaise: Long,
+    val orderCashPaise: Long,
+    val orderUpiPaise: Long,
+    val orderVariancePaise: Long,
+    val orderVarianceReason: String,
+    val paymentMode: String,
+    val paymentStatus: String,
+    val orderStatus: String,
+    val utrNote: String,
+    val productId: Int,
+    val itemName: String,
+    val nameEn: String,
+    val categoryCode: String,
+    val unit: String,
+    val qtyMilli: Long,
+    val returnedQtyMilli: Long,
+    val unitPricePaise: Long,
+    val lineTotalPaise: Long,
+    val unitCogsPaise: Long,
+    val isFreebie: Boolean
+)
