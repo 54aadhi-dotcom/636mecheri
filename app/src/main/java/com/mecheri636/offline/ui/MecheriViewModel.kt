@@ -43,8 +43,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val indiaLangCode = _indiaLangCode.asStateFlow()
     private val _bilingualEn = MutableStateFlow(prefs.getBoolean("india_bilingual_en", true))
     val bilingualEn = _bilingualEn.asStateFlow()
-    fun updateIndiaLang(code: String) { val c = com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(code).code; _indiaLangCode.value = c; prefs.edit().putString("india_lang_code", c).apply() }
-    fun toggleBilingualEn() { val nxt = !_bilingualEn.value; _bilingualEn.value = nxt; prefs.edit().putBoolean("india_bilingual_en", nxt).apply() }
+    fun updateIndiaLang(code: String) { val c = com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(code).code; _indiaLangCode.value = c; prefs.edit().putString("india_lang_code", c).apply(); syncLegacyLanguageFlag() }
+    fun toggleBilingualEn() { val nxt = !_bilingualEn.value; _bilingualEn.value = nxt; prefs.edit().putBoolean("india_bilingual_en", nxt).apply(); syncLegacyLanguageFlag() }
     private val _filter = MutableStateFlow(CatalogFilterState())
     val filter = _filter.asStateFlow()
     private val _selectedBuyerShopId = MutableStateFlow<String?>(prefs.getString("last_shop_id", null))
@@ -96,7 +96,20 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val buyerArea = _buyerArea.asStateFlow()
     private val _includeIdentityInCartQr = MutableStateFlow(prefs.getBoolean("buyer_qr_identity", true))
     val includeIdentityInCartQr = _includeIdentityInCartQr.asStateFlow()
-    private fun activeLangCode(): String = when (_customization.value.language) { AppLanguage.TAMIL -> "ta"; AppLanguage.ENGLISH -> "en"; else -> "ta" }
+    private fun activeLangCode(): String = _indiaLangCode.value.ifBlank { "ta" }
+    private fun syncLegacyLanguageFlag() {
+        val code = _indiaLangCode.value.lowercase()
+        val mapped = when {
+            code == "en" -> AppLanguage.ENGLISH
+            _bilingualEn.value -> AppLanguage.BILINGUAL
+            else -> AppLanguage.TAMIL
+        }
+        if (_customization.value.language != mapped) {
+            _customization.value = _customization.value.copy(language = mapped)
+            prefs.edit().putString("lang", mapped.name).apply()
+        }
+    }
+
     fun setIncludeIdentityInCartQr(include: Boolean) { _includeIdentityInCartQr.value = include; prefs.edit().putBoolean("buyer_qr_identity", include).apply() }
     fun updateBuyerContact(mobile: String, area: String) { val m = mobile.filter { it.isDigit() }.takeLast(10); val a = area.trim().take(24); _buyerMobile.value = m; _buyerArea.value = a; prefs.edit().putString("buyer_mobile", m).putString("buyer_area", a).apply() }
     val rawSellerCatalog = dao.observeSellerCatalog().stateIn(viewModelScope, st, emptyList())

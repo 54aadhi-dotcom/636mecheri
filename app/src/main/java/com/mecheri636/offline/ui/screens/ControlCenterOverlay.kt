@@ -176,14 +176,14 @@ private fun CcTile(icon: String, label: String, active: Boolean, modifier: Modif
     ) {
         Column(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(icon, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable private fun ChangeReturnToolCard() {
     var bill by remember { mutableStateOf("") }; var recv by remember { mutableStateOf("") }
-    val bP = ((bill.toDoubleOrNull() ?: 0.0) * 100.0).toLong(); val rP = ((recv.toDoubleOrNull() ?: 0.0) * 100.0).toLong()
+    val bP = com.mecheri636.offline.domain.AccountingMath.safeRsToPaise(com.mecheri636.offline.domain.AccountingMath.safeParseDecimal(bill) ?: 0.0); val rP = com.mecheri636.offline.domain.AccountingMath.safeRsToPaise(com.mecheri636.offline.domain.AccountingMath.safeParseDecimal(recv) ?: 0.0)
     val notes = remember(bP, rP) { ShopFloorPowerMath.computeChangeBreakdown(bP, rP) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

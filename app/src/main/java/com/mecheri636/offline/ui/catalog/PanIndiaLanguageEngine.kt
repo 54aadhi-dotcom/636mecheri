@@ -54,13 +54,13 @@ object PanIndiaLanguageEngine {
         IndiaLangSpec("ur", "اردو", "Urdu", IndiaRegion.NORTH, "ur", true, "دکاندار", "گاہک", "بل", "محفوظ", "QR"),
         IndiaLangSpec("mai", "मैथिली", "Maithili", IndiaRegion.NORTH, "hi", false, "दोकानदार", "ग्राहक", "बिल", "सेव", "QR"),
         IndiaLangSpec("doi", "डोगरी", "Dogri", IndiaRegion.NORTH, "hi", false, "दुकानदार", "गाहक", "बिल", "सेव", "QR"),
-        IndiaLangSpec("ks", "कश्मीरी", "Kashmiri", IndiaRegion.NORTH, "ur", false, "دکاندار", "گراہک", "بل", "सेव", "QR"),
+        IndiaLangSpec("ks", "कश्मीरी", "Kashmiri", IndiaRegion.NORTH, "ur", true, "دکاندار", "گراہک", "بل", "सेव", "QR"),
         IndiaLangSpec("sa", "संस्कृतम्", "Sanskrit", IndiaRegion.NORTH, "hi", false, "विक्रेता", "क्रेता", "देयम्", "रक्षतु", "QR"),
         // West (4)
         IndiaLangSpec("mr", "मराठी", "Marathi", IndiaRegion.WEST, "mr", false, "विक्रेता", "ग्राहक", "बिल", "जतन", "QR"),
         IndiaLangSpec("gu", "ગુજરાતી", "Gujarati", IndiaRegion.WEST, "gu", false, "વેપારી", "ગ્રાહક", "બિલ", "સેવ", "QR"),
         IndiaLangSpec("kok", "कोंकणी", "Konkani", IndiaRegion.WEST, "mr", false, "विकपी", "गिरायक", "बिल", "जतन", "QR"),
-        IndiaLangSpec("sd", "सिन्धी", "Sindhi", IndiaRegion.WEST, "hi", false, "दुकानदार", "ग्राहक", "बिल", "सेव", "QR"),
+        IndiaLangSpec("sd", "सिन्धी", "Sindhi", IndiaRegion.WEST, "ur", true, "दुकानदार", "ग्राहक", "बिल", "सेव", "QR"),
         // East & North-East (7) — Devanagari/Bengali safe fallback on Android 7-10
         IndiaLangSpec("bn", "বাংলা", "Bengali", IndiaRegion.EAST, "bn", false, "বিক্রেতা", "ক্রেতা", "বিল", "সেভ", "QR"),
         IndiaLangSpec("or", "ଓଡ଼ିଆ", "Odia", IndiaRegion.EAST, "or", false, "ବିକ୍ରେତା", "ଗ୍ରାହକ", "ବିଲ୍", "ସେଭ୍", "QR"),
@@ -125,7 +125,7 @@ fun LagFreeTextScaleDialog(currentPct: Int, onCommitPct: (Int) -> Unit, onDismis
                 }
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("🍅 தக்காளி • ₹40/kg", fontSize = (15f * draftPct / 100f).sp, fontWeight = FontWeight.Bold)
+                        Text("🍅 ${PanIndiaProduceNames.displayName(1, "Tomato", "தக்காளி")} • ${PanIndiaLanguageEngine.ltrAmount("₹40/kg")}", fontSize = (15f * draftPct / 100f).sp, fontWeight = FontWeight.Bold)
                         Text("Preview $draftPct% (0 lag)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                 }
@@ -192,7 +192,7 @@ fun PanIndiaLanguagePickerDialog(
                                                         onSelect(lg.code)
                                                         OfflineVoiceHelper.speak(ctx, lg.nativeName, lg.enName, preferTamil = lg.code == "ta")
                                                     },
-                                                    label = { Text("${lg.nativeName} • ${lg.enName}", fontSize = 11.sp, maxLines = 1) },
+                                                    label = { Text("${lg.nativeName} • ${lg.enName}", fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                                                     modifier = Modifier.weight(1f)
                                                 )
                                             }
