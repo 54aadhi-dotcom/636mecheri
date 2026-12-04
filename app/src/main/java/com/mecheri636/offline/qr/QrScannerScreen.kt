@@ -180,8 +180,8 @@ fun OfflineQrScannerScreen(
         val f = File(context.cacheDir, SystemCameraQrMath.CACHE_FILE_NAME)
         if (!ok || !f.exists() || f.length() <= 0L) {
             runCatching { if (f.exists()) f.delete() }
-            isPaused = false
             statusMsg = "Align QR in frame (100% offline)"
+            scope.launch { delay(250L); isPaused = false }
         } else {
             touchActivity()
             statusMsg = "Scanning photo..."
@@ -191,7 +191,7 @@ fun OfflineQrScannerScreen(
                     handleRaw(decoded)
                     isPaused = false
                 } else {
-                    isPaused = false
+                    delay(250L); isPaused = false
                     alertText = "No QR found in photo"
                     statusMsg = "Try closer or clearer photo"
                 }
@@ -210,6 +210,7 @@ fun OfflineQrScannerScreen(
             if (f.exists()) f.delete()
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
             statusMsg = "Opening phone camera..."
+            com.mecheri636.offline.security.AppLockManager(context).markExternalAppSwitch()
             takePhoto.launch(uri)
         }.onFailure {
             isPaused = false
@@ -388,7 +389,7 @@ fun OfflineQrScannerScreen(
             OutlinedButton({ launchSystemCamera() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                 Text("📸 Cam", fontSize = 11.sp, maxLines = 1)
             }
-            OutlinedButton({ pickImage.launch(arrayOf("image/*")) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+            OutlinedButton({ com.mecheri636.offline.security.AppLockManager(context).markExternalAppSwitch(); pickImage.launch(arrayOf("image/*")) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                 Text("🖼️ Img", fontSize = 11.sp, maxLines = 1)
             }
             TextButton(onClick = onCancel, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) { Text("✕", fontWeight = FontWeight.Bold) }
@@ -444,7 +445,7 @@ fun OfflineQrScannerScreen(
                     Text("${u.payeeName} (${u.vpa})", fontWeight = FontWeight.Bold)
                     u.amountPaise?.let { Text("Amt: Rs. ${"%.2f".format(it / 100.0)}") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button({ runCatching { context.startActivity(QrFirewall.buildUpiAppSwitchIntent(u.rawUri)) } }) { Text("Open UPI") }
+                        Button({ com.mecheri636.offline.security.AppLockManager(context).markExternalAppSwitch(); runCatching { context.startActivity(QrFirewall.buildUpiAppSwitchIntent(u.rawUri)) } }) { Text("Open UPI") }
                         OutlinedButton({
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("UPI", u.vpa))

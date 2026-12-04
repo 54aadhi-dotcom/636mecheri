@@ -102,11 +102,11 @@ object BinaryQrCodec {
         val r = ByteReader(unframeAndVerify("B1", qrText))
         require(r.readU8() == MAGIC_B1 && r.readU8() == FORMAT_VER) { "Invalid B1 binary header" }
         val flags = r.readU8()
-        val shopId = r.readStr(32)
-        val alias = r.readStr(32)
+        val shopId = r.readStr(96)
+        val alias = r.readStr(96)
         val mobile = unpackMobile5Bytes(r.readBytes(5))
-        val area = r.readStr(32)
-        val lang = r.readStr(8).ifBlank { "en" }
+        val area = r.readStr(128)
+        val lang = r.readStr(16).ifBlank { "en" }
         val epoch = r.readVarInt()
         val nonce = if ((flags and 2) != 0) r.readStr(32) else "${shopId}_$epoch"
         val count = r.readVarInt().toInt()
@@ -146,7 +146,7 @@ object BinaryQrCodec {
                 "A" -> 0; "B" -> 1; "C" -> 2; else -> 3
             }
             val stockBits = q.stockStatus.coerceIn(0, 3)
-            val cleanTag = q.varietyTag.replace("~", " ").replace(";", " ").replace(",", " ").replace("\n", " ").replace("\r", " ").filter { it >= ' ' && it != '\u007F' }.trim().take(96)
+            val cleanTag = q.varietyTag.replace("~", " ").replace(";", " ").replace(",", " ").replace("\n", " ").replace("\r", " ").filter { it >= ' ' && it != '\u007F' }.trim().take(160)
             var f = 0
             if (q.stockQtyMilli > 0L) f = f or 1
             if (q.bulkMinQtyMilli > 0L || q.bulkPricePaise > 0L) f = f or 2
@@ -171,12 +171,12 @@ object BinaryQrCodec {
         val r = ByteReader(unframeAndVerify("S1", qrText))
         require(r.readU8() == MAGIC_S1 && r.readU8() == FORMAT_VER) { "Invalid S1 binary header" }
         val ver = r.readVarInt().toInt()
-        val shopId = r.readStr(32)
-        val shopName = r.readStr(40)
+        val shopId = r.readStr(96)
+        val shopName = r.readStr(160)
         val mobile = unpackMobile5Bytes(r.readBytes(5))
-        val area = r.readStr(32)
-        val upi = r.readStr(64)
-        val lang = r.readStr(8).ifBlank { "en" }
+        val area = r.readStr(128)
+        val upi = r.readStr(128)
+        val lang = r.readStr(16).ifBlank { "en" }
         val epoch = r.readVarInt()
         val validUntil = r.readVarInt()
         val count = r.readVarInt().toInt()
@@ -195,7 +195,7 @@ object BinaryQrCodec {
             val bulkPrice = if ((f and 2) != 0) r.readQuantized50p() else 0L
             val minOrd = if ((f and 4) != 0) r.readQuantized10g() else 100L
             val stepQty = if ((f and 4) != 0) r.readQuantized10g() else 100L
-            val tag = if ((f and 8) != 0) r.readStr(104) else ""
+            val tag = if ((f and 8) != 0) r.readStr(512) else ""
             if (pid > 0) {
                 items.add(QrCodec.SellerItemQuote(pid, price, grade, stockStatus, stockQty, bulkMin, bulkPrice, minOrd, stepQty, tag))
             }
@@ -215,7 +215,7 @@ object BinaryQrCodec {
         if (pmIdx < 0) writeStr(out, QrFirewall.sanitizeText(receipt.paymentMode, 16))
         val vrIdx = VAR_REASONS.indexOf(receipt.varianceReason.uppercase())
         out.write(if (vrIdx >= 0) vrIdx else 4)
-        if (vrIdx < 0) writeStr(out, QrFirewall.sanitizeText(receipt.varianceReason, 16))
+        if (vrIdx < 0) writeStr(out, QrFirewall.sanitizeText(receipt.varianceReason, 24))
         writeQuantized50p(out, receipt.totalPaise.coerceAtLeast(0L))
         writeQuantized50p(out, receipt.originalTotalPaise.coerceAtLeast(0L))
         writeQuantized50p(out, receipt.paidPaise.coerceAtLeast(0L))
@@ -236,14 +236,14 @@ object BinaryQrCodec {
     fun decodeReceiptR1(qrText: String): QrCodec.ReceiptPayload {
         val r = ByteReader(unframeAndVerify("R1", qrText))
         require(r.readU8() == MAGIC_R1 && r.readU8() == FORMAT_VER) { "Invalid R1 binary header" }
-        val shopId = r.readStr(32)
-        val shopName = r.readStr(40)
-        val code = r.readStr(32)
+        val shopId = r.readStr(96)
+        val shopName = r.readStr(160)
+        val code = r.readStr(64)
         val epoch = r.readVarInt()
         val pmIdx = r.readU8()
-        val payMode = PAY_MODES.getOrNull(pmIdx) ?: r.readStr(20)
+        val payMode = PAY_MODES.getOrNull(pmIdx) ?: r.readStr(32)
         val vrIdx = r.readU8()
-        val varReason = VAR_REASONS.getOrNull(vrIdx) ?: r.readStr(20)
+        val varReason = VAR_REASONS.getOrNull(vrIdx) ?: r.readStr(32)
         val total = r.readQuantized50p()
         val orig = r.readQuantized50p()
         val paid = r.readQuantized50p()

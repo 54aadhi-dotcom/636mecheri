@@ -1,0 +1,77 @@
+package com.mecheri636.offline
+
+import com.mecheri636.offline.qr.BinaryQrCodec
+import com.mecheri636.offline.qr.MultiFrameQrAssembler
+import com.mecheri636.offline.qr.QrCodec
+import com.mecheri636.offline.qr.QrGateResult
+import com.mecheri636.offline.qr.QrPreFilterGate
+import com.mecheri636.offline.qr.QrScanMode
+import com.mecheri636.offline.ui.screens.OfflineExportEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PhaseCResilienceTest {
+    @Test
+    fun tamilLongNamesRoundTripWithoutUtf8OutOfBoundsCrash() {
+        val tamilShop = "மேச்சேரி இயற்கை காய்கறி கடை" // 27 chars -> ~77 UTF-8 bytes
+        val tamilArea = "பேருந்து நிலையம் மேச்சேரி"    // 25 chars -> ~72 UTF-8 bytes
+        val tamilTag = "நாட்டு தக்காளி|A:1:5|B:10:1:4|C:20:1:3|D:30:1:2|S2:5:15"
+        val board = QrCodec.SellerBoardPayload(
+            catalogVersion = 3, shopId = "MCH6361", shopName = tamilShop,
+            epochMinutes = 123456L,
+            items = listOf(QrCodec.SellerItemQuote(1, 4000L, "A", 1, 14_000L, 5_000L, 3500L, 100L, 100L, tamilTag)),
+            upiVpa = "mecheri@okaxis", shopMobile = "9876543210", shopArea = tamilArea, langCode = "ta"
+        )
+        val frames = BinaryQrCodec.encodeSellerS1(board)
+        val decoded = BinaryQrCodec.decodeSellerS1(frames.first())
+        assertEquals(tamilShop, decoded.shopName)
+        assertEquals(tamilArea.take(24), decoded.shopArea)
+        assertEquals(tamilTag, decoded.items.first().varietyTag)
+
+        val tamilAlias = "முருகேசன் அண்ணா" // 15 chars -> ~43 UTF-8 bytes
+        val cart = QrCodec.BuyerCartPayload("MCH6361", tamilAlias, 123456L, listOf(QrCodec.CartLine(1, 500L, "D")), "n1", "9876543210", tamilArea, "ta")
+        val cFrames = BinaryQrCodec.encodeBuyerB1(cart, true)
+        val cDec = BinaryQrCodec.decodeBuyerB1(cFrames.first())
+        assertEquals(tamilAlias, cDec.buyerAlias)
+        assertEquals("D", cDec.items.first().grade)
+
+        val receipt = QrCodec.ReceiptPayload(
+            "MCH6361", "ORD0001", 123456L, 5000L, listOf(QrCodec.ReceiptLine(1, 500L, 4000L)),
+            5000L, 4000L, "SHORT_FALSE_PAYMENT", "CASH", tamilShop, 0L, "ABCD1234"
+        )
+        val rFrames = BinaryQrCodec.encodeReceiptR1(receipt)
+        val rDec = BinaryQrCodec.decodeReceiptR1(rFrames.first())
+        assertEquals(tamilShop, rDec.shopName)
+        assertEquals("SHORT_FALSE_PAYMENT", rDec.varianceReason)
+    }
+
+    @Test
+    fun multiFrameReceiptAssemblesCleanlyAndPreFilterClearsOnCancel() {
+        val lines = (1..120).map { QrCodec.ReceiptLine(it, 250L * (it % 4 + 1), 1500L + it * 50L) }
+        val receipt = QrCodec.ReceiptPayload("MCH6361", "ORD0120", 123456L, 95000L, lines, 95000L, 95000L, "EXACT", "CASH", "Mecheri Mart", 0L, "1234ABCD")
+        val frames = BinaryQrCodec.encodeReceiptR1(receipt)
+        assertTrue(frames.size >= 2)
+        val asm = MultiFrameQrAssembler()
+        var finalPayload: String? = null
+        for (f in frames) {
+            val res = asm.feed(f)
+            if (res is MultiFrameQrAssembler.Result.Complete) finalPayload = res.fullPayload
+        }
+        assertEquals(120, BinaryQrCodec.decodeReceiptR1(finalPayload!!).lines.size)
+
+        val gate = QrPreFilterGate()
+        val cartQr = BinaryQrCodec.encodeBuyerB1(QrCodec.BuyerCartPayload("MCH6361", "B636", 1L, listOf(QrCodec.CartLine(1, 500L, "A")))).first()
+        assertTrue(gate.evaluate(QrScanMode.SELLER_CART, cartQr, 1000L) is QrGateResult.Allow)
+        assertTrue(gate.evaluate(QrScanMode.SELLER_CART, cartQr, 2000L) is QrGateResult.Reject)
+        gate.clearRecent()
+        assertTrue(gate.evaluate(QrScanMode.SELLER_CART, cartQr, 2500L) is QrGateResult.Allow)
+    }
+
+    @Test
+    fun csvExportGuardsFormulaInjection() {
+        val bytes = OfflineExportEngine.buildUtf8BomCsvBytes(listOf("Buyer"), listOf(listOf("=CMD()")))
+        val csv = String(bytes, Charsets.UTF_8)
+        assertTrue(csv.contains("'=CMD()"))
+    }
+}

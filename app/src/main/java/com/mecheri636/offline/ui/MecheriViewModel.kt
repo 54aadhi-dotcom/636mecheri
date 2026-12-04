@@ -56,6 +56,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private var activeCartNonce = ""
     private val _lastReceiptQr = MutableStateFlow<String?>(null)
     val lastReceiptQr = _lastReceiptQr.asStateFlow()
+    private val _lastReceiptQrFrames = MutableStateFlow<List<String>>(emptyList())
+    val lastReceiptQrFrames = _lastReceiptQrFrames.asStateFlow()
     private val _auditReport = MutableStateFlow<OfflineAuditReport?>(null)
     val auditReport = _auditReport.asStateFlow()
     private val _isLocked = MutableStateFlow(false)
@@ -134,9 +136,13 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val cashZReports = dao.observeCashZReports().stateIn(viewModelScope, st, emptyList())
     val auditLogs = dao.observeAuditLogs().stateIn(viewModelScope, st, emptyList())
     private val _istDayTick = MutableStateFlow(AccountingMath.istDayKey(System.currentTimeMillis(), true))
+    val istDayTick = _istDayTick.asStateFlow()
     private val _profitRange = MutableStateFlow(ProfitRange.TODAY)
     val profitRange = _profitRange.asStateFlow()
-    fun selectProfitRange(range: ProfitRange) { _profitRange.value = range }
+    private val _selectedReportDayMs = MutableStateFlow<Long?>(null)
+    val selectedReportDayMs = _selectedReportDayMs.asStateFlow()
+    fun selectProfitRange(range: ProfitRange) { _profitRange.value = range; _selectedReportDayMs.value = null }
+    fun selectReportDayMs(epochMs: Long?) { _selectedReportDayMs.value = epochMs }
 
     private val _activeCashier = MutableStateFlow(prefs.getString("active_cashier_name", "Owner") ?: "Owner")
     val activeCashier = _activeCashier.asStateFlow()
@@ -168,14 +174,19 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         _statusMessage.value = "Active Cashier: $clean"
     }
 
-    val itemwiseSalesReport = combine(_istDayTick, _profitRange) { _, range -> range }.flatMapLatest { range ->
-        val (sMs, eMs) = AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
+    val itemwiseSalesReport = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
+        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
         dao.observeItemwiseSalesBetween(sMs, eMs)
     }.stateIn(viewModelScope, st, emptyList())
 
-    val daywiseStockLedger = combine(_istDayTick, _profitRange) { _, range -> range }.flatMapLatest { range ->
-        val (sMs, eMs) = AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
+    val daywiseStockLedger = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
+        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
         dao.observeStockLedgerBetween(sMs, eMs)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    val reportOrders = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
+        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
+        dao.observeOrdersBetween(sMs, eMs)
     }.stateIn(viewModelScope, st, emptyList())
 
     suspend fun getOrderItemsOnce(orderId: Long): List<SellerOrderItemEntity> = withContext(Dispatchers.IO) { dao.getOrderItems(orderId) }
@@ -427,7 +438,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun handleScannedBuyerCartQr(qrText: String) = viewModelScope.launch {
         try { val p = sellerProfile.value ?: run { _statusMessage.value = "Create Shop Name first."; return@launch }; val cart = QrCodec.decodeBuyerCart(qrText); activeCartNonce = cart.cartNonce; val base = SellerOperationsEngine.buildPackingChecklist(p.shopId, cart, dao.getAllMasterProducts().associateBy { it.productId }, dao.getAllSellerItems().associateBy { it.productId }, posReservedByProductTier.value); val matched = SellerOperationsEngine.matchUdhaarByMobile(cart.buyerMobile, customerUdhaar.value); _packingSummary.value = if (matched != null) base.copy(matchedCustomerId = matched.customerId, matchedUdhaarPaise = matched.balancePaise, matchedCustomerAlias = matched.alias) else base; _lastReceiptQr.value = null; if (matched != null && matched.balancePaise > 0L) _statusMessage.value = "Matched ${matched.alias} • Udhaar Due: ${CatalogFilterEngine.formatRs(matched.balancePaise)}" } catch (e: Exception) { _statusMessage.value = "Invalid Cart QR: ${e.message}" }
     }
-    fun clearPackingSession() { _packingSummary.value = null; _lastReceiptQr.value = null; activeCartNonce = "" }
+    fun clearPackingSession() { _packingSummary.value = null; _lastReceiptQr.value = null; _lastReceiptQrFrames.value = emptyList(); activeCartNonce = "" }
     fun parkPackingSessionToPos() = viewModelScope.launch {
         val sum = _packingSummary.value ?: return@launch
         val activeLines = sum.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && it.qtyMilli > 0L }
@@ -467,7 +478,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             dao.updateLastOrderSeq(nextSeq); dao.insertAuditLog(AuditLogEntity(actionType = "SALE", refId = code, summary = "$payMode/$rsn", deltaPaise = collP, createdAt = now))
             refreshSuggestionScores()
             val rHash = "%08X".format(java.util.zip.CRC32().apply { update("$code|$orig|$collP|$payMode".toByteArray()) }.value)
-            _lastReceiptQr.value = QrCodec.encodeReceiptBinary(QrCodec.ReceiptPayload(p.shopId, code, now / 60000L, orig, lines.map { QrCodec.ReceiptLine(it.productId, it.qtyMilli, it.liveUnitPricePaise) }, orig, collP, rsn, payMode, p.shopName, postUdhaar, rHash)).first()
+            val rFrames = QrCodec.encodeReceiptBinary(QrCodec.ReceiptPayload(p.shopId, code, now / 60000L, orig, lines.map { QrCodec.ReceiptLine(it.productId, it.qtyMilli, it.liveUnitPricePaise) }, orig, collP, rsn, payMode, p.shopName, postUdhaar, rHash)); _lastReceiptQrFrames.value = rFrames; _lastReceiptQr.value = rFrames.firstOrNull()
             _statusMessage.value = "Order $code saved (${CatalogFilterEngine.formatRs(collP)})"
         }
     }
@@ -846,10 +857,11 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
 
     fun buildShopQrPosterPdfBytes(paper: ExportPaperSize): ByteArray? {
         val prof = sellerProfile.value ?: return null
-        val frame = buildSellerShopBoardQrFrames().firstOrNull() ?: return null
-        val bmp = QrBitmapGenerator.generate(frame, 640)
+        val frames = buildSellerShopBoardQrFrames()
+        if (frames.isEmpty()) return null
+        val bmps = frames.map { QrBitmapGenerator.generate(it, 640) }
         val sub = "Shop ID: ${prof.shopId}  •  100% Offline QR Price Board\nScan with 636mecheri App (0% Internet)"
-        return OfflineExportEngine.buildQrPosterPdfBytes("${prof.shopName}\n${prof.shopArea}", sub, bmp, paper)
+        return OfflineExportEngine.buildMultiFrameQrPosterPdfBytes("${prof.shopName}\n${prof.shopArea}", sub, bmps, paper)
     }
 
     fun buildSalesCsvBytes(): ByteArray {

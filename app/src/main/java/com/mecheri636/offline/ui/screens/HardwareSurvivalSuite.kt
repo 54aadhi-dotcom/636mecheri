@@ -240,6 +240,7 @@ fun HardwareSurvivalDialog(
                                 val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).apply {
                                     putExtra("sms_body", smsSummary)
                                 }
+                                com.mecheri636.offline.security.AppLockManager(ctx).markExternalAppSwitch()
                                 ctx.startActivity(sms)
                             }
                         },

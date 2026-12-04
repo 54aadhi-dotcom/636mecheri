@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyScreenFlip(flip180: Boolean) {
-        requestedOrientation = if (flip180) ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        requestedOrientation = if (flip180) ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 
     private fun applyStatusBarAppearance(isLightBackground: Boolean) {
@@ -151,6 +152,10 @@ fun MecheriRootApp(
     val lastSos by vm.lastSosChunk.collectAsStateWithLifecycle()
     val packingSummary by vm.packingSummary.collectAsStateWithLifecycle()
     val lastReceiptQr by vm.lastReceiptQr.collectAsStateWithLifecycle()
+    val lastReceiptQrFrames by vm.lastReceiptQrFrames.collectAsStateWithLifecycle()
+    val reportOrders by vm.reportOrders.collectAsStateWithLifecycle()
+    val selectedReportDayMs by vm.selectedReportDayMs.collectAsStateWithLifecycle()
+    val istDayTick by vm.istDayTick.collectAsStateWithLifecycle()
     val auditReport by vm.auditReport.collectAsStateWithLifecycle()
     val statusMsg by vm.statusMessage.collectAsStateWithLifecycle()
     val isLocked by vm.isLocked.collectAsStateWithLifecycle()
@@ -166,18 +171,18 @@ fun MecheriRootApp(
     val daywiseLedger by vm.daywiseStockLedger.collectAsStateWithLifecycle()
     val activeCashier by vm.activeCashier.collectAsStateWithLifecycle()
     val cashierRoster by vm.cashierRoster.collectAsStateWithLifecycle()
-    var privacyVeilOn by remember { mutableStateOf(false) }
+    var privacyVeilOn by rememberSaveable { mutableStateOf(false) }
     val recentStockLedger by vm.recentStockLedger.collectAsStateWithLifecycle()
     var scrollToTopTick by remember { mutableStateOf(0) }
     var vaultUnlocked by remember { mutableStateOf(false) }
     var lockRefresh by remember { mutableStateOf(0) }
-    var posOpen by remember { mutableStateOf(false) }
-    var adminOpen by remember { mutableStateOf(false) }
+    var posOpen by rememberSaveable { mutableStateOf(false) }
+    var adminOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.checkAppLock() }
     LaunchedEffect(bgTick) { if (bgTick > 0) { vaultUnlocked = false; vm.checkAppLock() } }
     LaunchedEffect(resumeTick) { if (resumeTick > 0) vm.refreshIstDayClock() }
-    var selectedTab by remember(role) { mutableStateOf(0) }
-    var activeScanner by remember { mutableStateOf(ActiveScanner.NONE) }
+    var selectedTab by rememberSaveable(role) { mutableStateOf(0) }
+    var activeScanner by rememberSaveable { mutableStateOf(ActiveScanner.NONE) }
     LaunchedEffect(activeScanner, posOpen, role, selectedTab, buyerCart.size) {
         val keepOn = activeScanner != ActiveScanner.NONE ||
             (role == UserRole.SELLER && (posOpen || selectedTab == 1)) ||
@@ -224,6 +229,7 @@ fun MecheriRootApp(
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         if (isLocked && lockCfg.scope == LockScope.FULL_APP && !lockCfg.staffModeEnabled) { AppLockGateScreen(vm.appLockManager) { vm.unlockApp(); vaultUnlocked = true }; return@MaterialTheme }
         if (activeScanner != ActiveScanner.NONE) {
+            BackHandler { activeScanner = ActiveScanner.NONE }
             OfflineQrScannerScreen(
                 title = when (activeScanner) { ActiveScanner.BUYER_SCAN_SHOP -> uiStr.scanShop; ActiveScanner.BUYER_SCAN_RECEIPT -> uiStr.scanReceipt; ActiveScanner.SCAN_SOS -> "SOS QR"; else -> uiStr.scanCart },
                 onQrComplete = { qr -> val m = activeScanner; activeScanner = ActiveScanner.NONE; when (m) { ActiveScanner.BUYER_SCAN_SHOP -> { vm.handleScannedShopBoardQr(qr); selectedTab = 1 }; ActiveScanner.BUYER_SCAN_RECEIPT -> vm.handleScannedReceiptQr(qr); ActiveScanner.SELLER_SCAN_CART -> { vm.handleScannedBuyerCartQr(qr); selectedTab = 1 }; ActiveScanner.SCAN_SOS -> vm.handleScannedSosQr(qr); else -> Unit } },
@@ -290,7 +296,7 @@ fun MecheriRootApp(
                         if (adminLocked) AppLockGateScreen(vm.appLockManager, "Admin Unlock / நிர்வாக பூட்டு") { vm.unlockApp(); vaultUnlocked = true }
                         else AdminControlPanelScreen(featureConfig, customProducts, vm::applyShopPreset, vm::updateFeatureConfig, vm::resetFeatureDefaults, vm::upsertCustomPosItem, vm::archiveCustomPosItem, vm::buildDailySummaryPdfBytes, vm::buildShopQrPosterPdfBytes, vm::buildSalesCsvBytes, prof.strictStockMode, vm::updateStrictStockMode)
                     }
-                    else if (packingSummary != null) SellerCounterPackingScreen(packingSummary!!, lastReceiptQr, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, { col, mode, c, u, rsn, utr -> vm.confirmCounterOrderPacked(col, mode, c, u, rsn, utr) }, { vm.clearPackingSession() }, rawSellerItems, sellerScores, customization.language != AppLanguage.ENGLISH, { it -> vm.addPackingLine(it) }, vm::editPackingLine, vm::deletePackingLine, onParkOrder = { vm.parkPackingSessionToPos() }, onEditPackingLineWithTier = { pid, tk, q, p -> vm.editPackingLine(pid, q, p, tk) }, onDeletePackingLineWithTier = { pid, tk -> vm.deletePackingLine(pid, tk) })
+                    else if (packingSummary != null) SellerCounterPackingScreen(packingSummary!!, lastReceiptQr, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, { col, mode, c, u, rsn, utr -> vm.confirmCounterOrderPacked(col, mode, c, u, rsn, utr) }, { qrGate.clearRecent(); vm.clearPackingSession() }, rawSellerItems, sellerScores, customization.language != AppLanguage.ENGLISH, { it -> vm.addPackingLine(it) }, vm::editPackingLine, vm::deletePackingLine, onParkOrder = { vm.parkPackingSessionToPos() }, onEditPackingLineWithTier = { pid, tk, q, p -> vm.editPackingLine(pid, q, p, tk) }, onDeletePackingLineWithTier = { pid, tk -> vm.deletePackingLine(pid, tk) }, receiptQrFrames = lastReceiptQrFrames)
                     else if (posOpen) SellerSpeedPosScreen(prof.shopName, activePosSlot, slotCounts, activePosDrafts, rawSellerItems, udhaarList, eveningModeOn, clockDriftDetected, vm::selectPosSlot, vm::toggleEveningMode, { pId, qM, ovP -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP) }, { lbl, amtP -> vm.addPosMiscItem(activePosSlot, lbl, amtP) }, vm::removePosDraftRow, vm::clearPosDraftSlot, { al, ar, cb -> vm.addUdhaarCustomerImmediate(al, ar, cb) }, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, vm::completePosCheckout, { posOpen = false }, sellerScores, customization.language != AppLanguage.ENGLISH, prof.strictStockMode, posReserved, featureConfig.eveningDiscountPercent, featureConfig.eveningModeEnabled, featureConfig.buyerFlipViewEnabled, featureConfig.tareWeightEnabled, listOf(featureConfig.tarePreset1Grams, featureConfig.tarePreset2Grams), featureConfig.kooruButtonsEnabled, listOf(featureConfig.kooruPreset1Rs, featureConfig.kooruPreset2Rs, featureConfig.kooruPreset3Rs), onAddOrUpdateItemWithTier = { pId, qM, ovP, tK -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK, false) }, reservedByProductTier = posReservedByTier, onAddOrUpdateItemMerged = { pId, qM, ovP, tK, merge -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK, merge) })
                     else when (selectedTab) {
                         0 -> Column(Modifier.fillMaxSize()) {
@@ -303,11 +309,12 @@ fun MecheriRootApp(
                             FourMasterReportsContainer(
                                 profitRange = profitRange, onSelectProfitRange = vm::selectProfitRange,
                                 itemwiseRows = itemwiseReport, enabledItems = remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } },
-                                recentOrders = recentOrders, stockLedger = daywiseLedger,
+                                recentOrders = reportOrders, stockLedger = daywiseLedger,
                                 activeCashier = activeCashier, cashierRoster = cashierRoster,
                                 onSwitchCashier = vm::switchCashier, onAddCashier = vm::addOrUpdateCashier, onRemoveCashier = vm::removeCashier,
                                 onLoadOrderItems = vm::getOrderItemsOnce, onReturnSingleItem = vm::returnSingleOrderItem,
-                                privacyVeilOn = privacyVeilOn
+                                privacyVeilOn = privacyVeilOn,
+                                selectedDayMs = selectedReportDayMs, onSelectDayMs = vm::selectReportDayMs, istDayTick = istDayTick
                             )
                         }) {
                             SellerOpsHubScreen(profitReport, remember(rawSellerItems) { rawSellerItems.filter { it.isEnabledInShop } }, udhaarList, zReports, auditLogs, { t, a, n, c -> vm.recordExpense(t, a, n, c) }, { id, q, l, r -> vm.recordWaste(id, q, l, r) }, { id, q, c, n -> vm.recordStockInward(id, q, c, n) }, { al, ar, d, r, ex -> vm.upsertUdhaarCustomer(al, ar, d, r, ex) }, { o, c, n -> vm.recordCashZReportIst(o, c, n) }, { k, j -> vm.saveDraft(k, j) }, { k, cb -> vm.loadDraft(k, cb) }, { k -> vm.clearDraft(k) }, customization.language != AppLanguage.ENGLISH, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, recentExpenses, recentWaste, recentStockLedger, sellerScores, vm::editExpenseEntry, vm::deleteExpenseEntry, vm::editWasteEntry, vm::deleteWasteEntry, vm::editStockInwardEntry, vm::deleteStockInwardEntry, vm::editUdhaarCustomer, vm::deleteUdhaarCustomer, vm::editCashZReport, vm::deleteCashZReport, featureConfig.udhaarLedgerEnabled, profitRange, vm::selectProfitRange, xReport)
@@ -347,8 +354,8 @@ fun MecheriRootApp(
         EdgeFlashOverlay(survivalCfg.edgeFlashEnabled)
         OledDimCurtainOverlay(oledCurtainOn) { oledCurtainOn = false }
         }
-        BackHandler(enabled = oledCurtainOn || showControlCenter || showSurvival || posOpen || adminOpen) {
-            when { oledCurtainOn -> oledCurtainOn = false; showControlCenter -> showControlCenter = false; showSurvival -> showSurvival = false; posOpen -> posOpen = false; adminOpen -> adminOpen = false }
+        BackHandler(enabled = oledCurtainOn || showQuickLang || showControlCenter || showSurvival || packingSummary != null || posOpen || adminOpen) {
+            when { oledCurtainOn -> oledCurtainOn = false; showQuickLang -> showQuickLang = false; showControlCenter -> showControlCenter = false; showSurvival -> showSurvival = false; packingSummary != null -> { qrGate.clearRecent(); vm.clearPackingSession() }; posOpen -> posOpen = false; adminOpen -> adminOpen = false }
         }
         if (showControlCenter) ControlCenterOverlayDialog(
             role = role, eveningModeOn = eveningModeOn, adminLocked = adminLocked,

@@ -92,7 +92,8 @@ fun SellerCounterPackingScreen(
     onEditPackingLine: (Int, Long, Long) -> Unit = { _, _, _ -> }, onDeletePackingLine: (Int) -> Unit = {},
     onParkOrder: (() -> Unit)? = null,
     onEditPackingLineWithTier: ((Int, String, Long, Long) -> Unit)? = null,
-    onDeletePackingLineWithTier: ((Int, String) -> Unit)? = null
+    onDeletePackingLineWithTier: ((Int, String) -> Unit)? = null,
+    receiptQrFrames: List<String> = emptyList()
 ) {
     val L = PanIndiaStrings.current()
     val defRs = remember(summary.activeBillPaise) { String.format(Locale.US, "%.2f", summary.activeBillPaise / 100.0) }
@@ -146,7 +147,7 @@ fun SellerCounterPackingScreen(
                 val unpacked = summary.lines.count { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && "${it.productId}_${it.tierKey}" !in packedKeys }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { OutlinedButton(onDone, Modifier.weight(1f)) { Text(L.cancel) }; Button({ onConfirmPacked(collStr.toDoubleOrNull(), payMode, cashStr.toDoubleOrNull(), upiStr.toDoubleOrNull(), if ((payMode != "SPLIT" && collStr.isBlank()) || diffP == 0L) "EXACT" else varReason, utrNote) }, enabled = summary.activeBillPaise > 0L && unpacked == 0, modifier = Modifier.weight(1f)) { Text(if (unpacked == 0) "${L.confirm} ✅" else "Pack $unpacked more") } }
             } }
-        } else item { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text(if (receiptQr.startsWith("R1:")) "✅ Receipt QR" else "✅ Receipt QR", fontWeight = FontWeight.Bold); com.mecheri636.offline.qr.AsyncQrImageBox(receiptQr, "Receipt", 180.dp, 460, 6.dp); Spacer(Modifier.height(8.dp)); Button(onDone, Modifier.fillMaxWidth()) { Text(L.done) } } }
+        } else item { val rFrames = receiptQrFrames.ifEmpty { listOf(receiptQr) }; Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text("✅ Receipt QR", fontWeight = FontWeight.Bold); com.mecheri636.offline.qr.MultiFrameQrBox(rFrames, "Receipt", 180.dp, { "✅ Receipt QR" }, { c, t -> "Receipt $c/$t" }, 460, 6.dp); Spacer(Modifier.height(8.dp)); Button(onDone, Modifier.fillMaxWidth()) { Text(L.done) } } }
     }
     if (showAddDlg) SellerPackingAddPickerDialog(allSellerItems, sellerScores, isTamil, onAddPackingLine) { showAddDlg = false }
     editLine?.let { ln -> val lk = "${ln.productId}_${ln.tierKey}"; SellerPackingEditLineDialog(ln, { q, p -> packedKeys = packedKeys - lk; if (onEditPackingLineWithTier != null) onEditPackingLineWithTier(ln.productId, ln.tierKey, q, p) else onEditPackingLine(ln.productId, q, p) }, { packedKeys = packedKeys - lk; if (onEditPackingLineWithTier != null) onEditPackingLineWithTier(ln.productId, ln.tierKey, 0L, ln.liveUnitPricePaise) else onEditPackingLine(ln.productId, 0L, ln.liveUnitPricePaise) }, { packedKeys = packedKeys - lk; if (onDeletePackingLineWithTier != null) onDeletePackingLineWithTier(ln.productId, ln.tierKey) else onDeletePackingLine(ln.productId) }) { editLine = null } }

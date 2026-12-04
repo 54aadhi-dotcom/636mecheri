@@ -32,21 +32,28 @@ fun FourMasterReportsContainer(
     activeCashier: String, cashierRoster: List<Pair<String, String>>,
     onSwitchCashier: (String) -> Unit, onAddCashier: (String, String) -> Unit, onRemoveCashier: (String) -> Unit,
     onLoadOrderItems: suspend (Long) -> List<SellerOrderItemEntity>,
-    onReturnSingleItem: (Long, Long, Int, Long, Long) -> Unit, privacyVeilOn: Boolean = false
+    onReturnSingleItem: (Long, Long, Int, Long, Long) -> Unit, privacyVeilOn: Boolean = false,
+    selectedDayMs: Long? = null, onSelectDayMs: (Long?) -> Unit = {}, istDayTick: String = ""
 ) {
     val L = PanIndiaStrings.current()
     var subTab by remember { mutableIntStateOf(0) }
     var selDay by remember { mutableStateOf("ALL") }
     var showDateDrawer by remember { mutableStateOf(false) }
     var showCal by remember { mutableStateOf(false) }
-    val dayFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.US) }
-    val todayStr = remember { dayFmt.format(Date()) }
-    val yestStr = remember { dayFmt.format(Date(System.currentTimeMillis() - 86400000L)) }
-    val dayChoices = remember(recentOrders, stockLedger, selDay) {
+    val dayFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.US).apply { timeZone = TimeZone.getTimeZone("Asia/Kolkata") } }
+    val todayStr = remember(istDayTick) { dayFmt.format(Date()) }
+    val yestStr = remember(istDayTick) { dayFmt.format(Date(System.currentTimeMillis() - 86_400_000L)) }
+    LaunchedEffect(selectedDayMs) { selDay = selectedDayMs?.let { dayFmt.format(Date(it)) } ?: "ALL" }
+    fun applyDayChoice(d: String) {
+        selDay = d
+        if (d == "ALL") onSelectDayMs(null)
+        else runCatching { dayFmt.parse(d)?.time }.getOrNull()?.let { onSelectDayMs(it) }
+    }
+    val dayChoices = remember(recentOrders, stockLedger, selDay, todayStr, yestStr) {
         (listOf("ALL", todayStr, yestStr) + recentOrders.map { dayFmt.format(Date(it.createdAt)) } + stockLedger.map { dayFmt.format(Date(it.createdAt)) } + listOf(selDay)).distinct().take(16)
     }
-    val dayOrders = remember(recentOrders, selDay) { if (selDay == "ALL") recentOrders else recentOrders.filter { dayFmt.format(Date(it.createdAt)) == selDay } }
-    val dayLedger = remember(stockLedger, selDay) { if (selDay == "ALL") stockLedger else stockLedger.filter { dayFmt.format(Date(it.createdAt)) == selDay } }
+    val dayOrders = remember(recentOrders, selDay, selectedDayMs) { if (selDay == "ALL" || selectedDayMs != null) recentOrders else recentOrders.filter { dayFmt.format(Date(it.createdAt)) == selDay } }
+    val dayLedger = remember(stockLedger, selDay, selectedDayMs) { if (selDay == "ALL" || selectedDayMs != null) stockLedger else stockLedger.filter { dayFmt.format(Date(it.createdAt)) == selDay } }
     val fmtRs: (Long) -> String = { p -> if (privacyVeilOn) "₹****" else CatalogFilterEngine.formatRs(p) }
     val dateLabel = when (selDay) { "ALL" -> profitRange.name.replace("_", " "); todayStr -> "Today"; yestStr -> "Yesterday"; else -> selDay }
 
@@ -61,24 +68,24 @@ fun FourMasterReportsContainer(
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             FilledTonalButton({
                 val i = dayChoices.indexOf(selDay).coerceAtLeast(0)
-                selDay = dayChoices[(i + 1) % dayChoices.size]
+                applyDayChoice(dayChoices[(i + 1) % dayChoices.size])
             }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(32.dp)) { Text("←", fontWeight = FontWeight.Bold) }
             AssistChip({ showDateDrawer = !showDateDrawer }, label = { Text("📆 $dateLabel ${if (showDateDrawer) "▴" else "▾"}", fontSize = 11.sp) })
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 FilledTonalButton({ showCal = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) { Text("📅", fontSize = 12.sp) }
                 FilledTonalButton({
                     val i = dayChoices.indexOf(selDay).coerceAtLeast(0)
-                    selDay = dayChoices[(i - 1 + dayChoices.size) % dayChoices.size]
+                    applyDayChoice(dayChoices[(i - 1 + dayChoices.size) % dayChoices.size])
                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(32.dp)) { Text("→", fontWeight = FontWeight.Bold) }
             }
         }
         if (showDateDrawer) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ProfitRange.values().forEach { r ->
-                    FilterChip(selDay == "ALL" && profitRange == r, { selDay = "ALL"; onSelectProfitRange(r); showDateDrawer = false }, { Text(r.name.replace("_", " "), fontSize = 11.sp) })
+                    FilterChip(selDay == "ALL" && profitRange == r, { selDay = "ALL"; onSelectDayMs(null); onSelectProfitRange(r); showDateDrawer = false }, { Text(r.name.replace("_", " "), fontSize = 11.sp) })
                 }
                 dayChoices.filter { it != "ALL" }.take(6).forEach { d ->
-                    FilterChip(selDay == d, { selDay = d; showDateDrawer = false }, { Text(if (d == todayStr) "Today" else if (d == yestStr) "Yest" else d, fontSize = 11.sp) })
+                    FilterChip(selDay == d, { applyDayChoice(d); showDateDrawer = false }, { Text(if (d == todayStr) "Today" else if (d == yestStr) "Yest" else d, fontSize = 11.sp) })
                 }
             }
         }
@@ -93,7 +100,7 @@ fun FourMasterReportsContainer(
     }
     if (showCal) {
         val dp = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
-        DatePickerDialog(onDismissRequest = { showCal = false }, confirmButton = { TextButton({ dp.selectedDateMillis?.let { selDay = dayFmt.format(Date(it)) }; showCal = false }) { Text("✅") } }, dismissButton = { TextButton({ showCal = false }) { Text("✕") } }) { DatePicker(state = dp) }
+        DatePickerDialog(onDismissRequest = { showCal = false }, confirmButton = { TextButton({ dp.selectedDateMillis?.let { ms -> selDay = dayFmt.format(Date(ms)); onSelectDayMs(ms) }; showCal = false }) { Text("✅") } }, dismissButton = { TextButton({ showCal = false }) { Text("✕") } }) { DatePicker(state = dp) }
     }
 }
 

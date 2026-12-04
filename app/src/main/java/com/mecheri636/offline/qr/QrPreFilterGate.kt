@@ -8,6 +8,7 @@ sealed class QrGateResult {
 
 class QrPreFilterGate(private val dupMs: Long = 60_000L, private val maxH: Int = 5) {
     private val recent = ArrayDeque<Pair<Int, Long>>()
+    fun clearRecent() { recent.clear() }
     fun evaluate(m: QrScanMode, p: String, now: Long = System.currentTimeMillis()): QrGateResult {
         val h = QrCodec.peekHeader(p)
         val ok = when (m) {

@@ -19,6 +19,7 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 
 data class ScannerLensOption(
@@ -134,11 +135,12 @@ object ScannerCameraHelper {
     fun decodeQrFromImageUri(context: Context, uri: Uri): String? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
         var sample = 1
-        while (bounds.outWidth / sample > 1280 || bounds.outHeight / sample > 1280) sample *= 2
+        while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inPreferredConfig = Bitmap.Config.RGB_565
         }
         val bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
             ?: return@runCatching null
@@ -156,8 +158,15 @@ object ScannerCameraHelper {
                     )
                 )
             }
-            val bin = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(w, h, pixels)))
-            reader.decodeWithState(bin).text
+            val src = RGBLuminanceSource(w, h, pixels)
+            try {
+                reader.decodeWithState(BinaryBitmap(HybridBinarizer(src))).text
+            } catch (_: Exception) {
+                reader.reset()
+                reader.decodeWithState(BinaryBitmap(GlobalHistogramBinarizer(src))).text
+            } finally {
+                reader.reset()
+            }
         } finally {
             bmp.recycle()
         }
