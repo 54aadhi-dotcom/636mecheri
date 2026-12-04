@@ -329,6 +329,54 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             dao.initializeAllHiddenForSeller(); _statusMessage.value = "Shop '$name' saved."
         }
     }
+    fun setPosItemAllTiers(slotId: String, productId: Int, lines: List<com.mecheri636.offline.ui.screens.PosTierBatchLine>) = viewModelScope.launch {
+        val prod = rawSellerCatalog.value.firstOrNull { it.productId == productId } ?: return@launch
+        val pt = EmojiVisualCodec.decode(prod.varietyTag, prod.stockQtyMilli)
+        val isTracked = pt.hasTrackedTierStock || prod.stockQtyMilli > 0L || prod.stockStatus == 0
+        val now = System.currentTimeMillis()
+        var anyCapped = false
+        lines.forEach { ln ->
+            val cleanTier = if (ln.tierKey in setOf("A", "B", "C", "D")) ln.tierKey else "A"
+            val tag = if (cleanTier in setOf("B", "C", "D")) "@T:$cleanTier" else ""
+            val existing = dao.findPosDraftRow(slotId, productId, tag)
+            val desiredQty = ln.qtyMilli.coerceAtLeast(0L)
+            if (desiredQty <= 0L) {
+                if (existing != null) dao.deletePosDraftById(existing.id)
+            } else {
+                val tierAvail = prod.stockStatus > 0 && EmojiVisualCodec.isTierAvail(pt, cleanTier)
+                val tierStock = if (!tierAvail) 0L else EmojiVisualCodec.tierStockMilli(pt, cleanTier, prod.stockQtyMilli)
+                val otherSlotReserved = allPosDrafts.value.filter { r ->
+                    r.productId == productId && r.slotId != slotId &&
+                        (if (r.customLabel.startsWith("@T:")) r.customLabel.removePrefix("@T:").take(1) else "A") == cleanTier
+                }.sumOf { it.qtyMilli }
+                val maxAllowed = (tierStock - otherSlotReserved).coerceAtLeast(0L)
+                val finalQty = if (isTracked) {
+                    if (maxAllowed <= 0L) { anyCapped = true; 0L }
+                    else if (desiredQty > maxAllowed) { anyCapped = true; maxAllowed }
+                    else desiredQty
+                } else desiredQty
+                if (finalQty <= 0L) {
+                    if (existing != null) dao.deletePosDraftById(existing.id)
+                } else {
+                    val finalOv = if (finalQty == desiredQty && ln.overrideLineTotalPaise != null) {
+                        ln.overrideLineTotalPaise
+                    } else {
+                        val effU = EmojiVisualCodec.unitPriceWithBulkPaise(prod.pricePaise, pt, cleanTier, finalQty, prod.bulkMinQtyMilli, prod.bulkPricePaise).first
+                        val autoP = SellerOperationsEngine.computeLinePaise(finalQty, effU)
+                        val baseP = SellerOperationsEngine.computeLinePaise(finalQty, prod.pricePaise)
+                        if (autoP != baseP) autoP else null
+                    }
+                    if (existing != null) dao.updatePosDraftRow(existing.id, finalQty, prod.pricePaise, finalOv, now)
+                    else dao.upsertPosDraft(PosDraftEntity(slotId = slotId, productId = productId, customLabel = tag, qtyMilli = finalQty, unitPricePaise = prod.pricePaise, overrideLineTotalPaise = finalOv, updatedAt = now))
+                }
+            }
+        }
+        if (anyCapped) {
+            PosSoundFeedback.beepError()
+            _statusMessage.value = "Adjusted to max available tier stock across POS slots"
+        }
+    }
+
     fun addOrUpdatePosItem(slotId: String, productId: Int, qtyMilli: Long, overrideLineTotalPaise: Long?, tierKey: String = "A", mergeAdd: Boolean = false) = viewModelScope.launch {
         if (qtyMilli <= 0L && overrideLineTotalPaise == null && !mergeAdd) return@launch
         val prod = rawSellerCatalog.value.firstOrNull { it.productId == productId } ?: return@launch
@@ -535,6 +583,47 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             _statusMessage.value = "Synced '${b.shopName}' (${b.items.size} items)"
         } catch (e: Exception) { _statusMessage.value = "Invalid Shop QR: ${e.message}" }
     }
+    fun setBuyerCartMultiTier(productId: Int, tierMap: Map<String, Long>, basePricePaise: Long) {
+        clearBundleUndoSnapshot()
+        val sid = activeBuyerShopKey()
+        val isHome = BuyerMultiTierCartStore.isHomeShop(sid)
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            val prod = rawBuyerCatalog.value.firstOrNull { it.productId == productId }
+            val cappedMap = LinkedHashMap<String, Long>()
+            var wasCapped = false
+            if (isHome) {
+                val tot = tierMap.values.filter { it > 0L }.sum()
+                if (tot > 0L) cappedMap["A"] = tot
+            } else {
+                listOf("A", "B", "C", "D").forEach { k ->
+                    val req = (tierMap[k] ?: 0L).coerceAtLeast(0L)
+                    if (req > 0L) {
+                        val cap = BuyerMultiTierCartStore.capTierQty(prod, k, req, false)
+                        if (cap < req) wasCapped = true
+                        if (cap > 0L) cappedMap[k] = cap
+                    }
+                }
+            }
+            if (wasCapped) _statusMessage.value = "Adjusted to max available tier stock"
+            val tot = BuyerMultiTierCartStore.saveTierMap(ctx, sid, productId, cappedMap)
+            if (tot <= 0L) {
+                BuyerMultiTierCartStore.clearProduct(ctx, sid, productId)
+                dao.removeCartItem(sid, productId)
+            } else {
+                val firstK = cappedMap.keys.firstOrNull() ?: "A"
+                val pt = prod?.let { EmojiVisualCodec.decode(it.varietyTag, it.stockQtyMilli) }
+                val effP = if (!isHome && prod != null && pt != null) {
+                    EmojiVisualCodec.unitPriceWithBulkPaise(
+                        prod.pricePaise.takeIf { it > 0L } ?: basePricePaise,
+                        pt, firstK, cappedMap[firstK] ?: tot, prod.bulkMinQtyMilli, prod.bulkPricePaise
+                    ).first
+                } else basePricePaise
+                dao.upsertCartItem(BuyerCartItemEntity(sid, productId, tot, effP, System.currentTimeMillis()))
+            }
+        }
+    }
+
     fun setBuyerCartQuantity(id: Int, qtyM: Long, priceP: Long) {
         clearBundleUndoSnapshot()
         val sid = activeBuyerShopKey()

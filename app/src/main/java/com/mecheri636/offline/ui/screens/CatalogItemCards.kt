@@ -71,47 +71,135 @@ internal fun ExpandedProductDetailPanel(
     onBuyerSetQty: (Int, Long, Long) -> Unit, onBuyerHideItem: (Int) -> Unit, onClose: (() -> Unit)?
 ) {
     val unavail = role == UserRole.BUYER && !item.isEnabledInShop
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val L = PanIndiaStrings.current()
+    val bridge = LocalBuyerCartBridge.current
+    val isHome = bridge.isHomeList || item.pricePaise <= 0L
+    val step = remember(item.unit) { stepMilliFor(item.unit) }
+
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ProductVectorIcon(item.productId, item.nameEn, largeIconDp)
-        Spacer(Modifier.height(6.dp))
-        Text("#${item.productId}  ${item.nameEn}", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text(PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        ProductVectorIcon(item.productId, item.nameEn, if (role == UserRole.BUYER && !isHome && !unavail) minOf(largeIconDp, 64) else largeIconDp)
+        Spacer(Modifier.height(4.dp))
+        Text("#${item.productId}  ${PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)}", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (LocalIndiaLang.current.code != "en") Text(item.nameEn, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             if (unavail) "Not sold in this shop / இந்த கடையில் இல்லை"
-            else if (role == UserRole.BUYER && item.pricePaise == 0L) "Pre-Shop Home List (/${item.unit})"
-            else "${CatalogFilterEngine.formatRs(item.pricePaise)} / ${item.unit}  •  Grade ${item.qualityGrade}",
+            else if (role == UserRole.BUYER && isHome) "Pre-Shop Home List (/${item.unit})"
+            else "${CatalogFilterEngine.formatRs(item.pricePaise)} / ${item.unit}",
             color = if (unavail) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold, fontSize = 13.sp
         )
         Spacer(Modifier.height(8.dp))
-        if (role == UserRole.BUYER) {
-            val gPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE)
-            val gKey = "${if (item.pricePaise > 0L) "SHOP" else "HOME_LIST"}_${item.productId}"
-            val pt = remember(item.varietyTag, item.stockQtyMilli) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
-            val s2Q = (pt.bulk2MinKg * 1000.0).toLong(); val s2P = pt.bulk2Pct
-            var selGr by remember(item.productId) { mutableStateOf(gPrefs.getString(gKey, null) ?: gPrefs.getString("HOME_LIST_${item.productId}", EmojiVisualCodec.firstAvailKey(pt)) ?: "A") }
-            val grP = (item.pricePaise * (100L - EmojiVisualCodec.tierDiscPct(pt, selGr))) / 100L
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                EmojiVisualCodec.ALL_TIERS.forEach { tu ->
-                    val av = item.pricePaise == 0L || EmojiVisualCodec.isTierAvail(pt, tu.key)
-                    val d = EmojiVisualCodec.tierDiscPct(pt, tu.key)
-                    FilterChip(selGr == tu.key, { if (av) { selGr = tu.key; gPrefs.edit().putString(gKey, tu.key).putString("HOME_LIST_${item.productId}", tu.key).apply() } }, enabled = av, label = { Text("${tu.icon}${if (!av) "⛔" else if (d > 0) " -$d%" else ""}", fontSize = 11.sp) })
-                }
-            }
-            if ((item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) || (s2Q > 0L && s2P > 0)) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) AssistChip({ onBuyerSetQty(item.productId, item.bulkMinQtyMilli, minOf(grP, item.bulkPricePaise)) }, { Text("Bulk 1: ${CatalogFilterEngine.formatQty(item.bulkMinQtyMilli, item.unit)}+", fontSize = 11.sp) })
-                    if (s2Q > 0L && s2P > 0) AssistChip({ onBuyerSetQty(item.productId, s2Q, (grP * (100 - s2P)) / 100L) }, { Text("Bulk 2: ${CatalogFilterEngine.formatQty(s2Q, item.unit)}+ (-$s2P%)", fontSize = 11.sp) })
-                }
-            }
+        if (role == UserRole.BUYER && !unavail) {
             val presets = if (item.unit == "kg") listOf("100g" to 100L, "250g" to 250L, "500g" to 500L, "1kg" to 1000L, "2kg" to 2000L)
             else listOf("1" to 1000L, "2" to 2000L, "3" to 3000L, "5" to 5000L)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                presets.forEach { (lbl, milli) -> AssistChip({ onBuyerSetQty(item.productId, milli, grP) }, { Text(lbl) }) }
-                if (item.buyerCartQtyMilli > 0L) AssistChip({ onBuyerSetQty(item.productId, 0L, grP) }, { Text("Remove") })
+            if (isHome) {
+                // Option A: Clean weight-only Home List (no color quality confusion before scanning a shop)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    presets.forEach { (lbl, milli) ->
+                        AssistChip({
+                            if (bridge.onApplyMultiTier != null) bridge.onApplyMultiTier.invoke(item.productId, mapOf("A" to milli), 0L)
+                            else onBuyerSetQty(item.productId, milli, 0L)
+                            onClose?.invoke()
+                        }, { Text(lbl, fontWeight = FontWeight.SemiBold) })
+                    }
+                    if (item.buyerCartQtyMilli > 0L) {
+                        AssistChip({
+                            if (bridge.onApplyMultiTier != null) bridge.onApplyMultiTier.invoke(item.productId, emptyMap(), 0L)
+                            else onBuyerSetQty(item.productId, 0L, 0L)
+                            onClose?.invoke()
+                        }, { Text("🗑️ Remove", color = MaterialTheme.colorScheme.error) })
+                    }
+                }
+            } else {
+                // Scanned Shop: Seller-Edit-Style 4-Tile All-at-Once Editor (loads & saves all 4 colors accurately)
+                val pt = remember(item.varietyTag, item.stockQtyMilli) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
+                val tracked = pt.hasTrackedTierStock || item.stockQtyMilli > 0L
+                val storeVer by BuyerMultiTierCartStore.version.collectAsState()
+                val initMap = remember(bridge.shopId, item.productId, item.buyerCartQtyMilli, storeVer) {
+                    BuyerMultiTierCartStore.getTierMap(ctx, bridge.shopId, item.productId, item.buyerCartQtyMilli)
+                }
+                var dA by remember(bridge.shopId, item.productId, initMap) { mutableLongStateOf(initMap["A"] ?: 0L) }
+                var dB by remember(bridge.shopId, item.productId, initMap) { mutableLongStateOf(initMap["B"] ?: 0L) }
+                var dC by remember(bridge.shopId, item.productId, initMap) { mutableLongStateOf(initMap["C"] ?: 0L) }
+                var dD by remember(bridge.shopId, item.productId, initMap) { mutableLongStateOf(initMap["D"] ?: 0L) }
+                var selGr by remember(bridge.shopId, item.productId) {
+                    mutableStateOf(initMap.keys.firstOrNull { EmojiVisualCodec.isTierAvail(pt, it) } ?: EmojiVisualCodec.firstAvailKey(pt))
+                }
+                fun draftOf(k: String): Long = when (k) { "A" -> dA; "B" -> dB; "C" -> dC; else -> dD }
+                fun setDraftOf(k: String, rawM: Long) {
+                    val capped = BuyerMultiTierCartStore.capTierQty(item, k, rawM, false)
+                    when (k) { "A" -> dA = capped; "B" -> dB = capped; "C" -> dC = capped; else -> dD = capped }
+                }
+                val draftMap = linkedMapOf("A" to dA, "B" to dB, "C" to dC, "D" to dD)
+                val totalM = dA + dB + dC + dD
+                val totalP = BuyerMultiTierCartStore.computeMultiTierTotalPaise(item.pricePaise, pt, draftMap, item.bulkMinQtyMilli, item.bulkPricePaise)
+                val s2Q = (pt.bulk2MinKg * 1000.0).toLong(); val s2P = pt.bulk2Pct
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    EmojiVisualCodec.ALL_TIERS.forEach { tu ->
+                        val av = EmojiVisualCodec.isTierAvail(pt, tu.key)
+                        val qM = draftOf(tu.key)
+                        val mxM = if (tracked) EmojiVisualCodec.tierStockMilli(pt, tu.key, item.stockQtyMilli) else 0L
+                        val dPct = EmojiVisualCodec.tierDiscPct(pt, tu.key)
+                        val tP = (item.pricePaise * (100L - dPct)) / 100L
+                        val sel = selGr == tu.key
+                        Surface(
+                            color = if (sel) MaterialTheme.colorScheme.primaryContainer else if (qM > 0L) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = if (sel) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                            modifier = Modifier.weight(1f).alpha(if (av) 1f else 0.45f).clickable(enabled = av) { selGr = tu.key }
+                        ) {
+                            Column(Modifier.padding(vertical = 5.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                TierCanvasBadge(tu.key, soldOut = !av, sizeDp = 20.dp)
+                                Text(if (qM > 0L) CatalogFilterEngine.formatQty(qM, item.unit) else CatalogFilterEngine.formatRs(tP), fontSize = 9.sp, fontWeight = if (qM > 0L) FontWeight.ExtraBold else FontWeight.SemiBold, color = if (qM > 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                                if (tracked && av) Text(if (mxM > 0L) "≤${CatalogFilterEngine.formatQty(mxM, item.unit)}" else "0", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                val curQ = draftOf(selGr)
+                val curMax = if (tracked) EmojiVisualCodec.tierStockMilli(pt, selGr, item.stockQtyMilli) else 0L
+                val (effP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(item.pricePaise, pt, selGr, curQ.coerceAtLeast(1000L), item.bulkMinQtyMilli, item.bulkPricePaise)
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        TierCanvasBadge(selGr, sizeDp = 18.dp)
+                        Text("${CatalogFilterEngine.formatRs(effP)}/${item.unit}${if (curMax > 0L) " • ≤${CatalogFilterEngine.formatQty(curMax, item.unit)}" else ""}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilledTonalButton({ setDraftOf(selGr, (curQ - step).coerceAtLeast(0L)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(28.dp)) { Text("−", fontWeight = FontWeight.Bold) }
+                        Text(if (curQ > 0L) CatalogFilterEngine.formatQty(curQ, item.unit) else "0", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        FilledTonalButton({ setDraftOf(selGr, curQ + step) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(28.dp)) { Text("+", fontWeight = FontWeight.Bold) }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (curQ > 0L) AssistChip({ setDraftOf(selGr, 0L) }, { Text("0", fontSize = 11.sp) })
+                    presets.forEach { (lbl, milli) -> AssistChip({ setDraftOf(selGr, milli) }, { Text(lbl, fontSize = 11.sp) }) }
+                    if (item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) AssistChip({ setDraftOf(selGr, item.bulkMinQtyMilli) }, { Text("B1 ${CatalogFilterEngine.formatQty(item.bulkMinQtyMilli, item.unit)}+", fontSize = 10.sp) })
+                    if (s2Q > 0L && s2P > 0) AssistChip({ setDraftOf(selGr, s2Q) }, { Text("B2 ${CatalogFilterEngine.formatQty(s2Q, item.unit)}+", fontSize = 10.sp) })
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text(if (totalM > 0L) "${CatalogFilterEngine.formatQty(totalM, item.unit)} • ${CatalogFilterEngine.formatRs(totalP)}" else "Tap 1/2/3/4 & weight", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Button({
+                        if (bridge.onApplyMultiTier != null) {
+                            bridge.onApplyMultiTier.invoke(item.productId, draftMap, item.pricePaise)
+                        } else {
+                            val tot = BuyerMultiTierCartStore.saveTierMap(ctx, bridge.shopId, item.productId, draftMap)
+                            onBuyerSetQty(item.productId, tot, effP)
+                        }
+                        onClose?.invoke()
+                    }, enabled = totalM > 0L || item.buyerCartQtyMilli > 0L, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+                        Text(if (totalM > 0L) "✅ ${L.save}" else "🗑️ Remove", fontWeight = FontWeight.Bold)
+                    }
+                }
             }
             Spacer(Modifier.height(4.dp))
-            TextButton({ onBuyerHideItem(item.productId) }) { Text("Hide from my view / பார்வையில் மறை") }
+            TextButton({ onBuyerHideItem(item.productId) }) { Text("Hide from my view / பார்வையில் மறை", fontSize = 12.sp) }
+        } else if (role == UserRole.BUYER) {
+            TextButton({ onBuyerHideItem(item.productId) }) { Text("Hide from my view / பார்வையில் மறை", fontSize = 12.sp) }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ onSellerEditItem(item) }) { Text("Edit ₹ / Grade / Stock") }

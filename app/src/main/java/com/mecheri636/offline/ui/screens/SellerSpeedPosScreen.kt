@@ -33,7 +33,8 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     kooruButtonsEnabled: Boolean = false, kooruPresetsRs: List<Int> = listOf(10, 20, 50),
     onAddOrUpdateItemWithTier: ((Int, Long, Long?, String) -> Unit)? = null,
     reservedByProductTier: Map<Pair<Int, String>, Long> = emptyMap(),
-    onAddOrUpdateItemMerged: ((Int, Long, Long?, String, Boolean) -> Unit)? = null
+    onAddOrUpdateItemMerged: ((Int, Long, Long?, String, Boolean) -> Unit)? = null,
+    onSetItemAllTiers: ((Int, List<PosTierBatchLine>) -> Unit)? = null
 ) {
     val catalogMap = remember(allCatalog) { allCatalog.associateBy { it.productId } }
     val enabledList = remember(allCatalog) { allCatalog.filter { it.isEnabledInShop }.ifEmpty { allCatalog } }
@@ -74,14 +75,14 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
             if (draftRows.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("Tap '🔍 Pick All', a staple chip above, or '+ இதர ₹' to start billing.", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall) } }
             items(draftRows, key = { it.id }) { row ->
                 val prod = catalogMap[row.productId]; val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
-                val isMisc = row.productId <= 0 || prod == null; val rowTier = if (row.customLabel.startsWith("@T:")) row.customLabel.removePrefix("@T:").take(1) else "A"; val lbl = if (isMisc) row.customLabel.ifBlank { "இதர" } else "${EmojiVisualCodec.uiFor(rowTier).icon} ${prod?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#${row.productId}"}"
+                val isMisc = row.productId <= 0 || prod == null; val rowTier = if (row.customLabel.startsWith("@T:")) row.customLabel.removePrefix("@T:").take(1) else "A"; val lbl = if (isMisc) row.customLabel.ifBlank { "இதர" } else (prod?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#${row.productId}")
                 val effRowUnitP = if (!isMisc && prod != null) { val ptR = EmojiVisualCodec.decode(prod.varietyTag, prod.stockQtyMilli); EmojiVisualCodec.unitPriceWithBulkPaise(prod.pricePaise, ptR, rowTier, row.qtyMilli, prod.bulkMinQtyMilli, prod.bulkPricePaise).first } else row.unitPricePaise
                     val pTag = if (rowTier != "A") " • ${EmojiVisualCodec.uiFor(rowTier).icon}" else if (eveningModeEnabled && eveningModeOn && eveningDiscountPercent > 0 && prod?.isPerishable == true) " • Evening -${eveningDiscountPercent.coerceIn(0, 90)}%" else if (row.overrideLineTotalPaise != null) " • Exact ₹" else ""
                 var prev by remember { mutableStateOf<String?>(null) }; val presets = remember(unit) { if (unit == "kg") TouchPresets.WEIGHT_KG else TouchPresets.QTY_UNIT }
                 val ci = presets.indexOfFirst { it.second >= row.qtyMilli }.let { if (it < 0) presets.lastIndex else it }
                 Card(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onRemoveDraftRow(row.id) }).clickable(enabled = !isMisc) { keypadItem = prod; keypadTier = rowTier; keypadIsEdit = true }) {
                     Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        val rowChk = if (!isMisc && prod != null) checkItemTierStock(prod, rowTier, reservedByProductTier[row.productId to rowTier] ?: row.qtyMilli) else null; Column(Modifier.weight(1f)) { Text(lbl, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Text("${CatalogFilterEngine.formatRs(effRowUnitP)}/$unit$pTag", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); if (rowChk?.level == StockWarningLevel.EXCEEDS_STOCK) Text("⚠ Short ${CatalogFilterEngine.formatQty(rowChk.shortfallMilli, unit)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) else if (rowChk?.level == StockWarningLevel.LOW_STOCK) Text("Low: ${CatalogFilterEngine.formatQty(rowChk.remainingAfterMilli, unit)} left", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE65100)) }
+                        val rowChk = if (!isMisc && prod != null) checkItemTierStock(prod, rowTier, reservedByProductTier[row.productId to rowTier] ?: row.qtyMilli) else null; Column(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { if (!isMisc) TierCanvasBadge(rowTier, sizeDp = 18.dp); Text(lbl, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1) }; Text("${CatalogFilterEngine.formatRs(effRowUnitP)}/$unit$pTag", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); if (rowChk?.level == StockWarningLevel.EXCEEDS_STOCK) Text("⚠ Short ${CatalogFilterEngine.formatQty(rowChk.shortfallMilli, unit)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) else if (rowChk?.level == StockWarningLevel.LOW_STOCK) Text("Low: ${CatalogFilterEngine.formatQty(rowChk.remainingAfterMilli, unit)} left", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE65100)) }
                         if (!isMisc) Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.height(26.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.fillMaxHeight().width(24.dp).instantTapOrHoldRepeat { val nq = row.qtyMilli - step; if (nq <= 0L) onRemoveDraftRow(row.id) else if (onAddOrUpdateItemWithTier != null) onAddOrUpdateItemWithTier(row.productId, nq, null, rowTier) else onAddOrUpdateItem(row.productId, nq, null) }, contentAlignment = Alignment.Center) { Text("-", color = Color.White, fontWeight = FontWeight.ExtraBold) }; Box(Modifier.fillMaxHeight().touchHoldSlideScrub(presets, ci, { keypadItem = prod; keypadTier = rowTier; keypadIsEdit = true }, { prev = it }, { v -> if (onAddOrUpdateItemWithTier != null) onAddOrUpdateItemWithTier(row.productId, v, null, rowTier) else onAddOrUpdateItem(row.productId, v, null) }).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) { Text(prev ?: CatalogFilterEngine.formatQty(row.qtyMilli, unit), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp) }; Box(Modifier.fillMaxHeight().width(24.dp).instantTapOrHoldRepeat { if (onAddOrUpdateItemWithTier != null) onAddOrUpdateItemWithTier(row.productId, row.qtyMilli + step, null, rowTier) else onAddOrUpdateItem(row.productId, row.qtyMilli + step, null) }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontWeight = FontWeight.ExtraBold) } } }
                         Spacer(Modifier.width(6.dp)); Text(CatalogFilterEngine.formatRs(effectiveRowPaise(row)), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
                         TextButton({ onRemoveDraftRow(row.id) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(28.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) }
@@ -94,11 +95,14 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     if (showPicker) Dialog({ showPicker = false }) { Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) { Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(if (isTamil) "பொருள் தேர்வு" else "Pick POS Item", fontWeight = FontWeight.Bold); TextButton({ showPicker = false }) { Text("✕") } }; UnifiedWheelSearchPicker(enabledList, sellerScores, isTamil, { it -> keypadItem = it; keypadTier = null; keypadIsEdit = false; showPicker = false }) } } }
     keypadItem?.let { item ->
         val stepMode = item.unitStepMode.ifBlank { CatalogMetadataV3.resolveStepMode(item.productId, item.unit) }
-        val curQ = if (keypadIsEdit) (draftRows.firstOrNull { it.productId == item.productId && rowTierOf(it) == (keypadTier ?: "A") }?.qtyMilli ?: 0L) else 0L
+        val slotTierQtys = draftRows.filter { it.productId == item.productId }
+            .groupBy { rowTierOf(it) }
+            .mapValues { (_, rows) -> rows.sumOf { it.qtyMilli } }
+        val curQ = slotTierQtys[keypadTier ?: "A"] ?: 0L
         val resMap = listOf("A", "B", "C", "D").associateWith { tk ->
             val allRes = reservedByProductTier[item.productId to tk] ?: 0L
-            val thisRowQ = if (keypadIsEdit && tk == (keypadTier ?: "A")) curQ else 0L
-            (allRes - thisRowQ).coerceAtLeast(0L)
+            val thisSlotQ = slotTierQtys[tk] ?: 0L
+            (allRes - thisSlotQ).coerceAtLeast(0L)
         }
         PosWeightKeypadDialog(
             PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa),
@@ -107,7 +111,13 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
             { keypadItem = null },
             tareWeightEnabled, tarePresetsGrams, kooruButtonsEnabled, kooruPresetsRs,
             item.varietyTag, item.stockQtyMilli, item.bulkMinQtyMilli, item.bulkPricePaise,
-            initialTierKey = keypadTier, reservedByTier = resMap, stockStatus = item.stockStatus
+            initialTierKey = keypadTier, reservedByTier = resMap, stockStatus = item.stockStatus,
+            initialTierQtys = slotTierQtys,
+            onConfirmAllTiers = if (onSetItemAllTiers != null) { batch ->
+                onSetItemAllTiers(item.productId, batch)
+                PosSoundFeedback.beepAdd()
+                keypadItem = null
+            } else null
         ) { qM, ovP, tK ->
             if (onAddOrUpdateItemMerged != null) onAddOrUpdateItemMerged(item.productId, qM, ovP, tK, !keypadIsEdit)
             else if (onAddOrUpdateItemWithTier != null) onAddOrUpdateItemWithTier(item.productId, qM, ovP, tK)

@@ -89,7 +89,7 @@ private fun cleanBlankNum(v: String): String {
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                                TierCanvasBadge(ln.tierKey, bulkTier = bulkLvl, soldOut = !tierAvail, sizeDp = 20.dp)
+                                if (!isHomeList) TierCanvasBadge(ln.tierKey, bulkTier = bulkLvl, soldOut = !tierAvail, sizeDp = 20.dp)
                                 Column {
                                     Text(CatalogFilterEngine.formatQty(ln.qtyMilli, unit), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     if (!isHomeList && effP > 0L) Text("${CatalogFilterEngine.formatRs(effP)}/$unit", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -168,8 +168,8 @@ private fun cleanBlankNum(v: String): String {
 
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (!unavail && addableTiers.isNotEmpty()) OutlinedButton({ showAddTier = !showAddTier }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(if (showAddTier) "✕" else "+ 1/2/3/4", fontSize = 11.sp) }
-                    OutlinedButton(onClick = onRequestEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("✎ 1·2·3·4", fontSize = 11.sp) }
+                    if (!isHomeList && !unavail && addableTiers.isNotEmpty()) OutlinedButton({ showAddTier = !showAddTier }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(if (showAddTier) "✕" else "+ 1/2/3/4", fontSize = 11.sp) }
+                    OutlinedButton(onClick = onRequestEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(if (isHomeList) "✎ Edit" else "✎ 1·2·3·4", fontSize = 11.sp) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     TextButton({ onToggleHold(ci.productId) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(28.dp)) { Text(if (uiMode == UiExperienceMode.BASIC) (if (isHeld) "▶ மீள்" else "⏸️ வை") else (if (isHeld) "▶" else "⏸️"), fontSize = 11.sp) }
@@ -184,6 +184,7 @@ private fun cleanBlankNum(v: String): String {
 @Composable internal fun BuyerCartEditDialog(ci: BuyerCartItemEntity, prod: CatalogDisplayItem?, onApply: (Long, Long) -> Unit, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
+    val bridge = LocalBuyerCartBridge.current
     val unit = prod?.unit ?: "kg"; val isKg = unit == "kg"; val step = if (isKg) 250L else 1000L
     val isHomeList = BuyerMultiTierCartStore.isHomeShop(ci.shopId) || prod == null
     val baseP: Long = prod?.pricePaise ?: ci.snapshotPricePaise
@@ -192,11 +193,11 @@ private fun cleanBlankNum(v: String): String {
     val initMap = remember(ci.shopId, ci.productId, ci.qtyMilli) { BuyerMultiTierCartStore.getTierMap(ctx, ci.shopId, ci.productId, ci.qtyMilli) }
 
     // Shared 4-tier draft memory (change all 4 qualities & tap Save ONCE)
-    var dA by remember(ci.productId) { mutableLongStateOf(initMap["A"] ?: 0L) }
-    var dB by remember(ci.productId) { mutableLongStateOf(initMap["B"] ?: 0L) }
-    var dC by remember(ci.productId) { mutableLongStateOf(initMap["C"] ?: 0L) }
-    var dD by remember(ci.productId) { mutableLongStateOf(initMap["D"] ?: 0L) }
-    var selGr by remember(ci.productId) { mutableStateOf(initMap.keys.firstOrNull() ?: EmojiVisualCodec.firstAvailKey(pt)) }
+    var dA by remember(ci.productId) { mutableLongStateOf(if (isHomeList) initMap.values.sum() else (initMap["A"] ?: 0L)) }
+    var dB by remember(ci.productId) { mutableLongStateOf(if (isHomeList) 0L else (initMap["B"] ?: 0L)) }
+    var dC by remember(ci.productId) { mutableLongStateOf(if (isHomeList) 0L else (initMap["C"] ?: 0L)) }
+    var dD by remember(ci.productId) { mutableLongStateOf(if (isHomeList) 0L else (initMap["D"] ?: 0L)) }
+    var selGr by remember(ci.productId) { mutableStateOf(if (isHomeList) "A" else (initMap.keys.firstOrNull() ?: EmojiVisualCodec.firstAvailKey(pt))) }
     var inGrams by remember(ci.productId) { mutableStateOf(isKg && (initMap.values.firstOrNull() ?: 0L) in 1L..999L) }
     var byRupees by remember(ci.productId) { mutableStateOf(false) }
 
@@ -267,8 +268,8 @@ private fun cleanBlankNum(v: String): String {
                     }, { Text(if (inGrams) "g" else "kg", fontSize = 11.sp, fontWeight = FontWeight.Bold) })
                 }
 
-                // Row 1: Fixed 4-Column Canvas Grid (All 4 qualities always visible — never clipped)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                // Row 1: Fixed 4-Column Canvas Grid (hidden in Pre-Shop Home List per Option A)
+                if (!isHomeList) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     EmojiVisualCodec.ALL_TIERS.forEach { tu ->
                         val av = tierAvail(tu.key)
                         val qM = draftOf(tu.key)
@@ -299,7 +300,7 @@ private fun cleanBlankNum(v: String): String {
                 Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                            if (!isHomeList) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     FilledTonalButton({ stepTier(-1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("←", fontWeight = FontWeight.Bold) }
                                     TierCanvasBadge(selGr, bulkTier = if (activeBadge.contains("🚚")) 2 else if (activeBadge.contains("📦")) 1 else 0, sizeDp = 22.dp)
@@ -421,10 +422,14 @@ private fun cleanBlankNum(v: String): String {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onDismiss) { Text("✕") }
                     Button(onClick = {
-                        val tot = BuyerMultiTierCartStore.saveTierMap(ctx, ci.shopId, ci.productId, draftMap)
-                        val firstK = keys.firstOrNull { (draftMap[it] ?: 0L) > 0L } ?: "A"
-                        val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(baseP, pt, firstK, (draftMap[firstK] ?: 0L).coerceAtLeast(1000L), prod?.bulkMinQtyMilli ?: 0L, prod?.bulkPricePaise ?: 0L)
-                        onApply(tot, uP)
+                        if (bridge.onApplyMultiTier != null) {
+                            bridge.onApplyMultiTier.invoke(ci.productId, draftMap, baseP)
+                        } else {
+                            val tot = BuyerMultiTierCartStore.saveTierMap(ctx, ci.shopId, ci.productId, draftMap)
+                            val firstK = keys.firstOrNull { (draftMap[it] ?: 0L) > 0L } ?: "A"
+                            val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(baseP, pt, firstK, (draftMap[firstK] ?: 0L).coerceAtLeast(1000L), prod?.bulkMinQtyMilli ?: 0L, prod?.bulkPricePaise ?: 0L)
+                            onApply(tot, uP)
+                        }
                         onDismiss()
                     }) { Text(if (totalMilli > 0L) "✅ ${L.save}" else "🗑️ Remove") }
                 }

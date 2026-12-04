@@ -82,7 +82,6 @@ fun BuyerCartAndQrScreen(
     onSaveBuyerContact: (String, String) -> Unit = { _, _ -> }
 ) {
     val ctxB = androidx.compose.ui.platform.LocalContext.current
-    val gPrefsB = remember(ctxB) { ctxB.getSharedPreferences("mecheri636_grades", android.content.Context.MODE_PRIVATE) }
     var gradeTick by remember { mutableIntStateOf(0) }; val storeVer by BuyerMultiTierCartStore.version.collectAsState(); LaunchedEffect(storeVer) { if (storeVer > 0) gradeTick++ }
     val activeCart = remember(cartItems, heldCartIds) { cartItems.filter { it.productId !in heldCartIds } }
     val estTotal = remember(activeCart, catalogMap, gradeTick) {

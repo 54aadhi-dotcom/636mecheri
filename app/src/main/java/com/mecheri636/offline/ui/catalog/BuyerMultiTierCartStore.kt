@@ -6,9 +6,18 @@ import com.mecheri636.offline.data.db.CatalogDisplayItem
 import com.mecheri636.offline.domain.SellerOperationsEngine
 import com.mecheri636.offline.qr.QrCodec
 import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.asStateFlow
 
 data class BuyerTierLine(val tierKey: String, val qtyMilli: Long)
+
+data class BuyerCartBridge(
+    val shopId: String = BuyerMultiTierCartStore.HOME_SHOP_KEY,
+    val isHomeList: Boolean = true,
+    val onApplyMultiTier: ((productId: Int, tierMap: Map<String, Long>, basePricePaise: Long) -> Unit)? = null
+)
+
+val LocalBuyerCartBridge = staticCompositionLocalOf { BuyerCartBridge() }
 
 object BuyerMultiTierCartStore {
     private const val PREFS = "mecheri636_multi_tier_cart"
@@ -90,6 +99,7 @@ object BuyerMultiTierCartStore {
     fun getTierMap(ctx: Context, shopId: String, productId: Int, fallbackQtyMilli: Long): LinkedHashMap<String, Long> {
         if (fallbackQtyMilli <= 0L) return LinkedHashMap()
         val ns = normShop(shopId)
+        if (ns == HOME_SHOP_KEY) return linkedMapOf("A" to fallbackQtyMilli)
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val exactRaw = p.getString("${ns}_$productId", null)
             ?: if (ns == HOME_SHOP_KEY) p.getString("HOME_LIST_$productId", null) else null
@@ -108,7 +118,12 @@ object BuyerMultiTierCartStore {
     fun saveTierMap(ctx: Context, shopId: String, productId: Int, map: Map<String, Long>): Long {
         val ns = normShop(shopId)
         val clean = LinkedHashMap<String, Long>()
-        ORDER.forEach { k -> val q = (map[k] ?: 0L).coerceAtLeast(0L); if (q > 0L) clean[k] = q }
+        if (ns == HOME_SHOP_KEY) {
+            val tot = map.values.filter { it > 0L }.sum()
+            if (tot > 0L) clean["A"] = tot
+        } else {
+            ORDER.forEach { k -> val q = (map[k] ?: 0L).coerceAtLeast(0L); if (q > 0L) clean[k] = q }
+        }
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val gp = ctx.getSharedPreferences("mecheri636_grades", Context.MODE_PRIVATE)
         if (clean.isEmpty()) {
