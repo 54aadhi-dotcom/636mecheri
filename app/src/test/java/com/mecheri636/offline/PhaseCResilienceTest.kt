@@ -48,17 +48,17 @@ class PhaseCResilienceTest {
 
     @Test
     fun multiFrameReceiptAssemblesCleanlyAndPreFilterClearsOnCancel() {
-        val lines = (1..120).map { QrCodec.ReceiptLine(it, 250L * (it % 4 + 1), 1500L + it * 50L) }
-        val receipt = QrCodec.ReceiptPayload("MCH6361", "ORD0120", 123456L, 95000L, lines, 95000L, 95000L, "EXACT", "CASH", "Mecheri Mart", 0L, "1234ABCD")
+        val lines = (1..260).map { QrCodec.ReceiptLine(it * 3, 107L + ((it * 251L) % 4093L), 513L + ((it * 997L) % 15013L)) }
+        val receipt = QrCodec.ReceiptPayload("MCH6361", "ORD0260", 123456L, 95000L, lines, 95000L, 95000L, "EXACT", "CASH", "Mecheri Mart", 0L, "1234ABCD")
         val frames = BinaryQrCodec.encodeReceiptR1(receipt)
-        assertTrue(frames.size >= 2)
+        assertTrue("Expected multi-frame R1 QR, got ${frames.size}", frames.size >= 2)
         val asm = MultiFrameQrAssembler()
         var finalPayload: String? = null
         for (f in frames) {
             val res = asm.feed(f)
             if (res is MultiFrameQrAssembler.Result.Complete) finalPayload = res.fullPayload
         }
-        assertEquals(120, BinaryQrCodec.decodeReceiptR1(finalPayload!!).lines.size)
+        assertEquals(260, BinaryQrCodec.decodeReceiptR1(finalPayload!!).lines.size)
 
         val gate = QrPreFilterGate()
         val cartQr = BinaryQrCodec.encodeBuyerB1(QrCodec.BuyerCartPayload("MCH6361", "B636", 1L, listOf(QrCodec.CartLine(1, 500L, "A")))).first()
