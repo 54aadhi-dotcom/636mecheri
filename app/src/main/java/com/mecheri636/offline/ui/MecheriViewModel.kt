@@ -88,7 +88,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private val st = SharingStarted.WhileSubscribed(5000)
     val sellerProfile = dao.observeSellerProfile().stateIn(viewModelScope, st, null)
     val buyerProfile = dao.observeBuyerProfile().stateIn(viewModelScope, st, null)
-    private val _sellerMobile = MutableStateFlow(_sellerMobile.value)
+    private val _sellerMobile: MutableStateFlow<String> = MutableStateFlow(prefs.getString("seller_mobile", "") ?: "")
     fun updateSellerMobile(mobile: String) { val m = mobile.filter { it.isDigit() }.takeLast(10); _sellerMobile.value = m; prefs.edit().putString("seller_mobile", m).apply() }
     private val _buyerMobile = MutableStateFlow(prefs.getString("buyer_mobile", "") ?: "")
     val buyerMobile = _buyerMobile.asStateFlow()
@@ -434,7 +434,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun buildSellerShopBoardQrFrames(): List<String> {
         val p = sellerProfile.value ?: return emptyList()
         val quotes = rawSellerCatalog.value.filter { it.isEnabledInShop && it.pricePaise > 0L }.map { QrCodec.SellerItemQuote(it.productId, it.pricePaise, it.qualityGrade, it.stockStatus.coerceIn(0, 2), it.stockQtyMilli, it.bulkMinQtyMilli, it.bulkPricePaise, it.minOrderMilli, it.stepQtyMilli, it.varietyTag) }
-        return QrCodec.encodeSellerBoardBinary(QrCodec.SellerBoardPayload(MasterCatalogSeeder.CURRENT_CATALOG_VERSION, p.shopId, p.shopName, System.currentTimeMillis() / 60000L, quotes, 0L, p.upiVpa, prefs.getString("seller_mobile", "") ?: "", p.shopArea, activeLangCode()))
+        return QrCodec.encodeSellerBoardBinary(QrCodec.SellerBoardPayload(MasterCatalogSeeder.CURRENT_CATALOG_VERSION, p.shopId, p.shopName, System.currentTimeMillis() / 60000L, quotes, 0L, p.upiVpa, _sellerMobile.value, p.shopArea, activeLangCode()))
     }
     fun buildDynamicUpiQrForOrder(amtP: Long, note: String): String? { val p = sellerProfile.value ?: return null; if (p.upiVpa.isBlank() || amtP <= 0L) return null; return runCatching { QrFirewall.buildDynamicUpiQr(p.upiVpa, p.upiPayeeName.ifBlank { p.shopName }, amtP, note) }.getOrNull() }
     fun handleScannedBuyerCartQr(qrText: String) = viewModelScope.launch {
