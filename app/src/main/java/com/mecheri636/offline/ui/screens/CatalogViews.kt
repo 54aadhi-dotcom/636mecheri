@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import com.mecheri636.offline.data.db.CatalogDisplayItem
+import com.mecheri636.offline.domain.AZIndexHelper
 import com.mecheri636.offline.ui.catalog.*
 import kotlinx.coroutines.launch
 @Composable fun CatalogToolbar(
@@ -58,8 +59,16 @@ import kotlinx.coroutines.launch
 ) {
     var expandedId by remember { mutableStateOf<Int?>(null) }; var zoomedItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
     var wheelFiltered by remember(role) { mutableStateOf<List<CatalogDisplayItem>?>(null) }
+    var azOpen by remember(role) { mutableStateOf(false) }
+    var azLetter by remember(role) { mutableStateOf<String?>(null) }
     val gridState = rememberLazyGridState(); val listState = rememberLazyListState(); val scope = rememberCoroutineScope()
-    val kb = LocalSoftwareKeyboardController.current; val displayItems = if (items.isEmpty()) emptyList() else (wheelFiltered ?: items)
+    val kb = LocalSoftwareKeyboardController.current
+    val baseItems = if (items.isEmpty()) emptyList() else (wheelFiltered ?: items)
+    val azLetters = remember(baseItems) { AZIndexHelper.letterCounts(baseItems, { it.nameEn }, { it.nameTa }) }
+    LaunchedEffect(azLetters) { if (azLetter != null && azLetter !in azLetters.keys) azLetter = null }
+    val displayItems = remember(baseItems, azLetter) {
+        if (azLetter == null) baseItems else AZIndexHelper.filterAndSortAZ(baseItems, azLetter, "", { it.nameEn }, { it.nameTa })
+    }
     val span = when (filter.viewMode) { ViewMode.GRID_2_COL -> 2; ViewMode.GRID_3_MINI -> 4; ViewMode.COMPACT_LIST -> 1; else -> 3 }
     val pageItems = when (filter.viewMode) { ViewMode.GRID_2_COL -> 6; ViewMode.GRID_3_MINI -> 12; ViewMode.COMPACT_LIST -> 6; else -> 9 }
     val minForPager = if (filter.viewMode == ViewMode.GRID_3_MINI) 8 else 6
@@ -72,11 +81,26 @@ import kotlinx.coroutines.launch
     val pinchMod = Modifier.twoFingerPinchAndUndo({ val m = when (filter.viewMode) { ViewMode.GRID_2_COL -> ViewMode.ADAPTIVE_GRID; ViewMode.ADAPTIVE_GRID -> ViewMode.GRID_3_MINI; else -> filter.viewMode }; if (m != filter.viewMode) onUpdateViewMode(m) }, { val m = when (filter.viewMode) { ViewMode.GRID_3_MINI -> ViewMode.ADAPTIVE_GRID; ViewMode.ADAPTIVE_GRID -> ViewMode.GRID_2_COL; else -> filter.viewMode }; if (m != filter.viewMode) onUpdateViewMode(m) }, { onUndo?.invoke() })
     val onTap: (CatalogDisplayItem) -> Unit = { item -> if (customization.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD || (filter.viewMode != ViewMode.ACCORDION_HEADERS && filter.viewMode != ViewMode.COMPACT_LIST)) zoomedItem = item else expandedId = if (expandedId == item.productId) null else item.productId }
     Column(Modifier.fillMaxSize()) {
-        if (items.isNotEmpty()) MozhiMuthalWheelPanel(items, LocalIndiaLang.current.code == "ta", true, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it.nameTa }, { it.nameEn }, { it.categoryCode }, { it.shapeCode }, { wheelFiltered = it }, ::stepPage, if (role == UserRole.SELLER) "sellerWheelExpanded" else "buyerWheelExpanded", true, onStatusToast)
+        // Untouched Tamil MozhiMuthal Wheel + compact 1-tap A-Z Jump Strip
+        if (items.isNotEmpty()) {
+            MozhiMuthalWheelPanel(items, LocalIndiaLang.current.code == "ta", true, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it.nameTa }, { it.nameEn }, { it.categoryCode }, { it.shapeCode }, { wheelFiltered = it }, ::stepPage, if (role == UserRole.SELLER) "sellerWheelExpanded" else "buyerWheelExpanded", true, onStatusToast)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(azOpen || azLetter != null, { azOpen = !azOpen }, { Text(if (azLetter != null) "🔤 A-Z: $azLetter ${if (azOpen) "▴" else "▾"}" else if (azOpen) "🔤 A-Z ▴" else "🔤 A-Z ▾", fontSize = 10.sp) })
+                    if (azLetter != null) AssistChip({ azLetter = null }, { Text("✕ All", fontSize = 10.sp) })
+                }
+                FilterChip(filter.viewMode == ViewMode.ACCORDION_HEADERS, { onUpdateViewMode(if (filter.viewMode == ViewMode.ACCORDION_HEADERS) ViewMode.ADAPTIVE_GRID else ViewMode.ACCORDION_HEADERS) }, { Text("📁 Folders (${displayItems.size})", fontSize = 10.sp) })
+            }
+            if (azOpen && azLetters.isNotEmpty()) {
+                Box(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
+                    CompactAZLetterGrid(azLetters, azLetter, { sel -> azLetter = sel; if (sel != null) azOpen = false })
+                }
+            }
+        }
         if (displayItems.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(if (role == UserRole.SELLER && filter.sellerShowAddedOnly && items.isEmpty()) "No items added yet.\nTap '+ Pick 160' above!\n\nமேலே '+ Pick 160' தட்டி பொருட்களைச் சேர்க்கவும்." else "No matching items found.\nபொருந்தும் பொருட்கள் எதுவும் இல்லை.", textAlign = TextAlign.Center) }
         else Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(hideKb).then(pinchMod)) {
             when (filter.viewMode) {
-                ViewMode.ACCORDION_HEADERS -> AccordionHeadersBrowser(CatalogFilterEngine.groupByCategory(displayItems), role, customization, expandedId, onTap, onSellerToggleEnable, onSellerBulkCategory, onSellerEditItem, onBuyerSetQty, onBuyerHideItem)
+                ViewMode.ACCORDION_HEADERS -> AccordionHeadersBrowser(CatalogFilterEngine.groupByCategory(displayItems), role, customization, expandedId, onTap, onSellerToggleEnable, onSellerBulkCategory, onSellerEditItem, onBuyerSetQty, onBuyerHideItem, filter.searchQuery.isNotBlank() || azLetter != null)
                 ViewMode.COMPACT_LIST -> LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.fillMaxSize()) { items(displayItems, key = { it.productId }, contentType = { it.categoryCode }) { it -> CompactProductRow(it, role, customization, expandedId == it.productId, { onTap(it) }, onSellerToggleEnable, onSellerEditItem, onBuyerSetQty, onBuyerHideItem, onSellerQuickPriceDelta); HorizontalDivider(thickness = 0.5.dp) } }
                 else -> LazyVerticalGrid(columns = GridCells.Fixed(span), state = gridState, contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxSize()) { items(displayItems, key = { it.productId }, contentType = { it.categoryCode }) { it -> GridProductCard(it, role, customization, span == 4, { onTap(it) }, onSellerToggleEnable, onSellerEditItem, onBuyerSetQty, onSellerQuickPriceDelta) } }
             }
@@ -92,48 +116,54 @@ import kotlinx.coroutines.launch
 private fun AccordionHeadersBrowser(
     sections: List<CategorySection>, role: UserRole, customization: VisualCustomization, expandedProductId: Int?,
     onTapItem: (CatalogDisplayItem) -> Unit, onSellerToggleEnable: (Int, Boolean) -> Unit, onSellerBulkCategory: (String, Boolean) -> Unit,
-    onSellerEditItem: (CatalogDisplayItem) -> Unit, onBuyerSetQty: (Int, Long, Long) -> Unit, onBuyerHideItem: (Int) -> Unit
+    onSellerEditItem: (CatalogDisplayItem) -> Unit, onBuyerSetQty: (Int, Long, Long) -> Unit, onBuyerHideItem: (Int) -> Unit,
+    autoExpandAll: Boolean = false
 ) {
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    var expandedHeaders by remember(sections) { mutableStateOf(sections.map { it.code }.toSet()) }
-    var currentHeaderIdx by remember { mutableStateOf(0) }
-    val headerIndices = remember(sections, expandedHeaders) {
-        val list = mutableListOf<Int>(); var cursor = 0
-        sections.forEach { sec -> list.add(cursor); cursor += 1; if (sec.code in expandedHeaders) cursor += sec.items.size }
-        list
-    }
+    val sortedSections = remember(sections) { sections.sortedBy { it.titleEn.lowercase() } }
+    // Collapsed by default so all A-Z category folders fit cleanly on 1 smartphone screen
+    var expandedHeaders by remember(sortedSections) { mutableStateOf(emptySet<String>()) }
     Column(Modifier.fillMaxSize()) {
-        Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilledTonalButton({ if (headerIndices.isNotEmpty()) { currentHeaderIdx = (currentHeaderIdx - 1).coerceAtLeast(0); scope.launch { listState.animateScrollToItem(headerIndices[currentHeaderIdx]) } } }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("▲ Prev") }
-                    FilledTonalButton({ if (headerIndices.isNotEmpty()) { currentHeaderIdx = (currentHeaderIdx + 1).coerceAtMost(headerIndices.lastIndex); scope.launch { listState.animateScrollToItem(headerIndices[currentHeaderIdx]) } } }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("▼ Next") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton({ expandedHeaders = sections.map { it.code }.toSet() }) { Text("▼ Open") }
-                    TextButton({ expandedHeaders = emptySet() }) { Text("▲ Fold") }
-                }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text("📁 Categories A–Z (${sortedSections.size})", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton({ expandedHeaders = sortedSections.map { it.code }.toSet() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) { Text("▼ Open", fontSize = 10.sp) }
+                TextButton({ expandedHeaders = emptySet() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) { Text("▲ Fold", fontSize = 10.sp) }
             }
         }
-        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 88.dp), modifier = Modifier.fillMaxSize()) {
-            sections.forEach { sec ->
-                val isOpen = sec.code in expandedHeaders
+        LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxSize()) {
+            sortedSections.forEach { sec ->
+                val isOpen = autoExpandAll || sec.code in expandedHeaders
+                val azItems = sec.items.sortedBy { it.nameEn.lowercase() }
                 item(key = "hdr_${sec.code}") {
-                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().height(48.dp).clickable { expandedHeaders = if (isOpen) expandedHeaders - sec.code else expandedHeaders + sec.code }) {
-                        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            val lcSec = LocalIndiaLang.current.code; val title = when { lcSec == "ta" && customization.language == AppLanguage.TAMIL -> "${sec.titleTa} (${sec.items.size})"; lcSec == "ta" -> "${sec.titleEn} / ${sec.titleTa} (${sec.items.size})"; else -> "${sec.titleEn} (${sec.items.size})" }
-                            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            if (role == UserRole.SELLER) { val allOn = sec.items.all { it.isEnabledInShop }; TextButton({ onSellerBulkCategory(sec.code, !allOn) }) { Text(if (allOn) "Hide All" else "Add All", style = MaterialTheme.typography.labelSmall) } }
-                            Text(if (isOpen) "▲" else "▼", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    val lcSec = LocalIndiaLang.current.code
+                    val title = when {
+                        lcSec == "ta" && customization.language == AppLanguage.TAMIL -> sec.titleTa
+                        lcSec == "ta" -> "${sec.titleEn} / ${sec.titleTa}"
+                        else -> sec.titleEn
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        CompactSubfolderHeader(
+                            title = title,
+                            countBadge = "${sec.items.size}",
+                            expanded = isOpen,
+                            onToggle = { expandedHeaders = if (sec.code in expandedHeaders) expandedHeaders - sec.code else expandedHeaders + sec.code },
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (role == UserRole.SELLER) {
+                            val allOn = sec.items.all { it.isEnabledInShop }
+                            OutlinedButton({ onSellerBulkCategory(sec.code, !allOn) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(34.dp)) {
+                                Text(if (allOn) "Hide" else "+All", fontSize = 10.sp)
+                            }
                         }
                     }
                 }
-                if (isOpen) items(sec.items, key = { "item_${it.productId}" }) { item ->
+                if (isOpen) items(azItems, key = { "item_${it.productId}" }) { item ->
                     CompactProductRow(item, role, customization, expandedProductId == item.productId, { onTapItem(item) }, onSellerToggleEnable, onSellerEditItem, onBuyerSetQty, onBuyerHideItem)
                     HorizontalDivider(thickness = 0.5.dp)
                 }
             }
+            item { Spacer(Modifier.height(72.dp)) }
         }
     }
 }

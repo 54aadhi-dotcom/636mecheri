@@ -70,7 +70,7 @@ import kotlinx.coroutines.flow.Flow
             }
         }
     }
-    if (pickOpen) Dialog({ pickOpen = false }) { Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) { Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(if (isTamil) "ஒப்பிட பொருள் தேர்வு" else "Pick Product to Compare", fontWeight = FontWeight.Bold); TextButton({ pickOpen = false }) { Text("✕") } }; UnifiedWheelSearchPicker(allProducts, scores, isTamil, { it -> selId = it.productId; pickOpen = false }) } } }
+    if (pickOpen) BuyerCartPickerDialog(if (isTamil) "ஒப்பிட பொருள் தேர்வு" else "Pick Product to Compare", allProducts, scores, isTamil, { it -> selId = it.productId }, { pickOpen = false })
 }
 @Composable
 private fun BatterySosRelayPanel(

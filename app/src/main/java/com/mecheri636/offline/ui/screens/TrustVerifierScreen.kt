@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mecheri636.offline.BackupVault
 import com.mecheri636.offline.data.db.AppDatabase
 import com.mecheri636.offline.security.*
@@ -45,6 +46,7 @@ fun TrustVerifierScreen(
     var vaultMsg by remember { mutableStateOf<String?>(null) }
     var showRelaunchDialog by remember { mutableStateOf(false) }
     var vaultBusy by remember { mutableStateOf(false) }
+    var openSec by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     DisposableEffect(Unit) { onDispose { vaultPass = "" } }
 
@@ -93,15 +95,22 @@ fun TrustVerifierScreen(
             }
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Text("100% Offline Trust Verifier\nஆஃப்லைன் பாதுகாப்பு சரிபார்ப்பு", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("0% Upload & 0% Download (Mobile Data, Wi-Fi, USB, Bluetooth).", style = MaterialTheme.typography.bodySmall)
-        }
+    LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("AppLock & Staff Mode / செயலி பூட்டு", fontWeight = FontWeight.Bold)
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("🛡️ 100% Offline Vault & Audit (A–Z)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("0% Upload & 0% Download • Tap any A–Z folder below.", style = MaterialTheme.typography.bodySmall, fontSize = 11.sp)
+                    if (backupDue) Text("⚠ Reminder: Export an offline .m636 backup (7-day check).", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        // A: AppLock & Staff Mode
+        item {
+            CompactSubfolderHeader("A • AppLock & Staff Mode", if (lockOn) "ON" else "OFF", if (cfg.staffModeEnabled) "STAFF" else "", openSec == "A", { openSec = if (openSec == "A") null else "A" })
+            if (openSec == "A") Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (lockOn) "Status: ON (${cfg.type.name} • ${cfg.scope.name}${if (cfg.staffModeEnabled) " • STAFF" else ""})" else "Status: OFF (Unlocked)", style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(LockType.PIN, LockType.PATTERN, LockType.PASSPHRASE).forEach { t -> FilterChip(chosenType == t, { chosenType = t; secret = "" }, { Text(t.name) }) }
@@ -120,11 +129,11 @@ fun TrustVerifierScreen(
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0L to "0s", 30_000L to "30s", 120_000L to "2m", 300_000L to "5m").forEach { (ms, l) -> FilterChip(cfg.timeoutMs == ms, { applySettings(tMs = ms) }, { Text("Auto $l") }) }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.staffModeEnabled, { applySettings(staff = it) }); Spacer(Modifier.width(8.dp)); Text("Staff Mode (Lock Admin, Prices, Profit & Vault)") }
-                    if (hasBio) Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.biometricEnabled, { applySettings(bio = it) }); Spacer(Modifier.width(8.dp)); Text("Fingerprint / கைரேகை") }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.shuffleKeypad, { applySettings(shuf = it) }); Spacer(Modifier.width(8.dp)); Text("Shuffle PIN Keypad") }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.hidePatternLine, { applySettings(hideP = it) }); Spacer(Modifier.width(8.dp)); Text("Hide Pattern Line") }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.flagSecureEnabled, { applySettings(fSec = it) }); Spacer(Modifier.width(8.dp)); Text("Anti-Screenshot (FLAG_SECURE)") }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.staffModeEnabled, { applySettings(staff = it) }); Spacer(Modifier.width(8.dp)); Text("Staff Mode (Lock Admin, Prices, Profit & Vault)", fontSize = 12.sp) }
+                    if (hasBio) Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.biometricEnabled, { applySettings(bio = it) }); Spacer(Modifier.width(8.dp)); Text("Fingerprint / கைரேகை", fontSize = 12.sp) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.shuffleKeypad, { applySettings(shuf = it) }); Spacer(Modifier.width(8.dp)); Text("Shuffle PIN Keypad", fontSize = 12.sp) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.hidePatternLine, { applySettings(hideP = it) }); Spacer(Modifier.width(8.dp)); Text("Hide Pattern Line", fontSize = 12.sp) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.flagSecureEnabled, { applySettings(fSec = it) }); Spacer(Modifier.width(8.dp)); Text("Anti-Screenshot (FLAG_SECURE)", fontSize = 12.sp) }
                     Button({
                         runCatching { lockManager.setupLock(chosenType, secret.toCharArray(), cfg.scope, cfg.biometricEnabled) }
                             .onSuccess { c -> lockOn = true; cfg = lockManager.getConfig(); recCode = c; secret = ""; lockMsg = "AppLock ON / பூட்டு இயக்கப்பட்டது" }
@@ -139,11 +148,12 @@ fun TrustVerifierScreen(
                 }
             }
         }
+
+        // B: BackupVault (.m636)
         item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Offline BackupVault (.m636) / பேக்கப்", fontWeight = FontWeight.Bold)
-                    if (backupDue) Text("⚠ Reminder: Export an offline .m636 backup (7-day safety check).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            CompactSubfolderHeader("B • BackupVault (.m636)", if (backupDue) "Due ⚠" else "Safe ✅", "DB+Prefs", openSec == "B", { openSec = if (openSec == "B") null else "B" })
+            if (openSec == "B") Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(vaultPass, { vaultPass = it }, label = { Text("Passphrase (min 4)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({ if (vaultPass.length < 4) vaultMsg = "Min 4 chars" else { lockManager.markExternalAppSwitch(); expL.launch(OfflineExportEngine.createLocalOnlySaveIntent("application/octet-stream", "636mecheri.m636")) } }, Modifier.weight(1f), enabled = !vaultBusy) { Text(if (vaultBusy) "..." else "Export .m636") }
@@ -153,27 +163,35 @@ fun TrustVerifierScreen(
                 }
             }
         }
-        if (report == null) item { CircularProgressIndicator() } else {
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("1. Manifest Permission Audit", fontWeight = FontWeight.Bold)
-                        Text(if (report.isManifestZeroNetwork) "PASS ✅ Zero Network permissions!" else "FAIL: ${report.forbiddenPermissionsFound}")
-                        Text("Declared (${report.declaredPermissions.size}):${report.declaredPermissions.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("2. Kernel Socket & SHA-256", fontWeight = FontWeight.Bold)
+
+        // K: Kernel Socket & SHA-256 Proof
+        item {
+            CompactSubfolderHeader("K • Kernel Socket & SHA-256", if (report != null) "Ready" else "...", "", openSec == "K", { openSec = if (openSec == "K") null else "K" })
+            if (openSec == "K") Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (report == null) CircularProgressIndicator() else {
                         Text(report.kernelSocketProofMessage, style = MaterialTheme.typography.bodySmall)
                         Text("RFC 5737 self-test IP 192.0.2.1:80 (0 bytes leave device).", style = MaterialTheme.typography.labelSmall)
                         Text("SHA-256: ${report.apkSha256}", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = onReRunAudit, modifier = Modifier.fillMaxWidth()) { Text("Re-Run Audit / மீண்டும் சோதி") }
                     }
                 }
             }
-            item { Button(onClick = onReRunAudit, modifier = Modifier.fillMaxWidth()) { Text("Re-Run Audit / மீண்டும் சோதி") } }
+        }
+
+        // M: Manifest 0% Network Audit
+        item {
+            val badge = when { report == null -> "..."; report.isManifestZeroNetwork -> "PASS ✅"; else -> "FAIL" }
+            CompactSubfolderHeader("M • Manifest Permission Audit", badge, "", openSec == "M", { openSec = if (openSec == "M") null else "M" })
+            if (openSec == "M") Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (report == null) CircularProgressIndicator() else {
+                        Text(if (report.isManifestZeroNetwork) "PASS ✅ Zero Network permissions!" else "FAIL: ${report.forbiddenPermissionsFound}", fontWeight = FontWeight.SemiBold)
+                        Text("Declared (${report.declaredPermissions.size}): ${report.declaredPermissions.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = onReRunAudit, modifier = Modifier.fillMaxWidth()) { Text("Re-Run Audit / மீண்டும் சோதி") }
+                    }
+                }
+            }
         }
     }
     if (showRelaunchDialog) {

@@ -2,6 +2,8 @@ package com.mecheri636.offline.ui.screens
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -439,11 +441,37 @@ private fun cleanBlankNum(v: String): String {
 }
 
 @Composable internal fun BuyerCartPickerDialog(title: String, items: List<CatalogDisplayItem>, scores: Map<Int, Int>, isTamil: Boolean, onPick: (CatalogDisplayItem) -> Unit, onDismiss: () -> Unit) {
+    var useAz by remember { mutableStateOf(!isTamil) }
+    var pQuery by remember { mutableStateOf("") }
+    var pLetter by remember { mutableStateOf<String?>(null) }
+    val pLetters = remember(items) { com.mecheri636.offline.domain.AZIndexHelper.letterCounts(items, { it.nameEn }, { it.nameTa }) }
+    val pFiltered = remember(items, pQuery, pLetter) { com.mecheri636.offline.domain.AZIndexHelper.filterAndSortAZ(items, pLetter, pQuery, { it.nameEn }, { it.nameTa }) }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp); TextButton(onDismiss) { Text("✕") } }
-                val freqItems = remember(items, scores) { items.sortedByDescending { scores[it.productId] ?: 0 } }; UnifiedWheelSearchPicker(freqItems, scores, isTamil, { onPick(it); onDismiss() })
+        Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FilterChip(useAz, { useAz = !useAz }, { Text(if (useAz) "A-Z" else "அ-ன", fontSize = 10.sp) })
+                        TextButton(onDismiss, contentPadding = PaddingValues(0.dp)) { Text("✕") }
+                    }
+                }
+                if (!useAz) {
+                    val freqItems = remember(items, scores) { items.sortedByDescending { scores[it.productId] ?: 0 } }
+                    UnifiedWheelSearchPicker(freqItems, scores, isTamil, { onPick(it); onDismiss() })
+                } else {
+                    CompactSearchAndAZBar(pQuery, { pQuery = it }, pLetters, pLetter, { pLetter = it }, "🔍 Search A–Z")
+                    LazyColumn(Modifier.weight(1f, false).heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(pFiltered, key = { it.productId }) { it ->
+                            Card(Modifier.fillMaxWidth().clickable { onPick(it); onDismiss() }) {
+                                Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                                    Text(PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (it.pricePaise > 0L) "${CatalogFilterEngine.formatRs(it.pricePaise)}/${it.unit}" else it.unit, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
