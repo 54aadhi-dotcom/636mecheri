@@ -146,6 +146,13 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         scoreJob = viewModelScope.launch {
             if (!immediate) delay(250L)
             _sellerSuggestionScores.value = withContext(Dispatchers.IO) { dao.getRecencyWeightedSalesScores().associate { it.productId to it.score } }
+            _coOccurrenceSnapshot.value = withContext(Dispatchers.IO) {
+                Triple(
+                    dao.getCoOccurrencePairs(),
+                    dao.getProductOrderCountsRecent().associate { it.productId to it.orderCount },
+                    dao.getRecentCompletedOrderCount()
+                )
+            }
         }
     }
     val cashZReports = dao.observeCashZReports().stateIn(viewModelScope, st, emptyList())
@@ -426,6 +433,86 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
         dao.observeAuditLogsBetween(sMs, eMs)
     }.stateIn(viewModelScope, st, emptyList())
+
+    val reportExpenses = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
+        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
+        dao.observeExpensesBetween(sMs, eMs)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    val reportWaste = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
+        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
+        dao.observeWasteBetween(sMs, eMs)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    val bi30dOrders = _istDayTick.flatMapLatest {
+        val now = System.currentTimeMillis()
+        dao.observeOrdersBetween(now - 30L * 86_400_000L, now + 86_400_000L)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    val bi30dLines = _istDayTick.flatMapLatest {
+        val now = System.currentTimeMillis()
+        dao.observeStaffOrderLinesBetween(now - 30L * 86_400_000L, now + 86_400_000L)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    val bi30dExpenses = _istDayTick.flatMapLatest {
+        val now = System.currentTimeMillis()
+        dao.observeExpensesBetween(now - 30L * 86_400_000L, now + 86_400_000L)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    val bi30dWaste = _istDayTick.flatMapLatest {
+        val now = System.currentTimeMillis()
+        dao.observeWasteBetween(now - 30L * 86_400_000L, now + 86_400_000L)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    val bi30dInwards = _istDayTick.flatMapLatest {
+        dao.observeInwardLedgerSince(System.currentTimeMillis() - 30L * 86_400_000L)
+    }.stateIn(viewModelScope, st, emptyList())
+
+    private val _coOccurrenceSnapshot = MutableStateFlow(Triple(emptyList<CoOccurrencePairRow>(), emptyMap<Int, Int>(), 0))
+    val coOccurrenceSnapshot = _coOccurrenceSnapshot.asStateFlow()
+
+    fun buildCurrentZReportInput(): ZReportInput {
+        val prof = sellerProfile.value
+        val dayMs = _selectedReportDayMs.value
+        val periodLbl = if (dayMs != null) AccountingMath.istDayKey(dayMs) else _profitRange.value.name
+        val orders = reportOrders.value.ifEmpty { recentOrders.value }
+        val lines = reportStaffLines.value
+        val totExp = reportExpenses.value.sumOf { it.amountPaise }.takeIf { it > 0L } ?: profitReport.value.totalExpensesPaise
+        val totWst = reportWaste.value.sumOf { it.lossPaise }.takeIf { it > 0L } ?: profitReport.value.totalWasteLossPaise
+        val latestZ = cashZReports.value.firstOrNull { it.dayKey == AccountingMath.istDayKey(dayMs ?: System.currentTimeMillis()) }
+        return ZReportInput(
+            shopName = prof?.shopName?.ifBlank { "636mecheri Shop" } ?: "636mecheri Shop",
+            shopId = prof?.shopId ?: "MCH636",
+            shopArea = prof?.shopArea ?: "Mecheri",
+            shopMobile = _sellerMobile.value,
+            periodLabel = periodLbl,
+            generatedBy = _activeCashier.value,
+            openingFloatPaise = latestZ?.openingFloatPaise ?: prof?.openingCashFloatPaise ?: xReport.value.openingFloatPaise,
+            countedCashPaise = latestZ?.countedCashPaise,
+            cashExpensesPaise = xReport.value.cashExpensesPaise,
+            totalExpensesPaise = totExp,
+            wasteLossPaise = totWst,
+            orders = orders,
+            joinedLines = lines,
+            auditLogs = reportAuditLogs.value.ifEmpty { auditLogs.value },
+            customers = customerUdhaar.value,
+            roster = _cashierRoster.value,
+            bataConfig = _bataConfig.value,
+            catalogPriceByProduct = rawSellerCatalog.value.associate { it.productId to it.pricePaise }
+        )
+    }
+
+    fun buildFull9BlockZReportText(paper: ExportPaperSize = ExportPaperSize.THERMAL_80MM): String {
+        val cols = when (paper) {
+            ExportPaperSize.THERMAL_58MM -> 32
+            ExportPaperSize.THERMAL_80MM -> 48
+            else -> 64
+        }
+        return OfflineBiInsightsEngine.build9BlockZReportText(buildCurrentZReportInput(), cols)
+    }
+
+    fun buildFull9BlockZReportHtmlRows(): List<Pair<String, String>> =
+        OfflineBiInsightsEngine.build9BlockZReportHtmlRows(buildCurrentZReportInput())
 
     fun buildStaffBataCsvBytes(staffFilter: String? = null, dateLabel: String = _profitRange.value.name): ByteArray {
         val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
@@ -1199,25 +1286,9 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun buildDailySummaryPdfBytes(paper: ExportPaperSize): ByteArray {
-        val shop = sellerProfile.value?.shopName ?: "636mecheri Shop"
-        val r = profitReport.value
-        val fmt = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
-        val sb = StringBuilder()
-            .append("Date: ").append(fmt.format(Date())).append("\n")
-            .append("Orders: ").append(r.completedOrders).append("\n")
-            .append("Collected: ").append(CatalogFilterEngine.formatRs(r.totalSalesPaise)).append("\n")
-            .append("Cash: ").append(CatalogFilterEngine.formatRs(r.cashPaise))
-            .append(" | UPI: ").append(CatalogFilterEngine.formatRs(r.upiPaise)).append("\n")
-            .append("COGS: ").append(CatalogFilterEngine.formatRs(r.totalCogsPaise)).append("\n")
-            .append("Expenses: ").append(CatalogFilterEngine.formatRs(r.totalExpensesPaise))
-            .append(" | Waste: ").append(CatalogFilterEngine.formatRs(r.totalWasteLossPaise)).append("\n")
-            .append("NET PROFIT: ").append(CatalogFilterEngine.formatRs(r.trueNetProfitPaise)).append("\n\n")
-            .append("Recent Bills:\n")
-        recentOrders.value.take(25).forEach { o ->
-            sb.append(o.receiptCode).append(" | ").append(o.paymentMode).append(" | ")
-                .append(CatalogFilterEngine.formatRs(o.totalPaise)).append(" [").append(o.orderStatus).append("]\n")
-        }
-        return OfflineExportEngine.buildTextPdfBytes("$shop — Daily Report / தினசரி அறிக்கை", sb.toString(), paper)
+        val shop = sellerProfile.value?.shopName?.ifBlank { "636mecheri Shop" } ?: "636mecheri Shop"
+        val body = buildFull9BlockZReportText(paper)
+        return OfflineExportEngine.buildTextPdfBytes("$shop — 9-Block Z-Report", body, paper)
     }
 
     fun buildShopQrPosterPdfBytes(paper: ExportPaperSize): ByteArray? {
@@ -1230,11 +1301,9 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun buildSalesCsvBytes(): ByteArray {
-        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-        val headers = listOf("ReceiptCode", "DateTime", "Buyer", "Mode", "Status", "TotalRs", "CollectedRs", "CashRs", "UpiRs", "UtrLast4")
-        val rows = recentOrders.value.map { o ->
-            listOf(o.receiptCode, fmt.format(Date(o.createdAt)), o.buyerAlias, o.paymentMode, o.orderStatus, "%.2f".format(Locale.US, o.totalPaise / 100.0), "%.2f".format(Locale.US, o.collectedPaise / 100.0), "%.2f".format(Locale.US, o.cashPaise / 100.0), "%.2f".format(Locale.US, o.upiPaise / 100.0), o.utrLast4)
-        }
+        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
+        val orders = reportOrders.value.ifEmpty { recentOrders.value }
+        val (headers, rows) = OfflineBiInsightsEngine.buildMasterTransactionCsvTable(orders, reportStaffLines.value, customerUdhaar.value, ownerName)
         return OfflineExportEngine.buildUtf8BomCsvBytes(headers, rows)
     }
     fun toggleHoldCartItem(productId: Int) {

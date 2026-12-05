@@ -1072,6 +1072,73 @@ interface CatalogDao {
     @Query("SELECT * FROM audit_log WHERE created_at BETWEEN :startMs AND :endMs ORDER BY created_at DESC LIMIT 300")
     fun observeAuditLogsBetween(startMs: Long, endMs: Long): Flow<List<AuditLogEntity>>
 
+    @Query("SELECT * FROM seller_expenses WHERE created_at BETWEEN :startMs AND :endMs ORDER BY created_at DESC")
+    fun observeExpensesBetween(startMs: Long, endMs: Long): Flow<List<SellerExpenseEntity>>
+
+    @Query("SELECT * FROM seller_waste_log WHERE created_at BETWEEN :startMs AND :endMs ORDER BY created_at DESC")
+    fun observeWasteBetween(startMs: Long, endMs: Long): Flow<List<SellerWasteEntity>>
+
+    @Query("SELECT * FROM seller_stock_ledger WHERE entry_type = 'INWARD' AND created_at >= :sinceMs ORDER BY created_at DESC")
+    fun observeInwardLedgerSince(sinceMs: Long): Flow<List<SellerStockLedgerEntity>>
+
+    @Query("""
+        SELECT a.product_id AS itemA, b.product_id AS itemB, COUNT(DISTINCT a.order_id) AS pairCount
+        FROM seller_order_items a
+        INNER JOIN seller_order_items b ON a.order_id = b.order_id AND a.product_id < b.product_id
+        WHERE a.product_id > 0 AND b.product_id > 0
+          AND a.order_id IN (
+              SELECT order_id FROM seller_orders
+              WHERE order_status != 'VOIDED' AND payment_status != 'VOID'
+              ORDER BY order_id DESC LIMIT 300
+          )
+        GROUP BY a.product_id, b.product_id
+        HAVING pairCount >= 2
+        ORDER BY pairCount DESC LIMIT 120
+    """)
+    suspend fun getCoOccurrencePairs(): List<CoOccurrencePairRow>
+
+    @Query("""
+        SELECT i.product_id AS productId, COUNT(DISTINCT i.order_id) AS orderCount
+        FROM seller_order_items i
+        WHERE i.product_id > 0
+          AND i.order_id IN (
+              SELECT order_id FROM seller_orders
+              WHERE order_status != 'VOIDED' AND payment_status != 'VOID'
+              ORDER BY order_id DESC LIMIT 300
+          )
+        GROUP BY i.product_id
+    """)
+    suspend fun getProductOrderCountsRecent(): List<ProductOrderCountRow>
+
+    @Query("""
+        SELECT COUNT(*) FROM (
+            SELECT order_id FROM seller_orders
+            WHERE order_status != 'VOIDED' AND payment_status != 'VOID'
+            ORDER BY order_id DESC LIMIT 300
+        )
+    """)
+    suspend fun getRecentCompletedOrderCount(): Int
+
+    @Query("""
+        SELECT * FROM seller_order_items
+        WHERE order_id = (
+            SELECT order_id FROM seller_orders
+            WHERE customer_id = :customerId AND order_status != 'VOIDED' AND payment_status != 'VOID'
+            ORDER BY created_at DESC LIMIT 1
+        )
+    """)
+    suspend fun getLastOrderItemsForCustomer(customerId: Long): List<SellerOrderItemEntity>
+
+    @Query("""
+        SELECT * FROM seller_order_items
+        WHERE order_id = (
+            SELECT order_id FROM seller_orders
+            WHERE LOWER(buyer_alias) = LOWER(:alias) AND order_status != 'VOIDED' AND payment_status != 'VOID'
+            ORDER BY created_at DESC LIMIT 1
+        )
+    """)
+    suspend fun getLastOrderItemsForBuyerAlias(alias: String): List<SellerOrderItemEntity>
+
     @Query("UPDATE seller_shop_items SET variety_tag = :varietyTag, stock_qty_milli = :stockQtyMilli, stock_status = :stockStatus, quality_grade = :grade, updated_at = :now WHERE product_id = :productId")
     suspend fun updateSellerTierStock(productId: Int, varietyTag: String, stockQtyMilli: Long, stockStatus: Int, grade: String, now: Long)
 
@@ -1171,3 +1238,6 @@ data class OrderAggregateRow(
     val cashPaise: Long, val upiPaise: Long, val roundOffPaise: Long, val shortFalsePayPaise: Long,
     val shortFalsePayCount: Int, val udhaarPendingPaise: Long, val pendingPaymentCount: Int
 )
+
+data class CoOccurrencePairRow(val itemA: Int, val itemB: Int, val pairCount: Int)
+data class ProductOrderCountRow(val productId: Int, val orderCount: Int)

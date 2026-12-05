@@ -573,7 +573,9 @@ fun MecheriRootApp(
             indiaLangCode = indiaLangCode,
             bilingualEn = bilingualEn,
             onIndiaLangChange = vm::updateIndiaLang,
-            onToggleBilingualEn = vm::toggleBilingualEn
+            onToggleBilingualEn = vm::toggleBilingualEn,
+            zReportBodyProvider = vm::buildFull9BlockZReportText,
+            zReportHtmlRows = vm.buildFull9BlockZReportHtmlRows()
         )
         if (showAccountDlg) OfflineAccountManagerDialog(
             store = accountStore,

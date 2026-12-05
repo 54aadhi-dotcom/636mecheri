@@ -57,6 +57,8 @@ fun UnifiedPrintSmsHubDialog(
     shopName: String,
     todayOrders: Int,
     todayNetPaise: Long,
+    zReportBodyProvider: ((ExportPaperSize) -> String)? = null,
+    zReportHtmlRows: List<Pair<String, String>> = emptyList(),
     onDismiss: () -> Unit
 ) {
     val ctx = LocalContext.current
@@ -71,8 +73,9 @@ fun UnifiedPrintSmsHubDialog(
         OfflineSmsAndPrintMath.buildSmsWorkflow(workflow, shopName, "Customer", todayNetPaise, "Orders:$todayOrders", smsMode)
     }
     val seg = remember(smsText) { OfflineSmsAndPrintMath.measureSmsSegments(smsText) }
-    val printBody = remember(tpl, shopName, todayOrders, todayNetPaise) {
-        OfflineSmsAndPrintMath.buildPlainPrintTemplate(tpl, shopName, listOf("Orders: $todayOrders", "Net: ${OfflineSmsAndPrintMath.formatRsGsm(todayNetPaise)}"), "0% Net • 636mecheri")
+    val printBody = remember(tpl, paper, shopName, todayOrders, todayNetPaise, zReportBodyProvider) {
+        if (tpl == "Z_REPORT" && zReportBodyProvider != null) zReportBodyProvider(paper)
+        else OfflineSmsAndPrintMath.buildPlainPrintTemplate(tpl, shopName, listOf("Orders: $todayOrders", "Net: ${OfflineSmsAndPrintMath.formatRsGsm(todayNetPaise)}"), "0% Net • 636mecheri")
     }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 8.dp, modifier = Modifier.fillMaxWidth(0.95f).heightIn(max = 640.dp)) {
@@ -116,7 +119,7 @@ fun UnifiedPrintSmsHubDialog(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({ ZeroPermShareLauncher.printPdf(ctx, "${shopName}_$tpl", printBody, paper) }, Modifier.weight(1f)) { Text("🖨 Print / PDF", fontSize = 12.sp) }
                     OutlinedButton({
-                        val html = OfflineSmsAndPrintMath.buildOfflineHtmlDossier(shopName, tpl, listOf("Orders" to "$todayOrders", "Net" to OfflineSmsAndPrintMath.formatRsGsm(todayNetPaise)), inkBw)
+                        val htmlRows = if (tpl == "Z_REPORT" && zReportHtmlRows.isNotEmpty()) zReportHtmlRows else listOf("Orders" to "$todayOrders", "Net" to OfflineSmsAndPrintMath.formatRsGsm(todayNetPaise)); val html = OfflineSmsAndPrintMath.buildOfflineHtmlDossier(shopName, tpl, htmlRows, inkBw)
                         ZeroPermShareLauncher.copy(ctx, "HTML", html)
                     }, Modifier.weight(1f)) { Text("Copy .HTML", fontSize = 12.sp) }
                 }

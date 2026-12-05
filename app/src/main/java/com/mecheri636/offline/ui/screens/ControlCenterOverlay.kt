@@ -48,7 +48,9 @@ fun ControlCenterOverlayDialog(
     indiaLangCode: String = "ta",
     bilingualEn: Boolean = true,
     onIndiaLangChange: (String) -> Unit = {},
-    onToggleBilingualEn: () -> Unit = {}
+    onToggleBilingualEn: () -> Unit = {},
+    zReportBodyProvider: ((ExportPaperSize) -> String)? = null,
+    zReportHtmlRows: List<Pair<String, String>> = emptyList()
 ) {
     val ctx = LocalContext.current
     var qrBrightPct by remember { mutableIntStateOf(80) }
@@ -170,7 +172,7 @@ fun ControlCenterOverlayDialog(
     if (showScaleDlg) LagFreeTextScaleDialog(textScalePct, onTextScaleChange) { showScaleDlg = false }
     if (showPanLang) PanIndiaLanguagePickerDialog(indiaLangCode, bilingualEn, onIndiaLangChange, onToggleBilingualEn) { showPanLang = false }
     if (showSymbolGuide) TapToExplainDialog { showSymbolGuide = false }
-    if (showPrintSmsHub) UnifiedPrintSmsHubDialog(shopName.ifBlank { "636mecheri" }, todayOrders, todayNetPaise) { showPrintSmsHub = false }
+    if (showPrintSmsHub) UnifiedPrintSmsHubDialog(shopName.ifBlank { "636mecheri" }, todayOrders, todayNetPaise, zReportBodyProvider = zReportBodyProvider, zReportHtmlRows = zReportHtmlRows) { showPrintSmsHub = false }
 }
 
 @Composable
