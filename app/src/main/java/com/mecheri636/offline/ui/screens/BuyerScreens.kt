@@ -41,6 +41,7 @@ fun BuyerSavedShopsScreen(
         AZIndexHelper.filterAndSortAZ(shops, selLetter, search, { it.shopName }, { it.shopId })
     }
     val forceOpen = search.isNotBlank() || selLetter != null
+    LaunchedEffect(search, selLetter) { if (forceOpen) shopsOpen = true }
 
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         item {
@@ -53,11 +54,11 @@ fun BuyerSavedShopsScreen(
             item { CompactSearchAndAZBar(search, { search = it }, letters, selLetter, { selLetter = it }, "🔍 Search Shops A–Z") }
         }
         item {
-            CompactSubfolderHeader("🏪 Saved Mecheri Shops (A–Z)", "${filteredShops.size}", if (selectedShopId != null) "Active" else "", shopsOpen || forceOpen, { shopsOpen = !shopsOpen })
+            CompactSubfolderHeader("🏪 Saved Mecheri Shops (A–Z)", "${filteredShops.size}", if (selectedShopId != null) "Active" else "", shopsOpen, { shopsOpen = !shopsOpen })
         }
         if (shops.isEmpty()) {
             item { Card(Modifier.fillMaxWidth()) { Text("Make your list in 'Home List', then scan any shop's QR at the entrance!", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall) } }
-        } else if (shopsOpen || forceOpen) {
+        } else if (shopsOpen) {
             items(filteredShops, key = { it.shopId }) { shop ->
                 val isSel = shop.shopId == selectedShopId; val isFresh = (now - shop.lastSyncedAt) <= SAVINGS_FRESHNESS_MAX_MS
                 ElevatedCard(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { deleteTarget = shop }).clickable { onSelectShop(shop.shopId) }, colors = CardDefaults.elevatedCardColors(containerColor = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
@@ -132,6 +133,8 @@ fun BuyerCartAndQrScreen(
     var rctOpen by remember { mutableStateOf(false) }
     var rctSearch by remember { mutableStateOf("") }; var rctLetter by remember { mutableStateOf<String?>(null) }
     var openRctShop by remember { mutableStateOf<String?>(null) }
+    var rctShopOverride by remember { mutableStateOf>(emptyMap()) }
+    LaunchedEffect(rctSearch, rctLetter) { rctShopOverride = emptyMap() }
 
     val cartLetters = remember(cartItems, catalogMap) {
         AZIndexHelper.letterCounts(cartItems, { catalogMap[it.productId]?.nameEn ?: "#${it.productId}" }, { catalogMap[it.productId]?.nameTa ?: "" })
@@ -162,7 +165,7 @@ fun BuyerCartAndQrScreen(
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text(cartUndoLabel, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onUndoCart) { Text("Undo / மீட்டெடு", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                    TextButton(onClick = onUndoCart) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Undo", "மீட்டெடு"), fontWeight = FontWeight.Bold, fontSize = 11.sp) }
                 }
             }
         }
@@ -210,11 +213,12 @@ fun BuyerCartAndQrScreen(
 
         // C: Cart Items (A-Z collapsed subfolder)
         if (cartItems.isNotEmpty()) {
-            val forceCart = cartSearch.isNotBlank() || cartLetter != null
+            LaunchedEffect(cartSearch, cartLetter) { if (cartSearch.isNotBlank() || cartLetter != null) cartOpen = true }
+    val forceCart = cartSearch.isNotBlank() || cartLetter != null
             item {
-                CompactSubfolderHeader("C • Cart Items (A–Z)", "${cartItems.size}", if (isHomeList) "${activeCart.size} active" else CatalogFilterEngine.formatRs(estTotal), cartOpen || forceCart, { cartOpen = !cartOpen })
+                LaunchedEffect(forceCart) { if (forceCart) cartOpen = true }; CompactSubfolderHeader("C • Cart Items (A–Z)", "${cartItems.size}", if (isHomeList) "${activeCart.size} active" else CatalogFilterEngine.formatRs(estTotal), cartOpen, { cartOpen = !cartOpen })
             }
-            if (cartOpen || forceCart) {
+            if (cartOpen) {
                 if (cartItems.size > 3) item { CompactSearchAndAZBar(cartSearch, { cartSearch = it }, cartLetters, cartLetter, { cartLetter = it }, "🔍 Search Cart A–Z") }
                 items(sortedCart, key = { "${it.shopId}_${it.productId}" }) { ci ->
                     val prod = catalogMap[ci.productId]
@@ -239,15 +243,15 @@ fun BuyerCartAndQrScreen(
         // R: Receipts by Shop (A-Z)
         item {
             val forceRct = rctSearch.isNotBlank() || rctLetter != null
-            CompactSubfolderHeader("R • Receipts by Shop (A–Z)", "${receipts.size}", "", rctOpen || forceRct, { rctOpen = !rctOpen })
+            LaunchedEffect(forceRct) { if (forceRct) rctOpen = true }; CompactSubfolderHeader("R • Receipts by Shop (A–Z)", "${receipts.size}", "", rctOpen, { rctOpen = !rctOpen })
         }
-        if (rctOpen || rctSearch.isNotBlank() || rctLetter != null) {
-            item { OutlinedButton(onScanReceiptQr, Modifier.fillMaxWidth()) { Text("📷 Scan Seller Receipt QR / ரசீது QR") } }
+        if (rctOpen) {
+            item { OutlinedButton(onScanReceiptQr, Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("📷 Scan Seller Receipt QR", "📷 விற்பனையாளர் ரசீது QR")) } }
             if (receipts.isNotEmpty()) item { CompactSearchAndAZBar(rctSearch, { rctSearch = it }, rctLetters, rctLetter, { rctLetter = it }, "🔍 Search Receipts A–Z") }
             groupedReceipts.forEach { (shNm, rList) ->
-                val isShOpen = rctSearch.isNotBlank() || rctLetter != null || openRctShop == shNm
+                val isShOpen = rctShopOverride[shNm] ?: (rctSearch.isNotBlank() || rctLetter != null || openRctShop == shNm)
                 item(key = "rh_$shNm") {
-                    CompactSubfolderHeader("🏪 $shNm", "${rList.size}", CatalogFilterEngine.formatRs(rList.sumOf { if (it.paidPaise > 0L) it.paidPaise else it.totalPaise }), isShOpen, { openRctShop = if (openRctShop == shNm) null else shNm })
+                    CompactSubfolderHeader("🏪 $shNm", "${rList.size}", CatalogFilterEngine.formatRs(rList.sumOf { if (it.paidPaise > 0L) it.paidPaise else it.totalPaise }), isShOpen, { if (rctSearch.isNotBlank() || rctLetter != null) rctShopOverride = rctShopOverride + (shNm to !isShOpen) else openRctShop = if (openRctShop == shNm) null else shNm })
                 }
                 if (isShOpen) items(rList, key = { it.id }) { r ->
                     Card(Modifier.fillMaxWidth()) {
@@ -266,8 +270,8 @@ fun BuyerCartAndQrScreen(
         // T: Saved Shopping Templates (A-Z)
         item {
             val forceTpl = tplSearch.isNotBlank() || tplLetter != null
-            CompactSubfolderHeader("T • Saved Templates (A–Z)", "${savedTemplates.size}", "", tplOpen || forceTpl, { tplOpen = !tplOpen })
-            if (tplOpen || forceTpl) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            LaunchedEffect(forceTpl) { if (forceTpl) tplOpen = true }; CompactSubfolderHeader("T • Saved Templates (A–Z)", "${savedTemplates.size}", "", tplOpen, { tplOpen = !tplOpen })
+            if (tplOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (cartItems.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         SmartSuggestTextField(tplName, { tplName = it }, "Template Name", modifier = Modifier.weight(1f), suggestions = remember(tplName) { AutoSuggestCatalog.buildRanked(SuggestField.TEMPLATE_NAME, query = tplName) }, showFocusJump = false)

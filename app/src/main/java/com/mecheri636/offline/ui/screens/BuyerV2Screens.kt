@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.Flow
     val targetRs = targetRsStr.toDoubleOrNull() ?: 0.0; val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Multi-Shop Compare & ₹→Weight / விலை ஒப்பீடு", fontWeight = FontWeight.Bold)
+            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Multi-Shop Compare & ₹→Weight", "கடை விலை ஒப்பீடு & ₹→எடை"), fontWeight = FontWeight.Bold)
             Text("Item: ${prod?.nameTa ?: ""} • ${prod?.nameEn ?: "#$selId"}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             if (savingsPaise > 0L) Text("Fresh (<48h) Savings: Save up to ${CatalogFilterEngine.formatRs(savingsPaise)}/$unit", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {

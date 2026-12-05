@@ -71,6 +71,7 @@ import java.util.*
     }
     val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal); val totalDue = list.sumOf { it.balancePaise }; val sep = "\u007C"
     val forceListOpen = uSearch.isNotBlank() || uLetter != null
+    LaunchedEffect(uSearch, uLetter) { if (forceListOpen) listOpen = true }
     LaunchedEffect(Unit) { onLoadDraft("draft_udhaar") { raw -> val p = raw?.split(sep, limit = 4); if (p != null && p.size == 4) { alias = p[0]; area = p[1]; amt = p[2]; risk = p[3].ifBlank { "NORMAL" } } } }
     LaunchedEffect(alias, area, amt, risk) { if (alias.isNotBlank() || amt.isNotBlank()) onSaveDraft("draft_udhaar", listOf(alias.replace(sep, " "), area.replace(sep, " "), amt, risk).joinToString(sep)) }
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -88,7 +89,7 @@ import java.util.*
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (repaymentOnly) Text("Udhaar OFF — Repayment-Only Mode (unpaid balances exist)", fontSize = 11.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                     if (sel != null) Text("Selected: ${sel!!.alias} (Bal ${CatalogFilterEngine.formatRs(sel!!.balancePaise)})", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                    OutlinedTextField(alias, { alias = it }, label = { Text("Customer Name / பெயர்") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(alias, { alias = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Customer Name", "வாடிக்கையாளர் பெயர்")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(area, { area = it }, label = { Text("Street / Area Note") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(amt, { amt = it }, label = { Text("Amount ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("NORMAL", "WATCH", "HIGH_RISK").forEach { r -> FilterChip(risk == r, { risk = r }, { Text(r, fontSize = 11.sp) }) } }
@@ -102,9 +103,9 @@ import java.util.*
             }
         }
         item {
-            CompactSubfolderHeader("C • Customers (A–Z)", "${visibleList.size}", CatalogFilterEngine.formatRs(totalDue), listOpen || forceListOpen, { listOpen = !listOpen })
+            CompactSubfolderHeader("C • Customers (A–Z)", "${visibleList.size}", CatalogFilterEngine.formatRs(totalDue), listOpen, { listOpen = !listOpen })
         }
-        if (listOpen || forceListOpen) {
+        if (listOpen) {
             if (list.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.End) {
@@ -148,8 +149,8 @@ import java.util.*
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedTextField(openS, { openS = it }, label = { Text("Opening Float ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(cntS, { cntS = it }, label = { Text("Counted Cash ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(note, { note = it }, label = { Text("Note / குறிப்பு") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Button({ onSave(openS.toDoubleOrNull() ?: 0.0, cntS.toDoubleOrNull() ?: 0.0, note); cntS = ""; note = ""; onClearDraft("draft_z"); newOpen = false }, Modifier.fillMaxWidth()) { Text("Save Cash Z-Report / சேமி") }
+                    OutlinedTextField(note, { note = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Note", "குறிப்பு")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Button({ onSave(openS.toDoubleOrNull() ?: 0.0, cntS.toDoubleOrNull() ?: 0.0, note); cntS = ""; note = ""; onClearDraft("draft_z"); newOpen = false }, Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save Cash Z-Report", "பண Z-அறிக்கை சேமி")) }
                 }
             }
         }
@@ -186,14 +187,16 @@ private fun SellerAuditLogPanel(logs: List<AuditLogEntity>) {
     }
     val grouped = remember(vis) { vis.groupBy { it.actionType }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
     val forceOpen = q.isNotBlank() || selLetter != null
+    var auditOverride by remember { mutableStateOf>(emptyMap()) }
+    LaunchedEffect(q, selLetter) { auditOverride = emptyMap() }
 
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { CompactSearchAndAZBar(q, { q = it }, letters, selLetter, { selLetter = it }, "🔍 Search Audit A–Z (${vis.size})") }
         if (grouped.isEmpty()) item { Text("No audit entries match.", fontSize = 12.sp, modifier = Modifier.padding(8.dp)) }
         grouped.forEach { (actionType, list) ->
-            val isOpen = forceOpen || openType == actionType
+            val isOpen = auditOverride[actionType] ?: (forceOpen || openType == actionType)
             item(key = "ah_$actionType") {
-                CompactSubfolderHeader(actionType, "${list.size}", "", isOpen, { openType = if (openType == actionType) null else actionType })
+                CompactSubfolderHeader(actionType, "${list.size}", "", isOpen, { if (forceOpen) auditOverride = auditOverride + (actionType to !isOpen) else openType = if (openType == actionType) null else actionType })
             }
             if (isOpen) items(list, key = { it.id }) { a ->
                 Card(Modifier.fillMaxWidth()) {

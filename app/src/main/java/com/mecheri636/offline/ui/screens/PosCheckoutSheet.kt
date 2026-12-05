@@ -152,6 +152,6 @@ fun GiantBuyerBillFlipDialog(
                 }
             }
         },
-        confirmButton = { Button(onClick = onDismiss) { Text("Close / மூடு") } }
+        confirmButton = { Button(onClick = onDismiss) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Close", "மூடு")) } }
     )
 }

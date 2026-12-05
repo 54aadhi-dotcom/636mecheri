@@ -39,10 +39,11 @@ import kotlinx.coroutines.launch
                 }
             }
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (role == UserRole.SELLER) { FilterChip(filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } }, { Text("My Shop", fontSize = 12.sp) }); FilterChip(!filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } }, { Text("+160", fontSize = 12.sp) }) }
-                AssistChip({ val m = ViewMode.values(); onUpdateFilter { it.copy(viewMode = m[(it.viewMode.ordinal + 1) % m.size]) } }, { Text(filter.viewMode.labelEn, fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.GridView, null, Modifier.size(15.dp)) })
-                AssistChip(onOpenSortSheet, { Text("Sort", fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(15.dp)) })
-                AssistChip(onOpenFilterSheet, { Text("Filter", fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(15.dp)) })
+                val isTaBar = LocalIndiaLang.current.code == "ta"
+                if (role == UserRole.SELLER) { FilterChip(filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } }, { Text(if (isTaBar) "என் கடை" else "My Shop", fontSize = 12.sp) }); FilterChip(!filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } }, { Text("+160", fontSize = 12.sp) }) }
+                AssistChip({ val m = ViewMode.values(); onUpdateFilter { it.copy(viewMode = m[(it.viewMode.ordinal + 1) % m.size]) } }, { Text(if (isTaBar) filter.viewMode.labelTa else filter.viewMode.labelEn, fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.GridView, null, Modifier.size(15.dp)) })
+                AssistChip(onOpenSortSheet, { Text(if (isTaBar) "வரிசை" else "Sort", fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(15.dp)) })
+                AssistChip(onOpenFilterSheet, { Text(if (isTaBar) "வடிகட்டி" else "Filter", fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(15.dp)) })
                 AssistChip(onOpenCustomizeDialog, { Text("UI", fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(15.dp)) })
             }
         }
@@ -97,10 +98,10 @@ import kotlinx.coroutines.launch
                 }
             }
         }
-        if (displayItems.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(if (role == UserRole.SELLER && filter.sellerShowAddedOnly && items.isEmpty()) "No items added yet.\nTap '+ Pick 160' above!\n\nமேலே '+ Pick 160' தட்டி பொருட்களைச் சேர்க்கவும்." else "No matching items found.\nபொருந்தும் பொருட்கள் எதுவும் இல்லை.", textAlign = TextAlign.Center) }
+        if (displayItems.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(if (role == UserRole.SELLER && filter.sellerShowAddedOnly && items.isEmpty()) PanIndiaStrings.biText("No items added yet.\nTap '+160' above!", "பொருட்கள் இல்லை.\nமேலே '+160' தட்டி சேர்க்கவும்.") else PanIndiaStrings.biText("No matching items found.", "பொருந்தும் பொருட்கள் இல்லை."), textAlign = TextAlign.Center) }
         else Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(hideKb).then(pinchMod)) {
             when (filter.viewMode) {
-                ViewMode.ACCORDION_HEADERS -> AccordionHeadersBrowser(CatalogFilterEngine.groupByCategory(displayItems), role, customization, expandedId, onTap, onSellerToggleEnable, onSellerBulkCategory, onSellerEditItem, onBuyerSetQty, onBuyerHideItem, filter.searchQuery.isNotBlank() || azLetter != null)
+                ViewMode.ACCORDION_HEADERS -> AccordionHeadersBrowser(CatalogFilterEngine.groupByCategory(displayItems), role, customization, expandedId, onTap, onSellerToggleEnable, onSellerBulkCategory, onSellerEditItem, onBuyerSetQty, onBuyerHideItem, filter.searchQuery.isNotBlank() || azLetter != null, "${role.name}|${filter.searchQuery.trim()}|${azLetter.orEmpty()}")
                 ViewMode.COMPACT_LIST -> LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.fillMaxSize()) { items(displayItems, key = { it.productId }, contentType = { it.categoryCode }) { it -> CompactProductRow(it, role, customization, expandedId == it.productId, { onTap(it) }, onSellerToggleEnable, onSellerEditItem, onBuyerSetQty, onBuyerHideItem, onSellerQuickPriceDelta); HorizontalDivider(thickness = 0.5.dp) } }
                 else -> LazyVerticalGrid(columns = GridCells.Fixed(span), state = gridState, contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxSize()) { items(displayItems, key = { it.productId }, contentType = { it.categoryCode }) { it -> GridProductCard(it, role, customization, span == 4, { onTap(it) }, onSellerToggleEnable, onSellerEditItem, onBuyerSetQty, onSellerQuickPriceDelta) } }
             }
@@ -117,23 +118,27 @@ private fun AccordionHeadersBrowser(
     sections: List<CategorySection>, role: UserRole, customization: VisualCustomization, expandedProductId: Int?,
     onTapItem: (CatalogDisplayItem) -> Unit, onSellerToggleEnable: (Int, Boolean) -> Unit, onSellerBulkCategory: (String, Boolean) -> Unit,
     onSellerEditItem: (CatalogDisplayItem) -> Unit, onBuyerSetQty: (Int, Long, Long) -> Unit, onBuyerHideItem: (Int) -> Unit,
-    autoExpandAll: Boolean = false
+    autoExpandAll: Boolean = false,
+    autoExpandKey: String = ""
 ) {
     val listState = rememberLazyListState()
     val sortedSections = remember(sections) { sections.sortedBy { it.titleEn.lowercase() } }
-    // Collapsed by default so all A-Z category folders fit cleanly on 1 smartphone screen
-    var expandedHeaders by remember(sortedSections) { mutableStateOf(emptySet<String>()) }
+    // Keeps user's Open/Fold taps working even while A-Z / Search filter is active, and never collapses when tapping + Add
+    var expandedHeaders by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(autoExpandKey) {
+        expandedHeaders = if (autoExpandAll) sortedSections.map { it.code }.toSet() else emptySet()
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text("📁 Categories A–Z (${sortedSections.size})", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(PanIndiaStrings.biText("📁 Categories A–Z (${sortedSections.size})", "📁 பிரிவுகள் A–Z (${sortedSections.size})"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton({ expandedHeaders = sortedSections.map { it.code }.toSet() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) { Text("▼ Open", fontSize = 10.sp) }
-                TextButton({ expandedHeaders = emptySet() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) { Text("▲ Fold", fontSize = 10.sp) }
+                TextButton({ expandedHeaders = sortedSections.map { it.code }.toSet() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.defaultMinSize(minHeight = 30.dp)) { Text(PanIndiaStrings.biText("▼ Open", "▼ திற"), fontSize = 10.sp) }
+                TextButton({ expandedHeaders = emptySet() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.defaultMinSize(minHeight = 30.dp)) { Text(PanIndiaStrings.biText("▲ Fold", "▲ மடி"), fontSize = 10.sp) }
             }
         }
         LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxSize()) {
             sortedSections.forEach { sec ->
-                val isOpen = autoExpandAll || sec.code in expandedHeaders
+                val isOpen = sec.code in expandedHeaders
                 val azItems = sec.items.sortedBy { it.nameEn.lowercase() }
                 item(key = "hdr_${sec.code}") {
                     val lcSec = LocalIndiaLang.current.code

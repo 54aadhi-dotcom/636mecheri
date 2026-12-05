@@ -44,7 +44,7 @@ fun PosShiftSwitcherDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("👤 Switch Shift / ஷிப்ட் மாற்றம்", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+        title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("👤 Switch Shift", "👤 ஷிப்ட் மாற்றம்"), fontWeight = FontWeight.Bold, fontSize = 15.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Active: $activeCashier", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -318,6 +318,7 @@ private fun StaffPayoutPane(
     val totalPayableBata = remember(summaries) { summaries.sumOf { it.bataPayablePaise } }
     val totalNetSales = remember(summaries) { summaries.sumOf { it.netExclTaxPaise } }
     val forceOpen = search.isNotBlank() || selLetter != null
+    LaunchedEffect(search, selLetter) { if (forceOpen) payoutOpen = true }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // Active cashier + Owner-locked roster/bata bar
@@ -374,11 +375,11 @@ private fun StaffPayoutPane(
                 title = "Staff Performance & Bata (A-Z)",
                 countBadge = "${summaries.size}",
                 trailingText = if (bataConfig.enabled) fmtRs(totalPayableBata) else fmtRs(totalNetSales),
-                expanded = payoutOpen || forceOpen,
+                expanded = payoutOpen,
                 onToggle = { payoutOpen = !payoutOpen }
             )
         }
-        if (payoutOpen || forceOpen) {
+        if (payoutOpen) {
             item {
                 CompactSearchAndAZBar(search, { search = it }, letters, selLetter, { selLetter = it }, "🔍 Search Staff A-Z")
             }
@@ -442,6 +443,7 @@ private fun StaffItemBataPane(
     val sumNet = remember(displayRows) { displayRows.sumOf { it.netExclTaxPaise } }
     val sumBata = remember(displayRows) { displayRows.sumOf { it.bataPayablePaise } }
     val forceOpen = search.isNotBlank() || selLetter != null
+    LaunchedEffect(search, selLetter) { if (forceOpen) listOpen = true }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
@@ -467,11 +469,11 @@ private fun StaffItemBataPane(
                 title = "Staff × Item Sales (${if (staffFilter == "ALL") "All" else staffFilter})",
                 countBadge = "${displayRows.size}",
                 trailingText = if (bataConfig.enabled) "Bata ${fmtRs(sumBata)}" else fmtRs(sumNet),
-                expanded = listOpen || forceOpen,
+                expanded = listOpen,
                 onToggle = { listOpen = !listOpen }
             )
         }
-        if (listOpen || forceOpen) {
+        if (listOpen) {
             if (displayRows.isEmpty()) {
                 item { Text("No item sales for this filter.", fontSize = 12.sp, modifier = Modifier.padding(8.dp)) }
             }
@@ -511,6 +513,7 @@ private fun LeakageRadarPane(report: LeakageRadarReport, fmtRs: (Long) -> String
         AZIndexHelper.filterAndSortAZ(report.staffRows, selLetter, search, { it.staffName })
     }
     val forceOpen = search.isNotBlank() || selLetter != null
+    LaunchedEffect(search, selLetter) { if (forceOpen) riskOpen = true }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
@@ -527,11 +530,11 @@ private fun LeakageRadarPane(report: LeakageRadarReport, fmtRs: (Long) -> String
                 title = "Staff Risk Watch (A-Z)",
                 countBadge = "${report.staffRows.size}",
                 trailingText = "${report.staffRows.count { it.risk == LeakageRiskLevel.HIGH }} High",
-                expanded = riskOpen || forceOpen,
+                expanded = riskOpen,
                 onToggle = { riskOpen = !riskOpen }
             )
         }
-        if (riskOpen || forceOpen) {
+        if (riskOpen) {
             item { CompactSearchAndAZBar(search, { search = it }, letters, selLetter, { selLetter = it }, "🔍 Search Staff Risk") }
             items(filteredStaff, key = { "lk_${it.staffName}" }) { r ->
                 val badgeColor = when (r.risk) {

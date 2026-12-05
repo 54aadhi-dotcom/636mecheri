@@ -173,7 +173,7 @@ fun TrustVerifierScreen(
                         Text(report.kernelSocketProofMessage, style = MaterialTheme.typography.bodySmall)
                         Text("RFC 5737 self-test IP 192.0.2.1:80 (0 bytes leave device).", style = MaterialTheme.typography.labelSmall)
                         Text("SHA-256: ${report.apkSha256}", style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = onReRunAudit, modifier = Modifier.fillMaxWidth()) { Text("Re-Run Audit / மீண்டும் சோதி") }
+                        OutlinedButton(onClick = onReRunAudit, modifier = Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Re-Run Audit", "மீண்டும் சோதி")) }
                     }
                 }
             }
@@ -188,7 +188,7 @@ fun TrustVerifierScreen(
                     if (report == null) CircularProgressIndicator() else {
                         Text(if (report.isManifestZeroNetwork) "PASS ✅ Zero Network permissions!" else "FAIL: ${report.forbiddenPermissionsFound}", fontWeight = FontWeight.SemiBold)
                         Text("Declared (${report.declaredPermissions.size}): ${report.declaredPermissions.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = onReRunAudit, modifier = Modifier.fillMaxWidth()) { Text("Re-Run Audit / மீண்டும் சோதி") }
+                        OutlinedButton(onClick = onReRunAudit, modifier = Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Re-Run Audit", "மீண்டும் சோதி")) }
                     }
                 }
             }
@@ -197,7 +197,7 @@ fun TrustVerifierScreen(
     if (showRelaunchDialog) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Backup Restored / பேக்கப் மீட்கப்பட்டது") },
+            title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Backup Restored", "பேக்கப் மீட்கப்பட்டது")) },
             text = { Text("Database verified & replaced safely. Tap below to relaunch 636mecheri cleanly.") },
             confirmButton = {
                 Button({

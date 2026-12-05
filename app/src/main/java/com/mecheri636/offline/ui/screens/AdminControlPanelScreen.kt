@@ -49,6 +49,8 @@ fun AdminControlPanelScreen(
     var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
     var openSec by remember { mutableStateOf<String?>(null) }
+    var secOverride by remember { mutableStateOf>(emptyMap()) }
+    LaunchedEffect(q) { secOverride = emptyMap() }
     var settingSearch by remember { mutableStateOf("") }
     var customSearch by remember { mutableStateOf("") }
     var customLetter by remember { mutableStateOf<String?>(null) }
@@ -99,8 +101,8 @@ fun AdminControlPanelScreen(
 
         // Subfolder B: Billing, POS & Features (A-Z toggles)
         if (matchSec("billing pos features audio evening flip kooru morning sound strict stock tare udhaar")) item {
-            val isOpen = q.isNotEmpty() || openSec == "B"
-            CompactSubfolderHeader("B • Billing, POS & Features", "9", config.preset.labelEn, isOpen, { openSec = if (openSec == "B") null else "B" })
+            val isOpen = secOverride["B"] ?: (q.isNotEmpty() || openSec == "B")
+            CompactSubfolderHeader("B • Billing, POS & Features", "9", config.preset.labelEn, isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("B" to !isOpen) else openSec = if (openSec == "B") null else "B" })
             if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FeatureToggleRow("🔊 Audio Beep / பீப் ஒலி", config.soundFeedbackEnabled) { v -> onUpdateConfig { it.copy(soundFeedbackEnabled = v) } }
@@ -118,8 +120,8 @@ fun AdminControlPanelScreen(
 
         // Subfolder C: Collection Bata & Staff Plugins
         if (matchSec("collection bata staff commission gst udhaar pin plugin payroll")) item {
-            val isOpen = q.isNotEmpty() || openSec == "C"
-            CompactSubfolderHeader("C • Collection Bata & Staff Plugin", if (bataConfig.enabled) "ON" else "OFF", "${bataConfig.basePct}%", isOpen, { openSec = if (openSec == "C") null else "C" })
+            val isOpen = secOverride["C"] ?: (q.isNotEmpty() || openSec == "C")
+            CompactSubfolderHeader("C • Collection Bata & Staff Plugin", if (bataConfig.enabled) "ON" else "OFF", "${bataConfig.basePct}%", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("C" to !isOpen) else openSec = if (openSec == "C") null else "C" })
             if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FeatureToggleRow("🏆 Collection Bata Commission", bataConfig.enabled) { on -> onUpdateBataConfig { it.copy(enabled = on) } }
@@ -137,8 +139,8 @@ fun AdminControlPanelScreen(
 
         // Subfolder I: Items (Custom #10001+ A-Z)
         if (matchSec("items custom product add edit archive")) item {
-            val isOpen = q.isNotEmpty() || openSec == "I"
-            CompactSubfolderHeader("I • Items (Custom A–Z)", "${customItems.size}", "", isOpen, { openSec = if (openSec == "I") null else "I" })
+            val isOpen = secOverride["I"] ?: (q.isNotEmpty() || openSec == "I")
+            CompactSubfolderHeader("I • Items (Custom A–Z)", "${customItems.size}", "", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("I" to !isOpen) else openSec = if (openSec == "I") null else "I" })
             if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(cNameEn, { cNameEn = it }, label = { Text("Name (English)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -172,8 +174,8 @@ fun AdminControlPanelScreen(
 
         // Subfolder P: Presets (Evening % & Tare g)
         if (matchSec("presets evening discount tare grams")) item {
-            val isOpen = q.isNotEmpty() || openSec == "P"
-            CompactSubfolderHeader("P • Presets (Evening & Tare)", "${config.eveningDiscountPercent}%", "${config.tarePreset1Grams}/${config.tarePreset2Grams}g", isOpen, { openSec = if (openSec == "P") null else "P" })
+            val isOpen = secOverride["P"] ?: (q.isNotEmpty() || openSec == "P")
+            CompactSubfolderHeader("P • Presets (Evening & Tare)", "${config.eveningDiscountPercent}%", "${config.tarePreset1Grams}/${config.tarePreset2Grams}g", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("P" to !isOpen) else openSec = if (openSec == "P") null else "P" })
             if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -196,8 +198,8 @@ fun AdminControlPanelScreen(
 
         // Subfolder R: Reports, Print & Export
         if (matchSec("reports print export pdf csv poster qr thermal a4")) item {
-            val isOpen = q.isNotEmpty() || openSec == "R"
-            CompactSubfolderHeader("R • Reports, Print & Export", paper.name, "PDF/CSV", isOpen, { openSec = if (openSec == "R") null else "R" })
+            val isOpen = secOverride["R"] ?: (q.isNotEmpty() || openSec == "R")
+            CompactSubfolderHeader("R • Reports, Print & Export", paper.name, "PDF/CSV", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("R" to !isOpen) else openSec = if (openSec == "R") null else "R" })
             if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

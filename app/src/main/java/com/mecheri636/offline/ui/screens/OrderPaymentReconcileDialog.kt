@@ -75,14 +75,14 @@ fun OrderPaymentReconcileDialog(
                         Text("⚠ Overpayment (+${CatalogFilterEngine.formatRs(-calc.variancePaise)}). Logged as OVERPAID.", Modifier.padding(8.dp), fontSize = 11.sp, color = Color(0xFFE65100), fontWeight = FontWeight.SemiBold)
                     }
                     if (showVarReasons) {
-                        Text("Variance Reason / வேறுபாடு காரணம்", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Variance Reason", "வேறுபாடு காரணம்"), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("NONE", "SHORT_CASH", "FAKE_UPI", "DISCOUNT_GIVEN").forEach { vr -> FilterChip(reason == vr, { reason = vr }, { Text(vr.replace("_", " "), fontSize = 11.sp) }) }
                         }
                     }
                     if (mode == "UDHAAR" || order.customerId > 0L) {
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Text("Udhaar Customer / கடன் வாடிக்கையாளர்", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Udhaar Customer", "கடன் வாடிக்கையாளர்"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             TextButton({ showNewCust = !showNewCust }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(if (showNewCust) "Close" else "+ New") }
                         }
                         if (showNewCust) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -95,7 +95,7 @@ fun OrderPaymentReconcileDialog(
                         }
                         if (needsCust) Text("Select or add a customer before saving Udhaar.", fontSize = 11.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                     }
-                    OutlinedTextField(note, { note = it }, label = { Text("Note / குறிப்பு") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(note, { note = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Note", "குறிப்பு")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text("Result: ${calc.paymentStatus} • ${calc.varianceReason} • Collected ${CatalogFilterEngine.formatRs(calc.collectedPaise)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(10.dp))

@@ -92,4 +92,11 @@ object PanIndiaStrings {
 
     @Composable
     fun simpleCurrent(): SimpleUiLabels = simpleForCode(LocalIndiaLang.current.code)
+
+    fun bi(en: String, ta: String, code: String?): String =
+        if (code?.lowercase() == "ta") ta else en
+
+    @Composable
+    fun biText(en: String, ta: String): String =
+        bi(en, ta, LocalIndiaLang.current.code)
 }

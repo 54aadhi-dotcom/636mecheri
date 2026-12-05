@@ -40,15 +40,17 @@ import java.util.*
     }
     val grouped = remember(filtered) { filtered.groupBy { bucketOf(it) }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
     val forceOpen = search.isNotBlank() || selLetter != null
+    var bucketOverride by remember { mutableStateOf>(emptyMap()) }
+    LaunchedEffect(search, selLetter) { bucketOverride = emptyMap() }
 
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { CompactSearchAndAZBar(search, { search = it }, letters, selLetter, { selLetter = it }, "🔍 Bill # / Buyer / Staff A–Z") }
         if (grouped.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("No bills match.", Modifier.padding(14.dp), fontSize = 12.sp) } }
         grouped.forEach { (bucket, list) ->
-            val isOpen = forceOpen || openBucket == bucket
+            val isOpen = bucketOverride[bucket] ?: (forceOpen || openBucket == bucket)
             val sumP = list.sumOf { it.totalPaise }
             item(key = "ob_$bucket") {
-                CompactSubfolderHeader("🧾 $bucket", "${list.size}", CatalogFilterEngine.formatRs(sumP), isOpen, { openBucket = if (openBucket == bucket) null else bucket })
+                CompactSubfolderHeader("🧾 $bucket", "${list.size}", CatalogFilterEngine.formatRs(sumP), isOpen, { if (forceOpen) bucketOverride = bucketOverride + (bucket to !isOpen) else openBucket = if (openBucket == bucket) null else bucket })
             }
             if (isOpen) items(list, key = { it.orderId }) { o ->
                 val isVoid = o.orderStatus == "VOIDED" || o.paymentStatus == "VOID"
@@ -57,7 +59,7 @@ import java.util.*
                         Column(Modifier.weight(1f)) {
                             Text("${o.receiptCode} • ${o.paymentMode} (${o.buyerAlias})", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${fmt.format(Date(o.createdAt))} • ${CatalogFilterEngine.formatRs(o.totalPaise)} (${o.paymentStatus})", style = MaterialTheme.typography.bodySmall, fontSize = 10.sp)
-                            if (isVoid) Text("VOIDED / ரத்து", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                            if (isVoid) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("VOIDED", "ரத்து"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                         }
                         if (!isVoid) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             OutlinedButton({ if (ownerPinRequired && onVerifyOwnerPin != null) pendingPinGate = "Edit Payment ${o.receiptCode}" to { editOrder = o } else editOrder = o }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("✎ Pay", fontSize = 10.sp) }
@@ -87,14 +89,16 @@ private fun MorningRateSweepPanel(
     }
     val grouped = remember(filtered) { filtered.groupBy { it.categoryEn.ifBlank { it.categoryCode } }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
     val forceOpen = search.isNotBlank() || selLetter != null
+    var catOverride by remember { mutableStateOf>(emptyMap()) }
+    LaunchedEffect(search, selLetter) { catOverride = emptyMap() }
 
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { CompactSearchAndAZBar(search, { search = it }, letters, selLetter, { selLetter = it }, "🔍 Morning Rate A–Z (${items.size})") }
         if (items.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("Enable items in Catalog ('+160') first.", Modifier.padding(14.dp)) } }
         grouped.forEach { (cat, list) ->
-            val isOpen = forceOpen || openCat == cat
+            val isOpen = catOverride[cat] ?: (forceOpen || openCat == cat)
             item(key = "mr_$cat") {
-                CompactSubfolderHeader("☀️ $cat", "${list.size}", "", isOpen, { openCat = if (openCat == cat) null else cat })
+                CompactSubfolderHeader("☀️ $cat", "${list.size}", "", isOpen, { if (forceOpen) catOverride = catOverride + (cat to !isOpen) else openCat = if (openCat == cat) null else cat })
             }
             if (isOpen) items(list, key = { it.productId }) { item ->
                 var sellStr by remember(item.productId, item.pricePaise) { mutableStateOf(if (item.pricePaise > 0L) "${item.pricePaise / 100.0}" else "") }

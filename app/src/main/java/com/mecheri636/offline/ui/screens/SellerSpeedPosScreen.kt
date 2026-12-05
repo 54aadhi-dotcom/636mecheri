@@ -87,7 +87,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
                 OutlinedTextField(
                     value = voicePluText,
                     onValueChange = { voicePluText = it },
-                    placeholder = { Text("🎙️ Voice / PLU (e.g. 1*500, 2kg தக்காளி)", fontSize = 11.sp, maxLines = 1) },
+                    placeholder = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🎙️ Voice / PLU (1*500, 2kg tomato)", "🎙️ Voice / PLU (1*500, 2kg தக்காளி)"), fontSize = 11.sp, maxLines = 1) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -129,7 +129,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { top12.forEach { it -> val st = AccountingMath.evaluateSlotStock(it.stockQtyMilli, 2000L, reservedByProduct[it.productId] ?: 0L, false).level; val dot = when (st) { StockWarningLevel.EXCEEDS_STOCK -> " 🔴"; StockWarningLevel.LOW_STOCK -> " 🟠"; else -> "" }; AssistChip({ keypadItem = it; keypadTier = null; keypadIsEdit = false }, leadingIcon = { ProductVectorIcon(it.productId, it.nameEn, 18) }, label = { Text("${PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa)}$dot", fontSize = 11.sp, maxLines = 1) }) } }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (draftRows.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("Tap '🔍 Pick All', a staple chip above, or '+ இதர ₹' to start billing.", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall) } }
+            if (draftRows.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Tap '🔍 Pick All', a staple chip above, or '+ Misc ₹' to start billing.", "'🔍 Pick All', விரைவு பொருள் அல்லது '+ இதர ₹' தட்டி பில் தொடங்கவும்."), Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall) } }
             items(draftRows, key = { it.id }) { row ->
                 val prod = catalogMap[row.productId]; val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
                 val isMisc = row.productId <= 0 || prod == null; val rowTier = if (row.customLabel.startsWith("@T:")) row.customLabel.removePrefix("@T:").take(1) else "A"; val lbl = if (isMisc) row.customLabel.ifBlank { "இதர" } else (prod?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#${row.productId}")
@@ -160,7 +160,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
                 }
             }
         }
-        Surface(tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Column { Text("Total (${draftRows.size} items)", style = MaterialTheme.typography.labelSmall); Text(CatalogFilterEngine.formatRs(billPaise), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ onClearSlot(activeSlot) }, enabled = draftRows.isNotEmpty()) { Text("Clear") }; Button({ if (slotExceeds.isNotEmpty()) showForceSellDialog = true else showCheckout = true }, enabled = draftRows.isNotEmpty() && billPaise > 0L) { Text(if (slotExceeds.isNotEmpty()) "⛔ Stock" else "Pay / பில்", fontWeight = FontWeight.Bold) } } } }
+        Surface(tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Column { Text("Total (${draftRows.size} items)", style = MaterialTheme.typography.labelSmall); Text(CatalogFilterEngine.formatRs(billPaise), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ onClearSlot(activeSlot) }, enabled = draftRows.isNotEmpty()) { Text("Clear") }; Button({ if (slotExceeds.isNotEmpty()) showForceSellDialog = true else showCheckout = true }, enabled = draftRows.isNotEmpty() && billPaise > 0L) { Text(if (slotExceeds.isNotEmpty()) "⛔ Stock" else com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Pay", "பில்"), fontWeight = FontWeight.Bold) } } } }
     }
     if (showPicker) {
         var useAz by remember { mutableStateOf(!isTamil) }
@@ -234,7 +234,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
         var mLabel by remember { mutableStateOf("") }; var mRs by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showMisc = false },
-            title = { Text("➕ இதர (Misc ₹)") },
+            title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("➕ Misc ₹", "➕ இதர ₹")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(mLabel, { mLabel = it }, label = { Text("Label (e.g. Bag / Carry)") }, singleLine = true)
@@ -247,7 +247,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
             }
         )
     }
-    if (showForceSellDialog) AlertDialog({ showForceSellDialog = false }, title = { Text("⚠ Stock Shortfall / இருப்பு குறைவு") }, text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text("Open POS slots exceed logged stock:", style = MaterialTheme.typography.bodySmall); slotExceeds.forEach { (pr, chk) -> Text("• ${PanIndiaProduceNames.displayName(pr.productId, pr.nameEn, pr.nameTa)}: Short ${CatalogFilterEngine.formatQty(chk.shortfallMilli, pr.unit)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) }; Text("Reduce quantity or restock before billing.", style = MaterialTheme.typography.labelSmall) } }, confirmButton = { Button({ showForceSellDialog = false }) { Text("OK") } })
+    if (showForceSellDialog) AlertDialog({ showForceSellDialog = false }, title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚠ Stock Shortfall", "⚠ இருப்பு குறைவு")) }, text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text("Open POS slots exceed logged stock:", style = MaterialTheme.typography.bodySmall); slotExceeds.forEach { (pr, chk) -> Text("• ${PanIndiaProduceNames.displayName(pr.productId, pr.nameEn, pr.nameTa)}: Short ${CatalogFilterEngine.formatQty(chk.shortfallMilli, pr.unit)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) }; Text("Reduce quantity or restock before billing.", style = MaterialTheme.typography.labelSmall) } }, confirmButton = { Button({ showForceSellDialog = false }) { Text("OK") } })
     if (showCheckout) {
         PosCheckoutDialog(billPaise, customers, buildUpiQr, onAddUdhaarCustomer, { mode, cashP, upiP, custId, utr -> onCheckout(activeSlot, mode, cashP, upiP, custId, utr, eveningModeOn); showCheckout = false }, { showCheckout = false })
     }

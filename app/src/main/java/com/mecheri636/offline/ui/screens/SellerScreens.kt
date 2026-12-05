@@ -30,14 +30,14 @@ fun SellerShopSetupCard(existing: SellerProfileEntity?, onSave: (String, String,
     var payee by remember(existing) { mutableStateOf(existing?.upiPayeeName ?: "") }
     Card(Modifier.fillMaxWidth().padding(16.dp)) {
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Create Your Offline Shop / உங்கள் கடை", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Create Your Offline Shop", "உங்கள் ஆஃப்லைன் கடை"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("All 160 items start HIDDEN. Tap '+ Add' on items you sell.", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(name, { name = it }, label = { Text("Shop Name / கடை பெயர்") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            SmartSuggestTextField(area, { area = it }, "Area / பகுதி", suggestions = remember(area) { AutoSuggestCatalog.buildRanked(SuggestField.SHOP_AREA, query = area) })
+            OutlinedTextField(name, { name = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Shop Name", "கடை பெயர்")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SmartSuggestTextField(area, { area = it }, com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Area", "பகுதி"), suggestions = remember(area) { AutoSuggestCatalog.buildRanked(SuggestField.SHOP_AREA, query = area) })
             SmartSuggestTextField(upi, { upi = it }, "Shop UPI ID (Optional, e.g. shop@okaxis)", suggestions = remember { AutoSuggestCatalog.buildRanked(SuggestField.UPI_HANDLE) }, onPickSuggestion = { c -> upi = AutoSuggestCatalog.applyUpiHandle(upi, c.value) })
             OutlinedTextField(payee, { payee = it }, label = { Text("UPI Payee Name (Optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Button(onClick = { onSave(name, area, upi, payee) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                Text("Save Shop (100% Offline) / கடையைச் சேமி")
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save Shop (100% Offline)", "கடையைச் சேமி (100% Offline)"))
             }
         }
     }
@@ -69,7 +69,7 @@ fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text("Shop UPI ID / கடை UPI", fontWeight = FontWeight.Bold); Text(profile.upiVpa.ifBlank { "Not set (Cash only)" }, style = MaterialTheme.typography.bodySmall) }
+                        Column(Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Shop UPI ID", "கடை UPI"), fontWeight = FontWeight.Bold); Text(profile.upiVpa.ifBlank { "Not set (Cash only)" }, style = MaterialTheme.typography.bodySmall) }
                         TextButton({ if (isAdminLocked) onRequestUnlock() else editUpi = !editUpi }) { Text(if (isAdminLocked) "🔒 Edit" else if (editUpi) "Close" else "Edit") }
                     }
                     if (editUpi && !isAdminLocked) {
@@ -108,7 +108,7 @@ fun SellerCounterPackingScreen(
     var packedKeys by remember(summary.sessionId) { mutableStateOf(setOf<String>()) }; var tap1Key by remember { mutableStateOf<String?>(null) }; var tap1All by remember { mutableStateOf(false) }
     LaunchedEffect(summary.activeBillPaise) { collStr = "" }
     val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-    if (summary.isWrongShop) { Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) { Text("WARNING: Cart QR belongs to a DIFFERENT shop!\nஎச்சரிக்கை: இது வேறொரு கடைக்கான QR!", Modifier.padding(16.dp), fontWeight = FontWeight.Bold) }; Button(onDone) { Text("Back / திரும்பு") } }; return }
+    if (summary.isWrongShop) { Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) { Text("WARNING: Cart QR belongs to a DIFFERENT shop!\nஎச்சரிக்கை: இது வேறொரு கடைக்கான QR!", Modifier.padding(16.dp), fontWeight = FontWeight.Bold) }; Button(onDone) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Back", "திரும்பு")) } }; return }
     LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { val remKeys = summary.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && "${it.productId}_${it.tierKey}" !in packedKeys }.map { "${it.productId}_${it.tierKey}" }; Text("${L.packing} (${packedKeys.size}/${summary.lines.count { it.status != LineStatus.SOLD_OUT_OR_HIDDEN }})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); if (receiptQr == null && remKeys.isNotEmpty()) OutlinedButton({ if (tap1All) { packedKeys = packedKeys + remKeys; tap1All = false } else { tap1All = true } }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (tap1All) "Tap Again: Pack All (${remKeys.size})" else "Pack All (${remKeys.size})", fontSize = 11.sp) }; if (receiptQr == null) FilledTonalButton({ showAddDlg = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("+ Add", fontSize = 11.sp) }; if (receiptQr == null) OutlinedButton({ onParkOrder?.invoke() ?: onDone() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("⏸ Park", fontSize = 11.sp) } } }
         if (summary.buyerMobile.isNotBlank() || summary.matchedCustomerId > 0L || summary.buyerArea.isNotBlank()) item {
@@ -138,7 +138,7 @@ fun SellerCounterPackingScreen(
             val diffP = summary.activeBillPaise - collP; val upiAmtP = if (payMode == "UPI") collP else if (payMode == "SPLIT") (uD * 100).roundToLong().coerceAtLeast(0L) else 0L
             val upiUri = if (upiAmtP > 0L) buildDynamicUpiQr(upiAmtP, "636mecheri") else null
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1-Tap Payment Rescue / பணம் பெறுதல்", fontWeight = FontWeight.Bold)
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("1-Tap Payment", "பணம் பெறுதல்"), fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("CASH", "UPI", "SPLIT", "UDHAAR").forEach { m -> FilterChip(payMode == m, { payMode = m; if (m == "CASH" || m == "UPI") collStr = defRs; if (m == "SPLIT" && cashStr.isBlank() && upiStr.isBlank()) { cashStr = ""; upiStr = "" } }, { Text(m) }) } }
                 if (payMode == "CASH" || payMode == "UPI") { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { OutlinedTextField(collStr, { collStr = it }, label = { Text("Collected ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); AssistChip({ collStr = defRs }, { Text("Exact ₹$defRs", fontSize = 11.sp) }) } }
                 else if (payMode == "SPLIT") { LinkedCashUpiSlider(summary.activeBillPaise, splitPct, splitLocked, { splitLocked = it }) { p2, cP, uP -> splitPct = p2; cashStr = PillSliderMath.formatCleanDecimal(cP / 100.0); upiStr = PillSliderMath.formatCleanDecimal(uP / 100.0) }; Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(cashStr, { cashStr = it; if (splitLocked) splitLocked = false }, label = { Text("Cash ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(upiStr, { upiStr = it; if (splitLocked) splitLocked = false }, label = { Text("UPI ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) } }
@@ -217,7 +217,7 @@ fun SellerBusinessOpsScreen(
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("MANDI", "AUTO", "BAGS", "RENT").forEach { t -> FilterChip(expType == t, { expType = t }, { Text(t, fontSize = 11.sp) }) } }
                 OutlinedTextField(expAmt, { expAmt = it }, label = { Text("Amount ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
-                SmartSuggestTextField(expNote, { expNote = it }, "Note / குறிப்பு", suggestions = remember(expNote) { AutoSuggestCatalog.buildRanked(SuggestField.EXPENSE_NOTE, query = expNote) })
+                SmartSuggestTextField(expNote, { expNote = it }, com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Note", "குறிப்பு"), suggestions = remember(expNote) { AutoSuggestCatalog.buildRanked(SuggestField.EXPENSE_NOTE, query = expNote) })
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(expCash, { expCash = true }, { Text("💵 Cash") }); FilterChip(!expCash, { expCash = false }, { Text("📱 UPI") }) }
                 Button({ expAmt.toDoubleOrNull()?.let { onAddExpense(expType, it, expNote, expCash); expAmt = ""; expNote = "" } }, Modifier.fillMaxWidth()) { Text("✅ ${L.save}") }
                 recentExpenses.take(6).forEach { e -> Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteExpense(e.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("${e.expenseType}: ${CatalogFilterEngine.formatRs(e.amountPaise)}${if (e.note.isNotBlank()) " (${e.note})" else ""}", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editExp = e }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✎") }; TextButton({ onDeleteExpense(e.id) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }

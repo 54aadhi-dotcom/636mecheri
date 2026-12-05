@@ -176,6 +176,7 @@ private fun ItemwiseReportPane(rows: List<ItemwiseSalesRow>, enabledItems: List<
     }
     val totalGross = remember(rows) { rows.sumOf { it.grossSalesPaise } }
     val forceOpen = query.isNotBlank() || selLetter != null
+    LaunchedEffect(query, selLetter) { if (forceOpen) { soldOpen = true; deadOpen = true } }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
@@ -186,9 +187,9 @@ private fun ItemwiseReportPane(rows: List<ItemwiseSalesRow>, enabledItems: List<
         }
         item { CompactSearchAndAZBar(query, { query = it }, letters, selLetter, { selLetter = it }, "🔍 Search Item A-Z") }
         item {
-            CompactSubfolderHeader("Sold Items (A-Z)", "${filtered.size}", fmtRs(filtered.sumOf { it.grossSalesPaise }), soldOpen || forceOpen, { soldOpen = !soldOpen })
+            CompactSubfolderHeader("Sold Items (A-Z)", "${filtered.size}", fmtRs(filtered.sumOf { it.grossSalesPaise }), soldOpen, { soldOpen = !soldOpen })
         }
-        if (soldOpen || forceOpen) {
+        if (soldOpen) {
             if (filtered.isEmpty()) item { Text("No sold items match.", fontSize = 12.sp, modifier = Modifier.padding(6.dp)) }
             items(filtered, key = { it.productId }) { r ->
                 val qtyStr = if (r.unit == "kg") String.format(Locale.US, "%.2f kg", r.netQtyMilli / 1000.0) else "${r.netQtyMilli / 1000L} ${r.unit}"
@@ -208,9 +209,9 @@ private fun ItemwiseReportPane(rows: List<ItemwiseSalesRow>, enabledItems: List<
         }
         if (deadStock.isNotEmpty()) {
             item {
-                CompactSubfolderHeader("Zero-Sale Stock (A-Z)", "${filteredDead.size}", "Idle", deadOpen || forceOpen, { deadOpen = !deadOpen })
+                CompactSubfolderHeader("Zero-Sale Stock (A-Z)", "${filteredDead.size}", "Idle", deadOpen, { deadOpen = !deadOpen })
             }
-            if (deadOpen || forceOpen) {
+            if (deadOpen) {
                 items(filteredDead, key = { "dead_${it.productId}" }) { d ->
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween) {
@@ -267,6 +268,8 @@ private fun BillwiseRegisterPane(
             .toSortedMap(String.CASE_INSENSITIVE_ORDER)
     }
     val forceOpen = search.isNotBlank() || selLetter != null
+    var staffFolderOverride by remember { mutableStateOf>(emptyMap()) }
+    LaunchedEffect(search, selLetter) { staffFolderOverride = emptyMap() }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
@@ -279,10 +282,10 @@ private fun BillwiseRegisterPane(
             item { Text("No bills match.", fontSize = 12.sp, modifier = Modifier.padding(8.dp)) }
         }
         groupedByStaff.forEach { (staff, list) ->
-            val isOpen = forceOpen || openStaffFolder == staff
+            val isOpen = staffFolderOverride[staff] ?: (forceOpen || openStaffFolder == staff)
             val okTotal = list.filter { it.orderStatus != "VOIDED" && it.paymentStatus != "VOID" }.sumOf { it.totalPaise }
             item(key = "bh_$staff") {
-                CompactSubfolderHeader("👤 $staff", "${list.size}", fmtRs(okTotal), isOpen, { openStaffFolder = if (openStaffFolder == staff) null else staff })
+                CompactSubfolderHeader("👤 $staff", "${list.size}", fmtRs(okTotal), isOpen, { if (forceOpen) staffFolderOverride = staffFolderOverride + (staff to !isOpen) else openStaffFolder = if (openStaffFolder == staff) null else staff })
             }
             if (isOpen) {
                 items(list, key = { it.orderId }) { o ->
@@ -351,6 +354,7 @@ private fun DaywiseStockPane(enabledItems: List<CatalogDisplayItem>, ledger: Lis
         )
     }
     val forceOpen = search.isNotBlank() || selLetter != null
+    LaunchedEffect(search, selLetter) { if (forceOpen) { liveOpen = true; movesOpen = true } }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
@@ -367,9 +371,9 @@ private fun DaywiseStockPane(enabledItems: List<CatalogDisplayItem>, ledger: Lis
         item { CompactSearchAndAZBar(search, { search = it }, stockLetters, selLetter, { selLetter = it }, "🔍 Search Stock A-Z") }
 
         item {
-            CompactSubfolderHeader("📦 Live Stock (A-Z)", "${filteredStock.size}", fmtRs(totalVal), liveOpen || forceOpen, { liveOpen = !liveOpen })
+            CompactSubfolderHeader("📦 Live Stock (A-Z)", "${filteredStock.size}", fmtRs(totalVal), liveOpen, { liveOpen = !liveOpen })
         }
-        if (liveOpen || forceOpen) {
+        if (liveOpen) {
             items(filteredStock, key = { "stk_${it.productId}" }) { item ->
                 val pt = remember(item.varietyTag, item.stockQtyMilli) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
                 Card(Modifier.fillMaxWidth()) {
@@ -396,9 +400,9 @@ private fun DaywiseStockPane(enabledItems: List<CatalogDisplayItem>, ledger: Lis
         }
 
         item {
-            CompactSubfolderHeader("🔄 Stock Moves by Product (A-Z)", "${groupedMoves.size} items", "${ledger.size} logs", movesOpen || forceOpen, { movesOpen = !movesOpen })
+            CompactSubfolderHeader("🔄 Stock Moves by Product (A-Z)", "${groupedMoves.size} items", "${ledger.size} logs", movesOpen, { movesOpen = !movesOpen })
         }
-        if (movesOpen || forceOpen) {
+        if (movesOpen) {
             items(groupedMoves, key = { "mv_${it.first}" }) { (pid, _, entries) ->
                 val prod = nameMap[pid]
                 val dispName = prod?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "Item #$pid"

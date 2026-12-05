@@ -180,7 +180,7 @@ fun HardwareSurvivalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Hardware Survival / பாதுகாப்பு", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+        title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Hardware Survival", "பாதுகாப்பு கருவிகள்"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),

@@ -83,7 +83,7 @@ internal fun ExpandedProductDetailPanel(
         Text("#${item.productId}  ${PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)}", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (LocalIndiaLang.current.code != "en") Text(item.nameEn, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            if (unavail) "Not sold in this shop / இந்த கடையில் இல்லை"
+            if (unavail) com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Not sold in this shop", "இந்த கடையில் இல்லை")
             else if (role == UserRole.BUYER && isHome) "Pre-Shop Home List (/${item.unit})"
             else "${CatalogFilterEngine.formatRs(item.pricePaise)} / ${item.unit}",
             color = if (unavail) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
@@ -197,15 +197,15 @@ internal fun ExpandedProductDetailPanel(
                 }
             }
             Spacer(Modifier.height(4.dp))
-            TextButton({ onBuyerHideItem(item.productId) }) { Text("Hide from my view / பார்வையில் மறை", fontSize = 12.sp) }
+            TextButton({ onBuyerHideItem(item.productId) }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Hide from my view", "பார்வையில் மறை"), fontSize = 12.sp) }
         } else if (role == UserRole.BUYER) {
-            TextButton({ onBuyerHideItem(item.productId) }) { Text("Hide from my view / பார்வையில் மறை", fontSize = 12.sp) }
+            TextButton({ onBuyerHideItem(item.productId) }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Hide from my view", "பார்வையில் மறை"), fontSize = 12.sp) }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ onSellerEditItem(item) }) { Text("Edit ₹ / Grade / Stock") }
                 OutlinedButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }) { Text(if (item.isEnabledInShop) "Hide" else "+ Add") }
             }
         }
-        onClose?.let { TextButton(it) { Text("Close / மூடு") } }
+        onClose?.let { TextButton(it) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Close", "மூடு")) } }
     }
 }

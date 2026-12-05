@@ -60,7 +60,7 @@ fun PosSlotBar(
             }
             AssistChip(
                 onClick = onOpenMiscDialog,
-                label = { Text("➕ இதர ₹", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("➕ Misc ₹", "➕ இதர ₹"), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             )
             if (eveningModeEnabled && eveningDiscountPercent > 0) {
                 val pct = eveningDiscountPercent.coerceIn(0, 90)
