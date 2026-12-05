@@ -806,7 +806,7 @@ interface CatalogDao {
             if (newCid > 0L && newDue > 0L) applySignedUdhaarDelta(newCid, newDue, now)
         }
         val alias = when { newCid > 0L -> newAlias.ifBlank { "UDH#$newCid" }; ord.customerId > 0L -> "WALKIN"; else -> ord.buyerAlias }
-        val fCash = if (newMode == "CASH" || newMode == "SPLIT") cashP else 0L; val fUpi = if (newMode == "UPI" || newMode == "SPLIT") upiP else 0L; updateOrderPaymentFull(orderId, newCid, alias, newMode, fCash, fUpi, calc.collectedPaise, calc.variancePaise, calc.varianceReason, calc.paymentStatus, utr4.trim().take(4), note.trim())
+        val fCash = if (newMode == "CASH" || newMode == "SPLIT") cashP else 0L; val fUpi = if (newMode == "UPI" || newMode == "SPLIT") upiP else 0L; val lockedNote = com.mecheri636.offline.domain.StaffBataAndRadarEngine.preserveStaffTag(ord.utrNote, note); updateOrderPaymentFull(orderId, newCid, alias, newMode, fCash, fUpi, calc.collectedPaise, calc.variancePaise, calc.varianceReason, calc.paymentStatus, utr4.trim().take(4), lockedNote)
         insertAuditLog(AuditLogEntity(actionType = "EDIT_BILL", refId = ord.receiptCode, summary = "${ord.paymentMode}->$newMode/${calc.varianceReason}", deltaPaise = calc.collectedPaise - ord.collectedPaise, createdAt = now))
         val zDone = countZReportsForDay(com.mecheri636.offline.domain.AccountingMath.istDayKey(ord.createdAt)) > 0
         return ord to zDone

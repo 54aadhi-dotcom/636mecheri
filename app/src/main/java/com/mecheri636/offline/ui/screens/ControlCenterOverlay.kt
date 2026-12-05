@@ -131,11 +131,18 @@ fun ControlCenterOverlayDialog(
                     }
                     "TOOLS" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("CHANGE" to "₹ Change", "DRAWER" to "💵 Tally", "MANDI" to "🚚 Mandi", "LOYALTY" to "★ Stamps", "FLIP" to "💬 Flip").forEach { (k, lbl) ->
-                                    FilterChip(activeTool == k, { activeTool = if (activeTool == k) "" else k }, { Text(lbl, fontSize = 11.sp) })
+                            val toolList = listOf("CHANGE" to "₹ Change", "DRAWER" to "💵 Tally", "MANDI" to "🚚 Mandi", "LOYALTY" to "★ Stamps", "FLIP" to "💬 Flip", "PRINT" to "🖨 SMS/PDF")
+                            toolList.chunked(3).forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    row.forEach { (k, lbl) ->
+                                        FilterChip(
+                                            selected = activeTool == k,
+                                            onClick = { if (k == "PRINT") showPrintSmsHub = true else activeTool = if (activeTool == k) "" else k },
+                                            label = { Text(lbl, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 36.dp)
+                                        )
+                                    }
                                 }
-                                AssistChip({ showPrintSmsHub = true }, { Text("🖨 SMS/PDF", fontSize = 11.sp) })
                             }
                             when (activeTool) {
                                 "CHANGE" -> ChangeReturnToolCard()
@@ -181,10 +188,11 @@ private fun CcTile(icon: String, label: String, active: Boolean, modifier: Modif
     }
 }
 
-@Composable private fun ChangeReturnToolCard() {
+@Composable internal fun ChangeReturnToolCard() {
     var bill by remember { mutableStateOf("") }; var recv by remember { mutableStateOf("") }
-    val bP = com.mecheri636.offline.domain.AccountingMath.safeRsToPaise(com.mecheri636.offline.domain.AccountingMath.safeParseDecimal(bill) ?: 0.0); val rP = com.mecheri636.offline.domain.AccountingMath.safeRsToPaise(com.mecheri636.offline.domain.AccountingMath.safeParseDecimal(recv) ?: 0.0)
-    val notes = remember(bP, rP) { ShopFloorPowerMath.computeChangeBreakdown(bP, rP) }
+    val bP = com.mecheri636.offline.domain.AccountingMath.safeRsToPaise(com.mecheri636.offline.domain.AccountingMath.safeParseDecimal(bill) ?: 0.0)
+    val rP = com.mecheri636.offline.domain.AccountingMath.safeRsToPaise(com.mecheri636.offline.domain.AccountingMath.safeParseDecimal(recv) ?: 0.0)
+    val res = remember(bP, rP) { ShopFloorPowerMath.evaluateChange(bP, rP) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -192,8 +200,20 @@ private fun CcTile(icon: String, label: String, active: Boolean, modifier: Modif
                 OutlinedTextField(recv, { recv = it }, label = { Text("Given ₹") }, singleLine = true, modifier = Modifier.weight(1f))
             }
             if (bP > 0L && rP > 0L) {
-                Text("Return: ${CatalogFilterEngine.formatRs((rP - bP).coerceAtLeast(0L))}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text(ShopFloorPowerMath.formatChangeBreakdown(notes), fontSize = 12.sp)
+                when (res.state) {
+                    com.mecheri636.offline.domain.ChangeCalcState.SHORTFALL -> {
+                        Text(ShopFloorPowerMath.formatChangeResult(res), fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+                        Text("Customer gave less than bill total.", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                    }
+                    com.mecheri636.offline.domain.ChangeCalcState.EXACT -> {
+                        Text("Return: ₹0.00", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(ShopFloorPowerMath.formatChangeResult(res), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    }
+                    com.mecheri636.offline.domain.ChangeCalcState.CHANGE_DUE -> {
+                        Text("Return: ${CatalogFilterEngine.formatRs(res.deltaPaise)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+                        Text(ShopFloorPowerMath.formatChangeResult(res), fontSize = 12.sp)
+                    }
+                }
             }
         }
     }

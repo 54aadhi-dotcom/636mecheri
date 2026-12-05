@@ -18,15 +18,16 @@ import com.mecheri636.offline.ui.catalog.CatalogFilterEngine
 import com.mecheri636.offline.ui.catalog.PanIndiaProduceNames
 import java.text.SimpleDateFormat
 import java.util.*
-@Composable fun SellerOpsV2Container(recentOrders: List<SellerOrderEntity>, enabledItems: List<CatalogDisplayItem>, onVoidOrder: (Long) -> Unit, onUpdateMorningRate: (Int, Double, Double, Boolean) -> Unit, onEditOrderPayment: (Long, String, Double, Double, String, String) -> Unit = { _, _, _, _, _, _ -> }, customers: List<CustomerUdhaarEntity> = emptyList(), onCheckDayZReported: (Long, (Boolean) -> Unit) -> Unit = { _, cb -> cb(false) }, onAddUdhaarCustomer: (String, String, (Long) -> Unit) -> Unit = { _, _, _ -> }, onEditOrderPaymentFull: (Long, String, Double, Double, String, Long, String, String, String) -> Unit = { id, m, c, u, _, _, _, u4, n -> onEditOrderPayment(id, m, c, u, u4, n) }, morningRateSweepEnabled: Boolean = true, fourReportsContent: (@Composable () -> Unit)? = null, opsHubContent: @Composable () -> Unit) {
+@Composable fun SellerOpsV2Container(recentOrders: List<SellerOrderEntity>, enabledItems: List<CatalogDisplayItem>, onVoidOrder: (Long) -> Unit, onUpdateMorningRate: (Int, Double, Double, Boolean) -> Unit, onEditOrderPayment: (Long, String, Double, Double, String, String) -> Unit = { _, _, _, _, _, _ -> }, customers: List<CustomerUdhaarEntity> = emptyList(), onCheckDayZReported: (Long, (Boolean) -> Unit) -> Unit = { _, cb -> cb(false) }, onAddUdhaarCustomer: (String, String, (Long) -> Unit) -> Unit = { _, _, _ -> }, onEditOrderPaymentFull: (Long, String, Double, Double, String, Long, String, String, String) -> Unit = { id, m, c, u, _, _, _, u4, n -> onEditOrderPayment(id, m, c, u, u4, n) }, morningRateSweepEnabled: Boolean = true, fourReportsContent: (@Composable () -> Unit)? = null, ownerPinRequired: Boolean = false, onVerifyOwnerPin: ((String, String) -> Pair<Boolean, String>)? = null, opsHubContent: @Composable () -> Unit) {
     var pane by remember { mutableStateOf(0) }
     LaunchedEffect(morningRateSweepEnabled) { if (!morningRateSweepEnabled && pane == 2) pane = 0 }
-    Column(Modifier.fillMaxSize()) { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(pane == 0, { pane = 0 }, { Text("Ops Hub") }); FilterChip(pane == 1, { pane = 1 }, { Text("Bills / Void (${recentOrders.size})") }); if (morningRateSweepEnabled) FilterChip(pane == 2, { pane = 2 }, { Text("Morning ₹ (${enabledItems.size})") }); if (fourReportsContent != null) FilterChip(pane == 3, { pane = 3 }, { Text("4 Reports") }) }; Box(Modifier.weight(1f).fillMaxWidth()) { when (pane) { 0 -> opsHubContent(); 1 -> SellerOrdersVoidPanel(recentOrders, customers, onVoidOrder, onCheckDayZReported, onAddUdhaarCustomer, onEditOrderPaymentFull); 2 -> MorningRateSweepPanel(enabledItems, onUpdateMorningRate); else -> fourReportsContent?.invoke() ?: opsHubContent() } } }
+    Column(Modifier.fillMaxSize()) { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(pane == 0, { pane = 0 }, { Text("Ops Hub") }); FilterChip(pane == 1, { pane = 1 }, { Text("Bills / Void (${recentOrders.size})") }); if (morningRateSweepEnabled) FilterChip(pane == 2, { pane = 2 }, { Text("Morning ₹ (${enabledItems.size})") }); if (fourReportsContent != null) FilterChip(pane == 3, { pane = 3 }, { Text("4 Reports") }) }; Box(Modifier.weight(1f).fillMaxWidth()) { when (pane) { 0 -> opsHubContent(); 1 -> SellerOrdersVoidPanel(recentOrders, customers, onVoidOrder, onCheckDayZReported, onAddUdhaarCustomer, onEditOrderPaymentFull, ownerPinRequired, onVerifyOwnerPin); 2 -> MorningRateSweepPanel(enabledItems, onUpdateMorningRate); else -> fourReportsContent?.invoke() ?: opsHubContent() } } }
 }
-@Composable private fun SellerOrdersVoidPanel(orders: List<SellerOrderEntity>, customers: List<CustomerUdhaarEntity>, onVoidOrder: (Long) -> Unit, onCheckDayZReported: (Long, (Boolean) -> Unit) -> Unit, onAddUdhaarCustomer: (String, String, (Long) -> Unit) -> Unit, onEditOrderPaymentFull: (Long, String, Double, Double, String, Long, String, String, String) -> Unit) {
+@Composable private fun SellerOrdersVoidPanel(orders: List<SellerOrderEntity>, customers: List<CustomerUdhaarEntity>, onVoidOrder: (Long) -> Unit, onCheckDayZReported: (Long, (Boolean) -> Unit) -> Unit, onAddUdhaarCustomer: (String, String, (Long) -> Unit) -> Unit, onEditOrderPaymentFull: (Long, String, Double, Double, String, Long, String, String, String) -> Unit, ownerPinRequired: Boolean = false, onVerifyOwnerPin: ((String, String) -> Pair<Boolean, String>)? = null) {
     val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
     var confirmOrder by remember { mutableStateOf<SellerOrderEntity?>(null) }
     var editOrder by remember { mutableStateOf<SellerOrderEntity?>(null) }
+    var pendingPinGate by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var search by remember { mutableStateOf("") }
     var selLetter by remember { mutableStateOf<String?>(null) }
     var openBucket by remember { mutableStateOf<String?>(null) }
@@ -59,8 +60,8 @@ import java.util.*
                             if (isVoid) Text("VOIDED / ரத்து", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                         }
                         if (!isVoid) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            OutlinedButton({ editOrder = o }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("✎ Pay", fontSize = 10.sp) }
-                            OutlinedButton({ confirmOrder = o }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("Void", fontSize = 10.sp) }
+                            OutlinedButton({ if (ownerPinRequired && onVerifyOwnerPin != null) pendingPinGate = "Edit Payment ${o.receiptCode}" to { editOrder = o } else editOrder = o }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("✎ Pay", fontSize = 10.sp) }
+                            OutlinedButton({ if (ownerPinRequired && onVerifyOwnerPin != null) pendingPinGate = "Void Bill ${o.receiptCode}" to { confirmOrder = o } else confirmOrder = o }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("Void", fontSize = 10.sp) }
                         }
                     }
                 }
@@ -69,6 +70,7 @@ import java.util.*
     }
     editOrder?.let { ord -> OrderPaymentReconcileDialog(ord, customers, onCheckDayZReported, onAddUdhaarCustomer, { m, c, u, vr, cid, cal, u4, n -> onEditOrderPaymentFull(ord.orderId, m, c, u, vr, cid, cal, u4, n) }) { editOrder = null } }
     confirmOrder?.let { ord -> AlertDialog({ confirmOrder = null }, title = { Text("Void ${ord.receiptCode}?") }, text = { Text("Marks bill VOIDED and reverses stock & Udhaar safely inside one transaction.\n\nஇந்த பில்லை ரத்து செய்து இருப்பு & கடன் கணக்கை மீட்டெடுக்கவா?") }, dismissButton = { TextButton({ confirmOrder = null }) { Text("Cancel") } }, confirmButton = { Button({ onVoidOrder(ord.orderId); confirmOrder = null }) { Text("Void Bill") } }) }
+    pendingPinGate?.let { (actTitle, actFn) -> if (onVerifyOwnerPin != null) OwnerPinOverrideDialog(actTitle, { p -> onVerifyOwnerPin(p, actTitle) }, { pendingPinGate = null; actFn() }, { pendingPinGate = null }) }
 }
 @Composable
 private fun MorningRateSweepPanel(

@@ -48,7 +48,9 @@ fun FourMasterReportsContainer(
     onRemoveStaffWithOwnerPin: (String, String) -> Pair<Boolean, String> = { _, n -> onRemoveCashier(n); true to "Removed" },
     onChangeOwnPin: (String, String, String) -> Pair<Boolean, String> = { _, _, _ -> false to "Not wired" },
     onBuildStaffBataCsv: (String?, String) -> ByteArray = { _, _ -> ByteArray(0) },
-    onBuildStaffBataPdf: (String?, String) -> ByteArray = { _, _ -> ByteArray(0) }
+    onBuildStaffBataPdf: (String?, String) -> ByteArray = { _, _ -> ByteArray(0) },
+    ownerPinRequired: Boolean = false,
+    onVerifyOwnerPin: ((String, String) -> Pair<Boolean, String>)? = null
 ) {
     val L = PanIndiaStrings.current()
     var subTab by remember { mutableIntStateOf(0) }
@@ -105,7 +107,7 @@ fun FourMasterReportsContainer(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (subTab) {
                 0 -> ItemwiseReportPane(itemwiseRows, enabledItems, fmtRs)
-                1 -> BillwiseRegisterPane(dayOrders, onLoadOrderItems, onReturnSingleItem, fmtRs, cashierRoster.firstOrNull()?.first ?: "Owner")
+                1 -> BillwiseRegisterPane(dayOrders, onLoadOrderItems, onReturnSingleItem, fmtRs, cashierRoster.firstOrNull()?.first ?: "Owner", ownerPinRequired, onVerifyOwnerPin)
                 2 -> DaywiseStockPane(enabledItems, dayLedger, fmtRs)
                 else -> StaffSecurityAndBataHubPane(
                     orders = dayOrders, staffOrderLines = staffOrderLines, auditLogs = auditLogs,
@@ -198,13 +200,16 @@ private fun ItemwiseReportPane(rows: List<ItemwiseSalesRow>, enabledItems: List<
 private fun BillwiseRegisterPane(
     orders: List<SellerOrderEntity>, onLoadOrderItems: suspend (Long) -> List<SellerOrderItemEntity>,
     onReturnSingleItem: (Long, Long, Int, Long, Long) -> Unit, fmtRs: (Long) -> String,
-    ownerName: String
+    ownerName: String,
+    ownerPinRequired: Boolean = false,
+    onVerifyOwnerPin: ((String, String) -> Pair<Boolean, String>)? = null
 ) {
     var modeFilter by remember { mutableStateOf("ALL") }
     var search by remember { mutableStateOf("") }
     var selLetter by remember { mutableStateOf<String?>(null) }
     var openStaffFolder by remember { mutableStateOf<String?>(null) }
     var inspectOrder by remember { mutableStateOf<SellerOrderEntity?>(null) }
+    var pendingRetGate by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var inspectLines by remember { mutableStateOf<List<SellerOrderItemEntity>>(emptyList()) }
     val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
     LaunchedEffect(inspectOrder) { inspectLines = inspectOrder?.let { onLoadOrderItems(it.orderId) } ?: emptyList() }
@@ -277,12 +282,13 @@ private fun BillwiseRegisterPane(
                     val remQty = (line.qtyMilli - line.returnedQtyMilli).coerceAtLeast(0L)
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { Text(line.productNameSnapshot.ifBlank { "Item #${line.productId}" }, fontWeight = FontWeight.SemiBold); Text("${remQty / 1000.0} • ${fmtRs(line.lineTotalPaise)}", style = MaterialTheme.typography.bodySmall) }
-                        if (remQty > 0L) OutlinedButton({ onReturnSingleItem(ord.orderId, line.id, line.productId, remQty, if (line.qtyMilli > 0L) (line.lineTotalPaise * remQty) / line.qtyMilli else line.lineTotalPaise); inspectOrder = null }) { Text("↩") }
+                        if (remQty > 0L) OutlinedButton({ val doRet = { onReturnSingleItem(ord.orderId, line.id, line.productId, remQty, if (line.qtyMilli > 0L) (line.lineTotalPaise * remQty) / line.qtyMilli else line.lineTotalPaise); inspectOrder = null }; if (ownerPinRequired && onVerifyOwnerPin != null) pendingRetGate = "Return Item (${ord.receiptCode})" to doRet else doRet() }) { Text("↩") }
                     }
                 }
             }
         }, confirmButton = { TextButton({ inspectOrder = null }) { Text("✕") } })
     }
+    pendingRetGate?.let { (actTitle, actFn) -> if (onVerifyOwnerPin != null) OwnerPinOverrideDialog(actTitle, { p -> onVerifyOwnerPin(p, actTitle) }, { pendingRetGate = null; actFn() }, { pendingRetGate = null }) }
 }
 
 @Composable

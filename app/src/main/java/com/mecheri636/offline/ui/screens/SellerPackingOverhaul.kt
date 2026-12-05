@@ -43,7 +43,7 @@ import kotlin.math.roundToLong
                     FilterChip(showSliders, { showSliders = !showSliders }, { Text("Sliders", fontSize = 11.sp) })
                 }
                 Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (isKg) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (isKg) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(useG, { useG = true; qStr = "$qM" }, { Text("Grams (g)") })
                         FilterChip(!useG, { useG = false; qStr = "${qM / 1000.0}" }, { Text("kg") })
                         AssistChip({ val nq = (qM + 40L).coerceAtLeast(0L); qStr = if (useG) "$nq" else "${nq / 1000.0}" }, { Text("+40g") })
@@ -71,12 +71,5 @@ import kotlin.math.roundToLong
 }
 
 @Composable internal fun SellerPackingAddPickerDialog(items: List<CatalogDisplayItem>, scores: Map<Int, Int>, isTamil: Boolean, onPick: (CatalogDisplayItem) -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(if (isTamil) "கூடுதல் பொருள் சேர்" else "Add Packing Item", fontWeight = FontWeight.Bold, fontSize = 15.sp); TextButton(onDismiss) { Text("✕") } }
-                UnifiedWheelSearchPicker(items, scores, isTamil, { onPick(it); onDismiss() })
-            }
-        }
-    }
+    BuyerCartPickerDialog(if (isTamil) "கூடுதல் பொருள் சேர்" else "Add Packing Item", items, scores, isTamil, onPick, onDismiss)
 }

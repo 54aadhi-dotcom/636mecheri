@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import com.mecheri636.offline.data.db.*
 import com.mecheri636.offline.domain.AccountingMath
+import com.mecheri636.offline.domain.StaffBataAndRadarEngine
 import com.mecheri636.offline.ui.catalog.CatalogFilterEngine
 import kotlin.math.roundToLong
 
@@ -25,13 +26,15 @@ fun OrderPaymentReconcileDialog(
     onSave: (String, Double, Double, String, Long, String, String, String) -> Unit, onDismiss: () -> Unit
 ) {
     val decKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    val lockedStaff = remember(order.orderId, order.utrNote) { StaffBataAndRadarEngine.extractStaffName(order.utrNote, "Owner") }
     var mode by remember(order.orderId) { mutableStateOf(order.paymentMode.ifBlank { "CASH" }) }
     var cashStr by remember(order.orderId) { mutableStateOf("%.2f".format(order.cashPaise / 100.0)) }
     var upiStr by remember(order.orderId) { mutableStateOf("%.2f".format(order.upiPaise / 100.0)) }
     var reason by remember(order.orderId) { mutableStateOf(if (order.varianceReason in setOf("SHORT_CASH", "FAKE_UPI", "DISCOUNT_GIVEN")) order.varianceReason else "NONE") }
     var custId by remember(order.orderId) { mutableStateOf(order.customerId) }
     var custAlias by remember(order.orderId) { mutableStateOf(customers.firstOrNull { it.customerId == order.customerId }?.alias ?: order.buyerAlias) }
-    var utr4 by remember(order.orderId) { mutableStateOf(order.utrLast4) }; var note by remember(order.orderId) { mutableStateOf(order.utrNote) }
+    var utr4 by remember(order.orderId) { mutableStateOf(order.utrLast4) }
+    var note by remember(order.orderId) { mutableStateOf(StaffBataAndRadarEngine.stripStaffTag(order.utrNote)) }
     var zReported by remember(order.orderId) { mutableStateOf(false) }; var showNewCust by remember { mutableStateOf(false) }
     var newAlias by remember { mutableStateOf("") }; var newArea by remember { mutableStateOf("") }
     LaunchedEffect(order.orderId) { onCheckDayZReported(order.createdAt) { zReported = it } }
@@ -45,6 +48,9 @@ fun OrderPaymentReconcileDialog(
         Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth(0.94f).imePadding().heightIn(max = 620.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Text("Edit Bill ${order.receiptCode} • ${CatalogFilterEngine.formatRs(order.totalPaise)}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    Text("🔒 Billed by: $lockedStaff (Locked)", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                }
                 Spacer(Modifier.height(6.dp))
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (zReported) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))) {
@@ -95,7 +101,11 @@ fun OrderPaymentReconcileDialog(
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) {
                     TextButton(onDismiss) { Text("Cancel") }; Spacer(Modifier.width(8.dp))
-                    Button({ onSave(mode, cashP / 100.0, upiP / 100.0, reason, if (mode == "UDHAAR") custId else order.customerId, custAlias, utr4, note); onDismiss() }, enabled = !needsCust) { Text("Save Bill") }
+                    Button({
+                        val lockedNote = StaffBataAndRadarEngine.preserveStaffTag(order.utrNote, note)
+                        onSave(mode, cashP / 100.0, upiP / 100.0, reason, if (mode == "UDHAAR") custId else order.customerId, custAlias, utr4, lockedNote)
+                        onDismiss()
+                    }, enabled = !needsCust) { Text("Save Bill") }
                 }
             }
         }

@@ -385,6 +385,15 @@ object StaffBataAndRadarEngine {
     fun extractStaffName(utrNote: String, fallbackOwner: String = "Owner"): String =
         STAFF_RX.find(utrNote)?.groupValues?.getOrNull(1)?.trim()?.ifBlank { fallbackOwner } ?: fallbackOwner
 
+    fun stripStaffTag(rawNote: String): String =
+        STAFF_RX.replace(rawNote, "").replace(Regex("\\s+"), " ").trim()
+
+    fun preserveStaffTag(originalUtrNote: String, editedFreeNote: String, fallbackOwner: String = "Owner"): String {
+        val lockedStaff = extractStaffName(originalUtrNote, fallbackOwner)
+        val cleanNote = stripStaffTag(editedFreeNote)
+        return if (cleanNote.isBlank()) "[Staff: $lockedStaff]" else "[Staff: $lockedStaff] $cleanNote"
+    }
+
     // ---------- 2. Bata Config Serialization (BackupVault-Safe) ----------
 
     fun serializeBataConfig(cfg: BataConfig): String {

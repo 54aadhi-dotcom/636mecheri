@@ -845,3 +845,40 @@ private fun OwnerRosterAndBataDialog(
         }
     }
 }
+
+@Composable
+fun OwnerPinOverrideDialog(
+    actionTitle: String,
+    onVerify: (String) -> Pair<Boolean, String>,
+    onApproved: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var pin by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("🔒 Owner PIN Required", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(actionTitle, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { pin = it.filter { c -> c.isDigit() }.take(6); err = null },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    label = { Text("Enter Owner 4-6 Digit PIN") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                err?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        confirmButton = {
+            Button({
+                val (ok, msg) = onVerify(pin)
+                if (ok) { onDismiss(); onApproved() } else err = msg
+            }) { Text("✅ Authorize") }
+        }
+    )
+}

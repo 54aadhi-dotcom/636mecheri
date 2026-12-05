@@ -1,13 +1,24 @@
 package com.mecheri636.offline.domain
 
+import java.util.Locale
+
 data class NoteCount(val denomRs: Int, val count: Int)
 data class MandiReorderRow(val productId: Int, val name: String, val unit: String, val stockMilli: Long, val suggestedBuyMilli: Long)
 data class LoyaltyProgress(val totalReceipts: Int, val stampsInCycle: Int, val rewardsEarned: Int, val stampsToNext: Int)
 
+enum class ChangeCalcState { SHORTFALL, EXACT, CHANGE_DUE }
+
+data class ChangeCalcResult(
+    val state: ChangeCalcState,
+    val deltaPaise: Long,
+    val notes: List<NoteCount>,
+    val remPaise: Long
+)
+
 object ShopFloorPowerMath {
     val INDIAN_DENOMS_RS = listOf(500, 200, 100, 50, 20, 10, 5, 2, 1)
 
-    // 1. Exact Indian note/coin breakdown for cash change return.
+    // 1. Exact Indian note/coin breakdown for cash change return (backward-compatible).
     fun computeChangeBreakdown(billPaise: Long, receivedPaise: Long): List<NoteCount> {
         var remRs = ((receivedPaise - billPaise).coerceAtLeast(0L) / 100L).toInt()
         if (remRs <= 0) return emptyList()
@@ -25,6 +36,35 @@ object ShopFloorPowerMath {
     fun formatChangeBreakdown(notes: List<NoteCount>): String =
         if (notes.isEmpty()) "Exact / மாற்றம் இல்லை"
         else notes.joinToString(" + ") { if (it.count == 1) "₹${it.denomRs}" else "₹${it.denomRs}×${it.count}" }
+
+    // 3-state exact change evaluator: distinguishes Shortfall vs Exact vs Change + Paise remainder.
+    fun evaluateChange(billPaise: Long, receivedPaise: Long): ChangeCalcResult {
+        val delta = receivedPaise - billPaise
+        return when {
+            delta < 0L -> ChangeCalcResult(ChangeCalcState.SHORTFALL, delta, emptyList(), 0L)
+            delta == 0L -> ChangeCalcResult(ChangeCalcState.EXACT, 0L, emptyList(), 0L)
+            else -> ChangeCalcResult(
+                state = ChangeCalcState.CHANGE_DUE,
+                deltaPaise = delta,
+                notes = computeChangeBreakdown(billPaise, receivedPaise),
+                remPaise = delta % 100L
+            )
+        }
+    }
+
+    fun formatChangeResult(res: ChangeCalcResult): String = when (res.state) {
+        ChangeCalcState.SHORTFALL ->
+            "⚠ Short / நிலுவை: ₹${String.format(Locale.US, "%.2f", (-res.deltaPaise) / 100.0)}"
+        ChangeCalcState.EXACT -> "✓ Exact / மாற்றம் இல்லை"
+        ChangeCalcState.CHANGE_DUE -> {
+            val nStr = if (res.notes.isEmpty()) "" else formatChangeBreakdown(res.notes)
+            when {
+                nStr.isNotEmpty() && res.remPaise > 0L -> "$nStr + ${res.remPaise}p"
+                nStr.isNotEmpty() -> nStr
+                else -> "${res.remPaise}p"
+            }
+        }
+    }
 
     // 2. Note-Denomination Cash Drawer Counter (15-second Z-Report tally).
     fun computeDrawerTotalPaise(noteCounts: Map<Int, Int>, coinsRs: Int = 0): Long {

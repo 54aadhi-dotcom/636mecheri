@@ -74,10 +74,27 @@ object SellerOperationsEngine {
         return ((safeQ * safeP) + 500L) / 1000L
     }
 
-    // Reverse calculator: "Give me ₹20 beans" at ₹70/kg -> 286 milli (286 g).
+    // Optimal reverse calculator: picks qFloor vs qCeil minimizing paise error (e.g. ₹20 @ ₹21.25/kg -> 941g = ₹20.00 exact).
     fun rupeesToMilliQty(targetPaise: Long, unitPricePaise: Long): Long {
         if (targetPaise <= 0L || unitPricePaise <= 0L) return 0L
-        return ((targetPaise * 1000L) + (unitPricePaise / 2L)) / unitPricePaise
+        val qFloor = (targetPaise * 1000L) / unitPricePaise
+        val qCeil = qFloor + 1L
+        val pFloor = computeLinePaise(qFloor, unitPricePaise)
+        val pCeil = computeLinePaise(qCeil, unitPricePaise)
+        val errFloor = kotlin.math.abs(pFloor - targetPaise)
+        val errCeil = kotlin.math.abs(pCeil - targetPaise)
+        return when {
+            qFloor <= 0L -> qCeil
+            errFloor < errCeil -> qFloor
+            else -> qCeil
+        }
+    }
+
+    // Standard Indian retail Round-Off (stepPaise = 100L for ₹1 or 50L for ₹0.50). Returns (payablePaise, roundOffPaise).
+    fun computeIndianRoundOff(rawTotalPaise: Long, stepPaise: Long = 100L): Pair<Long, Long> {
+        if (rawTotalPaise <= 0L || stepPaise <= 1L) return rawTotalPaise to 0L
+        val payable = ((rawTotalPaise + (stepPaise / 2L)) / stepPaise) * stepPaise
+        return payable to (payable - rawTotalPaise)
     }
 
     fun resolveEffectiveUnitPrice(

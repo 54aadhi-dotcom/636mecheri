@@ -220,6 +220,21 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun isOwnerPinConfigured(): Boolean =
         com.mecheri636.offline.domain.StaffBataAndRadarEngine.isOwnerPinConfigured(_cashierRoster.value)
 
+    fun verifyOwnerPinForOverride(enteredPin: String, actionLabel: String = "OVERRIDE"): Pair<Boolean, String> {
+        if (!isOwnerPinConfigured()) return true to "OK"
+        val lockSec = pinLockoutRemainingSec()
+        if (lockSec > 0L) return false to "Too many wrong PINs. Wait ${lockSec}s"
+        val ownerEntry = _cashierRoster.value.firstOrNull() ?: return true to "OK"
+        val ok = com.mecheri636.offline.domain.StaffBataAndRadarEngine.verifyPin(enteredPin, ownerEntry.second)
+        recordPinResult(ownerEntry.first, ok)
+        if (!ok) {
+            val rem = pinLockoutRemainingSec()
+            return false to if (rem > 0L) "Locked ${rem}s (5 failed tries)" else "Wrong Owner PIN"
+        }
+        logStaffAudit("OWNER_OVERRIDE", _activeCashier.value, "${_activeCashier.value} approved by ${ownerEntry.first}: $actionLabel")
+        return true to "Approved"
+    }
+
     fun verifyCashierPin(name: String, enteredPin: String): Boolean {
         if (pinLockoutRemainingSec() > 0L) return false
         val entry = _cashierRoster.value.firstOrNull {
