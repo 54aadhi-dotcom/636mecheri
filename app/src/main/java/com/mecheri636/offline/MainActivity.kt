@@ -35,7 +35,7 @@ import com.mecheri636.offline.ui.MecheriViewModel
 import com.mecheri636.offline.ui.catalog.*
 import com.mecheri636.offline.ui.screens.*
 
-private enum class ActiveScanner { NONE, BUYER_SCAN_SHOP, BUYER_SCAN_RECEIPT, SELLER_SCAN_CART, SCAN_SOS }
+private enum class ActiveScanner { NONE, BUYER_SCAN_SHOP, BUYER_SCAN_RECEIPT, SELLER_SCAN_CART, SCAN_SOS, POS_SCAN_BARCODE }
 
 class MainActivity : ComponentActivity() {
     private var lastBgMs = 0L
@@ -162,6 +162,14 @@ fun MecheriRootApp(
     val reportOrders by vm.reportOrders.collectAsStateWithLifecycle()
     val reportStaffLines by vm.reportStaffLines.collectAsStateWithLifecycle()
     val reportAuditLogs by vm.reportAuditLogs.collectAsStateWithLifecycle()
+    val reportExpenses by vm.reportExpenses.collectAsStateWithLifecycle()
+    val reportWaste by vm.reportWaste.collectAsStateWithLifecycle()
+    val bi30dOrders by vm.bi30dOrders.collectAsStateWithLifecycle()
+    val bi30dLines by vm.bi30dLines.collectAsStateWithLifecycle()
+    val bi30dExpenses by vm.bi30dExpenses.collectAsStateWithLifecycle()
+    val bi30dWaste by vm.bi30dWaste.collectAsStateWithLifecycle()
+    val bi30dInwards by vm.bi30dInwards.collectAsStateWithLifecycle()
+    val coOccurrenceSnap by vm.coOccurrenceSnapshot.collectAsStateWithLifecycle()
     val bataConfig by vm.bataConfig.collectAsStateWithLifecycle()
     val selectedReportDayMs by vm.selectedReportDayMs.collectAsStateWithLifecycle()
     val istDayTick by vm.istDayTick.collectAsStateWithLifecycle()
@@ -290,7 +298,7 @@ fun MecheriRootApp(
         if (activeScanner != ActiveScanner.NONE) {
             BackHandler { activeScanner = ActiveScanner.NONE }
             OfflineQrScannerScreen(
-                title = when (activeScanner) { ActiveScanner.BUYER_SCAN_SHOP -> uiStr.scanShop; ActiveScanner.BUYER_SCAN_RECEIPT -> uiStr.scanReceipt; ActiveScanner.SCAN_SOS -> "SOS QR"; else -> uiStr.scanCart },
+                title = when (activeScanner) { ActiveScanner.BUYER_SCAN_SHOP -> uiStr.scanShop; ActiveScanner.BUYER_SCAN_RECEIPT -> uiStr.scanReceipt; ActiveScanner.SCAN_SOS -> "SOS QR"; ActiveScanner.POS_SCAN_BARCODE -> "Scale / SKU Barcode"; else -> uiStr.scanCart },
                 onQrComplete = { qr ->
                     val m = activeScanner; activeScanner = ActiveScanner.NONE
                     when (m) {
@@ -298,11 +306,13 @@ fun MecheriRootApp(
                         ActiveScanner.BUYER_SCAN_RECEIPT -> vm.handleScannedReceiptQr(qr)
                         ActiveScanner.SELLER_SCAN_CART -> { vm.handleScannedBuyerCartQr(qr); selectedTab = if (proModeActive) 1 else 2 }
                         ActiveScanner.SCAN_SOS -> vm.handleScannedSosQr(qr)
+                        ActiveScanner.POS_SCAN_BARCODE -> vm.handleScannedPosBarcode(qr, activePosSlot)
                         else -> Unit
                     }
                 },
                 onCancel = { activeScanner = ActiveScanner.NONE },
-                preFilter = { qr -> val sm = when (activeScanner) { ActiveScanner.BUYER_SCAN_SHOP -> QrScanMode.BUYER_SHOP_BOARD; ActiveScanner.BUYER_SCAN_RECEIPT -> QrScanMode.BUYER_RECEIPT; ActiveScanner.SCAN_SOS -> QrScanMode.SOS_RELAY; else -> QrScanMode.SELLER_CART }; (qrGate.evaluate(sm, qr) as? QrGateResult.Reject)?.message }
+                preFilter = { qr -> val sm = when (activeScanner) { ActiveScanner.BUYER_SCAN_SHOP -> QrScanMode.BUYER_SHOP_BOARD; ActiveScanner.BUYER_SCAN_RECEIPT -> QrScanMode.BUYER_RECEIPT; ActiveScanner.SCAN_SOS -> QrScanMode.SOS_RELAY; else -> QrScanMode.SELLER_CART }; (qrGate.evaluate(sm, qr) as? QrGateResult.Reject)?.message },
+                allowBarcodes = activeScanner == ActiveScanner.POS_SCAN_BARCODE
             )
             return@MaterialTheme
         }
@@ -475,7 +485,21 @@ fun MecheriRootApp(
                             else AdminControlPanelScreen(featureConfig, customProducts, vm::applyShopPreset, vm::updateFeatureConfig, vm::resetFeatureDefaults, vm::upsertCustomPosItem, vm::archiveCustomPosItem, vm::buildDailySummaryPdfBytes, vm::buildShopQrPosterPdfBytes, vm::buildSalesCsvBytes, prof.strictStockMode, vm::updateStrictStockMode, bataConfig, vm::updateBataConfig)
                         }
                         else if (packingSummary != null) SellerCounterPackingScreen(packingSummary!!, lastReceiptQr, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, { col, mode, c, u, rsn, utr -> vm.confirmCounterOrderPacked(col, mode, c, u, rsn, utr) }, { qrGate.clearRecent(); vm.clearPackingSession() }, rawSellerItems, sellerScores, indiaLangCode == "ta", { it -> vm.addPackingLine(it) }, vm::editPackingLine, vm::deletePackingLine, onParkOrder = { vm.parkPackingSessionToPos() }, onEditPackingLineWithTier = { pid, tk, q, p -> vm.editPackingLine(pid, q, p, tk) }, onDeletePackingLineWithTier = { pid, tk -> vm.deletePackingLine(pid, tk) }, receiptQrFrames = lastReceiptQrFrames)
-                        else if (posOpen) SellerSpeedPosScreen(prof.shopName, activePosSlot, slotCounts, activePosDrafts, rawSellerItems, udhaarList, eveningModeOn, clockDriftDetected, vm::selectPosSlot, vm::toggleEveningMode, { pId, qM, ovP -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP) }, { lbl, amtP -> vm.addPosMiscItem(activePosSlot, lbl, amtP) }, vm::removePosDraftRow, vm::clearPosDraftSlot, { al, ar, cb -> vm.addUdhaarCustomerImmediate(al, ar, cb) }, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, vm::completePosCheckout, { posOpen = false }, sellerScores, indiaLangCode == "ta", prof.strictStockMode, posReserved, featureConfig.eveningDiscountPercent, featureConfig.eveningModeEnabled, featureConfig.buyerFlipViewEnabled, featureConfig.tareWeightEnabled, listOf(featureConfig.tarePreset1Grams, featureConfig.tarePreset2Grams), featureConfig.kooruButtonsEnabled, listOf(featureConfig.kooruPreset1Rs, featureConfig.kooruPreset2Rs, featureConfig.kooruPreset3Rs), onAddOrUpdateItemWithTier = { pId, qM, ovP, tK -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK, false) }, reservedByProductTier = posReservedByTier, onAddOrUpdateItemMerged = { pId, qM, ovP, tK, merge -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK, merge) }, onSetItemAllTiers = { pId, batch -> vm.setPosItemAllTiers(activePosSlot, pId, batch) }, activeCashier = activeCashier, cashierRoster = cashierRoster, onSwitchCashierWithPin = vm::switchCashierWithPin)
+                        else if (posOpen) SellerSpeedPosScreen(prof.shopName, activePosSlot, slotCounts, activePosDrafts, rawSellerItems, udhaarList, eveningModeOn, clockDriftDetected, vm::selectPosSlot, vm::toggleEveningMode, { pId, qM, ovP -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP) }, { lbl, amtP -> vm.addPosMiscItem(activePosSlot, lbl, amtP) }, vm::removePosDraftRow, vm::clearPosDraftSlot, { al, ar, cb -> vm.addUdhaarCustomerImmediate(al, ar, cb) }, { amt, note -> vm.buildDynamicUpiQrForOrder(amt, note) }, vm::completePosCheckout, { posOpen = false }, sellerScores, indiaLangCode == "ta", prof.strictStockMode, posReserved, featureConfig.eveningDiscountPercent, featureConfig.eveningModeEnabled, featureConfig.buyerFlipViewEnabled, featureConfig.tareWeightEnabled, listOf(featureConfig.tarePreset1Grams, featureConfig.tarePreset2Grams), featureConfig.kooruButtonsEnabled, listOf(featureConfig.kooruPreset1Rs, featureConfig.kooruPreset2Rs, featureConfig.kooruPreset3Rs), onAddOrUpdateItemWithTier = { pId, qM, ovP, tK -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK, false) }, reservedByProductTier = posReservedByTier, onAddOrUpdateItemMerged = { pId, qM, ovP, tK, merge -> vm.addOrUpdatePosItem(activePosSlot, pId, qM, ovP, tK, merge) }, onSetItemAllTiers = { pId, batch -> vm.setPosItemAllTiers(activePosSlot, pId, batch) }, activeCashier = activeCashier, cashierRoster = cashierRoster, onSwitchCashierWithPin = vm::switchCashierWithPin,
+                            onOpenBarcodeScanner = { activeScanner = ActiveScanner.POS_SCAN_BARCODE },
+                            upsellSuggestions = remember(activePosDrafts, coOccurrenceSnap, rawSellerItems) {
+                                com.mecheri636.offline.domain.OfflineBiInsightsEngine.computeUpsellSuggestions(
+                                    cartProductIds = activePosDrafts.map { it.productId }.filter { it > 0 }.toSet(),
+                                    pairs = coOccurrenceSnap.first,
+                                    productOrderCounts = coOccurrenceSnap.second,
+                                    totalSampledOrders = coOccurrenceSnap.third,
+                                    catalog = rawSellerItems,
+                                    minPairCount = 2,
+                                    minConfidence = 0.30,
+                                    minLift = 1.05
+                                )
+                            },
+                            onRepeatLastBill = { cid, al -> vm.repeatLastBillForCustomer(activePosSlot, cid, al) })
                         else when (selectedTab) {
                             0 -> Column(Modifier.fillMaxSize()) {
                                 CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, rawSellerItems, sellerScores, indiaLangCode == "ta") { it -> if (adminLocked) adminOpen = true else editItem = it }
@@ -509,7 +533,16 @@ fun MecheriRootApp(
                                         onBuildStaffBataCsv = vm::buildStaffBataCsvBytes,
                                         onBuildStaffBataPdf = vm::buildStaffBataPdfBytes,
                                         ownerPinRequired = ownerPinConfigured,
-                                        onVerifyOwnerPin = vm::verifyOwnerPinForOverride
+                                        onVerifyOwnerPin = vm::verifyOwnerPinForOverride,
+                                        bi30dOrders = bi30dOrders,
+                                        bi30dLines = bi30dLines,
+                                        bi30dExpenses = bi30dExpenses,
+                                        bi30dWaste = bi30dWaste,
+                                        bi30dInwards = bi30dInwards,
+                                        reportExpensesPaise = reportExpenses.sumOf { it.amountPaise },
+                                        reportWastePaise = reportWaste.sumOf { it.lossPaise },
+                                        customers = udhaarList,
+                                        onExportFilteredCsv = { list -> vm.buildFilteredExplorerCsvBytes(list) }
                                     )
                                 },
                                 ownerPinRequired = ownerPinConfigured,

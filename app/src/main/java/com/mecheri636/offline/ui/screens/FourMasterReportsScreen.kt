@@ -50,7 +50,16 @@ fun FourMasterReportsContainer(
     onBuildStaffBataCsv: (String?, String) -> ByteArray = { _, _ -> ByteArray(0) },
     onBuildStaffBataPdf: (String?, String) -> ByteArray = { _, _ -> ByteArray(0) },
     ownerPinRequired: Boolean = false,
-    onVerifyOwnerPin: ((String, String) -> Pair<Boolean, String>)? = null
+    onVerifyOwnerPin: ((String, String) -> Pair<Boolean, String>)? = null,
+    bi30dOrders: List<SellerOrderEntity> = emptyList(),
+    bi30dLines: List<StaffOrderItemJoinedRow> = emptyList(),
+    bi30dExpenses: List<SellerExpenseEntity> = emptyList(),
+    bi30dWaste: List<SellerWasteEntity> = emptyList(),
+    bi30dInwards: List<SellerStockLedgerEntity> = emptyList(),
+    reportExpensesPaise: Long = 0L,
+    reportWastePaise: Long = 0L,
+    customers: List<CustomerUdhaarEntity> = emptyList(),
+    onExportFilteredCsv: ((List<SellerOrderEntity>) -> ByteArray)? = null
 ) {
     val L = PanIndiaStrings.current()
     var subTab by remember { mutableIntStateOf(0) }
@@ -75,9 +84,9 @@ fun FourMasterReportsContainer(
     val dateLabel = when (selDay) { "ALL" -> profitRange.name.replace("_", " "); todayStr -> "Today"; yestStr -> "Yesterday"; else -> selDay }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            listOf("📦 ${L.itemTab}", "🧾 ${L.billTab}", "📊 ${L.stockTab}", "👤 ${L.staffTab}").forEachIndexed { idx, lbl ->
-                FilterChip(subTab == idx, { subTab = idx }, { Text(lbl, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("📦 ${L.itemTab}", "🧾 ${L.billTab}", "📊 ${L.stockTab}", "👤 ${L.staffTab}", "📈 BI").forEachIndexed { idx, lbl ->
+                FilterChip(subTab == idx, { subTab = idx }, { Text(lbl, fontSize = 11.sp, maxLines = 1, softWrap = false) }, modifier = Modifier.defaultMinSize(minHeight = 34.dp))
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -109,7 +118,7 @@ fun FourMasterReportsContainer(
                 0 -> ItemwiseReportPane(itemwiseRows, enabledItems, fmtRs)
                 1 -> BillwiseRegisterPane(dayOrders, onLoadOrderItems, onReturnSingleItem, fmtRs, cashierRoster.firstOrNull()?.first ?: "Owner", ownerPinRequired, onVerifyOwnerPin)
                 2 -> DaywiseStockPane(enabledItems, dayLedger, fmtRs)
-                else -> StaffSecurityAndBataHubPane(
+                3 -> StaffSecurityAndBataHubPane(
                     orders = dayOrders, staffOrderLines = staffOrderLines, auditLogs = auditLogs,
                     enabledItems = enabledItems, activeCashier = activeCashier, roster = cashierRoster,
                     bataConfig = bataConfig, dateRangeLabel = dateLabel,
@@ -118,6 +127,25 @@ fun FourMasterReportsContainer(
                     onEditStaffWithOwnerPin = onEditStaffWithOwnerPin, onRemoveStaffWithOwnerPin = onRemoveStaffWithOwnerPin,
                     onChangeOwnPin = onChangeOwnPin, onBuildStaffBataCsv = onBuildStaffBataCsv,
                     onBuildStaffBataPdf = onBuildStaffBataPdf, fmtRs = fmtRs
+                )
+                else -> InsightsBiCanvasPane(
+                    periodOrders = dayOrders,
+                    periodLines = staffOrderLines,
+                    periodAuditLogs = auditLogs,
+                    periodExpensesPaise = reportExpensesPaise,
+                    periodWastePaise = reportWastePaise,
+                    orders30d = bi30dOrders.ifEmpty { dayOrders },
+                    lines30d = bi30dLines.ifEmpty { staffOrderLines },
+                    expenses30d = bi30dExpenses,
+                    waste30d = bi30dWaste,
+                    inwards30d = bi30dInwards,
+                    enabledItems = enabledItems,
+                    customers = customers,
+                    roster = cashierRoster,
+                    bataConfig = bataConfig,
+                    onUpdateBataConfig = onUpdateBataConfig,
+                    onExportFilteredCsv = onExportFilteredCsv,
+                    fmtRs = fmtRs
                 )
             }
         }

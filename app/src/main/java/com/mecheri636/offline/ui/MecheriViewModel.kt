@@ -778,6 +778,41 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
     fun removePosDraftRow(id: Long) = viewModelScope.launch { dao.deletePosDraftById(id) }
     fun clearPosDraftSlot(slotId: String) = viewModelScope.launch { dao.clearPosDraftSlot(slotId) }
+    fun handleScannedPosBarcode(rawCode: String, slotId: String = _activePosSlot.value) {
+        val parsed = ScaleBarcodeParser.parse(rawCode, rawSellerCatalog.value)
+        if (parsed == null) {
+            PosSoundFeedback.beepError()
+            _statusMessage.value = "Unrecognized or invalid barcode: ${rawCode.take(18)}"
+            return
+        }
+        val prod = rawSellerCatalog.value.firstOrNull { it.productId == parsed.productId }
+        addOrUpdatePosItem(slotId, parsed.productId, parsed.qtyMilli, parsed.targetPaise, "A", parsed.targetPaise == null)
+        PosSoundFeedback.beepAdd()
+        val nm = prod?.nameEn ?: "#${parsed.productId}"
+        _statusMessage.value = "Scanned $nm (${CatalogFilterEngine.formatQty(parsed.qtyMilli, prod?.unit ?: "kg")})"
+    }
+    fun repeatLastBillForCustomer(slotId: String, customerId: Long, buyerAlias: String) = viewModelScope.launch {
+        val items = withContext(Dispatchers.IO) {
+            if (customerId > 0L) dao.getLastOrderItemsForCustomer(customerId)
+            else dao.getLastOrderItemsForBuyerAlias(buyerAlias)
+        }
+        val valid = items.filter { it.productId > 0 && it.qtyMilli > 0L }
+        if (valid.isEmpty()) {
+            _statusMessage.value = "No previous bill found for $buyerAlias"
+            return@launch
+        }
+        valid.forEach { li ->
+            val tk = TierStockSyncHelper.extractTierKey(li.productNameSnapshot)
+            addOrUpdatePosItem(slotId, li.productId, li.qtyMilli, null, tk, true)
+        }
+        PosSoundFeedback.beepAdd()
+        _statusMessage.value = "Loaded ${valid.size} items from ${buyerAlias}'s last bill"
+    }
+    fun buildFilteredExplorerCsvBytes(filteredOrders: List<SellerOrderEntity>): ByteArray {
+        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
+        val (headers, rows) = OfflineBiInsightsEngine.buildMasterTransactionCsvTable(filteredOrders, reportStaffLines.value, customerUdhaar.value, ownerName)
+        return OfflineExportEngine.buildUtf8BomCsvBytes(headers, rows)
+    }
     fun addUdhaarCustomerImmediate(alias: String, area: String, onCreated: (Long) -> Unit) = viewModelScope.launch {
         val clean = alias.trim(); if (clean.isBlank()) return@launch
         val id = dao.upsertCustomerUdhaar(CustomerUdhaarEntity(alias = clean, areaNote = area.trim(), balancePaise = 0L, riskTag = "NORMAL", updatedAt = System.currentTimeMillis()))

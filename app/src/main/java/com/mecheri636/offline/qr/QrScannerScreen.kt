@@ -61,7 +61,8 @@ fun OfflineQrScannerScreen(
     title: String = "Offline QR Scanner",
     onQrComplete: (String) -> Unit,
     onCancel: () -> Unit,
-    preFilter: ((String) -> String?)? = null
+    preFilter: ((String) -> String?)? = null,
+    allowBarcodes: Boolean = false
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -118,6 +119,12 @@ fun OfflineQrScannerScreen(
 
     fun handleRaw(raw: String) {
         touchActivity()
+        if (allowBarcodes && com.mecheri636.offline.domain.ScaleBarcodeParser.looksLikeProductBarcode(raw)) {
+            ScannerCameraHelper.saveWorkingLensKey(context, activeLens.key)
+            statusMsg = "Barcode: $raw"
+            onQrComplete(raw.trim())
+            return
+        }
         when (val v = QrFirewall.inspect(raw)) {
             is QrFirewallVerdict.AllowedMecheri -> {
                 alertText = null
@@ -251,7 +258,11 @@ fun OfflineQrScannerScreen(
         val reader = MultiFormatReader().apply {
             setHints(
                 mapOf(
-                    DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                    DecodeHintType.POSSIBLE_FORMATS to if (allowBarcodes) listOf(
+                        BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A,
+                        BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.RSS_EXPANDED,
+                        BarcodeFormat.QR_CODE
+                    ) else listOf(BarcodeFormat.QR_CODE),
                     DecodeHintType.ALSO_INVERTED to true
                 )
             )

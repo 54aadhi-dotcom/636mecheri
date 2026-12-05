@@ -37,7 +37,10 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     onSetItemAllTiers: ((Int, List<PosTierBatchLine>) -> Unit)? = null,
     activeCashier: String = "Owner",
     cashierRoster: List<Pair<String, String>> = listOf("Owner" to ""),
-    onSwitchCashierWithPin: ((String, String) -> Pair<Boolean, String>)? = null
+    onSwitchCashierWithPin: ((String, String) -> Pair<Boolean, String>)? = null,
+    onOpenBarcodeScanner: (() -> Unit)? = null,
+    upsellSuggestions: List<com.mecheri636.offline.domain.UpsellSuggestion> = emptyList(),
+    onRepeatLastBill: ((Long, String) -> Unit)? = null
 ) {
     val catalogMap = remember(allCatalog) { allCatalog.associateBy { it.productId } }
     val enabledList = remember(allCatalog) { allCatalog.filter { it.isEnabledInShop }.ifEmpty { allCatalog } }
@@ -47,6 +50,11 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     var showMisc by remember { mutableStateOf(false) }; var showCheckout by remember { mutableStateOf(false) }; var showFlipView by remember { mutableStateOf(false) }
     var showForceSellDialog by remember { mutableStateOf(false) }
     var showShiftDlg by remember { mutableStateOf(false) }
+    var voicePluText by remember { mutableStateOf("") }
+    var showRepeatDlg by remember { mutableStateOf(false) }
+    val parsedVoice = remember(voicePluText, allCatalog) {
+        if (voicePluText.isBlank()) null else com.mecheri636.offline.domain.OfflineVoicePosParser.parse(voicePluText, allCatalog)
+    }
     fun rowTierOf(r: PosDraftEntity): String = if (r.productId > 0 && r.customLabel.startsWith("@T:")) r.customLabel.removePrefix("@T:").take(1) else "A"
     fun checkItemTierStock(pr: CatalogDisplayItem, tKey: String, reqMilli: Long): com.mecheri636.offline.domain.StockCheckResult {
         val pt = EmojiVisualCodec.decode(pr.varietyTag, pr.stockQtyMilli)
@@ -74,6 +82,51 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { FilledTonalButton({ showPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)) { Text("🔍 Pick All", fontSize = 11.sp) }; TextButton(onExitPos) { Text("← Catalog") } }
         }
         PosSlotBar(activeSlot, slotCounts, eveningModeEnabled && eveningModeOn, clockDriftDetected, onSelectSlot, { if (eveningModeEnabled) onToggleEveningMode() }, { showMisc = true }, { if (buyerFlipViewEnabled) showFlipView = true }, draftRows.isNotEmpty() && buyerFlipViewEnabled, eveningModeEnabled, eveningDiscountPercent)
+        if (onOpenBarcodeScanner != null || onRepeatLastBill != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = voicePluText,
+                    onValueChange = { voicePluText = it },
+                    placeholder = { Text("🎙️ Voice / PLU (e.g. 1*500, 2kg தக்காளி)", fontSize = 11.sp, maxLines = 1) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                if (onOpenBarcodeScanner != null) {
+                    FilledTonalButton(onOpenBarcodeScanner, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(44.dp)) {
+                        Text("📊", fontSize = 14.sp)
+                    }
+                }
+                if (onRepeatLastBill != null && customers.isNotEmpty()) {
+                    OutlinedButton({ showRepeatDlg = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(44.dp)) {
+                        Text("↻", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            parsedVoice?.let { pv ->
+                if (pv.lines.isNotEmpty() || pv.unmatchedTokens.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (pv.lines.isNotEmpty()) {
+                            Button({
+                                pv.lines.forEach { ln ->
+                                    if (onAddOrUpdateItemMerged != null) onAddOrUpdateItemMerged(ln.productId, ln.qtyMilli, ln.overridePaise, ln.tierKey, ln.overridePaise == null)
+                                    else onAddOrUpdateItem(ln.productId, ln.qtyMilli, ln.overridePaise)
+                                }
+                                PosSoundFeedback.beepAdd()
+                                voicePluText = ""
+                            }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)) {
+                                Text("✅ Add (${pv.lines.size})", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        pv.lines.forEach { ln ->
+                            AssistChip({}, { Text("${ln.displayName} ${CatalogFilterEngine.formatQty(ln.qtyMilli, ln.unit)} ${CatalogFilterEngine.formatRs(ln.estimatedPaise)}", fontSize = 10.sp) })
+                        }
+                        if (pv.unmatchedTokens.isNotEmpty()) {
+                            Text("? ${pv.unmatchedTokens.joinToString(" ")}", fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { top12.forEach { it -> val st = AccountingMath.evaluateSlotStock(it.stockQtyMilli, 2000L, reservedByProduct[it.productId] ?: 0L, false).level; val dot = when (st) { StockWarningLevel.EXCEEDS_STOCK -> " 🔴"; StockWarningLevel.LOW_STOCK -> " 🟠"; else -> "" }; AssistChip({ keypadItem = it; keypadTier = null; keypadIsEdit = false }, leadingIcon = { ProductVectorIcon(it.productId, it.nameEn, 18) }, label = { Text("${PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa)}$dot", fontSize = 11.sp, maxLines = 1) }) } }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (draftRows.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("Tap '🔍 Pick All', a staple chip above, or '+ இதர ₹' to start billing.", Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall) } }
@@ -91,6 +144,19 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
                         Spacer(Modifier.width(6.dp)); Text(CatalogFilterEngine.formatRs(effectiveRowPaise(row)), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
                         TextButton({ onRemoveDraftRow(row.id) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(28.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) }
                     }
+                }
+            }
+        }
+        if (upsellSuggestions.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("💡", fontSize = 12.sp)
+                upsellSuggestions.forEach { u ->
+                    AssistChip({
+                        val q = catalogMap[u.productId]?.defBundleMilli?.takeIf { it > 0L } ?: if (u.unit == "kg") 250L else 1000L
+                        if (onAddOrUpdateItemMerged != null) onAddOrUpdateItemMerged(u.productId, q, null, "A", true)
+                        else onAddOrUpdateItem(u.productId, q, null)
+                        PosSoundFeedback.beepAdd()
+                    }, { Text("+ ${u.name} (${u.confidencePct}%)", fontSize = 10.sp) })
                 }
             }
         }
@@ -184,6 +250,25 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     if (showForceSellDialog) AlertDialog({ showForceSellDialog = false }, title = { Text("⚠ Stock Shortfall / இருப்பு குறைவு") }, text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text("Open POS slots exceed logged stock:", style = MaterialTheme.typography.bodySmall); slotExceeds.forEach { (pr, chk) -> Text("• ${PanIndiaProduceNames.displayName(pr.productId, pr.nameEn, pr.nameTa)}: Short ${CatalogFilterEngine.formatQty(chk.shortfallMilli, pr.unit)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) }; Text("Reduce quantity or restock before billing.", style = MaterialTheme.typography.labelSmall) } }, confirmButton = { Button({ showForceSellDialog = false }) { Text("OK") } })
     if (showCheckout) {
         PosCheckoutDialog(billPaise, customers, buildUpiQr, onAddUdhaarCustomer, { mode, cashP, upiP, custId, utr -> onCheckout(activeSlot, mode, cashP, upiP, custId, utr, eveningModeOn); showCheckout = false }, { showCheckout = false })
+    }
+    if (showRepeatDlg && onRepeatLastBill != null) {
+        AlertDialog(
+            onDismissRequest = { showRepeatDlg = false },
+            title = { Text("↻ Repeat Customer's Last Bill", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    items(customers, key = { it.customerId }) { c ->
+                        Card(Modifier.fillMaxWidth().clickable { onRepeatLastBill(c.customerId, c.alias); showRepeatDlg = false }) {
+                            Row(Modifier.fillMaxWidth().padding(9.dp), Arrangement.SpaceBetween) {
+                                Text(c.alias, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(c.areaNote.ifBlank { "Tap to load" }, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ showRepeatDlg = false }) { Text("Close") } }
+        )
     }
     if (showFlipView) {
         com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code.let { lc -> GiantBuyerBillFlipDialog(shopName, draftRows, { r -> if (r.productId <= 0) r.customLabel.ifBlank { "Misc" } else (catalogMap[r.productId]?.let { PanIndiaProduceNames.nameForCode(lc, it.productId, it.nameEn, it.nameTa) } ?: "#${r.productId}") }, billPaise, buildUpiQr(billPaise, shopName), { showFlipView = false }) }
