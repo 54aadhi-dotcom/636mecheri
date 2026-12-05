@@ -168,15 +168,24 @@ private fun cleanBlankNum(v: String): String {
                 }
             }
 
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (!isHomeList && !unavail && addableTiers.isNotEmpty()) OutlinedButton({ showAddTier = !showAddTier }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(if (showAddTier) "✕" else "+ 1/2/3/4", fontSize = 11.sp) }
-                    OutlinedButton(onClick = onRequestEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(if (isHomeList) "✎ Edit" else "✎ 1·2·3·4", fontSize = 11.sp) }
+            val S = PanIndiaStrings.simpleCurrent()
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!isHomeList && !unavail && addableTiers.isNotEmpty()) {
+                    OutlinedButton({ showAddTier = !showAddTier }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minHeight = 32.dp)) {
+                        Text(if (showAddTier) "✕" else "+ 1/2/3/4", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    TextButton({ onToggleHold(ci.productId) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(28.dp)) { Text(if (uiMode == UiExperienceMode.BASIC) (if (isHeld) "▶ மீள்" else "⏸️ வை") else (if (isHeld) "▶" else "⏸️"), fontSize = 11.sp) }
-                    TextButton(onClick = onRequestSwap, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(28.dp)) { Text(if (uiMode == UiExperienceMode.BASIC) "🔄 மாற்று" else "🔄", fontSize = 11.sp) }
-                    TextButton({ BuyerMultiTierCartStore.clearProduct(ctx, ci.shopId, ci.productId); onRemove(ci.productId) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(28.dp)) { Text(if (uiMode == UiExperienceMode.BASIC) "🗑️ நீக்கு" else "🗑️", color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+                OutlinedButton(onClick = onRequestEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minHeight = 32.dp)) {
+                    Text(if (isHomeList) "✎ ${S.edit}" else "✎ 1·2·3·4", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                }
+                TextButton({ onToggleHold(ci.productId) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minHeight = 32.dp)) {
+                    Text(if (uiMode == UiExperienceMode.BASIC) (if (isHeld) "▶ ${S.resume}" else "⏸ ${S.hold}") else (if (isHeld) "▶" else "⏸"), fontSize = 11.sp, maxLines = 1, softWrap = false)
+                }
+                TextButton(onClick = onRequestSwap, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minHeight = 32.dp)) {
+                    Text(if (uiMode == UiExperienceMode.BASIC) "🔄 ${S.swap}" else "🔄", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                }
+                TextButton({ BuyerMultiTierCartStore.clearProduct(ctx, ci.shopId, ci.productId); onRemove(ci.productId) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minHeight = 32.dp)) {
+                    Text(if (uiMode == UiExperienceMode.BASIC) "🗑️ ${S.delete}" else "🗑️", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, maxLines = 1, softWrap = false)
                 }
             }
         }

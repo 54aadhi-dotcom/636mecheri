@@ -18,6 +18,14 @@ data class PanIndiaUiStrings(
     }
 }
 
+
+data class SimpleUiLabels(
+    val simple: String, val pro: String, val rates: String, val packAndPay: String,
+    val hold: String, val resume: String, val swap: String, val delete: String,
+    val add: String, val clear: String, val total: String, val home: String,
+    val receipts: String, val skipNextBill: String, val edit: String, val walkInBill: String
+)
+
 object PanIndiaStrings {
     private fun p(raw: String): PanIndiaUiStrings {
         val a = raw.split("|")
@@ -60,4 +68,28 @@ object PanIndiaStrings {
 
     @Composable
     fun current(): PanIndiaUiStrings = forCode(LocalIndiaLang.current.code)
+
+    private fun sp(raw: String): SimpleUiLabels {
+        val a = raw.split("|")
+        return SimpleUiLabels(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15])
+    }
+
+    val SIMPLE_MAP: Map<String, SimpleUiLabels> = mapOf(
+        "en" to sp("Simple|Pro|Rates|Pack & Pay|Hold|Resume|Swap|Delete|Add|Clear|Total|Home|Receipts|Skip -> Next Bill|Edit|Walk-In Bill"),
+        "ta" to sp("எளியது|Pro|விலை|பேக் & பில்|வை|மீள்|மாற்று|நீக்கு|சேர்|காலி|மொத்தம்|வீடு|ரசீதுகள்|தவிர் -> அடுத்த பில்|திருத்து|நேரடி பில்"),
+        "hi" to sp("सरल|Pro|भाव|पैक & बिल|रोकें|चालू|बदलें|हटाएं|जोड़ें|साफ़|कुल|घर|रसीदें|छोड़ें -> अगला बिल|बदलें|तुरंत बिल"),
+        "te" to sp("సులభం|Pro|ధరలు|ప్యాక్ & బిల్|ఆపు|కొనసాగు|మార్చు|తొలగించు|చేర్చు|ఖాళీ|మొత్తం|ఇల్లు|రసీదులు|దాటు -> తదుపరి బిల్|మార్చు|నేరుగా బిల్"),
+        "kn" to sp("ಸರಳ|Pro|ದರಗಳು|ಪ್ಯಾಕ್ & ಬಿಲ್|ನಿಲ್ಲಿಸು|ಮುಂದುವರಿಸು|ಬದಲಿಸು|ತೆಗೆ|ಸೇರಿಸು|ತೆರವು|ಒಟ್ಟು|ಮನೆ|ರಸೀದಿಗಳು|ಬಿಡು -> ಮುಂದಿನ ಬಿಲ್|ತಿದ್ದು|ನೇರ ಬಿಲ್"),
+        "ml" to sp("ലളിതം|Pro|വില|പാക്ക് & ബിൽ|നിർത്തുക|തുടരുക|മാറ്റുക|നീക്കുക|ചേർക്കുക|നീക്കം|ആകെ|വീട്|രസീതുകൾ|ഒഴിവാക്കുക -> അടുത്ത ബിൽ|തിരുത്തുക|നേരിട്ടുള്ള ബിൽ"),
+        "mr" to sp("सोपे|Pro|दर|पॅक & बिल|थांबवा|पुन्हा|बदला|काढा|जोडा|साफ|एकूण|घर|पावत्या|वगळा -> पुढील बिल|बदला|थेट बिल"),
+        "gu" to sp("સરળ|Pro|ભાવ|પેક & બિલ|રોકો|ફરી|બદલો|કાઢો|ઉમેરો|સાફ|કુલ|ઘર|રસીદો|છોડો -> આગળનું બિલ|સુધારો|સીધું બિલ"),
+        "bn" to sp("সহজ|Pro|দর|প্যাক & বিল|রাখুন|ফিরুন|বদলান|মুছুন|যোগ|সাফ|মোট|বাড়ি|রসিদ|এড়ান -> পরের বিল|সম্পাদনা|সরাসরি বিল"),
+        "ur" to sp("سادہ|Pro|نرخ|پیک & بل|روکیں|جاری|بدلیں|ہٹائیں|شامل|صاف|کل|گھر|رسیدیں|چھوڑیں -> اگلا بل|ترمیم|فوری بل")
+    )
+
+    fun simpleForCode(code: String?): SimpleUiLabels =
+        SIMPLE_MAP[code?.lowercase()] ?: SIMPLE_MAP["en"]!!
+
+    @Composable
+    fun simpleCurrent(): SimpleUiLabels = simpleForCode(LocalIndiaLang.current.code)
 }

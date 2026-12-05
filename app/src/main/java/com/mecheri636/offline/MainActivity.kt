@@ -284,6 +284,7 @@ fun MecheriRootApp(
     LaunchedEffect(Unit) { com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.init(appCtx) }
     val activeLangSpec = remember(indiaLangCode) { com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(indiaLangCode) }
     val uiStr = remember(indiaLangCode) { com.mecheri636.offline.ui.catalog.PanIndiaStrings.forCode(indiaLangCode) }
+    val simStr = remember(indiaLangCode) { com.mecheri636.offline.ui.catalog.PanIndiaStrings.simpleForCode(indiaLangCode) }
     LaunchedEffect(indiaLangCode) { com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.activeLangCode = indiaLangCode }
     val appDir = if (activeLangSpec.isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
     val buyerCartBridge = remember(selectedShopId) {
@@ -338,7 +339,7 @@ fun MecheriRootApp(
                         Column(Modifier.headerMultiTap({ scrollToTopTick += 1 }, { if (lockEnabled && proModeActive) { vaultUnlocked = false; vm.checkAppLock(); vm.showStatus("Panic Lock ON") } else { posOpen = false; adminOpen = false; vm.toggleRole() } })) {
                             Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false)
                             val roleLbl = if (role == UserRole.SELLER) uiStr.seller else uiStr.buyer
-                            val modeTag = if (proModeActive) "💼 Pro" else "🌿 Simple"
+                            val modeTag = if (proModeActive) "💼 ${simStr.pro}" else "🌿 ${simStr.simple}"
                             Text("$roleLbl • $modeTag", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     },
@@ -347,7 +348,7 @@ fun MecheriRootApp(
                             IconButton({ showSimpleTrustDlg = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.VerifiedUser, "0% Net", Modifier.size(18.dp)) }
                             IconButton({ showQuickLang = true }, modifier = Modifier.size(32.dp)) { Text("🌐", fontSize = 14.sp) }
                             OutlinedButton(::requestOpenPro, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
-                                Text("💼 Pro", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("💼 ${simStr.pro}", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                             Spacer(Modifier.width(4.dp))
                             FilledTonalButton(onClick = { posOpen = false; adminOpen = false; vm.toggleRole() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
@@ -379,11 +380,11 @@ fun MecheriRootApp(
                 NavigationBar {
                     if (!proModeActive) {
                         if (role == UserRole.SELLER) {
-                            NavigationBarItem(selectedTab == 0 && !posOpen, { posOpen = false; selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text("Rates", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                            NavigationBarItem(selectedTab == 0 && !posOpen, { posOpen = false; selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text(simStr.rates, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                             NavigationBarItem(selectedTab == 1 && !posOpen, { posOpen = false; selectedTab = 1 }, { Icon(Icons.Default.QrCode, null) }, label = { Text(uiStr.shopQr, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
-                            NavigationBarItem(selectedTab == 2 || posOpen, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingBag, null) }, label = { Text("Pack & Pay", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                            NavigationBarItem(selectedTab == 2 || posOpen, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingBag, null) }, label = { Text(simStr.packAndPay, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                         } else {
-                            NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text("Rates", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                            NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text(simStr.rates, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                             NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { MarketBagCanvasIcon(22.dp) }, label = { Text("${uiStr.cart} (${buyerCart.size})", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                         }
                     } else {
@@ -437,10 +438,10 @@ fun MecheriRootApp(
                             0 -> Column(Modifier.fillMaxSize()) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Button({ activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), modifier = Modifier.height(34.dp)) {
-                                        Text("📷 Scan Shop QR", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("📷 ${uiStr.scanShop}", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        FilterChip(isHomeList, { vm.selectBuyerShop(HOME_MARKET_SHOP_ID) }, { Text("🏠 Home", fontSize = 10.sp) })
+                                        FilterChip(isHomeList, { vm.selectBuyerShop(HOME_MARKET_SHOP_ID) }, { Text("🏠 ${simStr.home}", fontSize = 10.sp) })
                                         savedShops.forEach { sh ->
                                             FilterChip(sh.shopId == selectedShopId, { vm.selectBuyerShop(sh.shopId) }, { Text(sh.shopName.take(12), fontSize = 10.sp, maxLines = 1) })
                                         }
@@ -464,11 +465,14 @@ fun MecheriRootApp(
                                 allBuyerItems = rawBuyerItems,
                                 buyerScores = buyerScores,
                                 isTamil = indiaLangCode == "ta",
+                                buyerReceipts = buyerReceipts,
                                 onSetCartQty = { id, m, p -> vm.setBuyerCartQuantity(id, m, p) },
                                 onRemoveCartItem = vm::removeBuyerCartItemWithUndo,
                                 onToggleHoldItem = vm::toggleHoldCartItem,
+                                onSwapCartItem = { o, n, q, p -> vm.swapBuyerCartItem(o, n, q, p) },
                                 onClearCart = { vm.clearActiveBuyerCart() },
-                                onScanShopQr = { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }
+                                onScanShopQr = { activeScanner = ActiveScanner.BUYER_SCAN_SHOP },
+                                onScanReceiptQr = { activeScanner = ActiveScanner.BUYER_SCAN_RECEIPT }
                             )
                         }
                     }
