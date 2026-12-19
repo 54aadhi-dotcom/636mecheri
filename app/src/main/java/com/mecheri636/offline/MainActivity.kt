@@ -390,7 +390,12 @@ fun MecheriRootApp(
                         }
                     }
                     simpleRateItem?.let { it ->
-                        SimpleSellerRateDialog(it, { sellRs, outToday -> vm.updateMorningRate(it.productId, sellRs, it.costPricePaise / 100.0, outToday) }) { simpleRateItem = null }
+                        SellerEditItemDialog(
+                            item = it,
+                            onSave = { pr, co, gr, st, qty, bMin, bPr, vTag -> vm.updateSellerItemFull(it.productId, pr, co, gr, st, qty, bMin, bPr, vTag); simpleRateItem = null },
+                            onDismiss = { simpleRateItem = null },
+                            onSaveWithWaste = { pr, co, gr, st, qty, bMin, bPr, vTag, wMoves -> vm.updateSellerItemFull(it.productId, pr, co, gr, st, qty, bMin, bPr, vTag, wMoves); simpleRateItem = null }
+                        )
                     }
                     if (showSort) SortDialog(filter.sortOption, { o -> vm.updateFilter { it.copy(sortOption = o) } }, { showSort = false })
                     if (showFilter) FilterDialog(filter, { u -> vm.updateFilter { u } }, { showFilter = false })

@@ -118,26 +118,20 @@ fun VisualCustomizationDialog(
         title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("UI Customization", "காட்சி அமைப்பு")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Language:", "மொழி:"), fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AppLanguage.values().forEach { lang ->
-                        FilterChip(selected = current.language == lang, onClick = { onUpdate { it.copy(language = lang) } }, label = { Text(lang.name) })
-                    }
-                }
                 Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Theme:", "தீம்:"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = current.themeMode == AppThemeMode.SUNLIGHT_LIGHT, onClick = { onUpdate { it.copy(themeMode = AppThemeMode.SUNLIGHT_LIGHT) } }, label = { Text("Sunlight Light") })
-                    FilterChip(selected = current.themeMode == AppThemeMode.OLED_DARK, onClick = { onUpdate { it.copy(themeMode = AppThemeMode.OLED_DARK) } }, label = { Text("OLED Dark") })
+                    FilterChip(selected = current.themeMode == AppThemeMode.SUNLIGHT_LIGHT, onClick = { onUpdate { it.copy(themeMode = AppThemeMode.SUNLIGHT_LIGHT) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Light", "வெளிச்சம்")) })
+                    FilterChip(selected = current.themeMode == AppThemeMode.OLED_DARK, onClick = { onUpdate { it.copy(themeMode = AppThemeMode.OLED_DARK) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Dark", "இருள்")) })
                 }
                 Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Icon Size:", "ஐகான் அளவு:"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = current.iconDensity == IconDensity.SMALL, onClick = { onUpdate { it.copy(iconDensity = IconDensity.SMALL) } }, label = { Text("Small (28dp)") })
-                    FilterChip(selected = current.iconDensity == IconDensity.MEDIUM, onClick = { onUpdate { it.copy(iconDensity = IconDensity.MEDIUM) } }, label = { Text("Medium (40dp)") })
+                    FilterChip(selected = current.iconDensity == IconDensity.SMALL, onClick = { onUpdate { it.copy(iconDensity = IconDensity.SMALL) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Small", "சிறியது")) })
+                    FilterChip(selected = current.iconDensity == IconDensity.MEDIUM, onClick = { onUpdate { it.copy(iconDensity = IconDensity.MEDIUM) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Medium", "பெரியது")) })
                 }
-                Text("Tap-to-Expand Style:", fontWeight = FontWeight.Bold)
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Card Style:", "அட்டை அமைப்பு:"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = current.expandStyle == ExpandStyle.INLINE_EXPAND, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.INLINE_EXPAND) } }, label = { Text("Inline") })
-                    FilterChip(selected = current.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.ZOOM_PREVIEW_CARD) } }, label = { Text("Zoom Card") })
+                    FilterChip(selected = current.expandStyle == ExpandStyle.INLINE_EXPAND, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.INLINE_EXPAND) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Inline", "உள்ளேயே")) })
+                    FilterChip(selected = current.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.ZOOM_PREVIEW_CARD) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Zoom Card", "பெரிய அட்டை")) })
                 }
             }
         },
