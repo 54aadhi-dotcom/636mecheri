@@ -1,12 +1,10 @@
 package com.mecheri636.offline.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,8 +21,6 @@ import com.mecheri636.offline.domain.AZIndexHelper
 import com.mecheri636.offline.domain.AccountingMath
 import com.mecheri636.offline.security.OfflineAuditReport
 import com.mecheri636.offline.ui.catalog.*
-import java.text.SimpleDateFormat
-import java.util.*
 
 @Composable
 fun SimpleBuyerCartScreen(
@@ -66,10 +62,8 @@ fun SimpleBuyerCartScreen(
     var editTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }
     var swapTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }
     var showQrBox by remember { mutableStateOf(true) }
-    var showReceiptsBox by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var selLetter by remember { mutableStateOf<String?>(null) }
-    val dtFmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.US) }
 
     val letters = remember(cartItems, catalogMap) {
         AZIndexHelper.letterCounts(cartItems, { catalogMap[it.productId]?.nameEn ?: "#${it.productId}" }, { catalogMap[it.productId]?.nameTa ?: "" })
@@ -81,31 +75,40 @@ fun SimpleBuyerCartScreen(
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (isHomeList) "🏠 ${S.home}" else "🏪 $shopName", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                if (isHomeList) "🏠 ${S.home}" else "🏪 $shopName",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Text(
                                 if (isHomeList) "${activeCart.size}" else "${S.total}: ${CatalogFilterEngine.formatRs(estTotal)} (${activeCart.size})",
-                                fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            FilledTonalButton({ showAddPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("+ ${S.add}", fontSize = 12.sp, maxLines = 1) }
-                            if (cartItems.isNotEmpty()) OutlinedButton({
-                                BuyerMultiTierCartStore.clearShop(ctx, activeCart.firstOrNull()?.shopId ?: HOME_MARKET_SHOP_ID)
-                                onClearCart()
-                            }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text(S.clear, fontSize = 11.sp, maxLines = 1) }
+                            FilledTonalButton({ showAddPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                                Text("+ ${S.add}", fontSize = 12.sp, maxLines = 1)
+                            }
+                            if (cartItems.isNotEmpty()) {
+                                OutlinedButton({
+                                    BuyerMultiTierCartStore.clearShop(ctx, activeCart.firstOrNull()?.shopId ?: HOME_MARKET_SHOP_ID)
+                                    onClearCart()
+                                }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                                    Text(S.clear, fontSize = 11.sp, maxLines = 1)
+                                }
+                            }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onScanReceiptQr, Modifier.weight(1f).defaultMinSize(minHeight = 36.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                            Text("📷 ${L.scanReceipt}", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (isHomeList) {
-                            Button(onScanShopQr, Modifier.weight(1f).defaultMinSize(minHeight = 36.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                                Text("📷 ${L.scanShop}", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                    if (isHomeList) {
+                        Button(onScanShopQr, Modifier.fillMaxWidth().defaultMinSize(minHeight = 40.dp)) {
+                            Text("📷 ${L.scanShop}", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
@@ -118,7 +121,7 @@ fun SimpleBuyerCartScreen(
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             if (isTamil) "கடை QR ஸ்கேன் செய்து நேரடி விலையைப் பார்த்து, கூடை QR-ஐ விற்பனையாளரிடம் காட்டுங்கள்."
-                            else "Scan a shop's QR for live rates, adjust items for your exact total ₹, and show your Cart QR at the counter.",
+                            else "Scan a shop's QR for live rates, pick your items and quantity, and show your Cart QR at the counter.",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -166,37 +169,6 @@ fun SimpleBuyerCartScreen(
                     onSetCartQty, onRemoveCartItem, onToggleHoldItem,
                     { swapTarget = ci }, { editTarget = ci }, emptyList()
                 ) { gradeTick++ }
-            }
-        }
-
-        // Option 2: Paperless Scanned Receipts Subfolder (Collapsed by default on 1 screen)
-        item {
-            val totRecP = remember(buyerReceipts) { buyerReceipts.sumOf { it.totalPaise } }
-            CompactSubfolderHeader("🧾 ${S.receipts}", "${buyerReceipts.size}", if (totRecP > 0L) CatalogFilterEngine.formatRs(totRecP) else "", showReceiptsBox, { showReceiptsBox = !showReceiptsBox })
-        }
-        if (showReceiptsBox) {
-            if (buyerReceipts.isEmpty()) {
-                item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Text(if (isTamil) "ரசீதுகள் இல்லை." else "No scanned receipts yet.", fontSize = 12.sp)
-                            FilledTonalButton(onScanReceiptQr, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("📷 ${L.scanReceipt}", fontSize = 11.sp) }
-                        }
-                    }
-                }
-            } else {
-                items(buyerReceipts.take(30), key = { "srec_${it.id}" }) { r ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                Text("${r.shopName} • ${r.receiptCode}", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                Text(CatalogFilterEngine.formatRs(r.totalPaise), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                            }
-                            Text("${dtFmt.format(Date(r.createdAt))} • ${r.paymentMode}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (r.itemsSummary.isNotBlank()) Text(r.itemsSummary, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
             }
         }
     }
@@ -269,7 +241,7 @@ fun SimpleSellerRateDialog(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text(if (outToday) "⛔ 0" else "✅ In Stock", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(if (outToday) "⛔ Out Today" else "✅ In Stock", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     Switch(checked = !outToday, onCheckedChange = { inStk -> outToday = !inStk })
                 }
             }
@@ -289,24 +261,23 @@ fun SimpleSellerPackAndPayHome(
     shopName: String,
     activeDraftCount: Int,
     onScanBuyerCartQr: () -> Unit,
-    onOpenWalkInQuickBill: () -> Unit,
-    onUpgradePro: () -> Unit
+    onOpenWalkInQuickBill: () -> Unit = {},
+    onUpgradePro: () -> Unit = {}
 ) {
     val L = PanIndiaStrings.current()
     val S = PanIndiaStrings.simpleCurrent()
-    LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("🛍️ $shopName — ${S.packAndPay}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Button(onScanBuyerCartQr, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
-                        Text("📷 ${L.scanCart}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    }
-                    FilledTonalButton(onOpenWalkInQuickBill, Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp)) {
-                        Text(
-                            if (activeDraftCount > 0) "🧮 ${S.walkInBill} ($activeDraftCount)" else "🧮 ${S.walkInBill}",
-                            fontWeight = FontWeight.Bold, fontSize = 13.sp
-                        )
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("🛍️ $shopName — ${S.packAndPay}", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(
+                        "Scan the buyer's Cart QR to see every item, quality, and exact weight for fast packing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onScanBuyerCartQr, Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp)) {
+                        Text("📷 ${L.scanCart}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
             }
@@ -316,14 +287,6 @@ fun SimpleSellerPackAndPayHome(
             Spacer(Modifier.height(4.dp))
             ChangeReturnToolCard()
         }
-        item {
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().clickable(onClick = onUpgradePro)) {
-                Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("${L.profit}, ${L.staffTab}, Z-Report & BI?", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text("💼 ${L.login} ${S.pro} →", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
     }
 }
 
@@ -331,10 +294,9 @@ fun SimpleSellerPackAndPayHome(
 fun SimpleTrustInfoDialog(
     report: OfflineAuditReport?,
     onReRun: () -> Unit,
-    onUpgradePro: () -> Unit,
+    onUpgradePro: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
-    val S = PanIndiaStrings.simpleCurrent()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("🛡️ 100% Offline • 0% Net", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
@@ -348,11 +310,6 @@ fun SimpleTrustInfoDialog(
             }
         },
         dismissButton = { TextButton(onReRun) { Text("Re-Check") } },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton({ onDismiss(); onUpgradePro() }) { Text("💼 ${S.pro}") }
-                Button(onDismiss) { Text("OK") }
-            }
-        }
+        confirmButton = { Button(onDismiss) { Text("OK") } }
     )
 }
