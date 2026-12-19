@@ -40,7 +40,7 @@ import java.util.*
     }
     val grouped = remember(filtered) { filtered.groupBy { bucketOf(it) }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
     val forceOpen = search.isNotBlank() || selLetter != null
-    var bucketOverride by remember { mutableStateOf>(emptyMap()) }
+    var bucketOverride by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     LaunchedEffect(search, selLetter) { bucketOverride = emptyMap() }
 
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -89,7 +89,7 @@ private fun MorningRateSweepPanel(
     }
     val grouped = remember(filtered) { filtered.groupBy { it.categoryEn.ifBlank { it.categoryCode } }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
     val forceOpen = search.isNotBlank() || selLetter != null
-    var catOverride by remember { mutableStateOf>(emptyMap()) }
+    var catOverride by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     LaunchedEffect(search, selLetter) { catOverride = emptyMap() }
 
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

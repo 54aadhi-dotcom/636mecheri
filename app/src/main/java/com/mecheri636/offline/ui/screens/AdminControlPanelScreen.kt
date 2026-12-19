@@ -49,9 +49,9 @@ fun AdminControlPanelScreen(
     var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
     var openSec by remember { mutableStateOf<String?>(null) }
-    var secOverride by remember { mutableStateOf>(emptyMap()) }
-    LaunchedEffect(q) { secOverride = emptyMap() }
+    var secOverride by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     var settingSearch by remember { mutableStateOf("") }
+    LaunchedEffect(settingSearch) { secOverride = emptyMap() }
     var customSearch by remember { mutableStateOf("") }
     var customLetter by remember { mutableStateOf<String?>(null) }
     var evePct by remember(config.eveningDiscountPercent) { mutableStateOf(if (config.eveningDiscountPercent > 0) config.eveningDiscountPercent.toString() else "") }

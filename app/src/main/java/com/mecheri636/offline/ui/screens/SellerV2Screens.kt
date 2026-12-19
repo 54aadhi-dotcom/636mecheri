@@ -187,7 +187,7 @@ private fun SellerAuditLogPanel(logs: List<AuditLogEntity>) {
     }
     val grouped = remember(vis) { vis.groupBy { it.actionType }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
     val forceOpen = q.isNotBlank() || selLetter != null
-    var auditOverride by remember { mutableStateOf>(emptyMap()) }
+    var auditOverride by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     LaunchedEffect(q, selLetter) { auditOverride = emptyMap() }
 
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

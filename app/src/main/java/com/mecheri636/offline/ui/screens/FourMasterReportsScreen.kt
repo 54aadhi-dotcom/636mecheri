@@ -268,7 +268,7 @@ private fun BillwiseRegisterPane(
             .toSortedMap(String.CASE_INSENSITIVE_ORDER)
     }
     val forceOpen = search.isNotBlank() || selLetter != null
-    var staffFolderOverride by remember { mutableStateOf>(emptyMap()) }
+    var staffFolderOverride by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     LaunchedEffect(search, selLetter) { staffFolderOverride = emptyMap() }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

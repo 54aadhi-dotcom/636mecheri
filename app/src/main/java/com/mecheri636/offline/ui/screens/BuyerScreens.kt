@@ -133,7 +133,7 @@ fun BuyerCartAndQrScreen(
     var rctOpen by remember { mutableStateOf(false) }
     var rctSearch by remember { mutableStateOf("") }; var rctLetter by remember { mutableStateOf<String?>(null) }
     var openRctShop by remember { mutableStateOf<String?>(null) }
-    var rctShopOverride by remember { mutableStateOf>(emptyMap()) }
+    var rctShopOverride by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     LaunchedEffect(rctSearch, rctLetter) { rctShopOverride = emptyMap() }
 
     val cartLetters = remember(cartItems, catalogMap) {
@@ -213,7 +213,6 @@ fun BuyerCartAndQrScreen(
 
         // C: Cart Items (A-Z collapsed subfolder)
         if (cartItems.isNotEmpty()) {
-            LaunchedEffect(cartSearch, cartLetter) { if (cartSearch.isNotBlank() || cartLetter != null) cartOpen = true }
     val forceCart = cartSearch.isNotBlank() || cartLetter != null
             item {
                 LaunchedEffect(forceCart) { if (forceCart) cartOpen = true }; CompactSubfolderHeader("C • Cart Items (A–Z)", "${cartItems.size}", if (isHomeList) "${activeCart.size} active" else CatalogFilterEngine.formatRs(estTotal), cartOpen, { cartOpen = !cartOpen })
