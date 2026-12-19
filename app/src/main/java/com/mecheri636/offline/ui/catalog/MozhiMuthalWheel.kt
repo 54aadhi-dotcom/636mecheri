@@ -41,7 +41,7 @@ enum class PickerVisualMode { WHEEL, SHAPE }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(isExpanded, { setExp(!isExpanded) }, { Text(togLbl, fontSize = 11.sp, maxLines = 1) })
                 if (showShapeToggle) FilterChip(pickerMode == PickerVisualMode.SHAPE, { pickerMode = if (pickerMode == PickerVisualMode.SHAPE) PickerVisualMode.WHEEL else PickerVisualMode.SHAPE; if (!isExpanded) setExp(true) }, { Text(if (isTamilMode) "வடிவம்" else "Shape", fontSize = 11.sp) }, leadingIcon = { ShapeCanvasIcon("ROUND", MaterialTheme.colorScheme.primary, 13.dp) })
-                if (onToggleVolumeKeyStep != null) FilterChip(volumeKeyStepEnabled, { if (!isExpanded && !volumeKeyStepEnabled) setExp(true); wasVolOn = false; onToggleVolumeKeyStep(!volumeKeyStepEnabled) }, { Text(if (volumeKeyStepEnabled) "Vol ON" else "Vol", fontSize = 11.sp) })
+                if (onToggleVolumeKeyStep != null) FilterChip(volumeKeyStepEnabled, { if (!isExpanded && !volumeKeyStepEnabled) setExp(true); wasVolOn = false; onToggleVolumeKeyStep(!volumeKeyStepEnabled) }, { Text(if (isTamilMode) (if (volumeKeyStepEnabled) "ஒலி ஆன்" else "ஒலி") else (if (volumeKeyStepEnabled) "Vol ON" else "Vol"), fontSize = 11.sp) })
                 if (hasF) { Spacer(Modifier.width(8.dp)); AssistChip({ selectedLeft = MozhiMuthalEngine.ALL_KEY; selectedRight = MozhiMuthalEngine.ALL_KEY; selectedShape = ProduceShape.ALL.code }, { Text(if (isTamilMode) "✕ அனைத்" else "✕ All", fontSize = 11.sp) }) }
             }
             if (isExpanded) {
@@ -183,9 +183,9 @@ private fun CompactDPad(
     onDown: () -> Unit
 ) {
     val focusTag = when (focusArea) {
-        WheelFocusArea.LEFT_WHEEL -> "L"
-        WheelFocusArea.RIGHT_WHEEL -> "R"
-        WheelFocusArea.GRID -> "G"
+        WheelFocusArea.LEFT_WHEEL -> if (LocalIndiaLang.current.code == "ta") "இ" else "L"
+        WheelFocusArea.RIGHT_WHEEL -> if (LocalIndiaLang.current.code == "ta") "வ" else "R"
+        WheelFocusArea.GRID -> if (LocalIndiaLang.current.code == "ta") "ப" else "G"
     }
     Column(
         modifier = Modifier.width(86.dp),
