@@ -3,8 +3,9 @@ package com.mecheri636.offline.ui.catalog
 import androidx.annotation.DrawableRes
 import com.mecheri636.offline.R
 
-// Static compile-time icon map so R8 shrinkResources never strips the 160 vector drawables.
+// Static compile-time icon map so R8 shrinkResources never strips the 245 vector drawables.
 object ProductIconMap {
+
     @DrawableRes
     fun drawableFor(productId: Int): Int = when (productId) {
         1 -> R.drawable.ic_prod_001
@@ -169,8 +170,118 @@ object ProductIconMap {
         160 -> R.drawable.ic_prod_160
         else -> android.R.drawable.ic_menu_gallery
     }
+
+    @DrawableRes
+    fun shopVectorFor(index: Int): Int = when (index) {
+        1 -> R.drawable.ic_shop_001
+        2 -> R.drawable.ic_shop_002
+        3 -> R.drawable.ic_shop_003
+        4 -> R.drawable.ic_shop_004
+        5 -> R.drawable.ic_shop_005
+        6 -> R.drawable.ic_shop_006
+        7 -> R.drawable.ic_shop_007
+        8 -> R.drawable.ic_shop_008
+        9 -> R.drawable.ic_shop_009
+        10 -> R.drawable.ic_shop_010
+        11 -> R.drawable.ic_shop_011
+        12 -> R.drawable.ic_shop_012
+        13 -> R.drawable.ic_shop_013
+        14 -> R.drawable.ic_shop_014
+        15 -> R.drawable.ic_shop_015
+        16 -> R.drawable.ic_shop_016
+        17 -> R.drawable.ic_shop_017
+        18 -> R.drawable.ic_shop_018
+        19 -> R.drawable.ic_shop_019
+        20 -> R.drawable.ic_shop_020
+        21 -> R.drawable.ic_shop_021
+        22 -> R.drawable.ic_shop_022
+        23 -> R.drawable.ic_shop_023
+        24 -> R.drawable.ic_shop_024
+        25 -> R.drawable.ic_shop_025
+        26 -> R.drawable.ic_shop_026
+        27 -> R.drawable.ic_shop_027
+        28 -> R.drawable.ic_shop_028
+        29 -> R.drawable.ic_shop_029
+        30 -> R.drawable.ic_shop_030
+        31 -> R.drawable.ic_shop_031
+        32 -> R.drawable.ic_shop_032
+        33 -> R.drawable.ic_shop_033
+        34 -> R.drawable.ic_shop_034
+        35 -> R.drawable.ic_shop_035
+        36 -> R.drawable.ic_shop_036
+        37 -> R.drawable.ic_shop_037
+        38 -> R.drawable.ic_shop_038
+        39 -> R.drawable.ic_shop_039
+        40 -> R.drawable.ic_shop_040
+        41 -> R.drawable.ic_shop_041
+        42 -> R.drawable.ic_shop_042
+        43 -> R.drawable.ic_shop_043
+        44 -> R.drawable.ic_shop_044
+        45 -> R.drawable.ic_shop_045
+        46 -> R.drawable.ic_shop_046
+        47 -> R.drawable.ic_shop_047
+        48 -> R.drawable.ic_shop_048
+        49 -> R.drawable.ic_shop_049
+        50 -> R.drawable.ic_shop_050
+        51 -> R.drawable.ic_shop_051
+        52 -> R.drawable.ic_shop_052
+        53 -> R.drawable.ic_shop_053
+        54 -> R.drawable.ic_shop_054
+        55 -> R.drawable.ic_shop_055
+        56 -> R.drawable.ic_shop_056
+        57 -> R.drawable.ic_shop_057
+        58 -> R.drawable.ic_shop_058
+        59 -> R.drawable.ic_shop_059
+        60 -> R.drawable.ic_shop_060
+        61 -> R.drawable.ic_shop_061
+        62 -> R.drawable.ic_shop_062
+        63 -> R.drawable.ic_shop_063
+        64 -> R.drawable.ic_shop_064
+        65 -> R.drawable.ic_shop_065
+        66 -> R.drawable.ic_shop_066
+        67 -> R.drawable.ic_shop_067
+        68 -> R.drawable.ic_shop_068
+        69 -> R.drawable.ic_shop_069
+        70 -> R.drawable.ic_shop_070
+        71 -> R.drawable.ic_shop_071
+        72 -> R.drawable.ic_shop_072
+        73 -> R.drawable.ic_shop_073
+        74 -> R.drawable.ic_shop_074
+        75 -> R.drawable.ic_shop_075
+        76 -> R.drawable.ic_shop_076
+        77 -> R.drawable.ic_shop_077
+        78 -> R.drawable.ic_shop_078
+        79 -> R.drawable.ic_shop_079
+        80 -> R.drawable.ic_shop_080
+        81 -> R.drawable.ic_shop_081
+        82 -> R.drawable.ic_shop_082
+        83 -> R.drawable.ic_shop_083
+        84 -> R.drawable.ic_shop_084
+        85 -> R.drawable.ic_shop_085
+        else -> R.drawable.ic_shop_085
+    }
+
+    @DrawableRes
+    fun drawableForIconKey(iconKey: String?): Int {
+        val key = iconKey?.trim()?.lowercase().orEmpty()
+        if (key.startsWith("ic_prod_")) {
+            val id = key.removePrefix("ic_prod_").toIntOrNull()
+            if (id != null && id in 1..160) return drawableFor(id)
+        }
+        if (key.startsWith("ic_shop_")) {
+            val idx = key.removePrefix("ic_shop_").toIntOrNull()
+            if (idx != null && idx in 1..85) return shopVectorFor(idx)
+        }
+        return R.drawable.ic_shop_085
+    }
+
     fun isCustomProduct(productId: Int): Boolean = productId >= 10001
+
     fun customShapeFallback(categoryCode: String): String = when (categoryCode) {
-        "GREEN" -> "LEAFY"; "BEAN" -> "POD"; "TUBER" -> "ROOT"; "FRUIT" -> "BUNCH"; else -> "ROUND"
+        "GREEN" -> "LEAFY"
+        "BEAN" -> "POD"
+        "TUBER" -> "ROOT"
+        "FRUIT" -> "BUNCH"
+        else -> "ROUND"
     }
 }
