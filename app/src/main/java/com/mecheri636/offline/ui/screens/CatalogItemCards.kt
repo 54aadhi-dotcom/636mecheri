@@ -76,7 +76,7 @@ internal fun ExpandedProductDetailPanel(
     val L = PanIndiaStrings.current()
     val bridge = LocalBuyerCartBridge.current
     val isHome = bridge.isHomeList || item.pricePaise <= 0L
-    val step = remember(item.unit) { stepMilliFor(item.unit) }
+    val step = remember(item.unit, item.categoryCode, item.unitStepMode) { stepMilliFor(item) }
 
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         ProductVectorIcon(item.productId, item.nameEn, if (role == UserRole.BUYER && !isHome && !unavail) minOf(largeIconDp, 64) else largeIconDp, item.categoryCode, item.nameTa)
