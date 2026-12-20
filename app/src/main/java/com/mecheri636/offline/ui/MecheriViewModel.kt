@@ -640,6 +640,17 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             }
             dao.insertDefaultBuyerProfileIfMissing(System.currentTimeMillis())
             dao.initializeAllHiddenForSeller()
+            withContext(Dispatchers.IO) {
+                val pack = com.mecheri636.offline.data.db.OfflineCatalogPackLoader.loadFromAssets(getApplication())
+                if (pack != null) {
+                    com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.mergeTranslations(pack.translations)
+                    if (prefs.getInt("catalog_pack_version", 0) < pack.packVersion && pack.products.isNotEmpty()) {
+                        pack.products.chunked(500).forEach { chunk -> dao.insertMasterProducts(chunk) }
+                        dao.initializeAllHiddenForSeller()
+                        prefs.edit().putInt("catalog_pack_version", pack.packVersion).apply()
+                    }
+                }
+            }
             _savedTemplates.value = BuyerRecipeAndTemplates.decodeTemplates(dao.getDraft("buyer_templates_v2")?.payloadJson)
             checkClockDrift()
             refreshOfflineAudit()

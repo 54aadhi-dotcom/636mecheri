@@ -41,6 +41,17 @@ object PanIndiaProduceNames {
         else -> code.lowercase()
     }
 
+    fun mergeTranslations(extra: Map<Int, Map<String, String>>) {
+        if (extra.isEmpty()) return
+        val merged = HashMap<Int, Map<String, String>>(table.size + extra.size)
+        merged.putAll(table)
+        extra.forEach { (id, langs) ->
+            val cur = merged[id]
+            merged[id] = if (cur == null) langs else cur + langs
+        }
+        table = merged
+    }
+
     fun nameForCode(code: String?, productId: Int, nameEn: String, nameTa: String): String {
         val c = code?.lowercase() ?: "ta"
         if (c == "ta") return nameTa.ifBlank { nameEn }
