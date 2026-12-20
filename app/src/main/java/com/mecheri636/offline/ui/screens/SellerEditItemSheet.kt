@@ -29,6 +29,7 @@ fun SellerEditItemDialog(
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
     val isKg = item.unit == "kg"
+    val isBrandPack = com.mecheri636.offline.ui.catalog.SmartHybridIconEngine.usesBrandPackMode(item.categoryCode)
     val initPt = remember(item.productId) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
     var inGrams by remember(item.productId) { mutableStateOf(false) }
     fun toDisp(kgV: Double): String = if (kgV <= 0.0) "" else if (isKg && inGrams) "${(kgV * 1000.0).roundToLong()}" else PillSliderMath.formatCleanDecimal(kgV)
@@ -123,6 +124,7 @@ fun SellerEditItemDialog(
                         ) {
                             Column(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 TierCanvasBadge(tu.key, soldOut = !live, sizeDp = 22.dp)
+                                if (isBrandPack) Text(when (tu.key) { "A" -> "Std"; "B" -> "P2"; "C" -> "P3"; else -> "Offer" }, fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 Text(if (curM > 0L) CatalogFilterEngine.formatQty(curM, item.unit) else "—", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
@@ -131,7 +133,7 @@ fun SellerEditItemDialog(
 
                 // Icon-First Row 2: 4 Collapsed Module Icons
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf("RATE" to (if (prD > 0.0) "🏷️₹${PillSliderMath.formatCleanDecimal(prD)}" else "🏷️ ₹"), "BAG" to "🚚 Bag", "BULK" to "📦 Bulk", "INFO" to "🌱 Info").forEach { (id, lbl) ->
+                    listOf("RATE" to (if (prD > 0.0) "🏷️₹${PillSliderMath.formatCleanDecimal(prD)}" else "🏷️ ₹"), "BAG" to (if (isBrandPack) "📦 Stock" else "🚚 Bag"), "BULK" to "📦 Bulk", "INFO" to (if (isBrandPack) "🏷️ Brand" else "🌱 Info")).forEach { (id, lbl) ->
                         FilterChip(openMod == id, { openMod = if (openMod == id) null else id }, { Text(lbl, fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
                     }
                 }
@@ -171,7 +173,7 @@ fun SellerEditItemDialog(
                         "BAG" -> Surface(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(bagStr, { bagStr = cleanBlankDec(it) }, label = { Text("Arrived Sack ($uLbl)") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
+                                    OutlinedTextField(bagStr, { bagStr = cleanBlankDec(it) }, label = { Text(if (isBrandPack) "Arrived Stock ($uLbl)" else "Arrived Sack ($uLbl)") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
                                     if (bagLeftMilli > 0L) Text("Left: ${CatalogFilterEngine.formatQty(bagLeftMilli, item.unit)}", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                                 }
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

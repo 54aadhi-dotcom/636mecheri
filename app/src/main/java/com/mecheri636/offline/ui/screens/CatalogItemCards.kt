@@ -15,7 +15,8 @@ import androidx.compose.ui.unit.*
 import com.mecheri636.offline.data.db.CatalogDisplayItem
 import com.mecheri636.offline.ui.catalog.*
 private fun stepMilliFor(unit: String): Long = if (unit == "kg") 250L else 1000L
-@Composable fun ProductVectorIcon(productId: Int, contentDescription: String, sizeDp: Int) {
+@Composable fun ProductVectorIcon(productId: Int, contentDescription: String, sizeDp: Int, categoryCode: String = "", nameTa: String = "") {
+    if (productId !in 1..160) { SmartHybridProductIcon(productId, categoryCode, contentDescription, nameTa, sizeDp.dp); return }
     val resId = remember(productId) { ProductIconMap.drawableFor(productId) }
     Box(Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) { Image(painterResource(resId), contentDescription, Modifier.fillMaxSize()); if (productId in 77..105) GreensVisualTraitBadge(productId, (sizeDp * 0.42f).toInt().coerceIn(14, 28).dp, Modifier.align(Alignment.BottomEnd)) }
 }
@@ -38,7 +39,7 @@ private fun stepMilliFor(unit: String): Long = if (unit == "kg") 250L else 1000L
     val unavail = role == UserRole.BUYER && !item.isEnabledInShop; var ratePrev by remember { mutableStateOf<String?>(null) }; val priceStr = remember(item.pricePaise, item.unit) { "${CatalogFilterEngine.formatRs(item.pricePaise)}/${item.unit}" }
     Column(Modifier.fillMaxWidth().alpha(if (unavail) 0.45f else 1f).combinedClickable(onClick = onTap, onLongClick = { if (role == UserRole.SELLER) onSellerEditItem(item) else onTap() }).padding(horizontal = 10.dp, vertical = 5.dp)) {
         Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = (customization.iconDensity.rowDp - 10).dp), verticalAlignment = Alignment.CenterVertically) {
-            ProductVectorIcon(item.productId, item.nameEn, customization.iconDensity.iconDp); Spacer(Modifier.width(10.dp))
+            ProductVectorIcon(item.productId, item.nameEn, customization.iconDensity.iconDp, item.categoryCode, item.nameTa); Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) { Text(PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, lineHeight = 15.sp, overflow = TextOverflow.Ellipsis); if (LocalIndiaLang.current.code != "en" && customization.language == AppLanguage.BILINGUAL) Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis); val sub = when { unavail -> "Not in shop / கடையில் இல்லை"; role == UserRole.BUYER && item.pricePaise == 0L -> "Home List • ${item.unit}"; else -> buildString {
                     val pt = EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli)
                     append("${ratePrev ?: priceStr}")
