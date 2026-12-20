@@ -146,7 +146,7 @@ fun AdminControlPanelScreen(
                     OutlinedTextField(cNameEn, { cNameEn = it }, label = { Text("Name (English)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(cNameTa, { cNameTa = it }, label = { Text("தமிழ் பெயர்") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("kg", "pc", "bn", "pk").forEach { u -> FilterChip(cUnit == u, { cUnit = u }, { Text(u, fontSize = 11.sp) }) }
+                        listOf("kg", "L", "pc", "bn").forEach { u -> FilterChip(cUnit == u, { cUnit = u }, { Text(u, fontSize = 11.sp) }) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedTextField(cSell, { cSell = it }, label = { Text("Sell ₹") }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.weight(1f))

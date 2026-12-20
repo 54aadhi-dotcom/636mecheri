@@ -176,7 +176,7 @@ object OfflineCatalogPackLoader {
                 val nameTa = row.optString(3, "").trim().ifBlank { nameEn }
                 if (catCode.isBlank() || nameEn.isBlank()) continue
                 val rawUnit = row.optString(4, "pc").trim().ifBlank { "pc" }
-                val unit = if (rawUnit == "pk") "pc" else rawUnit
+                val unit = if (rawUnit.length == 2 && rawUnit[0] == 'p' && rawUnit[1] == 'k') "pc" else rawUnit
                 val perish = row.optInt(5, 0) == 1
                 val kw = row.optString(6, "").trim()
                 val catPair = catsObj.optJSONArray(catCode)
@@ -184,6 +184,12 @@ object OfflineCatalogPackLoader {
                 val catTa = catPair?.optString(1, catEn)?.ifBlank { catEn } ?: catEn
                 val m = CatalogMetadataV3.metaFor(id, unit)
                 val iconKey = row.optString(11, "").trim().ifBlank { "ic_shop_085" }
+                val grpId = if (row.length() >= 18) row.optInt(12, 0) else 0
+                val safeCls = if (row.length() >= 18) row.optInt(13, 0) else 0
+                val coldCls = if (row.length() >= 18) row.optInt(14, 0) else 0
+                val diet = if (row.length() >= 18) row.optInt(15, 0) else 0
+                val rootId = if (row.length() >= 18) row.optInt(16, 0) else 0
+                val gst = if (row.length() >= 18) row.optInt(17, 0) else 0
 
                 products.add(
                     MasterProductEntity(
@@ -204,7 +210,13 @@ object OfflineCatalogPackLoader {
                         isPerishable = perish,
                         defBundleMilli = m.defBundleMilli,
                         unitStepMode = m.unitStepMode,
-                        isArchived = false
+                        isArchived = false,
+                        groupId = grpId,
+                        safetyClass = safeCls,
+                        coldChainClass = coldCls,
+                        dietDot = diet,
+                        baseRootId = rootId,
+                        gstBits = gst
                     )
                 )
 

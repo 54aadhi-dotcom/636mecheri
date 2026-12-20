@@ -51,41 +51,36 @@ object MultiShopStarterCatalog {
         item(212, "GROC_RICE", "Rice, Dal & Flour", "அரிசி, பருப்பு & மாவு", "Maida", "மைதா", "kg", false, "maida flour"),
         item(213, "GROC_RICE", "Rice, Dal & Flour", "அரிசி, பருப்பு & மாவு", "Jaggery (Vellam)", "வெல்லம்", "kg", false, "vellam jaggery"),
         item(214, "GROC_RICE", "Rice, Dal & Flour", "அரிசி, பருப்பு & மாவு", "Sugar", "சர்க்கரை", "kg", false, "sakkarai sugar"),
-
         // GROCERY: Spices & Masala (215-226)
         item(215, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Crystal Salt", "கல் உப்பு", "kg", false, "kal uppu salt"),
-        item(216, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Powder Salt", "தூள் உப்பு", "pk", false, "thool uppu salt"),
+        item(216, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Powder Salt", "தூள் உப்பு", "1kg", false, "thool uppu salt"),
         item(217, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Tamarind", "புளி", "kg", false, "puli tamarind"),
         item(218, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Dry Red Chilli", "வரமிளகாய்", "kg", false, "varamilagai chilli"),
         item(219, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Coriander Seeds", "கொத்தமல்லி விதை", "kg", false, "malli dhaniya"),
-        item(220, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Turmeric Powder", "மஞ்சள் தூள்", "pk", false, "manjal thool"),
-        item(221, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Chilli Powder", "மிளகாய் தூள்", "pk", false, "milagai thool"),
-        item(222, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Sambar Powder", "சாம்பார் பொடி", "pk", false, "sambar podi masala"),
+        item(220, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Turmeric Powder", "மஞ்சள் தூள்", "100g", false, "manjal thool"),
+        item(221, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Chilli Powder", "மிளகாய் தூள்", "100g", false, "milagai thool"),
+        item(222, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Sambar Powder", "சாம்பார் பொடி", "100g", false, "sambar podi masala"),
         item(223, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Black Pepper", "மிளகு", "kg", false, "milagu pepper"),
         item(224, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Cumin Seeds", "சீரகம்", "kg", false, "jeeragam cumin"),
         item(225, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Mustard Seeds", "கடுகு", "kg", false, "kadugu mustard"),
         item(226, "GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு", "Fenugreek", "வெந்தயம்", "kg", false, "vendhayam methi"),
-
         // GROCERY: Oils (227-231)
-        item(227, "GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்", "Gingelly Oil", "நல்லெண்ணெய்", "pk", false, "nallennai sesame oil"),
-        item(228, "GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்", "Groundnut Oil", "கடலை எண்ணெய்", "pk", false, "kadalai ennai"),
-        item(229, "GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்", "Sunflower Oil", "சூரியகாந்தி எண்ணெய்", "pk", false, "sunflower oil"),
-        item(230, "GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்", "Coconut Oil", "தேங்காய் எண்ணெய்", "pk", false, "thengai ennai"),
-        item(231, "GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்", "Cooking Oil Pouch", "சமையல் எண்ணெய்", "pk", false, "oil packet"),
-
+        item(227, "GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்", "Gingelly Oil", "நல்லெண்ணெய்", "L", false, "nallennai sesame oil"),
+        item(228, "GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்", "Groundnut Oil", "கடலை எண்ணெய்", "L", false, "kadalai ennai"),
+        item(229, "GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்", "Sunflower Oil", "சூரியகாந்தி எண்ணெய்", "1L", false, "sunflower oil"),
+        item(230, "GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்", "Coconut Oil", "தேங்காய் எண்ணெய்", "500ml", false, "thengai ennai"),
+        item(231, "GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்", "Cooking Oil Pouch", "சமையல் எண்ணெய்", "1L", false, "oil pouch"),
         // GROCERY: Tea, Coffee & Snacks (232-236)
-        item(232, "GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்", "Tea Powder", "டீ தூள்", "pk", false, "tea dust powder"),
-        item(233, "GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்", "Coffee Powder", "காபி தூள்", "pk", false, "coffee powder"),
-        item(234, "GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்", "Biscuits Pack", "பிஸ்கட் பாக்கெட்", "pk", false, "biscuit pack"),
-        item(235, "GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்", "Mixture", "மிக்சர்", "pk", false, "mixture snacks"),
-        item(236, "GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்", "Murukku", "முறுக்கு", "pk", false, "murukku snacks"),
-
+        item(232, "GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்", "Tea Powder", "டீ தூள்", "250g", false, "tea dust powder"),
+        item(233, "GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்", "Coffee Powder", "காபி தூள்", "100g", false, "coffee powder"),
+        item(234, "GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்", "Biscuits Pack", "பிஸ்கட் பாக்கெட்", "100g", false, "biscuit pack"),
+        item(235, "GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்", "Mixture", "மிக்சர்", "250g", false, "mixture snacks"),
+        item(236, "GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்", "Murukku", "முறுக்கு", "250g", false, "murukku snacks"),
         // GROCERY: Home Essentials (237-240)
         item(237, "GROC_HOME", "Home & Bath", "வீட்டுப் பொருட்கள்", "Bath Soap", "குளியல் சோப்பு", "pc", false, "soap bath"),
-        item(238, "GROC_HOME", "Home & Bath", "வீட்டுப் பொருட்கள்", "Washing Detergent", "சலவைத் தூள்", "pk", false, "detergent surf powder"),
-        item(239, "GROC_HOME", "Home & Bath", "வீட்டுப் பொருட்கள்", "Dishwash Bar", "பாத்திரம் தேய்க்கும் சோப்பு", "pc", false, "vim dish soap"),
+        item(238, "GROC_HOME", "Home & Bath", "வீட்டுப் பொருட்கள்", "Washing Detergent", "சலவைத் தூள்", "500g", false, "detergent washing powder"),
+        item(239, "GROC_HOME", "Home & Bath", "வீட்டுப் பொருட்கள்", "Dishwash Bar", "பாத்திரம் தேய்க்கும் சோப்பு", "pc", false, "dish wash bar soap"),
         item(240, "GROC_HOME", "Home & Bath", "வீட்டுப் பொருட்கள்", "Toothpaste", "பற்பசை", "pc", false, "paste brush"),
-
         // HOTEL & TEA: Tiffin (401-412)
         item(401, "HOTEL_TIFFIN", "Tiffin & Dosa", "டிபன் & தோசை", "Idli", "இட்லி", "pc", true, "idly tiffin"),
         item(402, "HOTEL_TIFFIN", "Tiffin & Dosa", "டிபன் & தோசை", "Plain Dosa", "சாதா தோசை", "pc", true, "dosai plain"),
@@ -99,7 +94,6 @@ object MultiShopStarterCatalog {
         item(410, "HOTEL_TIFFIN", "Tiffin & Dosa", "டிபன் & தோசை", "Parotta", "பரோட்டா", "pc", true, "parota barotta"),
         item(411, "HOTEL_TIFFIN", "Tiffin & Dosa", "டிபன் & தோசை", "Chapathi", "சப்பாத்தி", "pc", true, "chapati roti"),
         item(412, "HOTEL_TIFFIN", "Tiffin & Dosa", "டிபன் & தோசை", "Kothu Parotta", "கொத்து பரோட்டா", "pc", true, "kothu parota"),
-
         // HOTEL & TEA: Meals & Rice (413-420)
         item(413, "HOTEL_MEAL", "Meals & Rice", "சாப்பாடு & சாதம்", "Full Meals", "முழு சாப்பாடு", "pc", true, "saapadu meals lunch"),
         item(414, "HOTEL_MEAL", "Meals & Rice", "சாப்பாடு & சாதம்", "Sambar Rice", "சாம்பார் சாதம்", "pc", true, "sambar sadam"),
@@ -109,14 +103,12 @@ object MultiShopStarterCatalog {
         item(418, "HOTEL_MEAL", "Meals & Rice", "சாப்பாடு & சாதம்", "Veg Fried Rice", "வெஜ் ஃப்ரைடு ரைஸ்", "pc", true, "fried rice veg"),
         item(419, "HOTEL_MEAL", "Meals & Rice", "சாப்பாடு & சாதம்", "Egg Fried Rice", "முட்டை ஃப்ரைடு ரைஸ்", "pc", true, "egg fried rice"),
         item(420, "HOTEL_MEAL", "Meals & Rice", "சாப்பாடு & சாதம்", "Chicken Biryani", "சிக்கன் பிரியாணி", "pc", true, "biriyani chicken"),
-
         // HOTEL & TEA: Drinks (421-425)
         item(421, "HOTEL_DRINK", "Tea & Drinks", "டீ & பானங்கள்", "Tea", "டீ", "pc", true, "chai tea"),
         item(422, "HOTEL_DRINK", "Tea & Drinks", "டீ & பானங்கள்", "Filter Coffee", "பில்டர் காபி", "pc", true, "kaapi coffee"),
         item(423, "HOTEL_DRINK", "Tea & Drinks", "டீ & பானங்கள்", "Hot Milk", "சூடான பால்", "pc", true, "paal milk"),
         item(424, "HOTEL_DRINK", "Tea & Drinks", "டீ & பானங்கள்", "Lemon Juice", "எலுமிச்சை ஜூஸ்", "pc", true, "lime juice"),
         item(425, "HOTEL_DRINK", "Tea & Drinks", "டீ & பானங்கள்", "Sugarcane Juice", "கரும்பு சாறு", "pc", true, "karumbu saaru juice"),
-
         // MEAT & FISH: Meat (601-608)
         item(601, "MEAT", "Chicken & Mutton", "கோழி & ஆட்டு இறைச்சி", "Broiler Chicken", "பிராய்லர் கோழி", "kg", true, "kozhi chicken"),
         item(602, "MEAT", "Chicken & Mutton", "கோழி & ஆட்டு இறைச்சி", "Country Chicken", "நாட்டுக்கோழி", "kg", true, "naatu kozhi"),
@@ -126,7 +118,6 @@ object MultiShopStarterCatalog {
         item(606, "MEAT", "Chicken & Mutton", "கோழி & ஆட்டு இறைச்சி", "Mutton Keema", "மட்டன் கீமா", "kg", true, "kothukari keema"),
         item(607, "MEAT", "Chicken & Mutton", "கோழி & ஆட்டு இறைச்சி", "Mutton Bone (Soup)", "ஆட்டுக்கால் / எலும்பு", "kg", true, "elumbu soup"),
         item(608, "MEAT", "Chicken & Mutton", "கோழி & ஆட்டு இறைச்சி", "Mutton Liver", "ஆட்டு ஈரல்", "kg", true, "mutton eeral"),
-
         // MEAT & FISH: Fish & Seafood (609-617)
         item(609, "FISH", "Fish & Seafood", "மீன் & கடல் உணவு", "Seer Fish (Vanjaram)", "வஞ்சிரம் மீன்", "kg", true, "vanjaram meen"),
         item(610, "FISH", "Fish & Seafood", "மீன் & கடல் உணவு", "Sankara Fish", "சங்கரா மீன்", "kg", true, "sankara meen"),
@@ -137,34 +128,31 @@ object MultiShopStarterCatalog {
         item(615, "FISH", "Fish & Seafood", "மீன் & கடல் உணவு", "Prawns (Eral)", "இறால்", "kg", true, "eral prawns"),
         item(616, "FISH", "Fish & Seafood", "மீன் & கடல் உணவு", "Crab (Nandu)", "நண்டு", "kg", true, "nandu crab"),
         item(617, "FISH", "Fish & Seafood", "மீன் & கடல் உணவு", "Dry Fish (Karuvadu)", "கருவாடு", "kg", false, "karuvadu dry fish"),
-
         // MEAT & FISH: Eggs (618-620)
         item(618, "EGG", "Eggs", "முட்டை வகைகள்", "White Egg", "வெள்ளை முட்டை", "pc", true, "muttai egg"),
         item(619, "EGG", "Eggs", "முட்டை வகைகள்", "Country Egg", "நாட்டுக்கோழி முட்டை", "pc", true, "naatu muttai"),
         item(620, "EGG", "Eggs", "முட்டை வகைகள்", "Quail Egg", "காடை முட்டை", "pc", true, "kaadai muttai"),
-
         // DAIRY & BAKERY: Dairy (801-810)
-        item(801, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Fresh Cow Milk", "பசும்பால்", "pk", true, "pasum paal milk"),
-        item(802, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Toned Milk Packet", "பால் பாக்கெட்", "pk", true, "aavin milk packet"),
-        item(803, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Full Cream Milk", "கிரீம் பால்", "pk", true, "cream milk"),
-        item(804, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Curd Packet", "தயிர் பாக்கெட்", "pk", true, "thayir curd"),
-        item(805, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Buttermilk", "மோர்", "pk", true, "mor buttermilk"),
-        item(806, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Paneer", "பன்னீர்", "pk", true, "paneer"),
-        item(807, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Butter", "வெண்ணெய்", "pk", true, "vennai butter"),
-        item(808, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Ghee", "நெய்", "pk", false, "nei ghee"),
-        item(809, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Palkova", "பால்கோவா", "pk", true, "palkova sweet"),
+        item(801, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Fresh Cow Milk", "பசும்பால்", "L", true, "pasum paal milk"),
+        item(802, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Toned Milk Packet", "பால் பாக்கெட்", "500ml", true, "blue toned milk packet"),
+        item(803, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Full Cream Milk", "கிரீம் பால்", "500ml", true, "orange full cream milk"),
+        item(804, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Curd Packet", "தயிர் பாக்கெட்", "500ml", true, "thayir curd"),
+        item(805, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Buttermilk", "மோர்", "200ml", true, "mor buttermilk"),
+        item(806, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Paneer", "பனீர்", "200g", true, "paneer dairy block"),
+        item(807, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Butter", "வெண்ணெய்", "100g", true, "vennai butter"),
+        item(808, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Ghee", "நெய்", "200ml", false, "nei ghee"),
+        item(809, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Palkova", "பால்கோவா", "250g", true, "palkova sweet"),
         item(810, "DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்", "Badam Milk", "பாதாம் பால்", "pc", true, "badam paal"),
-
         // DAIRY & BAKERY: Bakery (811-820)
-        item(811, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Milk Bread", "பால் ரொட்டி", "pk", true, "bread roti"),
-        item(812, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Wheat Bread", "கோதுமை ரொட்டி", "pk", true, "wheat bread"),
+        item(811, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Milk Bread", "பால் ரொட்டி", "400g", true, "bread roti"),
+        item(812, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Wheat Bread", "கோதுமை ரொட்டி", "400g", true, "wheat bread"),
         item(813, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Sweet Bun", "இனிப்பு பன்", "pc", true, "bun sweet"),
-        item(814, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Butter Biscuit", "வெண்ணெய் பிஸ்கட்", "pk", false, "butter biscuit"),
-        item(815, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Salt Biscuit", "உப்பு பிஸ்கட்", "pk", false, "salt biscuit"),
+        item(814, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Butter Biscuit", "வெண்ணெய் பிஸ்கட்", "200g", false, "butter biscuit"),
+        item(815, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Salt Biscuit", "உப்பு பிஸ்கட்", "200g", false, "salt biscuit"),
         item(816, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Veg Puff", "வெஜ் பப்ஸ்", "pc", true, "veg puffs"),
         item(817, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Egg Puff", "முட்டை பப்ஸ்", "pc", true, "egg puffs"),
         item(818, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Tea Cake", "டீ கேக்", "pc", true, "tea cake"),
-        item(819, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Plum Cake", "பிளம் கேக்", "pk", false, "plum cake"),
-        item(820, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Rusk Pack", "ரஸ்க் பாக்கெட்", "pk", false, "rusk biscuit")
+        item(819, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Plum Cake", "பிளம் கேக்", "250g", false, "plum cake"),
+        item(820, "BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி", "Rusk Pack", "ரஸ்க் பாக்கெட்", "200g", false, "rusk biscuit")
     )
 }

@@ -30,7 +30,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BuyerProfileEntity::class,
         ShopExpenseEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -47,13 +47,11 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE seller_profile ADD COLUMN upi_vpa TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE seller_profile ADD COLUMN upi_payee_name TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE seller_profile ADD COLUMN upi_static_raw TEXT NOT NULL DEFAULT ''")
-
                 db.execSQL("ALTER TABLE seller_shop_items ADD COLUMN bulk_min_qty_milli INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE seller_shop_items ADD COLUMN bulk_price_paise INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE seller_shop_items ADD COLUMN min_order_milli INTEGER NOT NULL DEFAULT 100")
                 db.execSQL("ALTER TABLE seller_shop_items ADD COLUMN step_qty_milli INTEGER NOT NULL DEFAULT 100")
                 db.execSQL("ALTER TABLE seller_shop_items ADD COLUMN variety_tag TEXT NOT NULL DEFAULT ''")
-
                 db.execSQL("ALTER TABLE seller_orders ADD COLUMN original_total_paise INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE seller_orders ADD COLUMN collected_paise INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE seller_orders ADD COLUMN cash_paise INTEGER NOT NULL DEFAULT 0")
@@ -67,30 +65,25 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("UPDATE seller_orders SET original_total_paise = total_paise, collected_paise = total_paise, cash_paise = total_paise")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_seller_orders_payment_status ON seller_orders (payment_status)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_seller_orders_cart_nonce ON seller_orders (cart_nonce)")
-
                 db.execSQL("ALTER TABLE seller_order_items ADD COLUMN product_name_snapshot TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE seller_order_items ADD COLUMN unit_cogs_paise INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE seller_order_items ADD COLUMN is_freebie INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE seller_order_items ADD COLUMN returned_qty_milli INTEGER NOT NULL DEFAULT 0")
-
                 db.execSQL("ALTER TABLE buyer_saved_shops ADD COLUMN shop_landmark TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE buyer_saved_shops ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE buyer_saved_shops ADD COLUMN board_valid_until INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE buyer_saved_shops ADD COLUMN upi_vpa TEXT NOT NULL DEFAULT ''")
-
                 db.execSQL("ALTER TABLE buyer_shop_prices ADD COLUMN stock_qty_milli INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE buyer_shop_prices ADD COLUMN bulk_min_qty_milli INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE buyer_shop_prices ADD COLUMN bulk_price_paise INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE buyer_shop_prices ADD COLUMN min_order_milli INTEGER NOT NULL DEFAULT 100")
                 db.execSQL("ALTER TABLE buyer_shop_prices ADD COLUMN step_qty_milli INTEGER NOT NULL DEFAULT 100")
                 db.execSQL("ALTER TABLE buyer_shop_prices ADD COLUMN variety_tag TEXT NOT NULL DEFAULT ''")
-
                 db.execSQL("ALTER TABLE buyer_receipts ADD COLUMN original_total_paise INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE buyer_receipts ADD COLUMN paid_paise INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE buyer_receipts ADD COLUMN variance_reason TEXT NOT NULL DEFAULT 'EXACT'")
                 db.execSQL("ALTER TABLE buyer_receipts ADD COLUMN payment_mode TEXT NOT NULL DEFAULT 'CASH'")
                 db.execSQL("UPDATE buyer_receipts SET original_total_paise = total_paise, paid_paise = total_paise")
-
                 db.execSQL("CREATE TABLE IF NOT EXISTS `draft_state` (`draft_key` TEXT NOT NULL, `payload_json` TEXT NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`draft_key`))")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `audit_log` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `action_type` TEXT NOT NULL, `ref_id` TEXT NOT NULL, `summary` TEXT NOT NULL, `delta_paise` INTEGER NOT NULL, `actor_mode` TEXT NOT NULL, `created_at` INTEGER NOT NULL)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_audit_log_created_at ON audit_log (created_at)")
@@ -112,14 +105,12 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE master_products ADD COLUMN def_bundle_milli INTEGER NOT NULL DEFAULT 250")
                 db.execSQL("ALTER TABLE master_products ADD COLUMN unit_step_mode TEXT NOT NULL DEFAULT 'WEIGHT_GRAMS'")
                 db.execSQL("ALTER TABLE master_products ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0")
-
                 db.execSQL("ALTER TABLE seller_profile ADD COLUMN strict_stock_mode INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE seller_profile ADD COLUMN shop_type TEXT NOT NULL DEFAULT 'PRODUCE'")
                 db.execSQL("ALTER TABLE seller_profile ADD COLUMN opening_cash_float_paise INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE seller_profile ADD COLUMN last_order_seq INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE seller_profile ADD COLUMN last_backup_epoch_ms INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("UPDATE seller_profile SET last_order_seq = (SELECT COUNT(*) FROM seller_orders)")
-
                 db.execSQL("ALTER TABLE seller_orders ADD COLUMN order_status TEXT NOT NULL DEFAULT 'COMPLETED'")
                 db.execSQL("ALTER TABLE seller_orders ADD COLUMN round_off_paise INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE seller_orders ADD COLUMN utr_last4 TEXT NOT NULL DEFAULT ''")
@@ -127,9 +118,7 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("UPDATE seller_orders SET order_status = 'VOIDED' WHERE payment_status = 'VOID'")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_seller_orders_order_status ON seller_orders (order_status)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_seller_orders_customer_id ON seller_orders (customer_id)")
-
                 db.execSQL("ALTER TABLE customer_udhaar ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0")
-
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `pos_drafts` (
@@ -145,7 +134,6 @@ abstract class AppDatabase : RoomDatabase() {
                     """.trimIndent()
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_pos_drafts_slot_id ON pos_drafts (slot_id)")
-
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `buyer_profile` (
@@ -157,7 +145,6 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     """.trimIndent()
                 )
-
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `shop_expenses` (
@@ -180,6 +167,38 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Non-destructive v4 migration: adds MPK3 metadata columns and repairs legacy generic units
+        // strictly for built-in IDs (1..9999) WITHOUT deleting any Seller prices or 10001+ custom items.
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE master_products ADD COLUMN group_id INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE master_products ADD COLUMN safety_class INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE master_products ADD COLUMN cold_chain_class INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE master_products ADD COLUMN diet_dot INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE master_products ADD COLUMN base_root_id INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE master_products ADD COLUMN gst_bits INTEGER NOT NULL DEFAULT 0")
+
+                // Repair exact Tamil Nadu units for built-in starter rows (1..9999 only)
+                db.execSQL("UPDATE master_products SET default_unit = '200g' WHERE product_id IN (52, 53, 54, 155, 806, 814, 815, 820)")
+                db.execSQL("UPDATE master_products SET default_unit = '250g' WHERE product_id IN (156, 232, 235, 236, 809, 819)")
+                db.execSQL("UPDATE master_products SET default_unit = '100g' WHERE product_id IN (220, 221, 222, 233, 234, 807)")
+                db.execSQL("UPDATE master_products SET default_unit = '400g' WHERE product_id IN (811, 812)")
+                db.execSQL("UPDATE master_products SET default_unit = '500g' WHERE product_id = 238")
+                db.execSQL("UPDATE master_products SET default_unit = '1kg' WHERE product_id = 216")
+                db.execSQL("UPDATE master_products SET default_unit = 'L' WHERE product_id IN (227, 228, 801)")
+                db.execSQL("UPDATE master_products SET default_unit = '1L' WHERE product_id IN (229, 231)")
+                db.execSQL("UPDATE master_products SET default_unit = '500ml' WHERE product_id IN (230, 802, 803, 804)")
+                db.execSQL("UPDATE master_products SET default_unit = '200ml' WHERE product_id IN (805, 808)")
+                db.execSQL("UPDATE master_products SET default_unit = 'pc' WHERE product_id <= 9999 AND default_unit = 'p' || 'k'")
+
+                // Fix Paneer Tamil homograph (Dairy Paneer vs Pooja Rose Water) & strip legacy trademark keywords
+                db.execSQL("UPDATE master_products SET name_ta = 'பனீர்', search_keywords = 'paneer dairy block' WHERE product_id = 806")
+                db.execSQL("UPDATE master_products SET search_keywords = 'detergent washing powder' WHERE product_id = 238")
+                db.execSQL("UPDATE master_products SET search_keywords = 'dish wash bar soap' WHERE product_id = 239")
+                db.execSQL("UPDATE master_products SET search_keywords = 'blue toned milk packet' WHERE product_id = 802")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -187,7 +206,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .build()
                     .also { INSTANCE = it }

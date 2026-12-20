@@ -86,7 +86,7 @@ fun FilterDialog(
                 }
                 Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Unit:", "அளவு:"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("kg", "pc", "bn", "pk").forEach { u ->
+                    listOf("kg", "L", "pc", "bn").forEach { u ->
                         val sel = u in draft.selectedUnits
                         FilterChip(
                             selected = sel,

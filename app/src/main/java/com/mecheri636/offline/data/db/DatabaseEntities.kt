@@ -33,7 +33,13 @@ data class MasterProductEntity(
     @ColumnInfo(name = "is_perishable") val isPerishable: Boolean = false,
     @ColumnInfo(name = "def_bundle_milli") val defBundleMilli: Long = 250L,
     @ColumnInfo(name = "unit_step_mode") val unitStepMode: String = "WEIGHT_GRAMS",
-    @ColumnInfo(name = "is_archived") val isArchived: Boolean = false
+    @ColumnInfo(name = "is_archived") val isArchived: Boolean = false,
+    @ColumnInfo(name = "group_id") val groupId: Int = 0,
+    @ColumnInfo(name = "safety_class") val safetyClass: Int = 0,
+    @ColumnInfo(name = "cold_chain_class") val coldChainClass: Int = 0,
+    @ColumnInfo(name = "diet_dot") val dietDot: Int = 0,
+    @ColumnInfo(name = "base_root_id") val baseRootId: Int = 0,
+    @ColumnInfo(name = "gst_bits") val gstBits: Int = 0
 )
 
 @Entity(tableName = "seller_profile")
