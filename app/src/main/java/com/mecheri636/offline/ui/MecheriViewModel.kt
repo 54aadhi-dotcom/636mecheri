@@ -641,14 +641,22 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             dao.insertDefaultBuyerProfileIfMissing(System.currentTimeMillis())
             dao.initializeAllHiddenForSeller()
             withContext(Dispatchers.IO) {
-                val pack = com.mecheri636.offline.data.db.OfflineCatalogPackLoader.loadFromAssets(getApplication())
+                val res = com.mecheri636.offline.data.db.OfflineCatalogPackLoader.loadFromAssetsWithStatus(getApplication())
+                val pack = res.pack
                 if (pack != null) {
                     com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.mergeTranslations(pack.translations)
-                    if (prefs.getInt("catalog_pack_version", 0) < pack.packVersion && pack.products.isNotEmpty()) {
+                    val firstId = pack.products.firstOrNull()?.productId
+                    val needSeed = pack.products.isNotEmpty() && (
+                        prefs.getInt("catalog_pack_version", 0) < pack.packVersion ||
+                        (firstId != null && dao.getAllMasterProducts().none { it.productId == firstId })
+                    )
+                    if (needSeed) {
                         pack.products.chunked(500).forEach { chunk -> dao.insertMasterProducts(chunk) }
                         dao.initializeAllHiddenForSeller()
                         prefs.edit().putInt("catalog_pack_version", pack.packVersion).apply()
                     }
+                } else if (!res.error.isNullOrBlank()) {
+                    _statusMessage.value = "Pack load error: ${res.error}"
                 }
             }
             _savedTemplates.value = BuyerRecipeAndTemplates.decodeTemplates(dao.getDraft("buyer_templates_v2")?.payloadJson)

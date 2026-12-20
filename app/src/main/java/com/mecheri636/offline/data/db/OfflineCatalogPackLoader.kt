@@ -2,6 +2,7 @@ package com.mecheri636.offline.data.db
 
 import android.content.Context
 import org.json.JSONObject
+import java.io.BufferedInputStream
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.zip.GZIPInputStream
@@ -12,18 +13,31 @@ data class LoadedCatalogPack(
     val translations: Map<Int, Map<String, String>>
 )
 
+data class PackLoadResult(
+    val pack: LoadedCatalogPack? = null,
+    val error: String? = null
+)
+
 object OfflineCatalogPackLoader {
-    const val ASSET_NAME = "catalog_pack_v1.json.gz"
+    const val ASSET_NAME = "catalog_pack_v1.mpak"
     private val EXTRA_LANGS = listOf("hi", "te", "kn", "ml")
 
-    fun loadFromAssets(context: Context): LoadedCatalogPack? = runCatching {
-        val rawText = context.assets.open(ASSET_NAME).use { input ->
-            GZIPInputStream(input).use { gz ->
-                BufferedReader(InputStreamReader(gz, Charsets.UTF_8)).readText()
-            }
+    fun loadFromAssets(context: Context): LoadedCatalogPack? = loadFromAssetsWithStatus(context).pack
+
+    fun loadFromAssetsWithStatus(context: Context): PackLoadResult = try {
+        val rawText = context.assets.open(ASSET_NAME).use { raw ->
+            val bis = BufferedInputStream(raw)
+            bis.mark(4)
+            val b0 = bis.read()
+            val b1 = bis.read()
+            bis.reset()
+            val stream = if (b0 == 0x1F && b1 == 0x8B) GZIPInputStream(bis) else bis
+            BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
         }
-        parseJson(rawText)
-    }.getOrNull()
+        PackLoadResult(pack = parseJson(rawText))
+    } catch (e: Throwable) {
+        PackLoadResult(error = "${e.javaClass.simpleName}: ${e.message}")
+    }
 
     fun parseJson(rawText: String): LoadedCatalogPack {
         val root = JSONObject(rawText)
