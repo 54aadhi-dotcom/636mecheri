@@ -268,6 +268,8 @@ object QrCodec {
     }
 
     fun peekHeader(text: String): String = when {
+        text.startsWith("M636S3:") -> "M636S3"
+        text.startsWith("M636C3:") -> "M636C3"
         text.startsWith("B1:") -> "B1_BIN"
         text.startsWith("S1:") -> "S1_BIN"
         text.startsWith("R1:") -> "R1_BIN"
