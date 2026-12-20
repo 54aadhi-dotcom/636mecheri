@@ -105,7 +105,7 @@ object CatalogFilterEngine {
 
     fun groupByCategory(items: List<CatalogDisplayItem>): List<CategorySection> {
         val grouped = items.groupBy { it.categoryCode }
-        return CATEGORY_ORDER.mapNotNull { code ->
+        return (CATEGORY_ORDER + listOf("GROC_RICE", "GROC_SPICE", "GROC_OIL", "GROC_SNACK", "GROC_HOME", "HOTEL_TIFFIN", "HOTEL_MEAL", "HOTEL_DRINK", "MEAT", "FISH", "EGG", "DAIRY", "BAKERY") + grouped.keys.sorted()).distinct().mapNotNull { code ->
             val list = grouped[code]
             if (list.isNullOrEmpty()) null else {
                 val f = list.first()

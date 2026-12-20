@@ -197,5 +197,5 @@ object MasterCatalogSeeder {
         p(158, "FRUIT", "Fruits (Mecheri & Salem)", "பழ வகைகள்", "Soursop (Mullu Seetha)", "முள்ளு சீதாப்பழம்", "kg", "ic_prod_158"),
         p(159, "FRUIT", "Fruits (Mecheri & Salem)", "பழ வகைகள்", "Sweet Tamarind (Kodukkapuli)", "கொடுக்காப்புளி", "kg", "ic_prod_159"),
         p(160, "FRUIT", "Fruits (Mecheri & Salem)", "பழ வகைகள்", "Sugarcane Pieces (Karumbu)", "கரும்பு துண்டு", "bn", "ic_prod_160")
-    )
+    ) + MultiShopStarterCatalog.allProducts()
 }
