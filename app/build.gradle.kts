@@ -20,7 +20,22 @@ android {
         versionName = "2.2.2"
     }
 
-        signingConfigs {
+    androidResources {
+        noCompress += listOf("mpak", "tflite", "onnx")
+    }
+
+    if (project.hasProperty("abiSplit")) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("arm64-v8a", "armeabi-v7a")
+                isUniversalApk = false
+            }
+        }
+    }
+
+    signingConfigs {
         create("release") {
             val ksPath = System.getenv("KEYSTORE_FILE")
             if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
@@ -55,15 +70,19 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
     kotlinOptions {
         jvmTarget = "17"
     }
+
     buildFeatures {
         compose = true
     }
+
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
+
     packaging {
         jniLibs {
             useLegacyPackaging = false
@@ -94,10 +113,12 @@ dependencies {
     ksp("androidx.room:room-compiler:$roomVersion")
 
     implementation("com.google.zxing:core:3.5.3")
+
     val cameraVersion = "1.4.2"
     implementation("androidx.camera:camera-core:$cameraVersion")
     implementation("androidx.camera:camera-camera2:$cameraVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraVersion")
     implementation("androidx.camera:camera-view:$cameraVersion")
+
     testImplementation("junit:junit:4.13.2")
 }

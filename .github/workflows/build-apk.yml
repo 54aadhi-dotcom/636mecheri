@@ -4,7 +4,7 @@ on:
   push:
     tags:
       - 'v*'
-    branches: [ main, master, v2.2-dev ]
+    branches: [ main, master, v2.2-dev, clean-lite-ui ]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,9 @@ permissions:
 jobs:
   build_and_audit_release:
     runs-on: ubuntu-latest
-
+    env:
+      # Hard APK size ceiling: 5.5 MB for v1.0 (Phases 4-8); raised to 20.0 MB in Phase 9 STT
+      MAX_APK_MB: '5.5'
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
@@ -24,10 +26,16 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Gradle 8.11.1
+      - name: Setup Gradle 8.11.1 (with Cache)
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+
+      - name: Read App Version Dynamically
+        run: |
+          APP_VER=$(grep -E 'versionName[[:space:]]*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "APP_VER=${APP_VER:-2.2.2}" >> "$GITHUB_ENV"
+          echo "Detected versionName: ${APP_VER:-2.2.2}"
 
       - name: Prepare Release Signing Keystore (if Secrets Configured)
         env:
@@ -46,25 +54,35 @@ jobs:
             echo "Release signing keystore decoded cleanly."
           else
             echo "IS_SIGNED=false" >> "$GITHUB_ENV"
-            echo "NOTE: Signing secrets not configured yet -> building unsigned release AAB/APK for verification."
+            echo "NOTE: Signing secrets not configured yet -> will also build installable arm64 debug APK."
           fi
 
       - name: Gate 0 - Pure-JVM Unit Tests
         run: gradle testDebugUnitTest --stacktrace
 
-      - name: Build API 36 Release AAB & Release APK
-        run: gradle bundleRelease assembleRelease --stacktrace
+      - name: Build API 36 Play Store Release AAB (All ABIs)
+        run: gradle bundleRelease --stacktrace
+
+      - name: Build Lean arm64-v8a / armeabi-v7a Release APKs
+        run: gradle assembleRelease -PabiSplit=true --stacktrace
+
+      - name: Build Installable arm64-v8a Debug APK (Only if Unsigned)
+        if: env.IS_SIGNED != 'true'
+        run: gradle assembleDebug -PabiSplit=true --stacktrace
 
       - name: Gate 1 - 0%-Network Security Audit (aapt2)
         run: |
-          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          APK_PATH=$(find app/build/outputs/apk/release -name "*arm64-v8a*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          fi
           AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
           echo "Auditing APK: $APK_PATH"
           PERMS=$($AAPT2 dump permissions "$APK_PATH")
           echo "$PERMS"
           FORBIDDEN="INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_WIFI_STATE|CHANGE_NETWORK_STATE|NEARBY_WIFI_DEVICES|BLUETOOTH|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|READ_PHONE_STATE|NFC|AD_ID|usb\.host|usb\.accessory"
           if echo "$PERMS" | grep -E "$FORBIDDEN"; then
-            echo "SECURITY GATE FAILED: Forbidden network/USB/tracking permission detected!"
+            echo "GATE 1 FAILED: Forbidden network/USB/tracking permission detected!"
             exit 1
           fi
           echo "GATE 1 PASSED: 0% Network, 0% Wi-Fi, 0% USB, 0% Tracking verified!"
@@ -95,32 +113,53 @@ jobs:
           fi
           echo "GATE 2 PASSED: 100% 16 KB Page Size Compliant!"
 
+      - name: Gate 3 - Release APK Size Ceiling Audit
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/release -name "*arm64-v8a*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          fi
+          APK_BYTES=$(stat -c%s "$APK_PATH")
+          APK_MB=$(awk -v b="$APK_BYTES" 'BEGIN { printf "%.2f", b / 1048576 }')
+          MAX_BYTES=$(awk -v m="$MAX_APK_MB" 'BEGIN { printf "%.0f", m * 1048576 }')
+          echo "Release arm64-v8a APK Size: ${APK_MB} MB (${APK_BYTES} bytes) | Limit: ${MAX_APK_MB} MB"
+          if [ "$APK_BYTES" -gt "$MAX_BYTES" ]; then
+            echo "GATE 3 FAILED: APK size ${APK_MB} MB exceeds ${MAX_APK_MB} MB limit!"
+            exit 1
+          fi
+          echo "GATE 3 PASSED: APK size ${APK_MB} MB is safely under ${MAX_APK_MB} MB!"
+
       - name: Package Artifacts & Verify Signatures
         run: |
-          APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          mkdir -p dist-artifacts
+          APK_SRC=$(find app/build/outputs/apk/release -name "*arm64-v8a*.apk" | head -n 1)
+          if [ -z "$APK_SRC" ]; then
+            APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          fi
           AAB_SRC="app/build/outputs/bundle/release/app-release.aab"
           if [ "$IS_SIGNED" = "true" ]; then
-            cp "$AAB_SRC" 636mecheri-v2.2.1-playstore-signed.aab
-            cp "$APK_SRC" 636mecheri-v2.2.1-release-signed.apk
-            jarsigner -verify -verbose -certs 636mecheri-v2.2.1-playstore-signed.aab > /dev/null
+            cp "$AAB_SRC" "dist-artifacts/636mecheri-v${APP_VER}-playstore-signed.aab"
+            cp "$APK_SRC" "dist-artifacts/636mecheri-v${APP_VER}-arm64-release-signed.apk"
+            jarsigner -verify -verbose -certs "dist-artifacts/636mecheri-v${APP_VER}-playstore-signed.aab" > /dev/null
             APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
-            $APKSIGNER verify --verbose 636mecheri-v2.2.1-release-signed.apk | head -n 15
-            sha256sum 636mecheri-v2.2.1-playstore-signed.aab 636mecheri-v2.2.1-release-signed.apk | tee 636mecheri-v2.2.1-checksums.sha256
+            $APKSIGNER verify --verbose "dist-artifacts/636mecheri-v${APP_VER}-arm64-release-signed.apk" | head -n 15
+            (cd dist-artifacts && sha256sum *.aab *.apk | tee "636mecheri-v${APP_VER}-checksums.sha256")
           else
-            cp "$AAB_SRC" 636mecheri-v2.2.1-unsigned.aab
-            cp "$APK_SRC" 636mecheri-v2.2.1-unsigned.apk
-            sha256sum 636mecheri-v2.2.1-unsigned.aab 636mecheri-v2.2.1-unsigned.apk | tee 636mecheri-v2.2.1-checksums.sha256
+            cp "$AAB_SRC" "dist-artifacts/636mecheri-v${APP_VER}-unsigned.aab"
+            cp "$APK_SRC" "dist-artifacts/636mecheri-v${APP_VER}-arm64-unsigned.apk"
+            DBG_SRC=$(find app/build/outputs/apk/debug -name "*arm64-v8a*.apk" | head -n 1)
+            if [ -n "$DBG_SRC" ]; then
+              cp "$DBG_SRC" "dist-artifacts/636mecheri-v${APP_VER}-arm64-debug.apk"
+            fi
+            (cd dist-artifacts && sha256sum *.aab *.apk | tee "636mecheri-v${APP_VER}-checksums.sha256")
           fi
 
       - name: Upload Play-Ready Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: 636mecheri-v2.2.1-api36-release
+          name: 636mecheri-release-artifacts
           retention-days: 7
-          path: |
-            636mecheri-v2.2.1-*.aab
-            636mecheri-v2.2.1-*.apk
-            636mecheri-v2.2.1-checksums.sha256
+          path: dist-artifacts/*
 
       - name: Auto-Publish GitHub Release (on v* tag)
         if: startsWith(github.ref, 'refs/tags/v')
@@ -130,16 +169,15 @@ jobs:
           set -e
           TAG="${GITHUB_REF_NAME}"
           mkdir -p release-publish
-          APK=$(find . -maxdepth 6 -type f -name '*release*.apk' ! -name '*unsigned*' ! -path './release-publish/*' | head -n 1)
+          APK=$(find dist-artifacts -maxdepth 2 -type f -name '*release-signed.apk' | head -n 1)
           if [ -z "$APK" ]; then echo 'Signed release APK not found!'; exit 1; fi
-          OUT_APK="636mecheri-${TAG}-release-signed.apk"
+          OUT_APK="636mecheri-${TAG}-arm64-release-signed.apk"
           OUT_SHA="636mecheri-${TAG}-checksums.sha256"
           cp "$APK" "release-publish/$OUT_APK"
           (cd release-publish && sha256sum "$OUT_APK" > "$OUT_SHA")
           cat <<EOF > release-publish/notes.md
           100% offline (0% network, 0% tracking) local shop & buyer QR marketplace for Mecheri.
           மேச்சேரிக்கான 100% ஆஃப்லைன் (0% இணையம்) கடை & வாங்குபவர் QR செயலி.
-
           - Only permission: CAMERA (strictly for local QR scanning). Works in Airplane Mode.
           - Install: Download \`$OUT_APK\` -> tap Install (if Play Protect asks, tap More details -> Install anyway).
           EOF
