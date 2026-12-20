@@ -354,8 +354,16 @@ fun MecheriRootApp(
                                         val mtVer by BuyerMultiTierCartStore.version.collectAsState()
                                         val bTot = remember(buyerCart, buyerCatMap, mtVer) { buyerCart.sumOf { ci -> BuyerMultiTierCartStore.computeItemTotalPaise(appCtx, ci, buyerCatMap[ci.productId]) } }
                                         val bLbl = if (buyerCart.isNotEmpty()) "Cart ${CatalogFilterEngine.formatRs(bTot)} (${buyerCart.size})" else null
-                                        CatalogToolbar(UserRole.BUYER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, rawBuyerItems, buyerScores, indiaLangCode == "ta") { it -> if (it.isEnabledInShop) vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) }
-                                        val vis = remember(rawBuyerItems, filter) { CatalogFilterEngine.apply(rawBuyerItems, UserRole.BUYER, filter) }
+                                        var buyerShopType by remember(selectedShopId) { mutableStateOf("ALL") }
+                                        val shopFilteredBuyer = remember(rawBuyerItems, buyerShopType) { if (buyerShopType == "ALL") rawBuyerItems else rawBuyerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(buyerShopType, it.categoryCode, it.productId) } }
+                                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            FilterChip(selected = buyerShopType == "ALL", onClick = { buyerShopType = "ALL" }, label = { Text("🏪 ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All", "அனைத்து")}", fontSize = 10.sp, maxLines = 1) })
+                                            com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
+                                                FilterChip(selected = buyerShopType == opt.code, onClick = { buyerShopType = if (buyerShopType == opt.code) "ALL" else opt.code }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(opt.labelEn, opt.labelTa)}", fontSize = 10.sp, maxLines = 1) })
+                                            }
+                                        }
+                                        CatalogToolbar(UserRole.BUYER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredBuyer, buyerScores, indiaLangCode == "ta") { it -> if (it.isEnabledInShop) vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) }
+                                        val vis = remember(shopFilteredBuyer, filter) { CatalogFilterEngine.apply(shopFilteredBuyer, UserRole.BUYER, filter) }
                                         MultiViewCatalogBrowser(
                                             vis, UserRole.BUYER, filter, customization,
                                             { _, _ -> }, { _, _ -> }, {},
