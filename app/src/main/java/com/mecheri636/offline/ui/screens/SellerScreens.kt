@@ -23,7 +23,8 @@ import java.util.Locale
 import kotlin.math.roundToLong
 
 @Composable
-fun SellerShopSetupCard(existing: SellerProfileEntity?, onSave: (String, String, String, String) -> Unit) {
+fun SellerShopSetupCard(existing: SellerProfileEntity?, onSave: (String, String, String, String) -> Unit, onSaveWithType: ((String, String, String, String, String) -> Unit)? = null) {
+    var selectedTypes by remember(existing) { mutableStateOf(com.mecheri636.offline.ui.catalog.ShopTypeRegistry.parseCodes(existing?.shopType)) }
     var name by remember(existing) { mutableStateOf(existing?.shopName ?: "") }
     var area by remember(existing) { mutableStateOf(existing?.shopArea ?: "") }
     var upi by remember(existing) { mutableStateOf(existing?.upiVpa ?: "") }
@@ -31,12 +32,22 @@ fun SellerShopSetupCard(existing: SellerProfileEntity?, onSave: (String, String,
     Card(Modifier.fillMaxWidth().padding(16.dp)) {
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Create Your Offline Shop", "உங்கள் ஆஃப்லைன் கடை"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("All 160 items start HIDDEN. Tap '+ Add' on items you sell.", style = MaterialTheme.typography.bodySmall)
+            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Pick your shop type(s). Items start hidden until you tap + Add.", "உங்கள் கடை வகையைத் தேர்ந்தெடுக்கவும். தேவைப்படும் பொருட்களை + Add செய்து கொள்ளலாம்."), style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
+                    val picked = opt.code in selectedTypes
+                    FilterChip(
+                        selected = picked,
+                        onClick = { selectedTypes = if (picked && selectedTypes.size > 1) selectedTypes - opt.code else selectedTypes + opt.code },
+                        label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(opt.labelEn, opt.labelTa)}", fontSize = 11.sp) }
+                    )
+                }
+            }
             OutlinedTextField(name, { name = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Shop Name", "கடை பெயர்")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             SmartSuggestTextField(area, { area = it }, com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Area", "பகுதி"), suggestions = remember(area) { AutoSuggestCatalog.buildRanked(SuggestField.SHOP_AREA, query = area) })
             SmartSuggestTextField(upi, { upi = it }, "Shop UPI ID (Optional, e.g. shop@okaxis)", suggestions = remember { AutoSuggestCatalog.buildRanked(SuggestField.UPI_HANDLE) }, onPickSuggestion = { c -> upi = AutoSuggestCatalog.applyUpiHandle(upi, c.value) })
             OutlinedTextField(payee, { payee = it }, label = { Text("UPI Payee Name (Optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { onSave(name, area, upi, payee) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { val st = com.mecheri636.offline.ui.catalog.ShopTypeRegistry.encodeCodes(selectedTypes); if (onSaveWithType != null) onSaveWithType(name, area, upi, payee, st) else onSave(name, area, upi, payee) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                 Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save Shop (100% Offline)", "கடையைச் சேமி (100% Offline)"))
             }
         }

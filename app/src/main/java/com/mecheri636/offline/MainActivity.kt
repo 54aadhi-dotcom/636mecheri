@@ -282,7 +282,7 @@ fun MecheriRootApp(
                             if (role == UserRole.SELLER) {
                                 val prof = sellerProfile
                                 if (prof == null) {
-                                    SellerShopSetupCard(null) { n, a, u, p -> vm.createOrUpdateShop(n, a, u, p) }
+                                    SellerShopSetupCard(null, { n, a, u, p -> vm.createOrUpdateShop(n, a, u, p) }, { n, a, u, p, st -> vm.createOrUpdateShop(n, a, u, p, st) })
                                 } else if (packingSummary != null) {
                                     SellerCounterPackingScreen(
                                         packingSummary!!,
@@ -303,8 +303,16 @@ fun MecheriRootApp(
                                     )
                                 } else when (selectedTab) {
                                     0 -> Column(Modifier.fillMaxSize()) {
-                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, rawSellerItems, sellerScores, indiaLangCode == "ta") { it -> simpleRateItem = it }
-                                        val vis = remember(rawSellerItems, filter) { CatalogFilterEngine.apply(rawSellerItems, UserRole.SELLER, filter) }
+                                        val activeTypes = remember(prof.shopType) { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.parseCodes(prof.shopType) }
+                                        val shopFilteredSeller = remember(rawSellerItems, prof.shopType) { rawSellerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(prof.shopType, it.categoryCode, it.productId) } }
+                                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
+                                                val picked = opt.code in activeTypes
+                                                FilterChip(selected = picked, onClick = { val nextSet = if (picked && activeTypes.size > 1) activeTypes - opt.code else activeTypes + opt.code; vm.createOrUpdateShop(prof.shopName, prof.shopArea, prof.upiVpa, prof.upiPayeeName, com.mecheri636.offline.ui.catalog.ShopTypeRegistry.encodeCodes(nextSet)) }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(opt.labelEn, opt.labelTa)}", fontSize = 10.sp, maxLines = 1) })
+                                            }
+                                        }
+                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta") { it -> simpleRateItem = it }
+                                        val vis = remember(shopFilteredSeller, filter) { CatalogFilterEngine.apply(shopFilteredSeller, UserRole.SELLER, filter) }
                                         MultiViewCatalogBrowser(
                                             vis, UserRole.SELLER, filter, customization,
                                             vm::setSellerItemEnabled, vm::setCategoryEnabledForSeller,

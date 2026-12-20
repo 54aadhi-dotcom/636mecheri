@@ -668,12 +668,12 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         runCatching { IconDensity.valueOf(prefs.getString("density", "SMALL")!!) }.getOrDefault(IconDensity.SMALL),
         runCatching { ExpandStyle.valueOf(prefs.getString("expand", "INLINE_EXPAND")!!) }.getOrDefault(ExpandStyle.INLINE_EXPAND)
     )
-    fun createOrUpdateShop(shopName: String, area: String, upiVpa: String = "", upiPayeeName: String = "") {
+    fun createOrUpdateShop(shopName: String, area: String, upiVpa: String = "", upiPayeeName: String = "", shopType: String = "") {
         val name = shopName.trim(); if (name.isBlank()) return
         viewModelScope.launch {
             val ex = sellerProfile.value; val sid = ex?.shopId ?: "MCH${Random.nextInt(1000, 9999)}"
             val vpa = upiVpa.trim().ifBlank { ex?.upiVpa.orEmpty() }; val pay = upiPayeeName.trim().ifBlank { ex?.upiPayeeName.orEmpty().ifBlank { name } }
-            dao.saveSellerProfile(SellerProfileEntity(1, sid, name, area.ifBlank { "Mecheri" }, ex?.pinHash, ex?.createdAt ?: System.currentTimeMillis(), vpa, pay, ex?.upiStaticRaw.orEmpty(), ex?.strictStockMode ?: false, ex?.shopType ?: "PRODUCE", ex?.openingCashFloatPaise ?: 0L, ex?.lastOrderSeq ?: 0, ex?.lastBackupEpochMs ?: 0L))
+            dao.saveSellerProfile(SellerProfileEntity(1, sid, name, area.ifBlank { "Mecheri" }, ex?.pinHash, ex?.createdAt ?: System.currentTimeMillis(), vpa, pay, ex?.upiStaticRaw.orEmpty(), ex?.strictStockMode ?: false, shopType.trim().ifBlank { ex?.shopType ?: "PRODUCE" }, ex?.openingCashFloatPaise ?: 0L, ex?.lastOrderSeq ?: 0, ex?.lastBackupEpochMs ?: 0L))
             dao.initializeAllHiddenForSeller(); _statusMessage.value = "Shop '$name' saved."
         }
     }
