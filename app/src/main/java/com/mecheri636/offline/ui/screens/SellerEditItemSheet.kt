@@ -28,7 +28,7 @@ fun SellerEditItemDialog(
 ) {
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
-    val isKg = item.unit == "kg"
+    val isKg = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFractionalUnit(item.unit); val subU = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.subUnitLabel(item.unit)
     val isBrandPack = com.mecheri636.offline.ui.catalog.SmartHybridIconEngine.usesBrandPackMode(item.categoryCode)
     val initPt = remember(item.productId) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
     var inGrams by remember(item.productId) { mutableStateOf(false) }
@@ -75,7 +75,7 @@ fun SellerEditItemDialog(
 
     val kb = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
     val prD = pr.toDoubleOrNull() ?: 0.0; val coD = co.toDoubleOrNull() ?: 0.0
-    val bPrD = bPr.toDoubleOrNull() ?: 0.0; val uLbl = if (isKg && inGrams) "g" else item.unit
+    val bPrD = bPr.toDoubleOrNull() ?: 0.0; val uLbl = if (isKg && inGrams) subU else item.unit
     val totalMilli = (stkA + stkB + stkC + stkD).coerceAtLeast(0L)
     val liveTotalMilli = ((if (aOn) stkA else 0L) + (if (bOn) stkB else 0L) + (if (cOn) stkC else 0L) + (if (dOn) stkD else 0L)).coerceAtLeast(0L)
     val bagLeftMilli = (toMilli(bagStr) - totalMilli).coerceAtLeast(0L)
@@ -108,7 +108,7 @@ fun SellerEditItemDialog(
                     if (isKg) FilterChip(inGrams, {
                         val m1K = toKg(bMin); val m2K = toKg(s2Min); val bK = toKg(bagStr); inGrams = !inGrams
                         bMin = toDisp(m1K); s2Min = toDisp(m2K); bagStr = toDisp(bK)
-                    }, { Text(if (inGrams) "g" else "kg", fontSize = 11.sp) })
+                    }, { Text(if (inGrams) subU else item.unit, fontSize = 11.sp) })
                 }
 
                 // Icon-First Row 1: 4 Tier Pills (Pop-on-Touch)

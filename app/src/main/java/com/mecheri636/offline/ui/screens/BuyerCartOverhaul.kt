@@ -41,7 +41,7 @@ private fun cleanBlankNum(v: String): String {
     val ctx = LocalContext.current
     val uiMode = LocalUiExperienceMode.current
     val storeVer by BuyerMultiTierCartStore.version.collectAsState()
-    val unit = prod?.unit ?: "kg"; val step = if (unit == "kg") 250L else 1000L
+    val unit = prod?.unit ?: "kg"; val step = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.stepMilliFor(unit, prod?.categoryCode.orEmpty(), prod?.unitStepMode.orEmpty())
     val pt = remember(prod?.varietyTag, prod?.stockQtyMilli) { EmojiVisualCodec.decode(prod?.varietyTag.orEmpty(), prod?.stockQtyMilli ?: 0L) }
     val unavail = !isHomeList && (prod == null || !prod.isEnabledInShop || prod.stockStatus == 0 || !EmojiVisualCodec.anyTierAvail(pt))
     val baseP: Long = prod?.pricePaise ?: ci.snapshotPricePaise
@@ -196,7 +196,7 @@ private fun cleanBlankNum(v: String): String {
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
     val bridge = LocalBuyerCartBridge.current
-    val unit = prod?.unit ?: "kg"; val isKg = unit == "kg"; val step = if (isKg) 250L else 1000L
+    val unit = prod?.unit ?: "kg"; val isKg = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFractionalUnit(unit); val subLbl = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.subUnitLabel(unit); val isFineG = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.kindFor(unit, prod?.categoryCode.orEmpty(), prod?.unitStepMode.orEmpty()) == com.mecheri636.offline.ui.catalog.TnUnitKind.WEIGHT_FINE; val step = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.stepMilliFor(unit, prod?.categoryCode.orEmpty(), prod?.unitStepMode.orEmpty())
     val isHomeList = BuyerMultiTierCartStore.isHomeShop(ci.shopId) || prod == null
     val baseP: Long = prod?.pricePaise ?: ci.snapshotPricePaise
     val pt = remember(prod?.varietyTag, prod?.stockQtyMilli) { EmojiVisualCodec.decode(prod?.varietyTag.orEmpty(), prod?.stockQtyMilli ?: 0L) }
@@ -276,7 +276,7 @@ private fun cleanBlankNum(v: String): String {
                     if (isKg) FilterChip(inGrams, {
                         inGrams = !inGrams
                         qtyStr = fmtDisp(draftOf(selGr), inGrams)
-                    }, { Text(if (inGrams) "g" else "kg", fontSize = 11.sp, fontWeight = FontWeight.Bold) })
+                    }, { Text(if (inGrams) subLbl else unit, fontSize = 11.sp, fontWeight = FontWeight.Bold) })
                 }
 
                 // Row 1: Fixed 4-Column Canvas Grid (hidden in Pre-Shop Home List per Option A)
@@ -357,7 +357,7 @@ private fun cleanBlankNum(v: String): String {
                                         }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("₹$r", fontSize = 11.sp) }
                                     }
                                 } else if (isKg) {
-                                    listOf("100g" to 100L, "250g" to 250L, "500g" to 500L, "1kg" to 1000L, "2kg" to 2000L, "5kg" to 5000L).forEach { (lbl, qM) ->
+                                    com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.presetsFor(unit, prod?.categoryCode.orEmpty(), prod?.unitStepMode.orEmpty()).forEach { (lbl, qM) ->
                                         OutlinedButton({
                                             val gramsMode = qM < 1000L
                                             inGrams = gramsMode
@@ -384,11 +384,11 @@ private fun cleanBlankNum(v: String): String {
                                     val c = setDraftOf(selGr, q); qtyStr = fmtDisp(c, inGrams)
                                 })
                             } else if (isKg && inGrams) {
-                                TenStopCapsuleSlider("⚖️ g", curM.toDouble().coerceAtMost(maxGSl), 0.0, maxGSl, 50.0, 0.0, "g", { v ->
+                                TenStopCapsuleSlider("⚖️ $subLbl", curM.toDouble().coerceAtMost(maxGSl), 0.0, maxGSl, if (isFineG) 10.0 else 50.0, 0.0, subLbl, { v ->
                                     val c = setDraftOf(selGr, v.roundToLong()); qtyStr = fmtDisp(c, true)
                                 })
                             } else {
-                                TenStopCapsuleSlider(if (isKg) "⚖️ kg" else "Qty", (curM / 1000.0).coerceAtMost(maxKgSl), 0.0, maxKgSl, if (isKg) 0.25 else 1.0, 0.0, if (isKg) "kg" else " $unit", { v ->
+                                TenStopCapsuleSlider(if (isKg) "⚖️ $unit" else "Qty", (curM / 1000.0).coerceAtMost(maxKgSl), 0.0, maxKgSl, if (isKg) 0.25 else 1.0, 0.0, if (isKg) unit else " $unit", { v ->
                                     val c = setDraftOf(selGr, (v * 1000.0).roundToLong()); qtyStr = fmtDisp(c, false)
                                 })
                             }
@@ -414,7 +414,7 @@ private fun cleanBlankNum(v: String): String {
                                             setDraftOf(selGr, rawM)
                                         }
                                     },
-                                    label = { Text(if (byRupees) "₹" else if (isKg && inGrams) "g" else unit) },
+                                    label = { Text(if (byRupees) "₹" else if (isKg && inGrams) subLbl else unit) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)

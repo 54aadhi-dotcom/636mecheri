@@ -39,7 +39,7 @@ internal fun SellerTierPopPanel(
     val tu = EmojiVisualCodec.uiFor(tierKey)
     val keys = listOf("A", "B", "C", "D")
     val stepM = if (isKg) 500L else 1000L
-    val uLbl = if (isKg && inGrams) "g" else unit
+    val uLbl = if (isKg && inGrams) com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.subUnitLabel(unit) else unit
     val kb = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
     fun toDisp(m: Long): String = if (m <= 0L) "" else if (isKg && inGrams) "$m" else PillSliderMath.formatCleanDecimal(m / 1000.0)
     fun toMilli(s: String): Long { val d = s.toDoubleOrNull() ?: 0.0; return ((if (isKg && inGrams) d else d * 1000.0)).roundToLong().coerceAtLeast(0L) }

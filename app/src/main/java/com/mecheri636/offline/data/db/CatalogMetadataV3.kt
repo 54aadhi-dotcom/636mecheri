@@ -13,6 +13,8 @@ data class ProductMetaV3(
 
 object CatalogMetadataV3 {
     const val STEP_WEIGHT_GRAMS = "WEIGHT_GRAMS"
+    const val STEP_FINE_GRAMS = "FINE_GRAMS"
+    const val STEP_LIQUID_ML = "LIQUID_ML"
     const val STEP_HALF_ALLOWED_PC = "HALF_ALLOWED_PC"
     const val STEP_WHOLE_ONLY = "WHOLE_ONLY"
 
@@ -21,8 +23,9 @@ object CatalogMetadataV3 {
 
     fun resolveStepMode(productId: Int, defaultUnit: String): String = when {
         productId in HALF_ALLOWED_IDS -> STEP_HALF_ALLOWED_PC
-        defaultUnit == "bn" || defaultUnit == "pk" || defaultUnit == "pc" -> STEP_WHOLE_ONLY
-        else -> STEP_WEIGHT_GRAMS
+        defaultUnit == "L" -> STEP_LIQUID_ML
+        defaultUnit == "kg" -> STEP_WEIGHT_GRAMS
+        else -> STEP_WHOLE_ONLY
     }
 
     private data class RawMeta(

@@ -14,19 +14,19 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import com.mecheri636.offline.data.db.CatalogDisplayItem
 import com.mecheri636.offline.ui.catalog.*
-private fun stepMilliFor(unit: String): Long = if (unit == "kg") 250L else 1000L
+private fun stepMilliFor(item: CatalogDisplayItem): Long = TamilNaduUnitEngine.stepMilliFor(item.unit, item.categoryCode, item.unitStepMode)
 @Composable fun ProductVectorIcon(productId: Int, contentDescription: String, sizeDp: Int, categoryCode: String = "", nameTa: String = "") {
     if (productId !in 1..160) { SmartHybridProductIcon(productId, categoryCode, contentDescription, nameTa, sizeDp.dp); return }
     val resId = remember(productId) { ProductIconMap.drawableFor(productId) }
     Box(Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) { Image(painterResource(resId), contentDescription, Modifier.fillMaxSize()); if (productId in 77..105) GreensVisualTraitBadge(productId, (sizeDp * 0.42f).toInt().coerceIn(14, 28).dp, Modifier.align(Alignment.BottomEnd)) }
 }
 @Composable internal fun InPlaceBuyerStepper(item: CatalogDisplayItem, mini: Boolean, onBuyerSetQty: (Int, Long, Long) -> Unit, onOpenExact: () -> Unit) {
-    val step = remember(item.unit) { stepMilliFor(item.unit) }; val qty = item.buyerCartQtyMilli
-    val presets = remember(item.unit) { if (item.unit == "kg") TouchPresets.WEIGHT_KG else TouchPresets.QTY_UNIT }
+    val step = remember(item.unit, item.categoryCode, item.unitStepMode) { stepMilliFor(item) }; val qty = item.buyerCartQtyMilli
+    val presets = remember(item.unit, item.categoryCode, item.unitStepMode) { TamilNaduUnitEngine.presetsFor(item.unit, item.categoryCode, item.unitStepMode) }
     var prev by remember { mutableStateOf<String?>(null) }; val qtyTxt = remember(qty, item.unit) { CatalogFilterEngine.formatQty(qty, item.unit) }
     if (prev != null) { Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary) { Text(prev!!, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }; return }
     if (qty <= 0L) {
-        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primaryContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary), modifier = Modifier.height(if (mini) 26.dp else 30.dp).touchHoldSlideScrub(presets, if (item.unit == "kg") 1 else 0, { onBuyerSetQty(item.productId, step, item.pricePaise) }, { prev = it }, { v -> onBuyerSetQty(item.productId, v, item.pricePaise) })) {
+        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primaryContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary), modifier = Modifier.height(if (mini) 26.dp else 30.dp).touchHoldSlideScrub(presets, TamilNaduUnitEngine.defaultStartIndexFor(item.unit, item.categoryCode, item.unitStepMode), { onBuyerSetQty(item.productId, step, item.pricePaise) }, { prev = it }, { v -> onBuyerSetQty(item.productId, v, item.pricePaise) })) {
             Box(Modifier.padding(horizontal = if (mini) 8.dp else 10.dp), contentAlignment = Alignment.Center) { Text(if (mini) "+" else "+ Add", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) }
         }
     } else {
@@ -79,7 +79,7 @@ internal fun ExpandedProductDetailPanel(
     val step = remember(item.unit) { stepMilliFor(item.unit) }
 
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ProductVectorIcon(item.productId, item.nameEn, if (role == UserRole.BUYER && !isHome && !unavail) minOf(largeIconDp, 64) else largeIconDp)
+        ProductVectorIcon(item.productId, item.nameEn, if (role == UserRole.BUYER && !isHome && !unavail) minOf(largeIconDp, 64) else largeIconDp, item.categoryCode, item.nameTa)
         Spacer(Modifier.height(4.dp))
         Text("#${item.productId}  ${PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)}", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (LocalIndiaLang.current.code != "en") Text(item.nameEn, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -92,8 +92,7 @@ internal fun ExpandedProductDetailPanel(
         )
         Spacer(Modifier.height(8.dp))
         if (role == UserRole.BUYER && !unavail) {
-            val presets = if (item.unit == "kg") listOf("100g" to 100L, "250g" to 250L, "500g" to 500L, "1kg" to 1000L, "2kg" to 2000L)
-            else listOf("1" to 1000L, "2" to 2000L, "3" to 3000L, "5" to 5000L)
+            val presets = TamilNaduUnitEngine.presetsFor(item.unit, item.categoryCode, item.unitStepMode)
             if (isHome) {
                 // Option A: Clean weight-only Home List (no color quality confusion before scanning a shop)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

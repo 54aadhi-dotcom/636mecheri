@@ -62,7 +62,7 @@ fun PosWeightKeypadDialog(
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
     val allKeys = listOf("A", "B", "C", "D")
-    val isWeight = unitStepMode == CatalogMetadataV3.STEP_WEIGHT_GRAMS
+    val isWeight = unitStepMode == CatalogMetadataV3.STEP_WEIGHT_GRAMS || unitStepMode == CatalogMetadataV3.STEP_FINE_GRAMS || unitStepMode == CatalogMetadataV3.STEP_LIQUID_ML || unit == "kg" || unit == "L"
     val isHalfPc = unitStepMode == CatalogMetadataV3.STEP_HALF_ALLOWED_PC
     val pt = remember(varietyTag, stockAMilli) { EmojiVisualCodec.decode(varietyTag, stockAMilli.coerceAtLeast(0L)) }
     val isTrackedStock = pt.hasTrackedTierStock || stockAMilli > 0L || stockStatus == 0

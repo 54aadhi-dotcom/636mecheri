@@ -117,9 +117,5 @@ object CatalogFilterEngine {
     fun formatRs(paise: Long): String = "₹${"%.2f".format(paise / 100.0)}"
 
     fun formatQty(milli: Long, unit: String): String =
-        if (unit == "kg") {
-            if (milli < 1000L) "${milli}g" else "${"%.2f".format(milli / 1000.0).trimEnd('0').trimEnd('.')} kg"
-        } else {
-            "${"%.1f".format(milli / 1000.0).trimEnd('0').trimEnd('.')} $unit"
-        }
+        TamilNaduUnitEngine.formatQty(milli, unit)
 }
