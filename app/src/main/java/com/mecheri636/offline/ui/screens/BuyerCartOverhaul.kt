@@ -286,9 +286,8 @@ internal fun BuyerCartEditDialog(
     val cartTotP by BuyerCashBudgetStore.cartTotalPaise.collectAsState()
 
     var draftMap by remember(ci.productId) {
-        mutableStateOf>(
-            if (isHomeList) linkedMapOf("A" to initMap.values.sum()) else LinkedHashMap(initMap)
-        )
+        val seed: Map<String, Long> = if (isHomeList) linkedMapOf("A" to initMap.values.sum()) else LinkedHashMap(initMap)
+        mutableStateOf(seed)
     }
     var selKey by remember(ci.productId) {
         mutableStateOf(

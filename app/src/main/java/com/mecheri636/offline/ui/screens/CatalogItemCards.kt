@@ -401,7 +401,8 @@ internal fun ExpandedProductDetailPanel(
                     BuyerMultiTierCartStore.getTierMap(ctx, bridge.shopId, item.productId, item.buyerCartQtyMilli)
                 }
                 var draftMap by remember(bridge.shopId, item.productId, initMap) {
-                    mutableStateOf>(LinkedHashMap(initMap))
+                    val seed: Map<String, Long> = LinkedHashMap(initMap)
+                    mutableStateOf(seed)
                 }
                 var selKey by remember(bridge.shopId, item.productId) {
                     mutableStateOf(
