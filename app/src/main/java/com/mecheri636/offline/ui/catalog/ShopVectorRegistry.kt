@@ -10,6 +10,7 @@ import java.util.Locale
  * - Uses strict word boundaries for English keywords so:
  *   "boiled" NEVER triggers "oil", "grated"/"marathi" NEVER trigger "rat",
  *   "papad" NEVER triggers "pad", "steam" NEVER triggers "tea", "bundle" NEVER triggers "bun".
+ * - Checks finished/compound items (Papad/Chips/Vadam/Meals/Oils) before raw base ingredients (Urad/Rice).
  */
 object ShopVectorRegistry {
 
@@ -44,11 +45,6 @@ object ShopVectorRegistry {
     private fun isAsciiWordChar(ch: Char): Boolean =
         (ch in 'a'..'z') || (ch in '0'..'9')
 
-    /**
-     * Resolves the canonical icon key ("ic_shop_001".."ic_shop_085" or "ic_prod_001".."ic_prod_160").
-     * Priority 1: Exact direct key from Room (`ic_shop_001`..`ic_shop_085` or `ic_prod_001`..`ic_prod_160`).
-     * Priority 2: Strict word-boundary keyword match + category default.
-     */
     fun resolveIconKey(
         iconResName: String,
         nameEn: String,
@@ -67,7 +63,7 @@ object ShopVectorRegistry {
         fun t(sub: String): Boolean = sub in ta
 
         return when {
-            // 1. High-priority Safety / Pooja / Discreet / Cleaning
+            // 1. High-priority Safety / Pooja / Discreet / Baby / Personal Care / Cleaning
             w("acid") || w("bleach") || w("bleaching") || w("toilet") || w("drain") || t("ஆசிட்") -> "ic_shop_066"
             w("rat") || w("bait") || w("poison") || w("cockroach") || w("ant") || t("எலி") -> "ic_shop_068"
             w("lamp") || w("deepam") || w("panchadeepam") || w("neem oil") || w("iluppai") || t("தீப") || t("விளக்கு") || t("விளக்கெண்ணெய்") -> "ic_shop_071"
@@ -77,7 +73,7 @@ object ShopVectorRegistry {
             w("sanitary") || w("panty") || w("liner") || w("liners") || w("personal care") || t("சானிட்டரி") || t("தனிப்பட்ட பராமரிப்பு") -> "ic_shop_058"
             w("adult diaper") || w("adult care") || t("பெரியவர் கேர்") || t("பெரியவர் டயப்பர்") -> "ic_shop_059"
             w("formula") || w("infant") || w("cereal") || t("குழந்தை உணவு") -> "ic_shop_057"
-            w("diaper") || w("wipes") || t("டயப்பர்") -> "ic_shop_056"
+            w("diaper") || w("wipes") || w("massage oil") || t("டயப்பர்") -> "ic_shop_056"
             w("front load") || w("front-load") || t("பிரண்ட் லோட்") -> "ic_shop_063"
             w("top load") || w("top-load") || t("டாப் லோட்") -> "ic_shop_062"
             w("phenyl") || w("floor") || w("broom") || w("mop") || w("naphthalene") || w("freshener") || t("பினாயில்") || t("துடைப்பம்") -> "ic_shop_065"
@@ -91,17 +87,22 @@ object ShopVectorRegistry {
             w("razor") || w("blades") || w("shaving") || w("talcum") || w("deodorant") || w("ear buds") -> "ic_shop_055"
             w("soap") || t("சோப்பு") -> "ic_shop_051"
 
-            // 2. Rice, Millets, Dals & Flours (Checked BEFORE oils so "Boiled Rice" / "Steam Rice" always get Rice!)
-            w("ragi") || w("kambu") || w("thinai") || w("samai") || w("varagu") || w("kuthiraivali") || w("cholam") || w("millet") || t("கேழ்வரகு") || t("கம்பு") || t("தினை") || t("சாமை") || t("வரகு") -> "ic_shop_004"
-            w("basmati") || w("seeraga samba") || t("பாஸ்மதி") || t("சீரக சம்பா") -> "ic_shop_003"
-            w("raw rice") || w("idli rice") || w("broken rice") || t("பச்சரிசி") || t("இட்லி அரிசி") -> "ic_shop_002"
-            w("biryani") || t("பிரியாணி") -> "ic_shop_083"
-            w("rice") || w("ponni") || w("samba") || t("அரிசி") || t("பொன்னி") -> "ic_shop_001"
-            w("urad") || t("உளுந்து") || t("உளுத்தம்") -> "ic_shop_006"
-            w("fried gram") || w("roasted gram") || w("pottukadalai") || w("groundnut") || w("peanut") || w("chickpeas") || w("chana") || w("kollu") || w("rajma") || w("soya") || t("பொட்டுக்கடலை") || t("வேர்க்கடலை") || t("கொண்டைக்கடலை") -> "ic_shop_007"
-            w("dal") || w("gram") || w("lentil") || w("peas") || w("mochai") || w("karamani") || t("பருப்பு") || t("பயறு") -> "ic_shop_005"
-            w("rava") || w("sooji") || w("aval") || w("poha") || w("oats") || w("sago") || w("javvarisi") || w("pori") || t("ரவை") || t("அவல்") || t("ஜவ்வரிசி") -> "ic_shop_009"
-            w("atta") || w("flour") || w("maida") || w("besan") || w("wheat") || t("கோதுமை") || t("மைதா") -> "ic_shop_008"
+            // 2. Snacks, Papad, Vadam, Bakery, Sweets & Beverages (Checked BEFORE raw ingredients like urad/rice/oil)
+            w("chips") || w("mixture") || w("murukku") || w("papad") || w("appalam") || w("vadam") || w("fryums") || w("sev") || w("pakoda") || w("thattai") || w("seedai") || w("chikki") || w("makhana") || t("சிப்ஸ்") || t("மிக்சர்") || t("முறுக்கு") || t("அப்பளம்") -> "ic_shop_050"
+            w("biscuit") || w("biscuits") || w("cookie") || w("cracker") || w("wafer") || t("பிஸ்கட்") -> "ic_shop_047"
+            w("noodle") || w("noodles") || w("vermicelli") || w("semiya") || w("pasta") || w("corn flakes") || w("muesli") || t("நூடுல்ஸ்") || t("சேமியா") -> "ic_shop_048"
+            w("sauce") || w("ketchup") || w("jam") || w("honey") || w("vinegar") || w("mayonnaise") || w("peanut butter") || t("சாஸ்") || t("தேன்") -> "ic_shop_049"
+            w("water can") || w("water refill") || w("drinking water") || w("20l") || w("5l") || t("தண்ணி கேன்") || t("குடிநீர்") -> "ic_shop_046"
+            w("coffee") || w("chicory") || t("காபி") -> "ic_shop_043"
+            w("tea") || w("chai") || t("டீ") || t("தேயிலை") -> "ic_shop_042"
+            w("malt") || w("health drink") || w("glucose") || w("cocoa") || w("ors") -> "ic_shop_044"
+            w("juice") || w("soda") || w("sarbath") || w("syrup") || w("drink") || t("ஜூஸ்") || t("சோடா") -> "ic_shop_045"
+            w("ice cream") || w("kulfi") || w("jigarthanda") || t("ஐஸ்") -> "ic_shop_041"
+            w("sweet") || w("halwa") || w("laddu") || w("mysore pak") || w("palkova") || w("peda") || w("jangiri") || w("jamun") || w("rasgulla") || w("badusha") || w("katli") || w("papdi") || w("adhirasam") || t("அல்வா") || t("லட்டு") || t("பால்கோவா") -> "ic_shop_040"
+            w("cake") || w("brownie") || t("கேக்") -> "ic_shop_039"
+            w("puff") || w("puffs") || w("samosa") || w("cutlet") || t("பப்ஸ்") || t("சமோசா") -> "ic_shop_038"
+            w("bun") || w("rusk") || w("pav") || w("pizza base") || t("பன்") || t("ரஸ்க்") -> "ic_shop_037"
+            w("bread") || t("பிரெட்") || t("ரொட்டி") -> "ic_shop_036"
 
             // 3. Milk Fat Colors & Dairy
             (w("milk") || t("பால்")) && (w("blue") || w("toned") || t("நீல")) -> "ic_shop_027"
@@ -116,28 +117,26 @@ object ShopVectorRegistry {
             w("ghee") || w("vanaspati") || t("நெய்") -> "ic_shop_026"
             w("milk") || t("பால்") -> "ic_shop_027"
 
-            // 4. Water Can, Beverages, Bakery, Sweets & Snacks
-            w("water can") || w("water refill") || w("drinking water") || w("20l") || w("5l") || t("தண்ணி கேன்") || t("குடிநீர்") -> "ic_shop_046"
-            w("coffee") || w("chicory") || t("காபி") -> "ic_shop_043"
-            w("tea") || w("chai") || t("டீ") || t("தேயிலை") -> "ic_shop_042"
-            w("malt") || w("health drink") || w("glucose") || w("cocoa") || w("ors") -> "ic_shop_044"
-            w("juice") || w("soda") || w("sarbath") || w("syrup") || w("drink") || t("ஜூஸ்") || t("சோடா") -> "ic_shop_045"
-            w("ice cream") || w("kulfi") || w("jigarthanda") || t("ஐஸ்") -> "ic_shop_041"
-            w("sweet") || w("halwa") || w("laddu") || w("mysore pak") || w("palkova") || w("peda") || w("jangiri") || w("jamun") || w("rasgulla") || w("badusha") || w("katli") || w("papdi") || w("adhirasam") || t("அல்வா") || t("லட்டு") || t("பால்கோவா") -> "ic_shop_040"
-            w("cake") || w("brownie") || t("கேக்") -> "ic_shop_039"
-            w("puff") || w("puffs") || w("samosa") || w("cutlet") || t("பப்ஸ்") || t("சமோசா") -> "ic_shop_038"
-            w("bun") || w("rusk") || w("pav") || w("pizza base") || t("பன்") || t("ரஸ்க்") -> "ic_shop_037"
-            w("bread") || t("பிரெட்") || t("ரொட்டி") -> "ic_shop_036"
-            w("biscuit") || w("biscuits") || w("cookie") || w("cracker") || w("wafer") || t("பிஸ்கட்") -> "ic_shop_047"
-            w("noodle") || w("noodles") || w("vermicelli") || w("semiya") || w("pasta") || w("corn flakes") || w("muesli") || t("நூடுல்ஸ்") || t("சேமியா") -> "ic_shop_048"
-            w("sauce") || w("ketchup") || w("jam") || w("honey") || w("vinegar") || w("mayonnaise") || w("peanut butter") || t("சாஸ்") || t("தேன்") -> "ic_shop_049"
-            w("chips") || w("mixture") || w("murukku") || w("papad") || w("appalam") || w("vadam") || w("fryums") || w("sev") || w("pakoda") || w("thattai") || w("seedai") || w("chikki") || w("makhana") || t("சிப்ஸ்") || t("மிக்சர்") || t("முறுக்கு") || t("அப்பளம்") -> "ic_shop_050"
-
-            // 5. Edible Oils (Strict word boundary `w("oil")` — NEVER matches "boiled"!)
-            w("chekku") || w("gingelly") || w("sesame oil") || w("groundnut oil") || w("coconut oil") || w("mustard") && w("oil") || t("நல்லெண்ணெய்") || t("செக்கு") -> "ic_shop_024"
+            // 4. Edible Oils (Strict whole-word `w("oil")` — NEVER matches "boiled"!)
+            w("chekku") || w("gingelly") || w("sesame oil") || w("groundnut oil") || w("coconut oil") || (w("mustard") && w("oil")) || t("நல்லெண்ணெய்") || t("செக்கு") -> "ic_shop_024"
             w("oil") || t("எண்ணெய்") -> "ic_shop_025"
 
-            // 6. Spices, Masalas, Dry Fruits & Sugars
+            // 5. Cooked Hotel Meals & Biryani (Checked BEFORE raw rice)
+            w("biryani") || w("kuska") || t("பிரியாணி") || t("குஸ்கா") -> "ic_shop_083"
+            w("meals") || w("meal") || w("sambar rice") || w("curd rice") || w("tomato rice") || w("lemon rice") || w("fried rice") || w("salna") || t("சாப்பாடு") || t("சாதம்") -> "ic_shop_084"
+
+            // 6. Rice, Millets, Dals & Flours
+            w("ragi") || w("kambu") || w("thinai") || w("samai") || w("varagu") || w("kuthiraivali") || w("cholam") || w("millet") || t("கேழ்வரகு") || t("கம்பு") || t("தினை") || t("சாமை") || t("வரகு") -> "ic_shop_004"
+            w("basmati") || w("seeraga samba") || t("பாஸ்மதி") || t("சீரக சம்பா") -> "ic_shop_003"
+            w("raw rice") || w("idli rice") || w("broken rice") || t("பச்சரிசி") || t("இட்லி அரிசி") -> "ic_shop_002"
+            w("rice") || w("ponni") || w("samba") || t("அரிசி") || t("பொன்னி") -> "ic_shop_001"
+            w("urad") || t("உளுந்து") || t("உளுத்தம்") -> "ic_shop_006"
+            w("fried gram") || w("roasted gram") || w("pottukadalai") || w("groundnut") || w("peanut") || w("chickpeas") || w("chana") || w("kollu") || w("rajma") || w("soya") || t("பொட்டுக்கடலை") || t("வேர்க்கடலை") || t("கொண்டைக்கடலை") -> "ic_shop_007"
+            w("dal") || w("gram") || w("lentil") || w("peas") || w("mochai") || w("karamani") || t("பருப்பு") || t("பயறு") -> "ic_shop_005"
+            w("rava") || w("sooji") || w("aval") || w("poha") || w("oats") || w("sago") || w("javvarisi") || w("pori") || t("ரவை") || t("அவல்") || t("ஜவ்வரிசி") -> "ic_shop_009"
+            w("atta") || w("flour") || w("maida") || w("besan") || w("wheat") || t("கோதுமை") || t("மைதா") -> "ic_shop_008"
+
+            // 7. Spices, Masalas, Dry Fruits & Sugars
             w("turmeric") || t("மஞ்சள்") -> "ic_shop_013"
             w("chilli powder") || w("chili powder") || t("மிளகாய் தூள்") || t("மிளகாய்த் தூள்") -> "ic_shop_014"
             w("dry chilli") || w("red chilli") || w("mor milagai") || t("வரமிளகாய்") -> "ic_shop_016"
@@ -153,7 +152,7 @@ object ShopVectorRegistry {
             w("jaggery") || w("vellam") || t("வெல்லம்") -> "ic_shop_011"
             w("sugar") || w("salt") || w("baking soda") || w("baking powder") || w("yeast") || w("kalkandu") || w("stevia") || t("சர்க்கரை") || t("உப்பு") || t("கற்கண்டு") -> "ic_shop_010"
 
-            // 7. Meat, Fish, Karuvadu, Eggs & Hotel
+            // 8. Meat, Fish, Karuvadu, Eggs & Hotel Tiffin
             w("karuvadu") || w("dry fish") || w("dry shrimp") || t("கருவாடு") -> "ic_shop_078"
             w("rohu") || w("catla") || w("dam fish") || w("kendai") || w("tilapia") || w("murrel") || w("catfish") || t("ரோகு") || t("கட்லா") || t("அணை மீன்") -> "ic_shop_077"
             w("prawn") || w("prawns") || w("crab") || w("squid") || t("இறால்") || t("நண்டு") || t("கணவாய்") -> "ic_shop_079"
@@ -164,9 +163,8 @@ object ShopVectorRegistry {
             w("mutton") || w("lamb") || w("goat") || t("ஆட்டு") || t("மட்டன்") -> "ic_shop_075"
             w("idli") || w("vada") || w("pongal") || w("kichadi") || w("poori") || w("paniyaram") || w("idiyappam") || w("appam") || w("puttu") || w("bajji") || w("tiffin") || t("இட்லி") || t("வடை") || t("பொங்கல்") -> "ic_shop_081"
             w("dosa") || w("uttapam") || w("parotta") || w("chapathi") || w("chapati") || w("adai") || w("thattuvadai") || w("norukkal") || t("தோசை") || t("பரோட்டா") || t("சப்பாத்தி") -> "ic_shop_082"
-            w("meals") || w("meal") || w("sambar rice") || w("curd rice") || w("tomato rice") || w("lemon rice") || w("fried rice") || w("salna") || t("சாப்பாடு") || t("சாதம்") -> "ic_shop_084"
 
-            // 8. Category Defaults
+            // 9. Category Defaults
             categoryCode == "GROC_RICE" -> "ic_shop_001"
             categoryCode == "GROC_SPICE" -> "ic_shop_015"
             categoryCode == "GROC_OIL" -> "ic_shop_024"
