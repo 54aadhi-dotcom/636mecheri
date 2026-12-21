@@ -31,9 +31,9 @@ object TamilPhoneticNormalizer {
 
     private val MEI: Map<Char, String> = mapOf(
         '\u0B95' to "k",   // க
-        '\u0B99' to "ng",  // ங
+        '\u0B99' to "n",   // ங
         '\u0B9A' to "ch",  // ச
-        '\u0B9E' to "nj",  // ஞ
+        '\u0B9E' to "n",   // ஞ
         '\u0B9F' to "t",   // ட
         '\u0BA3' to "n",   // ண
         '\u0BA4' to "th",  // த
@@ -71,8 +71,8 @@ object TamilPhoneticNormalizer {
 
     private val MULTI_NORM: List<Pair<String, String>> = listOf(
         "zh" to "l", "sh" to "s", "ch" to "s", "th" to "t", "dh" to "t",
-        "bh" to "p", "ph" to "p", "kh" to "k", "gh" to "k", "ng" to "n",
-        "nj" to "n", "aa" to "a", "ee" to "i", "ii" to "i", "oo" to "u",
+        "bh" to "p", "ph" to "p", "kh" to "k", "gh" to "k",
+        "aa" to "a", "ee" to "i", "ii" to "i", "oo" to "u",
         "uu" to "u", "ae" to "e", "oa" to "o", "ai" to "e", "au" to "o",
         "ou" to "o", "ow" to "o"
     )
@@ -83,11 +83,11 @@ object TamilPhoneticNormalizer {
 
     fun stripTamilCaseSuffix(word: String): String {
         val w = word.trim()
-        if (w.length < 5) return w
+        if (w.length < 6) return w
         return when {
             w.endsWith("வுக்கு") && w.length >= 7 -> w.dropLast(5)
-            w.endsWith("க்கு") && w.length >= 6 -> w.dropLast(4)
-            w.endsWith("கு") && w.length >= 5 -> w.dropLast(2)
+            w.endsWith("ாய்க்கு") && w.length >= 8 -> w.dropLast(4)
+            w.endsWith("ாக்கு") && w.length >= 7 -> w.dropLast(4)
             else -> w
         }
     }
@@ -220,7 +220,7 @@ object TamilPhoneticNormalizer {
         val minLen = min(a.length, b.length)
         if (minLen >= 3 && (b.startsWith(a) || a.startsWith(b))) {
             val ratio = (minLen * 100) / maxLen
-            return (78 + (ratio * 16) / 100).coerceIn(78, 94)
+            return (72 + (ratio * 10) / 100).coerceIn(72, 82)
         }
         val dist = levenshtein(a, b)
         if (maxLen <= 2) return if (dist == 0) 100 else 0

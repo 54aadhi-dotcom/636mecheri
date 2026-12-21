@@ -422,8 +422,8 @@ object OfflineVoicePosParser {
 
     private fun hasExplicitNonEdibleIntent(phrase: String): Boolean {
         val lower = phrase.lowercase(Locale.US)
-        val tokens = lower.split(Regex("\\s+")).map { TamilPhoneticNormalizer.stripTamilCaseSuffix(it) }
-        return tokens.any { it in NON_EDIBLE_INTENT_KEYWORDS } ||
+        val rawTokens = lower.split(Regex("\\s+"))
+        return rawTokens.any { it in NON_EDIBLE_INTENT_KEYWORDS || TamilPhoneticNormalizer.stripTamilCaseSuffix(it) in NON_EDIBLE_INTENT_KEYWORDS } ||
             NON_EDIBLE_INTENT_KEYWORDS.any { it.length >= 4 && lower.contains(it) }
     }
 

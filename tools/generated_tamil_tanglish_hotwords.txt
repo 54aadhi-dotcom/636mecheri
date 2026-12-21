@@ -1060,8 +1060,8 @@ aappam
 aappam maavu
 aappammaavu
 aappil
-aaranjchu kettip paal
-aaranjchukettippaal
+aaranchu kettip paal
+aaranchukettippaal
 aattu eeral
 aattu irachchi
 aattu iraichchi
@@ -1107,10 +1107,10 @@ aetiti 43 arichi
 aetiti43arichi
 agarbathi oodhubathi incense
 agarbatti
-aiching chakkara
-aiching charkkara
-aiching charkkarai
-aichingcharkkarai
+aichin chakkara
+aichin charkkara
+aichin charkkarai
+aichincharkkarai
 ainthu littar kutineer kaen
 ainthulittarkutineerkaen
 akaththikkeera
@@ -1259,15 +1259,15 @@ chaelammalkoavaamaampazham
 chaelamnorukkal
 chaelamthattuvataichet
 chaenai
-chaenaikkizhangku
-chaenakkizhangku
-chaeppangkilangku
-chaeppangkiyangku
-chaeppangkizhangku
+chaenaikkizhanku
+chaenakkizhanku
+chaeppankilanku
+chaeppankiyanku
+chaeppankizhanku
 chakkara
 chakkara illaatha inippu
 chakkara illaatha piskat
-chakkaravallik kizhangku
+chakkaravallik kizhanku
 chalavaith thool
 chalavaiththool
 chalavath thool
@@ -1291,8 +1291,8 @@ champaa koathumai
 champaa koathumai ravai
 champaakoathumai
 champaakoathumairavai
-changkaraa meen
-changkaraameen
+chankaraa meen
+chankaraameen
 channa chole masala
 channaa machaalaa
 channaamachaalaa
@@ -1312,9 +1312,9 @@ charkkarai illaatha inippu
 charkkarai illaatha piskat
 charkkaraiillaathainippu
 charkkaraiillaathapiskat
-charkkaraivallik kizhangku
-charkkaraivallikkizhangku
-charkkaravallik kizhangku
+charkkaraivallik kizhanku
+charkkaraivallikkizhanku
+charkkaravallik kizhanku
 chaththu maavu paanam
 chaththumaavupaanam
 chauchau
@@ -1388,20 +1388,20 @@ chikkari thool
 chikkarithool
 chilli paroattaa
 chilliparoattaa
-chinna vengkaayam
-chinna vengkaayoa
-chinnavengkaayam
+chinna venkaayam
+chinna venkaayoa
+chinnavenkaayam
 chippi kaalaan
 chippikaalaan
-chiru urulaikkizhangku
-chiru urulakkizhangku
+chiru urulaikkizhanku
+chiru urulakkizhanku
 chirukeera
 chirukeerai
-chirukiyangku
-chirukizhangku
+chirukiyanku
+chirukizhanku
 chiruthaaniya chaththumaavu
 chiruthaaniyachaththumaavu
-chiruurulaikkizhangku
+chiruurulaikkizhanku
 chivappu aval
 chivappu choalam
 chivappu koyyaappalam
@@ -1409,14 +1409,14 @@ chivappu koyyaappayam
 chivappu koyyaappazham
 chivappu kutaimilakaay
 chivappu kutamilakaay
-chivappu mullangki
-chivappu ponnaangkanni
+chivappu mullanki
+chivappu ponnaankanni
 chivappuaval
 chivappuchoalam
 chivappukoyyaappazham
 chivappukutaimilakaay
-chivappumullangki
-chivappuponnaangkanni
+chivappumullanki
+chivappuponnaankanni
 chiyaa vitha
 chiyaa vithai
 chiyaavithai
@@ -1575,6 +1575,14 @@ iluppaienneyvilakkukku
 iluppaippoo champaa arichi
 iluppaippoochampaaarichi
 iluppappoo champaa arichi
+inchi
+inchi elumichcha choataa
+inchi elumichchai choataa
+inchi oorukaay
+inchi tee
+inchielumichchaichoataa
+inchioorukaay
+inchitee
 indhuppu pink rock salt
 inippu choalam
 inippu lassi
@@ -1586,14 +1594,6 @@ inippulassi
 inippumikchar
 inippupan
 inippuuppupiskat
-injchi
-injchi elumichcha choataa
-injchi elumichchai choataa
-injchi oorukaay
-injchi tee
-injchielumichchaichoataa
-injchioorukaay
-injchitee
 inji
 inji ginger pickle
 inji ginger tea
@@ -1617,7 +1617,7 @@ itliarichi
 itlimilakaayppoti
 itlithoachaimaavu
 ittili
-jaangkiri
+jaankiri
 jaathikaay
 jaathikkaa
 jaathikkaay
@@ -1745,8 +1745,8 @@ kalpaachi
 kalpasi stone flower
 kalthoachai
 kaluppu
-kamalaa aaranjchu
-kamalaaaaranjchu
+kamalaa aaranchu
+kamalaaaaranchu
 kambu bajra flour
 kambu bajra millet
 kambu semiya
@@ -1762,9 +1762,9 @@ kanavaay meen
 kanavaaymeen
 kannaati chuththam sprae
 kannaatichuththamsprae
-kanni thaengkaay enne
-kanni thaengkaay enney
-kannithaengkaayenney
+kanni thaenkaay enne
+kanni thaenkaay enney
+kannithaenkaayenney
 kantenstu milk
 kantenstumilk
 kara mixture snacks
@@ -1778,9 +1778,9 @@ karappaanpoochchimarunthu
 kari dosa mutton
 kari thoacha
 kari thoachai
-karichalaangkanni keera
-karichalaangkanni keerai
-karichalaangkannikeerai
+karichalaankanni keera
+karichalaankanni keerai
+karichalaankannikeerai
 karithoachai
 karivaeppila
 karivaeppilai
@@ -1799,11 +1799,11 @@ karumpu chaaru
 karumpu thuntu
 karumpuchaaru
 karumputhuntu
-karungkoali
-karungkoayi
-karungkoazhi
-karunjcheerakam
+karuncheerakam
 karunjeeragam kalonji black cumin
+karunkoali
+karunkoayi
+karunkoazhi
 karupatti palm halwa alva
 karupatti panai vellam palm jaggery
 karuppatti
@@ -1869,8 +1869,8 @@ kaththirikkaayoothaa
 katlaa meen
 katlaameen
 katti perungayam hing cake
-kattip perungkaayam
-kattipperungkaayam
+kattip perunkaayam
+kattipperunkaayam
 katukaay
 katukkaa
 katukkaay
@@ -1887,9 +1887,9 @@ kerat
 ketti thayir cup curd
 kettith thayir kap
 kettiththayirkap
-kichchan king machaalaa
-kichchankingmachaalaa
-kilangkaan karuvaatu
+kichchan kin machaalaa
+kichchankinmachaalaa
+kilankaan karuvaatu
 kilicharin choappu
 kilicharinchoappu
 kiraampu
@@ -1916,12 +1916,12 @@ kivi palam
 kivi payam
 kivi pazham
 kivipazham
-kiyangkaan karuvaatu
-kiyangkaan meen
-kizhangkaan karuvaatu
-kizhangkaan meen
-kizhangkaankaruvaatu
-kizhangkaanmeen
+kiyankaan karuvaatu
+kiyankaan meen
+kizhankaan karuvaatu
+kizhankaan meen
+kizhankaankaruvaatu
+kizhankaanmeen
 koakoa pavutar
 koakoapavutar
 koali choataa
@@ -1954,12 +1954,12 @@ kolluppoti
 kooni iraal karuvaatu
 kooniiraalkaruvaatu
 koovai
-koovaikkizhangku
-koovakkizhangku
+koovaikkizhanku
+koovakkizhanku
 kopparai dry coconut
-kopparaith thaengkaay
-kopparaiththaengkaay
-kopparath thaengkaay
+kopparaith thaenkaay
+kopparaiththaenkaay
+kopparath thaenkaay
 koththamalli thalai
 koththamalli thayai
 koththamalli thazhai
@@ -1967,7 +1967,7 @@ koththamalli vitha
 koththamalli vithai
 koththamallithazhai
 koththamallivithai
-koththavarangkaay
+koththavarankaay
 koththu paroattaa
 koththuparoattaa
 kotta illaatha pazhaya puli
@@ -1999,10 +1999,10 @@ kulirchchi thala enney
 kulirchchi thalai enney
 kulirchchithalaienney
 kuliyal choappu
-kuliyal kasthoori manjcha
-kuliyal kasthoori manjchal
+kuliyal kasthoori mancha
+kuliyal kasthoori manchal
 kuliyalchoappu
-kuliyalkasthoorimanjchal
+kuliyalkasthoorimanchal
 kulpi ais
 kulpiais
 kulukkoas pavutar
@@ -2010,9 +2010,9 @@ kulukkoas piskat
 kulukkoaspavutar
 kulukkoaspiskat
 kumkum pooja
-kungkumam
-kungkumappoo
 kungumapoo kesar saffron
+kunkumam
+kunkumappoo
 kuntoor varamilakaay
 kuntoor varamolakaa
 kuntoorvaramilakaay
@@ -2027,9 +2027,9 @@ kurunai arichi
 kurunaiarichi
 kuska plain biryani
 kuskaa
-kutaimilakaay chivappu manjchal
+kutaimilakaay chivappu manchal
 kutaimilakaay pachchai
-kutaimilakaaychivappumanjchal
+kutaimilakaaychivappumanchal
 kutaimilakaaypachchai
 kutamilakaay
 kuthiraivaali
@@ -2078,8 +2078,8 @@ leman tharai chuththam
 lemantee
 lemantharaichuththam
 lemon citrus floor cleaner
-maa injchi
-maainjchi
+maa inchi
+maainchi
 maampala joos paattil
 maampalam
 maampaya joos paattil
@@ -2088,25 +2088,25 @@ maampazha joos paattil
 maampazhajoospaattil
 maampazham alpoanchaa
 maampazham chaelam malkoavaa
-maampazham chaelam pengkalooraa
+maampazham chaelam penkalooraa
 maampazham chenthooraa
 maampazham imaam pachanth
 maampazham kilimookku
 maampazham neelam
-maampazham pangkanappalli
+maampazham pankanappalli
 maampazhamalpoanchaa
 maampazhamchaelammalkoavaa
-maampazhamchaelampengkalooraa
+maampazhamchaelampenkalooraa
 maampazhamchenthooraa
 maampazhamimaampachanth
 maampazhamkilimookku
 maampazhamneelam
-maampazhampangkanappalli
-maangkaay oorukaay
-maangkaay poti
-maangkaay thool
-maangkaayoorukaay
-maangkaaythool
+maampazhampankanappalli
+maankaay oorukaay
+maankaay poti
+maankaay thool
+maankaayoorukaay
+maankaaythool
 maappilla champaa arichi
 maappillai champaa arichi
 maappillaichampaaarichi
@@ -2179,27 +2179,27 @@ manaththakkaali vaththal
 manaththakkaalikaay
 manaththakkaalikeerai
 manaththakkaalivaththal
+mancha kuliyal choappu
+mancha kutaimilakaay
+mancha poochani
+mancha thool
+mancha vellari
+manchal kuliyal choappu
+manchal kutaimilakaay
+manchal poochani
+manchal poochani parankikkaay
+manchal thool
+manchal vellari
+manchalkuliyalchoappu
+manchalkutaimilakaay
+manchalpoochaniparankikkaay
+manchalthool
+manchalvellari
+manchappa thunip pa
+manchappai thunip pai
+manchappaithunippai
 mangai mango oorugai pickle
 manjal bath soap
-manjcha kuliyal choappu
-manjcha kutaimilakaay
-manjcha poochani
-manjcha thool
-manjcha vellari
-manjchal kuliyal choappu
-manjchal kutaimilakaay
-manjchal poochani
-manjchal poochani parangkikkaay
-manjchal thool
-manjchal vellari
-manjchalkuliyalchoappu
-manjchalkutaimilakaay
-manjchalpoochaniparangkikkaay
-manjchalthool
-manjchalvellari
-manjchappa thunip pa
-manjchappai thunip pai
-manjchappaithunippai
 manta vellam
 mantai vellam
 mantaivellam
@@ -2209,25 +2209,25 @@ marachchekku katala enney
 marachchekku katalai enne
 marachchekku katalai enney
 marachchekku nallenney
-marachchekku thaengkaay enne
-marachchekku thaengkaay enney
+marachchekku thaenkaay enne
+marachchekku thaenkaay enney
 marachchekkukatalaienney
 marachchekkunallenney
-marachchekkuthaengkaayenney
+marachchekkuthaenkaayenney
 marachekku nallennai wood pressed sesame oil
 marachekku thengai ennai coconut oil
 maravalli chips
 maravalli tapioca chips
 maravallichips
-maravallik kiyangku
-maravallik kizhangku
-maravallikkizhangku
+maravallik kiyanku
+maravallik kizhanku
+maravallikkizhanku
 marie tea biscuit
 maruthaani poti
 maruthaani thool
 maruthaanithool
-maruththuvap panjchu
-maruththuvappanjchu
+maruththuvap panchu
+maruththuvappanchu
 masala chai powder
 masala instant noodles
 masala neer mor buttermilk
@@ -2320,8 +2320,8 @@ moolikai tooth paest
 moolikaishaampoo
 moolikaitoothpaest
 moongil arisi bamboo rice
-moongkil arichi
-moongkilarichi
+moonkil arichi
+moonkilarichi
 mor
 moru
 mosquito coil repellent
@@ -2340,9 +2340,9 @@ mullai flower
 mullaip poo
 mullaippoo
 mullangi
-mullangki keera
-mullangki keerai
-mullangkikeerai
+mullanki keera
+mullanki keerai
+mullankikeerai
 mullap poo
 mullu cheethaappayam
 mullu cheethaappazham
@@ -2354,14 +2354,14 @@ mulu chaappaatu
 mulu koathumai
 mulu maichoor paruppu
 murungai keerai podi
-murungkaikaay
-murungkaikkaay
-murungkaikkeerai
-murungkaikkeerai poti
-murungkaikkeeraipoti
-murungkakkaay
-murungkakkeera
-murungkakkeera poti
+murunkaikaay
+murunkaikkaay
+murunkaikkeerai
+murunkaikkeerai poti
+murunkaikkeeraipoti
+murunkakkaay
+murunkakkeera
+murunkakkeera poti
 mushroom kaalan puff
 mutakkaththaan keera
 mutakkaththaan keerai
@@ -2412,9 +2412,9 @@ naakku valippaan
 naakku vayippaan
 naakku vazhippaan
 naakkuvazhippaan
-naarththangkaay
-naarththangkaay oorukaay
-naarththangkaayoorukaay
+naarththankaay
+naarththankaay oorukaay
+naarththankaayoorukaay
 naattu thakkaali
 naattuch chakkara
 naattuch charkkarai
@@ -2439,8 +2439,8 @@ naenthiranvaazhaippazham
 nailaan javvarichi
 nailaanjavvarichi
 nalaan javvarichi
-nalangku maavu
-nalangkumaavu
+nalanku maavu
+nalankumaavu
 nallenney
 nannaari charpath
 nannaaricharpath
@@ -2474,10 +2474,10 @@ neypotiitli
 neyroast
 neyyi
 noolkoal
-nungku
-nura peerkkangkaay
-nurai peerkkangkaay
-nuraipeerkkangkaay
+nunku
+nura peerkkankaay
+nurai peerkkankaay
+nuraipeerkkankaay
 oaaares pavutar
 oaaarespavutar
 oamam
@@ -2564,36 +2564,36 @@ pachalakkeera
 pachcha aappil
 pachcha chuntakkaay
 pachcha kaththirikkaay
-pachcha maangkaay
-pachcha manjchal kizhangku
+pachcha maankaay
+pachcha manchal kizhanku
 pachcha milakaay
 pachcha mochchakkotta
 pachcha neththili meen
 pachcha nilakkatala
 pachcha paakket paal
-pachcha skrap spaanjch
+pachcha skrap spaanch
 pachcha thiraatcha
 pachcha vaazhappazham
 pachchai aappil
 pachchai chuntaikkaay
 pachchai kaththirikkaay
-pachchai maangkaay
-pachchai manjcha kizhangku
-pachchai manjchal kizhangku
+pachchai maankaay
+pachchai mancha kizhanku
+pachchai manchal kizhanku
 pachchai milakaay
 pachchai mochchaikkottai
 pachchai neththili meen
 pachchai nilakkatalai
 pachchai paakket paal
-pachchai skrap spaanjch
+pachchai skrap spaanch
 pachchai thiraatchai
 pachchai vaayaippayam
 pachchai vaazhaippazham
 pachchaiaappil
 pachchaichuntaikkaay
 pachchaikaththirikkaay
-pachchaimaangkaay
-pachchaimanjchalkizhangku
+pachchaimaankaay
+pachchaimanchalkizhanku
 pachchaimilakaay
 pachchaimochchaikkottai
 pachchaineththilimeen
@@ -2601,24 +2601,24 @@ pachchainilakkatalai
 pachchaip pattaani
 pachchaip payaru
 pachchaip puli
-pachchaip puliyangkaay
+pachchaip puliyankaay
 pachchaipaakketpaal
 pachchaippattaani
 pachchaippayaru
 pachchaippuli
-pachchaippuliyangkaay
-pachchaiskrapspaanjch
+pachchaippuliyankaay
+pachchaiskrapspaanch
 pachchaithiraatchai
 pachchaivaazhaippazham
 pachchap pattaani
 pachchap payaru
 pachchap puli
-pachchap puliyangkaay
+pachchap puliyankaay
 pachu ney
 pachumpaal
 pachuney
-paekking pavutar
-paekkingpavutar
+paekkin pavutar
+paekkinpavutar
 paemili paek ais kireem
 paemilipaekaiskireem
 paepi kaarn
@@ -2649,8 +2649,8 @@ pala jaam
 palaappayam
 palaappazham chulai
 palaappazhamchulai
-palaappinjchu ilampalaa
-palaappinjchuilampalaa
+palaappinchu ilampalaa
+palaappinchuilampalaa
 palaiya ponni arichi
 palkoochchampaest
 palpodi tooth powder
@@ -2661,19 +2661,19 @@ panampalam
 panampayam
 panampazham
 panangkarkandu palm candy
-panangkarkantu
+panankarkantu
+panchatheepam vilakku enne
+panchatheepam vilakku enney
+panchatheepamvilakkuenney
 paneer paps
 paneerpaps
-pangkanappalli maampayam
-pangkanappalli maampazham
-pangkanappallimaampazham
 panivaragu proso millet
 panivaraku
 paniyaaram maavu
 paniyaarammaavu
-panjchatheepam vilakku enne
-panjchatheepam vilakku enney
-panjchatheepamvilakkuenney
+pankanappalli maampayam
+pankanappalli maampazham
+pankanappallimaampazham
 pannaikkeerai
 pannakkeera
 panparoattaa
@@ -2721,20 +2721,20 @@ peenatpattar
 peens
 peerkanga
 peerkangai
-peerkkangkaay
+peerkkankaay
 peetchaa paes
 peetchaapaes
 peetroot
-pengkaloor thakkaali
-pengkaloorthakkaali
+penkaloor thakkaali
+penkaloorthakkaali
 pennae paasthaa
 pennaepaasthaa
 pepper milagu chicken
 periya iraal
 periya nellikaay
 periya nellikkaay
-periya vengkaayam
-periya vengkaayoa
+periya venkaayam
+periya venkaayoa
 periyairaal
 periyanellikkaay
 periyavar kaer paek eks el
@@ -2743,12 +2743,12 @@ periyavar kaer paek meetiyam
 periyavarkaerpaekeksel
 periyavarkaerpaeklaarj
 periyavarkaerpaekmeetiyam
-periyavengkaayam
+periyavenkaayam
 perungayam hing powder
-perungkaayath poti
-perungkaayath thool
-perungkaayaththool
 perunjeeragam
+perunkaayath poti
+perunkaayath thool
+perunkaayaththool
 pest
 petroaliyam jelli
 petroaliyamjelli
@@ -2759,8 +2759,8 @@ pilamkaek
 pilams
 pilams alpakoataa
 pilamsalpakoataa
-pileechching pavutar
-pileechchingpavutar
+pileechchin pavutar
+pileechchinpavutar
 piltar kaapi
 piltar kaapi 70 30
 piltar kaapi 80 20
@@ -2768,25 +2768,25 @@ piltarkaapi
 piltarkaapi7030
 piltarkaapi8020
 pine floor phenyl cleaner
-pingk koluppu kuraintha paal
-pingk koyuppu kuraintha paal
-pingk kozhuppu kuraintha paal
-pingkkozhuppukurainthapaal
+pink koluppu kuraintha paal
+pink koyuppu kuraintha paal
+pink kozhuppu kuraintha paal
+pinkkozhuppukurainthapaal
 pipiti choanaa arichi
 pipitichoanaaarichi
 piraaylar koali
 piraaylar koayi
 piraaylar koazhi
 piraaylarkoazhi
-pirant loat vaashing pavutar
-pirant loat vaashing thiravam
+pirant loat vaashin pavutar
+pirant loat vaashin thiravam
 piranta
 pirantai
 pirantha kuyanthai taep tayappar
 pirantha kuzhanthai taep tayappar
 piranthakuzhanthaitaeptayappar
-pirantloatvaashingpavutar
-pirantloatvaashingthiravam
+pirantloatvaashinpavutar
+pirantloatvaashinthiravam
 piravun chukar
 piravun mutta
 piravun muttai
@@ -2815,32 +2815,32 @@ pizza base
 podalanga
 podi broken cashew
 pongal
-ponnaangkanni keera
-ponnaangkanni keerai
-ponnaangkannikeerai
+ponnaankanni keera
+ponnaankanni keerai
+ponnaankannikeerai
 ponni pachcharichi
-ponni pulungkal arichi
-ponni puyungkal arichi
-ponni puzhungkal arichi
+ponni pulunkal arichi
+ponni puyunkal arichi
+ponni puzhunkal arichi
 ponnipachcharichi
-ponnipuzhungkalarichi
+ponnipuzhunkalarichi
 poochani vitha
 poochani vithai
 poochanivithai
 pooja chootam karpooram
-pooja manjchal
+pooja manchal
 pooja panneer
 pooja panneer rose water
 poojai chootam karpooram
-poojai manjchal
+poojai manchal
 poojai panneer
 poojaichootamkarpooram
-poojaimanjchal
+poojaimanchal
 poojaipanneer
 pookos
 poondu garlic podi
-poongkaar arichi
-poongkaararichi
+poonkaar arichi
+poonkaararichi
 poonthutaippam
 poonthutappam
 poontu
@@ -2885,7 +2885,7 @@ puliyoatharaimiks
 puliyodarai tamarind rice mix
 pure 100 coffee
 purotta
-putalangkaay
+putalankaay
 puthinaa
 puthu irupathu littar kaen tepaachit
 puthu ponni arichi
@@ -2982,12 +2982,12 @@ seela karuvadu
 seeraga samba biryani arisi
 seeraga thool cumin powder
 seeragam
-shaeving kireem
-shaeving pilaetu
-shaeving raechar
-shaevingkireem
-shaevingpilaetu
-shaevingraechar
+shaevin kireem
+shaevin pilaetu
+shaevin raechar
+shaevinkireem
+shaevinpilaetu
+shaevinraechar
 shaving cream foam
 sheela barracuda
 siruthaniyam sathu maavu health mix
@@ -3023,10 +3023,10 @@ sweet mixture
 sweet salty cracker biscuit
 taalkam pavutar
 taalkampavutar
-taap loat vaashing pavutar
-taap loat vaashing thiravam
-taaploatvaashingpavutar
-taaploatvaashingthiravam
+taap loat vaashin pavutar
+taap loat vaashin thiravam
+taaploatvaashinpavutar
+taaploatvaashinthiravam
 taijestiv piskat
 taijestivpiskat
 tajestiv piskat
@@ -3059,24 +3059,24 @@ thaanrikaay
 thaanrikkaa
 thaanrikkaay
 thaen paattil
-thaengkaay
-thaengkaay enne
-thaengkaay enne vaazhaikkaay chips
-thaengkaay enney
-thaengkaay enney vaayaikkaay chips
-thaengkaay enney vaazhaikkaay chips
-thaengkaay pan
-thaengkaay thala enney
-thaengkaay thalai enne
-thaengkaay thalai enney
-thaengkaay thuruval
-thaengkaay thuruval pavutar
-thaengkaayenney
-thaengkaayenneyvaazhaikkaaychips
-thaengkaaypan
-thaengkaaythalaienney
-thaengkaaythuruval
-thaengkaaythuruvalpavutar
+thaenkaay
+thaenkaay enne
+thaenkaay enne vaazhaikkaay chips
+thaenkaay enney
+thaenkaay enney vaayaikkaay chips
+thaenkaay enney vaazhaikkaay chips
+thaenkaay pan
+thaenkaay thala enney
+thaenkaay thalai enne
+thaenkaay thalai enney
+thaenkaay thuruval
+thaenkaay thuruval pavutar
+thaenkaayenney
+thaenkaayenneyvaazhaikkaaychips
+thaenkaaypan
+thaenkaaythalaienney
+thaenkaaythuruval
+thaenkaaythuruvalpavutar
 thaenkulal murukku
 thaenkuyal murukku
 thaenkuzhal murukku
@@ -3086,7 +3086,7 @@ thakkaali chaatham
 thakkaalichaatham
 thamarai lotus flower
 thamarai thandu lotus stem
-thamaraththangkaay
+thamaraththankaay
 thanippatta paraamarippu eks eks el
 thanippatta paraamarippu eks el
 thanippatta paraamarippu lainar
@@ -3202,8 +3202,8 @@ ular thiraatcha
 ular thiraatchai
 ularaaprikaat
 ularthiraatchai
-unavu kiling raap
-unavukilingraap
+unavu kilin raap
+unavukilinraap
 uppu
 uppu cheeta
 uppu cheetai
@@ -3212,21 +3212,21 @@ uppu piskat
 uppucheetai
 uppuillaathavenney
 uppupiskat
-uriththa chinna vengkaayam
-uriththa chinna vengkaayoa
+uriththa chinna venkaayam
+uriththa chinna venkaayoa
 uriththa poontu
 uriththa pootu
-uriththachinnavengkaayam
+uriththachinnavenkaayam
 uriththapoontu
 urula chamoachaa
 urulai
 urulai chamoachaa
 urulaichamoachaa
-urulaikkizhangku
-urulaikkizhangku chips
-urulaikkizhangkuchips
-urulakkizhangku
-urulakkizhangku chips
+urulaikkizhanku
+urulaikkizhanku chips
+urulaikkizhankuchips
+urulakkizhanku
+urulakkizhanku chips
 utaiththa karuppu ulunthu
 utaiththa paathi munthiri
 utaiththa vellai ulunthu
@@ -3294,12 +3294,12 @@ vallaaraikkeerai
 vallaarakkeera
 vanaspathi
 vanaspati vegetable ghee
+vanchiram meen
+vanchiram varuval thuntu
+vanchirammeen
+vanchiramvaruvalthuntu
 vanilla essence
 vanjaram fry slice
-vanjchiram meen
-vanjchiram varuval thuntu
-vanjchirammeen
-vanjchiramvaruvalthuntu
 varagu kodo millet
 varaku
 varamilakaay
@@ -3343,7 +3343,7 @@ vella choalam
 vella el
 vella kaaraamani
 vella kontakkatala
-vella mullangki
+vella mullanki
 vella mutta
 vella pattaani
 vella sweet seedai
@@ -3355,7 +3355,7 @@ vellai el
 vellai ellu white sesame
 vellai kaaraamani
 vellai kontaikkatalai
-vellai mullangki
+vellai mullanki
 vellai muttai
 vellai pattaani
 vellai vavvaal meen
@@ -3364,7 +3364,7 @@ vellaichoalam
 vellaiel
 vellaikaaraamani
 vellaikontaikkatalai
-vellaimullangki
+vellaimullanki
 vellaimuttai
 vellaip poochani
 vellaipattaani
@@ -3377,20 +3377,20 @@ vellap poti
 vellappoti
 vellarikaay
 vellarikkaay
-ven pongkal
+ven ponkal
 vendhayam
 vengaya onion samosa
 vengaya vadagam
 vengayam
-vengkaaya aamlet
-vengkaaya chamoachaa
-vengkaaya ooththappam
-vengkaaya vatakam
-vengkaayaaamlet
-vengkaayachamoachaa
-vengkaayaooththappam
-vengkaayaththaal
-vengkaayavatakam
+venkaaya aamlet
+venkaaya chamoachaa
+venkaaya ooththappam
+venkaaya vatakam
+venkaayaaamlet
+venkaayachamoachaa
+venkaayaooththappam
+venkaayaththaal
+venkaayavatakam
 venney
 venney murukku
 venney piskat
@@ -3403,7 +3403,7 @@ vennilaa ais kireem
 vennilaa echans
 vennilaaaiskireem
 vennilaaechans
-venpongkal
+venponkal
 ventaikaay
 ventaikkaay
 ventakkaay
