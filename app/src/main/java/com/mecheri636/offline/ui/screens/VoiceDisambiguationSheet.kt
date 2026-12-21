@@ -10,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,12 +41,29 @@ fun VoiceDisambiguationSheet(
 ) {
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
-    val C = ConverterStrings.current()
     val activeLang = LocalIndiaLang.current.code
     val catalogMap = remember(catalog) { catalog.associateBy { it.productId } }
     val phoneticIndex = remember(catalog, corpusEntries) {
         if (catalog.size > 400) PhoneticInvertedIndex.build(catalog, corpusEntries) else null
     }
+
+    // Resolve @Composable strings once here so non-composable callbacks only touch plain Strings
+    val msgNoSpeech = PanIndiaStrings.biText(
+        "No speech detected. Tap 🎤 and try again.",
+        "குரல் கேட்கவில்லை. 🎤 தட்டி மீண்டும் சொல்லுங்கள்."
+    )
+    val msgSpeakPrompt = PanIndiaStrings.biText(
+        "Speak item & qty or ₹",
+        "பொருள் + அளவு அல்லது ₹ சொல்லுங்கள்"
+    )
+    val msgInstallPlugin = PanIndiaStrings.biText(
+        "Install 636mecheri Tamil Voice APK for 100% offline Tamil mic.",
+        "100% ஆஃப்லைன் தமிழ் மைக்கிற்கு 636mecheri Tamil Voice ஆப்பை நிறுவவும்."
+    )
+    val msgCompanionMissing = PanIndiaStrings.biText(
+        "Offline Tamil Voice Companion APK not installed yet. Type Tamil/Tanglish below or share the Companion APK offline.",
+        "636mecheri தமிழ் குரல் துணை ஆப் இன்னும் நிறுவப்படவில்லை. கீழே தமிழ்/தங்கிலீஷ் தட்டச்சு செய்யலாம் அல்லது துணை ஆப்பை ஆஃப்லைனில் நிறுவவும்."
+    )
 
     var queryText by remember(initialQuery) { mutableStateOf(initialQuery) }
     var aliasTick by remember { mutableIntStateOf(0) }
@@ -72,7 +88,7 @@ fun VoiceDisambiguationSheet(
                 queryText = best
                 statusNotice = ""
             } else {
-                statusNotice = PanIndiaStrings.biText("No speech detected. Tap 🎤 and try again.", "குரல் கேட்கவில்லை. 🎤 தட்டி மீண்டும் சொல்லுங்கள்.")
+                statusNotice = msgNoSpeech
             }
         }
     }
@@ -81,17 +97,14 @@ fun VoiceDisambiguationSheet(
         val intent = OfflineVoicePluginContract.buildBestAvailableIntent(
             ctx = ctx,
             langCode = activeLang,
-            prompt = PanIndiaStrings.biText("Speak item & qty or ₹", "பொருள் + அளவு அல்லது ₹ சொல்லுங்கள்")
+            prompt = msgSpeakPrompt
         )
         if (intent != null) {
             runCatching { voiceLauncher.launch(intent) }.onFailure {
-                statusNotice = PanIndiaStrings.biText("Install 636mecheri Tamil Voice APK for 100% offline Tamil mic.", "100% ஆஃப்லைன் தமிழ் மைக்கிற்கு 636mecheri Tamil Voice ஆப்பை நிறுவவும்.")
+                statusNotice = msgInstallPlugin
             }
         } else {
-            statusNotice = PanIndiaStrings.biText(
-                "Offline Tamil Voice Companion APK not installed yet. Type Tamil/Tanglish below or share the Companion APK offline.",
-                "636mecheri தமிழ் குரல் துணை ஆப் இன்னும் நிறுவப்படவில்லை. கீழே தமிழ்/தங்கிலீஷ் தட்டச்சு செய்யலாம் அல்லது துணை ஆப்பை ஆஃப்லைனில் நிறுவவும்."
-            )
+            statusNotice = msgCompanionMissing
         }
     }
 
@@ -102,7 +115,6 @@ fun VoiceDisambiguationSheet(
             modifier = Modifier.fillMaxWidth(0.95f).imePadding().heightIn(max = 660.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Header
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -122,7 +134,6 @@ fun VoiceDisambiguationSheet(
                     IconButton(onDismiss, Modifier.size(30.dp)) { Text("✕", fontSize = 14.sp) }
                 }
 
-                // Big 1-Tap Mic + Editable Tamil/Tanglish Field
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = ::launchOfflineMic,
@@ -146,12 +157,16 @@ fun VoiceDisambiguationSheet(
                     }
                 }
 
-                // Results & Top-3 Picture Disambiguation
                 Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val pv = parseResult
                     if (pv != null) {
-                        // 1. High-Confidence Direct Matches
                         if (pv.lines.isNotEmpty()) {
+                            val firstMatchedLine = pv.lines.first()
+                            val firstMatchedProd = catalogMap[firstMatchedLine.productId]
+                            val firstMatchedName = firstMatchedProd?.let {
+                                PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa)
+                            } ?: firstMatchedLine.displayName
+
                             Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(
@@ -190,12 +205,10 @@ fun VoiceDisambiguationSheet(
                                     }
                                     Button(
                                         onClick = {
-                                            val first = pv.lines.first()
-                                            val firstProd = catalogMap[first.productId]
-                                            val nm = firstProd?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: first.displayName
                                             OfflineVoiceHelper.speakCoreProductLine(
-                                                ctx, nm, "", first.estimatedPaise,
-                                                TamilNaduUnitEngine.formatQty(first.qtyMilli, first.unit), first.isNonEdible
+                                                ctx, firstMatchedName, "", firstMatchedLine.estimatedPaise,
+                                                TamilNaduUnitEngine.formatQty(firstMatchedLine.qtyMilli, firstMatchedLine.unit),
+                                                firstMatchedLine.isNonEdible
                                             )
                                             onConfirmLines(pv.lines)
                                             onDismiss()
@@ -208,7 +221,6 @@ fun VoiceDisambiguationSheet(
                             }
                         }
 
-                        // 2. Medium-Confidence Top-3 Picture Cards (1-Tap Personal Learning!)
                         val uncertainGroups = pv.suggestions.filter { it.confidenceTier != VoiceConfidenceTier.HIGH }
                         uncertainGroups.forEach { grp ->
                             if (grp.topCandidates.isNotEmpty()) {
@@ -297,7 +309,6 @@ fun VoiceDisambiguationSheet(
                     }
                 }
 
-                // Bottom Cancel
                 Row(Modifier.fillMaxWidth(), Arrangement.End) {
                     TextButton(onDismiss) { Text(L.cancel) }
                 }
