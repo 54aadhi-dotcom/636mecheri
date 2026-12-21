@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Option A MPK3 Compiler (packVersion = 6):
+Option A MPK3 Compiler (packVersion = 7):
 - 100% UNIQUE Tamil Nadu retail products ONLY (1 row = 1 distinct product).
 - ZERO size-suffix repetition ((10kg)/(1kg)/(250g)).
 - ZERO overlap with MasterCatalogSeeder (1..160) or MultiShopStarterCatalog (201..820).
@@ -1164,7 +1164,7 @@ def validate_strict(items, starter_en, starter_ta, cat3_json, total_bytes):
 def main():
     starter_en, starter_ta = load_starter_names()
     items, roots, skipped = build_unique_catalog(starter_en, starter_ta)
-    cat3_obj = {"packVersion": 6, "categories": CATEGORIES, "items": items}
+    cat3_obj = {"packVersion": 7, "categories": CATEGORIES, "items": items}
     cat3_json = json.dumps(cat3_obj, ensure_ascii=False, separators=(",", ":"))
     cat3_gz = gzip.compress(cat3_json.encode("utf-8"), compresslevel=9)
     tts1_bin = build_tts1(roots)
