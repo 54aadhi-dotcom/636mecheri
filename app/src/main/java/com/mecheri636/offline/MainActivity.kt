@@ -311,6 +311,8 @@ fun MecheriRootApp(
                                     0 -> Column(Modifier.fillMaxSize()) {
                                         var showAddCustom by remember { mutableStateOf(false) }
                                         var sellerToolsOpen by remember { mutableStateOf(false) }
+                                        var showSellerVoiceSheet by remember { mutableStateOf(false) }
+                                        val sellerSttCorpus = remember(appCtx) { com.mecheri636.offline.domain.TamilTanglishCorpusLoader.loadFromAssets(appCtx) }
                                         val activeTypes = remember(prof.shopType) { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.parseCodes(prof.shopType) }
                                         val shopFilteredSeller = remember(rawSellerItems, prof.shopType) { rawSellerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(prof.shopType, it.categoryCode, it.productId) } }
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -321,7 +323,21 @@ fun MecheriRootApp(
                                             FilterChip(selected = false, onClick = { showAddCustom = true }, label = { Text("➕ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Add Item", "புதிய பொருள்"), fontSize = 10.sp, maxLines = 1) })
                                         }
                                         if (showAddCustom) QuickCustomItemDialog(onSave = { en, ta, u, p -> vm.upsertCustomPosItem(null, en, ta, u, p, 0.0); showAddCustom = false }, onDismiss = { showAddCustom = false })
-                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }) { it -> simpleRateItem = it }
+                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }, onOpenVoice = { showSellerVoiceSheet = true }) { it -> simpleRateItem = it }
+                                        if (showSellerVoiceSheet) {
+                                            VoiceDisambiguationSheet(
+                                                initialQuery = filter.searchQuery,
+                                                catalog = rawSellerItems,
+                                                corpusEntries = sellerSttCorpus,
+                                                onConfirmLines = { confirmed ->
+                                                    val firstId = confirmed.firstOrNull()?.productId
+                                                    if (firstId != null) {
+                                                        rawSellerItems.firstOrNull { it.productId == firstId }?.let { simpleRateItem = it }
+                                                    }
+                                                },
+                                                onDismiss = { showSellerVoiceSheet = false }
+                                            )
+                                        }
                                         val vis = remember(shopFilteredSeller, filter) { CatalogFilterEngine.apply(shopFilteredSeller, UserRole.SELLER, filter) }
                                         MultiViewCatalogBrowser(
                                             vis, UserRole.SELLER, filter, customization,

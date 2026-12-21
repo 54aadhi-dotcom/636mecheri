@@ -38,6 +38,7 @@ fun CatalogToolbar(
     toolsOpen: Boolean = false,
     onToggleTools: (() -> Unit)? = null,
     buyerMiddleSlot: (@Composable RowScope.() -> Unit)? = null,
+    onOpenVoice: (() -> Unit)? = null,
     onPickSuggestion: (CatalogDisplayItem) -> Unit = {}
 ) {
     var searchOpen by remember { mutableStateOf(false) }
@@ -125,6 +126,12 @@ fun CatalogToolbar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (role == UserRole.SELLER) {
+                    if (onOpenVoice != null) {
+                        AssistChip(
+                            onClick = onOpenVoice,
+                            label = { Text("🎤", fontSize = 12.sp, maxLines = 1) }
+                        )
+                    }
                     FilterChip(
                         selected = filter.sellerShowAddedOnly,
                         onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } },
