@@ -1305,19 +1305,6 @@ interface CatalogDao {
             )
         )
     }
-}
-
-data class ItemwiseSalesRow(
-    val productId: Int,
-    val itemName: String,
-    val nameEn: String,
-    val unit: String,
-    val netQtyMilli: Long,
-    val grossSalesPaise: Long,
-    val totalCogsPaise: Long,
-    val billCount: Int
-) {
-    val netProfitPaise: Long get() = grossSalesPaise - totalCogsPaise
 
     // ========== VARIANT MATRIX V3 (UNLIMITED PRODUCT VARIATIONS) ==========
 
@@ -1486,4 +1473,17 @@ data class ItemwiseSalesRow(
         clearBuyerCartVariantsForShop(shopId)
         items.forEach { upsertBuyerCartVariant(it.copy(shopId = shopId)) }
     }
+}
+
+data class ItemwiseSalesRow(
+    val productId: Int,
+    val itemName: String,
+    val nameEn: String,
+    val unit: String,
+    val netQtyMilli: Long,
+    val grossSalesPaise: Long,
+    val totalCogsPaise: Long,
+    val billCount: Int
+) {
+    val netProfitPaise: Long get() = grossSalesPaise - totalCogsPaise
 }
