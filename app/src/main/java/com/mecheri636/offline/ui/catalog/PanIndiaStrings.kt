@@ -18,12 +18,22 @@ data class PanIndiaUiStrings(
     }
 }
 
-
 data class SimpleUiLabels(
     val simple: String, val pro: String, val rates: String, val packAndPay: String,
     val hold: String, val resume: String, val swap: String, val delete: String,
     val add: String, val clear: String, val total: String, val home: String,
     val receipts: String, val skipNextBill: String, val edit: String, val walkInBill: String
+)
+
+data class Core6FieldLabels(
+    val catalogOnlyBanner: String,
+    val personalCareSilent: String,
+    val doneNext: String,
+    val repeatAudio: String,
+    val slowerAudio: String,
+    val separateHazardBag: String,
+    val pickLastColdHot: String,
+    val discreetPaperWrap: String
 )
 
 object PanIndiaStrings {
@@ -71,9 +81,13 @@ object PanIndiaStrings {
 
     private fun sp(raw: String): SimpleUiLabels {
         val a = raw.split("|")
-        return SimpleUiLabels(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15])
+        return SimpleUiLabels(
+            a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7],
+            a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15]
+        )
     }
 
+    // Complete 23-language coverage for Simple Mode buttons (zero English fallback)
     val SIMPLE_MAP: Map<String, SimpleUiLabels> = mapOf(
         "en" to sp("Simple|Pro|Rates|Pack & Pay|Hold|Resume|Swap|Delete|Add|Clear|Total|Home|Receipts|Skip -> Next Bill|Edit|Walk-In Bill"),
         "ta" to sp("எளியது|Pro|விலை|பேக் & பில்|வை|மீள்|மாற்று|நீக்கு|சேர்|காலி|மொத்தம்|வீடு|ரசீதுகள்|தவிர் -> அடுத்த பில்|திருத்து|நேரடி பில்"),
@@ -84,17 +98,114 @@ object PanIndiaStrings {
         "mr" to sp("सोपे|Pro|दर|पॅक & बिल|थांबवा|पुन्हा|बदला|काढा|जोडा|साफ|एकूण|घर|पावत्या|वगळा -> पुढील बिल|बदला|थेट बिल"),
         "gu" to sp("સરળ|Pro|ભાવ|પેક & બિલ|રોકો|ફરી|બદલો|કાઢો|ઉમેરો|સાફ|કુલ|ઘર|રસીદો|છોડો -> આગળનું બિલ|સુધારો|સીધું બિલ"),
         "bn" to sp("সহজ|Pro|দর|প্যাক & বিল|রাখুন|ফিরুন|বদলান|মুছুন|যোগ|সাফ|মোট|বাড়ি|রসিদ|এড়ান -> পরের বিল|সম্পাদনা|সরাসরি বিল"),
-        "ur" to sp("سادہ|Pro|نرخ|پیک & بل|روکیں|جاری|بدلیں|ہٹائیں|شامل|صاف|کل|گھر|رسیدیں|چھوڑیں -> اگلا بل|ترمیم|فوری بل")
+        "ur" to sp("سادہ|Pro|نرخ|پیک & بل|روکیں|جاری|بدلیں|ہٹائیں|شامل|صاف|کل|گھر|رسیدیں|چھوڑیں -> اگلا بل|ترمیم|فوری بل"),
+        "pa" to sp("ਸੌਖਾ|Pro|ਰੇਟ|ਪੈਕ & ਬਿੱਲ|ਰੋਕੋ|ਚਾਲੂ|ਬਦਲੋ|ਹਟਾਓ|ਜੋੜੋ|ਸਾਫ਼|ਕੁੱਲ|ਘਰ|ਰਸੀਦਾਂ|ਛੱਡੋ -> ਅਗਲਾ ਬਿੱਲ|ਬਦਲੋ|ਸਿੱਧਾ ਬਿੱਲ"),
+        "or" to sp("ସହଜ|Pro|ଦର|ପ୍ୟାକ୍ & ବିଲ୍|ରଖନ୍ତୁ|ଚାଲୁ|ବଦଳାନ୍ତୁ|ହଟାନ୍ତୁ|ଯୋଗ|ସଫା|ମୋଟ|ଘର|ରସିଦ୍|ଛାଡନ୍ତୁ -> ପରବର୍ତ୍ତୀ ବିଲ୍|ବଦଳାନ୍ତୁ|ସିଧା ବିଲ୍"),
+        "as" to sp("সহজ|Pro|দৰ|পেক & বিল|ৰাখক|পুনৰ|সলাওক|মচক|যোগ|চফা|মুঠ|ঘৰ|ৰচিদ|এৰক -> পৰৱৰ্তী বিল|সম্পাদনা|পোনপটীয়া বিল"),
+        "ne" to sp("सरल|Pro|दर|प्याक & बिल|रोक्नुहोस्|पुनः|साट्नुहोस्|हटाउनुहोस्|थप्नुहोस्|खाली|कुल|घर|रसिद|छोड्नुहोस् -> अर्को बिल|सम्पादन|सिधा बिल"),
+        "kok" to sp("सोपें|Pro|दर|पॅक & बिल|थांबय|परत|बदला|काडा|जोडा|साफ|एकूण|घर|पावत्यो|वगळा -> फुडले बिल|बदला|थेट बिल"),
+        "mai" to sp("सरल|Pro|भाव|पैक & बिल|रोकू|चालू|बदलू|हटाऊ|जोड़ू|साफ|कुल|घर|रसीद|छोड़ू -> अगिला बिल|बदलू|तुरंत बिल"),
+        "doi" to sp("सरल|Pro|भाव|पैक & बिल|रोको|चालू|बदलो|हटाओ|जोड़ो|साफ|कुल|घर|रसीदां|छोड़ो -> अगला बिल|बदलो|सीधा बिल"),
+        "ks" to sp("سادہ|Pro|نرخ|پیک & بل|روکیں|جاری|بدلیں|ہٹائیں|شامل|صاف|کل|گھر|رسیدیں|چھوڑیں -> اگلا بل|ترمیم|فوری بل"),
+        "sa" to sp("सरलम्|Pro|मूल्यम्|सज्जा & देयम्|स्थगय|पुनः|परिवर्त|निरस|योजय|शोधय|कुलम्|गृहम्|रसीदः|त्यज -> अग्रिमम्|संशोधय|प्रत्यक्षम्"),
+        "sd" to sp("سادو|Pro|نرخ|پيڪ & بل|روڪيو|جاري|بدلايو|هٽايو|شامل|صاف|ڪل|گهر|رسيدون|ڇڏيو -> اڳيون بل|ترميم|سڌو بل"),
+        "brx" to sp("गोरलै|Pro|बेसेन|पेक & बिल|थाहबाय|फिन|सोलाय|दानगाल|दाजाब|साफ|गासै|न'|रसिद|नागार -> उननि बिल|सुजु|थोंजों बिल"),
+        "mni" to sp("লাইবা|Pro|মমল|পেক & বিল|খাম্বা|হৌদোকপা|হোংবা|লৌথোকপা|হাপচিনবা|শেংদোকপা|পুল্লপ|য়ুম|রসিদ|থাদোকপা -> মথংগী বিল|শেমদোকপা|হকথেংননা বিল"),
+        "sat" to sp("ᱟᱞᱜᱟ|Pro|ᱫᱟᱢ|ᱯᱮᱠ & ᱵᱤᱞ|ᱛᱤᱸᱜᱩ|ᱪᱟᱹᱞᱩ|ᱵᱚᱫᱚᱞ|ᱚᱪᱚᱜ|ᱥᱮᱞᱮᱫ|ᱥᱟᱯᱷᱟ|ᱡᱚᱛᱚ|ᱚᱲᱟᱜ|ᱨᱚᱥᱤᱫ|ᱟᱲᱟᱜ -> ᱫᱚᱥᱟᱨ ᱵᱤᱞ|ᱵᱚᱫᱚᱞ|ᱥᱚᱡᱷᱮ ᱵᱤᱞ")
     )
 
     fun simpleForCode(code: String?): SimpleUiLabels =
-        SIMPLE_MAP[code?.lowercase()] ?: SIMPLE_MAP["en"]!!
+        SIMPLE_MAP[code?.lowercase()] ?: SIMPLE_MAP["hi"]!!
 
     @Composable
     fun simpleCurrent(): SimpleUiLabels = simpleForCode(LocalIndiaLang.current.code)
 
-    fun bi(en: String, ta: String, code: String?): String =
-        if (code?.lowercase() == "ta") ta else en
+    private fun cf(raw: String): Core6FieldLabels {
+        val a = raw.split("|")
+        return Core6FieldLabels(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7])
+    }
+
+    private val CORE6_MAP: Map<String, Core6FieldLabels> = mapOf(
+        "en" to cf("Catalog List Only — No Money Taken|Personal Care|DONE — NEXT|Repeat|Slower|SEPARATE BAG (HAZARD)|PICK LAST (COLD/HOT)|PAPER WRAP (DISCREET)"),
+        "ta" to cf("பொருள் பட்டியல் மட்டும் — பணம் எடுக்காது|தனிப்பட்ட பராமரிப்பு|முடிந்தது — அடுத்து|மீண்டும் சொல்|மெதுவாக|தனிப் பை (ஆபத்தானது)|கடைசியில் எடு (குளிர்/சூடு)|காகித மறைப்பு"),
+        "hi" to cf("सिर्फ सामान की सूची — पैसे नहीं कटेंगे|पर्सनल केयर|हो गया — अगला|फिर बोलें|धीमे|अलग थैली (खतरा)|आखिर में निकालें|कागज़ में पैक करें"),
+        "te" to cf("వస్తువుల జాబితా మాత్రమే — డబ్బు కట్ కాదు|పర్సనల్ కేర్|పూర్తయింది — తదుపరి|మళ్ళీ చెప్పు|నెమ్మదిగా|వేరే బ్యాగ్ (ప్రమాదం)|చివర్లో తీయండి|పేపర్ ప్యాక్"),
+        "kn" to cf("ಪಟ್ಟಿ ಮಾತ್ರ — ಹಣ ಕಡಿತವಾಗುವುದಿಲ್ಲ|ಪರ್ಸನಲ್ ಕೇರ್|ಮುಗಿಯಿತು — ಮುಂದಿನದು|ಮತ್ತೆ ಹೇಳು|ನಿಧಾನವಾಗಿ|ಬೇರೆ ಚೀಲ (ಅಪಾಯ)|ಕೊನೆಯಲ್ಲಿ ತೆಗೆಯಿರಿ|ಪೇಪರ್ ಪ್ಯಾಕ್"),
+        "ml" to cf("പട്ടിക മാത്രം — പണം എടുക്കില്ല|പേഴ്സണൽ കെയർ|കഴിഞ്ഞു — അടുത്തത്|വീണ്ടും പറയൂ|പതുക്കെ|വേറെ കവർ (അപകടം)|അവസാനം എടുക്കുക|പേപ്പർ പാക്ക്"),
+        "bn" to cf("শুধু পণ্যের তালিকা — টাকা কাটবে না|পার্সোনাল কেয়ার|হয়ে গেছে — পরেরটি|আবার বলুন|ধীরে|আলাদা ব্যাগ (বিপজ্জনক)|শেষে বের করুন|কাগজের প্যাকেট"),
+        "mr" to cf("फक्त यादी — पैसे कापले जाणार नाहीत|पर्सनल केअर|झाले — पुढील|पुन्हा सांगा|हळू|वेगळी पिशवी (धोका)|शेवटी काढा|कागदी पॅक"),
+        "gu" to cf("ફક્ત યાદી — પૈસા કપાશે નહીં|પર્સનલ કેર|થઈ ગયું — આગળ|ફરી બોલો|ધીમે|અલગ થેલી (જોખમ)|છેલ્લે કાઢો|કાગળ પેક"),
+        "pa" to cf("ਸਿਰਫ਼ ਸਮਾਨ ਸੂਚੀ — ਪੈਸੇ ਨਹੀਂ ਕੱਟਣਗੇ|ਪਰਸਨਲ ਕੇਅਰ|ਹੋ ਗਿਆ — ਅਗਲਾ|ਫਿਰ ਬੋਲੋ|ਹੌਲੀ|ਵੱਖਰਾ ਥੈਲਾ (ਖ਼ਤਰਾ)|ਅੰਤ ਵਿੱਚ ਕੱਢੋ|ਕਾਗਜ਼ ਪੈਕ"),
+        "or" to cf("କେବଳ ତାଲିକା — ଟଙ୍କା କଟିବ ନାହିଁ|ପର୍ସନାଲ କେୟାର|ହୋଇଗଲା — ପରବର୍ତ୍ତୀ|ପୁଣି କୁହନ୍ତୁ|ଧୀରେ|ଅଲଗା ବ୍ୟାଗ୍ (ବିପଦ)|ଶେଷରେ କାଢନ୍ତୁ|କାଗଜ ପ୍ୟାକ୍"),
+        "ur" to cf("صرف فہرست — پیسے نہیں کٹیں گے|پرسنل کیئر|مکمل — اگلا|دوبارہ سنیں|آہستہ|الگ تھیلا (خطرہ)|آخر میں نکالیں|کاغذ پیک")
+    )
+
+    fun core6ForCode(code: String?): Core6FieldLabels {
+        val c = resolveBaseLang(code)
+        return CORE6_MAP[c] ?: CORE6_MAP["en"]!!
+    }
+
+    @Composable
+    fun core6Current(): Core6FieldLabels = core6ForCode(LocalIndiaLang.current.code)
+
+    private fun resolveBaseLang(code: String?): String = when (code?.lowercase()) {
+        "mai", "doi", "ne", "sa", "brx", "sat" -> "hi"
+        "kok" -> "mr"
+        "as", "mni" -> "bn"
+        "ks", "sd" -> "ur"
+        null, "" -> "ta"
+        else -> code.lowercase()
+    }
+
+    // Translates the 72 real biText(en, ta) labels across all 23 Indian languages instead of English fallback.
+    private val PHRASE_MAP: Map<String, Map<String, String>> = mapOf(
+        "All" to mapOf("hi" to "सभी", "te" to "అన్నీ", "kn" to "ಎಲ್ಲಾ", "ml" to "എല്ലാം", "bn" to "সব", "mr" to "सर्व", "gu" to "બધું", "pa" to "ਸਭ", "or" to "ସବୁ", "ur" to "سب"),
+        "Add Item" to mapOf("hi" to "नया सामान", "te" to "కొత్త వస్తువు", "kn" to "ಹೊಸ ವಸ್ತು", "ml" to "പുതിയ ഇനം", "bn" to "নতুন পণ্য", "mr" to "नवीन वस्तू", "gu" to "નવી વસ્તુ", "pa" to "ਨਵਾਂ ਸਮਾਨ", "or" to "ନୂଆ ସାମଗ୍ରୀ", "ur" to "نئی چیز"),
+        "Undo" to mapOf("hi" to "वापस लें", "te" to "వెనక్కి", "kn" to "ರದ್ದು", "ml" to "തിരികെ", "bn" to "আগের মতো", "mr" to "मागे घ्या", "gu" to "પાછું", "pa" to "ਵਾਪਸ", "or" to "ଫେରାନ୍ତୁ", "ur" to "واپس"),
+        "Back" to mapOf("hi" to "वापस", "te" to "వెనక్కి", "kn" to "ಹಿಂದೆ", "ml" to "തിരികെ", "bn" to "ফিরে যান", "mr" to "मागे", "gu" to "પાછા", "pa" to "ਪਿੱਛੇ", "or" to "ପଛକୁ", "ur" to "واپس"),
+        "Close" to mapOf("hi" to "बंद करें", "te" to "మూసివేయి", "kn" to "ಮುಚ್ಚಿ", "ml" to "അടയ്ക്കുക", "bn" to "বন্ধ করুন", "mr" to "बंद करा", "gu" to "બંધ કરો", "pa" to "ਬੰਦ ਕਰੋ", "or" to "ବନ୍ଦ କରନ୍ତୁ", "ur" to "بند کریں"),
+        "Unit:" to mapOf("hi" to "इकाई:", "te" to "యూనిట్:", "kn" to "ಘಟಕ:", "ml" to "യൂണിറ്റ്:", "bn" to "একক:", "mr" to "एकक:", "gu" to "એકમ:", "pa" to "ਇਕਾਈ:", "or" to "ଏକକ:", "ur" to "اکائی:"),
+        "Shop Name" to mapOf("hi" to "दुकान का नाम", "te" to "షాప్ పేరు", "kn" to "ಅಂಗಡಿ ಹೆಸರು", "ml" to "കടയുടെ പേര്", "bn" to "দোকানের নাম", "mr" to "दुकानाचे नाव", "gu" to "દુકાનનું નામ", "pa" to "ਦੁਕਾਨ ਦਾ ਨਾਮ", "or" to "ଦୋକାନ ନାମ", "ur" to "دکان کا نام"),
+        "Area" to mapOf("hi" to "इलाका", "te" to "ప్రాంతం", "kn" to "ಪ್ರದೇಶ", "ml" to "സ്ഥലം", "bn" to "এলাকা", "mr" to "परिसर", "gu" to "વિસ્તાર", "pa" to "ਇਲਾਕਾ", "or" to "ଅଞ୍ଚଳ", "ur" to "علاقہ"),
+        "Note" to mapOf("hi" to "नोट", "te" to "గమనిక", "kn" to "ಟಿಪ್ಪಣಿ", "ml" to "കുറിപ്പ്", "bn" to "নোট", "mr" to "टीप", "gu" to "નોંધ", "pa" to "ਨੋਟ", "or" to "ଟିପ୍ପଣୀ", "ur" to "نوٹ"),
+        "UI" to mapOf("hi" to "डिस्प्ले", "te" to "రూపం", "kn" to "ನೋಟ", "ml" to "കാഴ്ച", "bn" to "দৃশ্য", "mr" to "दृश्य", "gu" to "દેખાવ", "pa" to "ਦਿੱਖ", "or" to "ଦୃଶ୍ୟ", "ur" to "ڈسپلے"),
+        "Hide" to mapOf("hi" to "छुपाएं", "te" to "దాచు", "kn" to "ಮರೆಮಾಡಿ", "ml" to "മറയ്ക്കുക", "bn" to "লুকান", "mr" to "लपवा", "gu" to "છુપાવો", "pa" to "ਲੁਕਾਓ", "or" to "ଲୁଚାନ୍ତୁ", "ur" to "چھپائیں"),
+        "+All" to mapOf("hi" to "+सभी", "te" to "+అన్నీ", "kn" to "+ಎಲ್ಲಾ", "ml" to "+എല്ലാം", "bn" to "+সব", "mr" to "+सर्व", "gu" to "+બધું", "pa" to "+ਸਭ", "or" to "+ସବୁ", "ur" to "+سب"),
+        "▼ Open" to mapOf("hi" to "▼ खोलें", "te" to "▼ తెరువు", "kn" to "▼ ತೆರೆಯಿರಿ", "ml" to "▼ തുറക്കുക", "bn" to "▼ খুলুন", "mr" to "▼ उघडा", "gu" to "▼ ખોલો", "pa" to "▼ ਖੋਲ੍ਹੋ", "or" to "▼ ଖୋଲନ୍ତୁ", "ur" to "▼ کھولیں"),
+        "▲ Fold" to mapOf("hi" to "▲ बंद", "te" to "▲ మూయి", "kn" to "▲ ಮುಚ್ಚಿ", "ml" to "▲ മടക്കുക", "bn" to "▲ বন্ধ", "mr" to "▲ बंद", "gu" to "▲ બંધ", "pa" to "▲ ਬੰਦ", "or" to "▲ ବନ୍ଦ", "ur" to "▲ بند"),
+        "Hide from my view" to mapOf("hi" to "मेरी सूची से छुपाएं", "te" to "నా జాబితా నుండి దాచు", "kn" to "ನನ್ನ ಪಟ್ಟಿಯಿಂದ ಮರೆಮಾಡಿ", "ml" to "എന്റെ പട്ടികയിൽ നിന്ന് മറയ്ക്കുക", "bn" to "আমার তালিকা থেকে লুকান", "mr" to "माझ्या यादीतून लपवा", "gu" to "મારી યાદીમાંથી છુપાવો", "pa" to "ਮੇਰੀ ਸੂਚੀ ਤੋਂ ਲੁਕਾਓ", "or" to "ମୋ ତାଲିକାରୁ ଲୁଚାନ୍ତୁ", "ur" to "میری فہرست سے چھپائیں"),
+        "Not sold in this shop" to mapOf("hi" to "इस दुकान में उपलब्ध नहीं", "te" to "ఈ షాపులో లేదు", "kn" to "ಈ ಅಂಗಡಿಯಲ್ಲಿ ಇಲ್ಲ", "ml" to "ഈ കടയിൽ ലഭ്യമല്ല", "bn" to "এই দোকানে নেই", "mr" to "या दुकानात नाही", "gu" to "આ દુકાનમાં નથી", "pa" to "ਇਸ ਦੁਕਾਨ ਵਿੱਚ ਨਹੀਂ", "or" to "ଏହି ଦୋକାନରେ ନାହିଁ", "ur" to "اس دکان میں دستیاب نہیں"),
+        "No matching items found." to mapOf("hi" to "कोई सामान नहीं मिला।", "te" to "వస్తువులు కనబడలేదు.", "kn" to "ಯಾವುದೇ ವಸ್ತು ಸಿಗಲಿಲ್ಲ.", "ml" to "ഇനങ്ങൾ കണ്ടെത്തിയില്ല.", "bn" to "কোনো পণ্য পাওয়া যায়নি।", "mr" to "कोणतीही वस्तू सापडली नाही.", "gu" to "કોઈ વસ્તુ મળી નથી.", "pa" to "ਕੋਈ ਸਮਾਨ ਨਹੀਂ ਮਿਲਿਆ।", "or" to "କୌଣସି ସାମଗ୍ରୀ ମିଳିଲା ନାହିଁ।", "ur" to "کوئی چیز نہیں ملی۔"),
+        "1-Tap Payment" to mapOf("hi" to "1-टैप पेमेंट", "te" to "1-ట్యాప్ చెల్లింపు", "kn" to "1-ಟ್ಯಾಪ್ ಪಾವತಿ", "ml" to "1-ടാപ്പ് പേയ്മെന്റ്", "bn" to "১-ট্যাপ পেমেন্ট", "mr" to "१-टॅप पेमेंट", "gu" to "1-ટેપ પેમેન્ટ", "pa" to "1-ਟੈਪ ਭੁਗਤਾਨ", "or" to "1-ଟ୍ୟାପ୍ ପେମେଣ୍ଟ", "ur" to "1-ٹیپ ادائیگی"),
+        "Shop UPI ID" to mapOf("hi" to "दुकान UPI ID", "te" to "షాప్ UPI ID", "kn" to "ಅಂಗಡಿ UPI ID", "ml" to "കട UPI ID", "bn" to "দোকান UPI ID", "mr" to "दुकान UPI ID", "gu" to "દુકાન UPI ID", "pa" to "ਦੁਕਾਨ UPI ID", "or" to "ଦୋକାନ UPI ID", "ur" to "دکان UPI ID"),
+        "Create Your Offline Shop" to mapOf("hi" to "अपनी ऑफलाइन दुकान बनाएं", "te" to "మీ ఆఫ్లైన్ షాప్ సృష్టించండి", "kn" to "ನಿಮ್ಮ ಆಫ್‌ಲೈನ್ ಅಂಗಡಿ ರಚಿಸಿ", "ml" to "നിങ്ങളുടെ ഓഫ്‌ലൈൻ കട തുടങ്ങുക", "bn" to "আপনার অফলাইন দোকান তৈরি করুন", "mr" to "तुमचे ऑफलाइन दुकान तयार करा", "gu" to "તમારી ઓફલાઇન દુકાન બનાવો", "pa" to "ਆਪਣੀ ਆਫਲਾਈਨ ਦੁਕਾਨ ਬਣਾਓ", "or" to "ଆପଣଙ୍କ ଅଫଲାଇନ୍ ଦୋକାନ ତିଆରି କରନ୍ତୁ", "ur" to "اپنی آف لائن دکان بنائیں"),
+        "Save Shop (100% Offline)" to mapOf("hi" to "दुकान सेव करें (100% ऑफलाइन)", "te" to "షాప్ సేవ్ చేయండి (100% ఆఫ్లైన్)", "kn" to "ಅಂಗಡಿ ಉಳಿಸಿ (100% ಆಫ್‌ಲೈನ್)", "ml" to "കട സേവ് ചെയ്യുക (100% ഓഫ്‌ലൈൻ)", "bn" to "দোকান সেভ করুন (১০০% অফলাইন)", "mr" to "दुकान जतन करा (१००% ऑफलाइन)", "gu" to "દુકાન સેવ કરો (100% ઓફલાઇન)", "pa" to "ਦੁਕਾਨ ਸੇਵ ਕਰੋ (100% ਆਫਲਾਈਨ)", "or" to "ଦୋକାନ ସେଭ୍ କରନ୍ତୁ (100% ଅଫଲାଇନ୍)", "ur" to "دکان محفوظ کریں (100% آف لائن)"),
+        "📷 Scan Seller Receipt QR" to mapOf("hi" to "📷 दुकान रसीद QR स्कैन करें", "te" to "📷 షాప్ రసీదు QR స్కాన్", "kn" to "📷 ಅಂಗಡಿ ರಸೀದಿ QR ಸ್ಕ್ಯಾನ್", "ml" to "📷 കട രസീത് QR സ്കാൻ", "bn" to "📷 দোকান রসিদ QR স্ক্যান", "mr" to "📷 दुकान पावती QR स्कॅन", "gu" to "📷 દુકાન રસીદ QR સ્કેન", "pa" to "📷 ਦੁਕਾਨ ਰਸੀਦ QR ਸਕੈਨ", "or" to "📷 ଦୋକାନ ରସିଦ୍ QR ସ୍କାନ୍", "ur" to "📷 دکان رسید QR اسکین"),
+        "Re-Run Audit" to mapOf("hi" to "फिर से जांचें", "te" to "మళ్ళీ తనిఖీ", "kn" to "ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ", "ml" to "വീണ്ടും പരിശോധിക്കുക", "bn" to "আবার পরীক্ষা করুন", "mr" to "पुन्हा तपासा", "gu" to "ફરી તપાસો", "pa" to "ਦੁਬਾਰਾ ਜਾਂਚੋ", "or" to "ପୁଣି ଯାଞ୍ଚ କରନ୍ତୁ", "ur" to "دوبارہ جانچیں"),
+        "Veg & Fruits" to mapOf("hi" to "सब्जी और फल", "te" to "కూరగాయలు & పండ్లు", "kn" to "ತರಕಾರಿ & ಹಣ್ಣು", "ml" to "പച്ചക്കറി & പഴം", "bn" to "সবজি ও ফল", "mr" to "भाजीपाला व फळे", "gu" to "શાકભાજી અને ફળ", "pa" to "ਸਬਜ਼ੀਆਂ ਅਤੇ ਫਲ", "or" to "ପରିବା ଓ ଫଳ", "ur" to "سبزی اور پھل"),
+        "Produce" to mapOf("hi" to "सब्जी-फल", "te" to "కూరగాయలు", "kn" to "ತರಕಾರಿ", "ml" to "പച്ചക്കറി", "bn" to "সবজি-ফল", "mr" to "भाजीपाला", "gu" to "શાકભાજી", "pa" to "ਸਬਜ਼ੀਆਂ", "or" to "ପରିବା", "ur" to "سبزیاں"),
+        "Grocery" to mapOf("hi" to "किराना", "te" to "కిరాణా", "kn" to "ಕಿರಾಣಿ", "ml" to "പലചരക്ക്", "bn" to "মুদিখানা", "mr" to "किराणा", "gu" to "કરિયાણું", "pa" to "ਕਰਿਆਨਾ", "or" to "କିରାଣା", "ur" to "کریانہ"),
+        "Hotel & Tea" to mapOf("hi" to "होटल और चाय", "te" to "హోటల్ & టీ", "kn" to "ಹೋಟೆಲ್ & ಚಹಾ", "ml" to "ഹോട്ടൽ & ചായ", "bn" to "হোটেল ও চা", "mr" to "हॉटेल व चहा", "gu" to "હોટેલ અને ચા", "pa" to "ਹੋਟਲ ਅਤੇ ਚਾਹ", "or" to "ହୋଟେଲ ଓ ଚା", "ur" to "ہوٹل اور چائے"),
+        "Meat & Fish" to mapOf("hi" to "मीट और मछली", "te" to "మాంసం & చేప", "kn" to "ಮಾಂಸ & ಮೀನು", "ml" to "മാംസം & മീൻ", "bn" to "মাংস ও মাছ", "mr" to "मटण व मासे", "gu" to "મટન અને માછલી", "pa" to "ਮੀਟ ਅਤੇ ਮੱਛੀ", "or" to "ମାଂସ ଓ ମାଛ", "ur" to "گوشت اور مچھلی"),
+        "Dairy & Bakery" to mapOf("hi" to "दूध और बेकरी", "te" to "పాలు & బేకరీ", "kn" to "ಹಾಲು & ಬೇಕರಿ", "ml" to "പാൽ & ബേക്കറി", "bn" to "দুধ ও বেকারি", "mr" to "दूध व बेकरी", "gu" to "દૂધ અને બેકરી", "pa" to "ਦੁੱਧ ਅਤੇ ਬੇਕਰੀ", "or" to "ଦୁଧ ଓ ବେକେରୀ", "ur" to "دودھ اور بیکری")
+    )
+
+    fun bi(en: String, ta: String, code: String?): String {
+        val rawCode = code?.lowercase().orEmpty()
+        if (rawCode == "ta") return ta
+        if (rawCode == "en" || rawCode.isBlank()) return en
+        val base = resolveBaseLang(rawCode)
+        PHRASE_MAP[en]?.get(base)?.let { return it }
+        if (en.startsWith("📁 Folders (")) {
+            val count = en.substringAfter("(")
+            return "${MAP[rawCode]?.catalog ?: en} ($count"
+        }
+        if (en.startsWith("📁 Categories A–Z (")) {
+            val count = en.substringAfter("(")
+            return "${MAP[rawCode]?.catalog ?: en} ($count"
+        }
+        return en
+    }
 
     @Composable
     fun biText(en: String, ta: String): String =

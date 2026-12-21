@@ -165,7 +165,12 @@ fun MecheriRootApp(
     val activeLangSpec = remember(indiaLangCode) { PanIndiaLanguageEngine.byCode(indiaLangCode) }
     val uiStr = remember(indiaLangCode) { PanIndiaStrings.forCode(indiaLangCode) }
     val simStr = remember(indiaLangCode) { PanIndiaStrings.simpleForCode(indiaLangCode) }
-    LaunchedEffect(indiaLangCode) { OfflineVoiceHelper.activeLangCode = indiaLangCode }
+    LaunchedEffect(indiaLangCode) {
+        OfflineVoiceHelper.activeLangCode = indiaLangCode
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            PanIndiaProduceNames.loadActiveMpakLanguage(appCtx, indiaLangCode)
+        }
+    }
     val appDir = if (activeLangSpec.isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
     val buyerCartBridge = remember(selectedShopId) {
         val isH = selectedShopId.isNullOrBlank() || selectedShopId == HOME_MARKET_SHOP_ID

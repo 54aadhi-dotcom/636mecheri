@@ -645,6 +645,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
                 val pack = res.pack
                 if (pack != null) {
                     com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.mergeTranslations(pack.translations)
+                    com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.registerMpakRoots(pack.metadataById.mapValues { it.value.baseRootId })
+                    com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.loadActiveMpakLanguage(getApplication(), indiaLangCode.value)
                     val firstId = pack.products.firstOrNull()?.productId
                     val needSeed = pack.products.isNotEmpty() && (
                         prefs.getInt("catalog_pack_version", 0) < pack.packVersion ||
