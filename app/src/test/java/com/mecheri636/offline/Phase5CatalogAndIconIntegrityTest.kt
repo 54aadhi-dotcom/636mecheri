@@ -62,7 +62,8 @@ class Phase5CatalogAndIconIntegrityTest {
         dis.readFully(cat3Gz)
         val json = GZIPInputStream(ByteArrayInputStream(cat3Gz)).bufferedReader(Charsets.UTF_8).readText()
 
-        assertTrue("Expected packVersion 5 in CAT3", json.contains("\"packVersion\":5"))
+        val packVer = Regex("\"packVersion\"\\s*:\\s*(\\d+)").find(json)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        assertTrue("Expected packVersion >= 6 in CAT3 (got $packVer)", packVer >= 6)
         assertFalse("Size-suffix padding like (10kg) must not exist", Regex("\\(\\d+(?:g|kg|ml|L)\\)").containsMatchIn(json))
         assertFalse("Legacy pk unit must not exist", json.contains(",\"pk\","))
         val adtMatches = Regex("ADT-43 Boiled Rice").findAll(json).count()
