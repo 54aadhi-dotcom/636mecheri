@@ -37,6 +37,7 @@ fun CatalogToolbar(
     isTamil: Boolean = true,
     toolsOpen: Boolean = false,
     onToggleTools: (() -> Unit)? = null,
+    buyerMiddleSlot: (@Composable RowScope.() -> Unit)? = null,
     onPickSuggestion: (CatalogDisplayItem) -> Unit = {}
 ) {
     var searchOpen by remember { mutableStateOf(false) }
@@ -105,7 +106,7 @@ fun CatalogToolbar(
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
-                    } else if (role == UserRole.BUYER && !searchOpen) {
+                    } else if (role == UserRole.BUYER && !searchOpen && buyerMiddleSlot == null) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             PanIndiaStrings.biText("Search...", "தேடு..."),
@@ -134,6 +135,8 @@ fun CatalogToolbar(
                         onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } },
                         label = { Text("${PanIndiaStrings.biText("All Items", "அனைத்தும்")} (${allItems.size})", fontSize = 12.sp, maxLines = 1) }
                     )
+                } else {
+                    buyerMiddleSlot?.invoke(this)
                 }
             }
             val toolsLabel = buildString {

@@ -106,7 +106,7 @@ fun SimpleBuyerCartScreen(
                             }
                         }
                     }
-                    if (isHomeList) {
+                    if (isHomeList && cartItems.isNotEmpty()) {
                         Button(onScanShopQr, Modifier.fillMaxWidth().defaultMinSize(minHeight = 40.dp)) {
                             Text("📷 ${L.scanShop}", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }

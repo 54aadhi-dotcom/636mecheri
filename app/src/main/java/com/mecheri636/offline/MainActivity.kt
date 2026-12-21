@@ -278,6 +278,7 @@ fun MecheriRootApp(
                                     NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingBag, null) }, label = { Text(simStr.packAndPay, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                                 } else {
                                     NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text(simStr.rates, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                                    NavigationBarItem(false, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { Icon(Icons.Default.QrCodeScanner, null) }, label = { Text(uiStr.scanShop, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                                     NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { MarketBagCanvasIcon(22.dp) }, label = { Text("${uiStr.cart} (${buyerCart.size})", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                                 }
                             }
@@ -350,22 +351,14 @@ fun MecheriRootApp(
                                 val isHomeList = selectedShopId.isNullOrBlank() || selectedShopId == HOME_MARKET_SHOP_ID
                                 when (selectedTab) {
                                     0 -> Column(Modifier.fillMaxSize()) {
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Button({ activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), modifier = Modifier.height(34.dp)) {
-                                                Text("📷 ${uiStr.scanShop}", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                            }
-                                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                FilterChip(isHomeList, { vm.selectBuyerShop(HOME_MARKET_SHOP_ID) }, { Text("🏠 ${simStr.home}", fontSize = 10.sp) })
-                                                savedShops.forEach { sh ->
-                                                    FilterChip(sh.shopId == selectedShopId, { vm.selectBuyerShop(sh.shopId) }, { Text(sh.shopName.take(12), fontSize = 10.sp, maxLines = 1) })
-                                                }
-                                            }
-                                        }
                                         val mtVer by BuyerMultiTierCartStore.version.collectAsState()
                                         val bTot = remember(buyerCart, buyerCatMap, mtVer) { buyerCart.sumOf { ci -> BuyerMultiTierCartStore.computeItemTotalPaise(appCtx, ci, buyerCatMap[ci.productId]) } }
+                                        LaunchedEffect(bTot) { com.mecheri636.offline.ui.catalog.BuyerCashBudgetStore.updateCartTotalPaise(bTot) }
                                         val bLbl = if (buyerCart.isNotEmpty()) "${uiStr.cart} ${CatalogFilterEngine.formatRs(bTot)} (${buyerCart.size})" else null
                                         var buyerShopType by remember(selectedShopId) { mutableStateOf("ALL") }
                                         var buyerToolsOpen by remember { mutableStateOf(false) }
+                                        var showBuyerVoiceSheet by remember { mutableStateOf(false) }
+                                        val buyerSttCorpus = remember(appCtx) { com.mecheri636.offline.domain.TamilTanglishCorpusLoader.loadFromAssets(appCtx) }
                                         val shopFilteredBuyer = remember(rawBuyerItems, buyerShopType) { if (buyerShopType == "ALL") rawBuyerItems else rawBuyerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(buyerShopType, it.categoryCode, it.productId) } }
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             FilterChip(selected = buyerShopType == "ALL", onClick = { buyerShopType = "ALL" }, label = { Text("🏪 ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All", "அனைத்து")}", fontSize = 10.sp, maxLines = 1) })
@@ -373,7 +366,47 @@ fun MecheriRootApp(
                                                 FilterChip(selected = buyerShopType == opt.code, onClick = { buyerShopType = if (buyerShopType == opt.code) "ALL" else opt.code }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.shopTypeText(opt.code)}", fontSize = 10.sp, maxLines = 1) })
                                             }
                                         }
-                                        CatalogToolbar(UserRole.BUYER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredBuyer, buyerScores, indiaLangCode == "ta", toolsOpen = buyerToolsOpen, onToggleTools = { buyerToolsOpen = !buyerToolsOpen }) { it -> if (it.isEnabledInShop) vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) }
+                                        CatalogToolbar(
+                                            UserRole.BUYER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true },
+                                            shopFilteredBuyer, buyerScores, indiaLangCode == "ta",
+                                            toolsOpen = buyerToolsOpen, onToggleTools = { buyerToolsOpen = !buyerToolsOpen },
+                                            buyerMiddleSlot = {
+                                                AssistChip(
+                                                    onClick = { showBuyerVoiceSheet = true },
+                                                    label = { Text("🎤", fontSize = 12.sp, maxLines = 1) }
+                                                )
+                                                FilterChip(
+                                                    selected = isHomeList,
+                                                    onClick = { vm.selectBuyerShop(HOME_MARKET_SHOP_ID) },
+                                                    label = { Text("🏠 ${simStr.home}", fontSize = 11.sp, maxLines = 1) }
+                                                )
+                                                savedShops.forEach { sh ->
+                                                    FilterChip(
+                                                        selected = sh.shopId == selectedShopId,
+                                                        onClick = { vm.selectBuyerShop(sh.shopId) },
+                                                        label = { Text(sh.shopName.take(12), fontSize = 11.sp, maxLines = 1) }
+                                                    )
+                                                }
+                                            }
+                                        ) { it -> if (it.isEnabledInShop) vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) }
+                                        if (showBuyerVoiceSheet) {
+                                            VoiceDisambiguationSheet(
+                                                initialQuery = filter.searchQuery,
+                                                catalog = rawBuyerItems,
+                                                corpusEntries = buyerSttCorpus,
+                                                onConfirmLines = { confirmed ->
+                                                    val curShop = selectedShopId ?: HOME_MARKET_SHOP_ID
+                                                    confirmed.forEach { ln ->
+                                                        val prod = buyerCatMap[ln.productId]
+                                                        if (prod != null && (isHomeList || prod.isEnabledInShop)) {
+                                                            val tot = BuyerMultiTierCartStore.setTierQty(appCtx, curShop, ln.productId, ln.tierKey, ln.qtyMilli, prod.buyerCartQtyMilli)
+                                                            vm.setBuyerCartQuantity(ln.productId, tot, prod.pricePaise)
+                                                        }
+                                                    }
+                                                },
+                                                onDismiss = { showBuyerVoiceSheet = false }
+                                            )
+                                        }
                                         val vis = remember(shopFilteredBuyer, filter) { CatalogFilterEngine.apply(shopFilteredBuyer, UserRole.BUYER, filter) }
                                         MultiViewCatalogBrowser(
                                             vis, UserRole.BUYER, filter, customization,
