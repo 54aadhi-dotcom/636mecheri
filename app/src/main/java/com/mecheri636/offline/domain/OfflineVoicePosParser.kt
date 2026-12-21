@@ -121,6 +121,41 @@ object OfflineVoicePosParser {
         val preferLoose: Boolean
     )
 
+    fun parseWithIndex(
+        rawInput: String,
+        catalog: List<CatalogDisplayItem>,
+        index: PhoneticInvertedIndex,
+        corpusEntries: List<SttProductEntry> = emptyList(),
+        personalAliases: Map<String, Int> = emptyMap()
+    ): VoicePosParseResult {
+        if (rawInput.isBlank() || catalog.isEmpty()) return VoicePosParseResult(emptyList(), emptyList(), emptyList())
+        if (catalog.size <= 400) return parse(rawInput, catalog, corpusEntries, personalAliases)
+        val catMap = catalog.associateBy { it.productId }
+        val candIds = LinkedHashSet<Int>()
+        rawInput.split(',', ';', '\n').forEach { clause ->
+            val clean = clause.trim()
+            if (clean.isNotEmpty()) {
+                candIds.addAll(index.findCandidateIds(clean, 80))
+                // Also include any personally learned product IDs so personal memory always hits
+                candIds.addAll(personalAliases.values)
+            }
+        }
+        val narrowed = if (candIds.isEmpty()) catalog else candIds.mapNotNull { catMap[it] }
+        return parse(rawInput, narrowed, corpusEntries, personalAliases)
+    }
+
+    fun buildLineForCandidate(
+        prod: CatalogDisplayItem,
+        amount: Double,
+        unitKindName: String,
+        preferLoose: Boolean = false,
+        isNonEdible: Boolean = false
+    ): VoicePosLine {
+        val uKind = UnitKind.entries.firstOrNull { it.name == unitKindName } ?: UnitKind.DEFAULT
+        val slotKey = pickPreferredSlotKey(prod, preferLoose)
+        return buildLine(prod, slotKey, amount.coerceAtLeast(0.01), uKind, 100, isNonEdible, true)
+    }
+
     fun parse(
         rawInput: String,
         catalog: List<CatalogDisplayItem>,

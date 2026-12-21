@@ -50,10 +50,15 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     var showMisc by remember { mutableStateOf(false) }; var showCheckout by remember { mutableStateOf(false) }; var showFlipView by remember { mutableStateOf(false) }
     var showForceSellDialog by remember { mutableStateOf(false) }
     var showShiftDlg by remember { mutableStateOf(false) }
+    val posCtx = androidx.compose.ui.platform.LocalContext.current
+    val sttCorpus = remember(posCtx) { com.mecheri636.offline.domain.TamilTanglishCorpusLoader.loadFromAssets(posCtx) }
+    var aliasVer by remember { mutableIntStateOf(0) }
+    val personalAliases = remember(posCtx, aliasVer) { com.mecheri636.offline.domain.LocalVoiceAliasStore.getAll(posCtx) }
+    var showVoiceSheet by remember { mutableStateOf(false) }
     var voicePluText by remember { mutableStateOf("") }
     var showRepeatDlg by remember { mutableStateOf(false) }
-    val parsedVoice = remember(voicePluText, allCatalog) {
-        if (voicePluText.isBlank()) null else com.mecheri636.offline.domain.OfflineVoicePosParser.parse(voicePluText, allCatalog)
+    val parsedVoice = remember(voicePluText, allCatalog, sttCorpus, personalAliases) {
+        if (voicePluText.isBlank()) null else com.mecheri636.offline.domain.OfflineVoicePosParser.parse(voicePluText, allCatalog, sttCorpus, personalAliases)
     }
     fun rowTierOf(r: PosDraftEntity): String = if (r.productId > 0 && r.customLabel.startsWith("@T:")) r.customLabel.removePrefix("@T:").take(1) else "A"
     fun checkItemTierStock(pr: CatalogDisplayItem, tKey: String, reqMilli: Long): com.mecheri636.offline.domain.StockCheckResult {
@@ -84,6 +89,13 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
         PosSlotBar(activeSlot, slotCounts, eveningModeEnabled && eveningModeOn, clockDriftDetected, onSelectSlot, { if (eveningModeEnabled) onToggleEveningMode() }, { showMisc = true }, { if (buyerFlipViewEnabled) showFlipView = true }, draftRows.isNotEmpty() && buyerFlipViewEnabled, eveningModeEnabled, eveningDiscountPercent)
         if (onOpenBarcodeScanner != null || onRepeatLastBill != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton(
+                    onClick = { showVoiceSheet = true },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(44.dp)
+                ) {
+                    Text("🎤", fontSize = 15.sp)
+                }
                 OutlinedTextField(
                     value = voicePluText,
                     onValueChange = { voicePluText = it },
@@ -101,6 +113,22 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
                         Text("↻", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+            if (showVoiceSheet) {
+                VoiceDisambiguationSheet(
+                    initialQuery = voicePluText,
+                    catalog = allCatalog,
+                    corpusEntries = sttCorpus,
+                    onConfirmLines = { confirmed ->
+                        confirmed.forEach { ln ->
+                            if (onAddOrUpdateItemWithTier != null) onAddOrUpdateItemWithTier(ln.productId, ln.qtyMilli, ln.overridePaise, ln.tierKey)
+                            else onAddOrUpdateItem(ln.productId, ln.qtyMilli, ln.overridePaise)
+                        }
+                        voicePluText = ""
+                    },
+                    onAliasLearned = { aliasVer++ },
+                    onDismiss = { showVoiceSheet = false }
+                )
             }
             parsedVoice?.let { pv ->
                 if (pv.lines.isNotEmpty() || pv.unmatchedTokens.isNotEmpty()) {

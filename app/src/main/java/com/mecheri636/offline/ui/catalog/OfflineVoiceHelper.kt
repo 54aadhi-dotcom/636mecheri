@@ -13,8 +13,71 @@ object OfflineVoiceHelper {
     var enabled: Boolean by mutableStateOf(true)
     var activeLangCode: String by mutableStateOf("ta")
 
+    private val RUPEE_WORD_23: Map<String, String> = mapOf(
+        "en" to "rupees", "ta" to "ரூபாய்", "te" to "రూపాయలు", "kn" to "ರೂಪಾಯಿ",
+        "ml" to "രൂപ", "hi" to "रुपये", "pa" to "ਰੁਪਏ", "ur" to "روپے",
+        "mai" to "टाका", "doi" to "रुपये", "ks" to "روپیہ", "sa" to "रूप्यकाणि",
+        "mr" to "रुपये", "gu" to "રૂપિયા", "kok" to "रुपया", "sd" to "رپيا",
+        "bn" to "টাকা", "or" to "ଟଙ୍କା", "as" to "টকা", "ne" to "रुपैयाँ",
+        "brx" to "रां", "mni" to "লুপা", "sat" to "टाका"
+    )
+
+    private val NON_EDIBLE_WARN_23: Map<String, String> = mapOf(
+        "en" to "not for cooking", "ta" to "சமையலுக்கு அல்ல", "te" to "వంటకు కాదు",
+        "kn" to "ಅಡುಗೆಗೆ ಅಲ್ಲ", "ml" to "പാചകത്തിന് അല്ല", "hi" to "खाने के लिए नहीं",
+        "pa" to "ਖਾਣ ਲਈ ਨਹੀਂ", "ur" to "کھانے کے لیے نہیں", "mai" to "खाय लेल नहि",
+        "doi" to "खाने आस्तै नेईं", "ks" to "کھینس خاطرہ نہ", "sa" to "भोजनाय न",
+        "mr" to "स्वयंपाकासाठी नाही", "gu" to "રસોઈ માટે નથી", "kok" to "जेवणाखातीर न्हय",
+        "sd" to "کاڌي لاءِ ناهي", "bn" to "রান্নার জন্য নয়", "or" to "ରୋଷେଇ ପାଇଁ ନୁହେଁ",
+        "as" to "ৰন্ধাৰ বাবে নহয়", "ne" to "पकाउनको लागि होइन", "brx" to "जानो थाखाय नङा",
+        "mni" to "চানবা নত্তে", "sat" to "जॉम लागित बाङ"
+    )
+
     fun setSpeed(preset: TtsSpeedPreset) {
         OfflineTtsManager.speedPreset = preset
+    }
+
+    /**
+     * Pure-JVM 23-language builder strictly for the 6 core fields:
+     * Product Name, Seller Label, Selling ₹, Qty, Non-Edible Warning.
+     */
+    fun buildCoreSpokenLine(
+        langCode: String,
+        displayName: String,
+        slotLabel: String = "",
+        sellingPaise: Long = 0L,
+        qtyText: String = "",
+        isNonEdible: Boolean = false
+    ): String {
+        val code = langCode.trim().lowercase().ifBlank { "ta" }
+        val parts = ArrayList<String>(5)
+        if (displayName.isNotBlank()) parts.add(displayName.trim())
+        if (slotLabel.isNotBlank()) parts.add(slotLabel.trim())
+        if (qtyText.isNotBlank()) parts.add(qtyText.trim())
+        if (sellingPaise > 0L) {
+            val rsTxt = SellerSlotEditorMath.formatPaiseCompact(sellingPaise)
+            val rupeeWord = RUPEE_WORD_23[code] ?: RUPEE_WORD_23["en"]!!
+            parts.add("$rsTxt $rupeeWord")
+        }
+        if (isNonEdible) {
+            parts.add(NON_EDIBLE_WARN_23[code] ?: NON_EDIBLE_WARN_23["en"]!!)
+        }
+        return parts.joinToString(", ")
+    }
+
+    fun speakCoreProductLine(
+        ctx: Context,
+        displayName: String,
+        slotLabel: String = "",
+        sellingPaise: Long = 0L,
+        qtyText: String = "",
+        isNonEdible: Boolean = false
+    ) {
+        if (!enabled) return
+        val code = activeLangCode.trim().lowercase().ifBlank { "ta" }
+        val spoken = buildCoreSpokenLine(code, displayName, slotLabel, sellingPaise, qtyText, isNonEdible)
+        val safety = if (isNonEdible) ZeroTrustCartValidator.SAFE_NON_EDIBLE_POOJA else ZeroTrustCartValidator.SAFE_NONE
+        OfflineSpeechEngine.speakOfflineOrChime(ctx, spoken, code, safety)
     }
 
     fun speak(
