@@ -15,8 +15,25 @@ import androidx.compose.ui.unit.*
 import com.mecheri636.offline.data.db.CatalogDisplayItem
 import com.mecheri636.offline.ui.catalog.*
 private fun stepMilliFor(item: CatalogDisplayItem): Long = TamilNaduUnitEngine.stepMilliFor(item.unit, item.categoryCode, item.unitStepMode)
-@Composable fun ProductVectorIcon(productId: Int, contentDescription: String, sizeDp: Int, categoryCode: String = "", nameTa: String = "") {
-    if (productId !in 1..160) { SmartHybridProductIcon(productId, categoryCode, contentDescription, nameTa, sizeDp.dp); return }
+@Composable fun ProductVectorIcon(productId: Int, contentDescription: String, sizeDp: Int, categoryCode: String = "", nameTa: String = "", iconResName: String = "") {
+    if (productId !in 1..160) {
+        val directProdId = remember(iconResName) { ShopVectorRegistry.parseProdIconId(iconResName) }
+        if (directProdId != null) {
+            val pRes = remember(directProdId) { ProductIconMap.drawableFor(directProdId) }
+            Box(Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) { Image(painterResource(pRes), contentDescription, Modifier.fillMaxSize()) }
+            return
+        }
+        val directShopRes = remember(iconResName) { if (ShopVectorRegistry.isDirectShopKey(iconResName)) ShopVectorRegistry.drawableForKey(iconResName) else null }
+        if (directShopRes != null) {
+            val (bgArgb, fgArgb) = remember(categoryCode) { ShopVectorRegistry.categoryTintArgb(categoryCode) }
+            Surface(shape = RoundedCornerShape(8.dp), color = Color(bgArgb), border = BorderStroke(1.dp, Color(fgArgb).copy(alpha = 0.25f)), modifier = Modifier.size(sizeDp.dp)) {
+                Image(painterResource(directShopRes), contentDescription, Modifier.fillMaxSize().padding(3.dp))
+            }
+            return
+        }
+        SmartHybridProductIcon(productId, categoryCode, contentDescription, nameTa, sizeDp.dp)
+        return
+    }
     val resId = remember(productId) { ProductIconMap.drawableFor(productId) }
     Box(Modifier.size(sizeDp.dp), contentAlignment = Alignment.Center) { Image(painterResource(resId), contentDescription, Modifier.fillMaxSize()); if (productId in 77..105) GreensVisualTraitBadge(productId, (sizeDp * 0.42f).toInt().coerceIn(14, 28).dp, Modifier.align(Alignment.BottomEnd)) }
 }
@@ -39,7 +56,7 @@ private fun stepMilliFor(item: CatalogDisplayItem): Long = TamilNaduUnitEngine.s
     val unavail = role == UserRole.BUYER && !item.isEnabledInShop; var ratePrev by remember { mutableStateOf<String?>(null) }; val priceStr = remember(item.pricePaise, item.unit) { "${CatalogFilterEngine.formatRs(item.pricePaise)}/${item.unit}" }
     Column(Modifier.fillMaxWidth().alpha(if (unavail) 0.45f else 1f).combinedClickable(onClick = onTap, onLongClick = { if (role == UserRole.SELLER) onSellerEditItem(item) else onTap() }).padding(horizontal = 10.dp, vertical = 5.dp)) {
         Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = (customization.iconDensity.rowDp - 10).dp), verticalAlignment = Alignment.CenterVertically) {
-            ProductVectorIcon(item.productId, item.nameEn, customization.iconDensity.iconDp, item.categoryCode, item.nameTa); Spacer(Modifier.width(10.dp))
+            ProductVectorIcon(item.productId, item.nameEn, customization.iconDensity.iconDp, item.categoryCode, item.nameTa, item.iconResName); Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) { Text(PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, lineHeight = 15.sp, overflow = TextOverflow.Ellipsis); if (LocalIndiaLang.current.code != "en" && customization.language == AppLanguage.BILINGUAL) Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis); val sub = when { unavail -> "Not in shop / கடையில் இல்லை"; role == UserRole.BUYER && item.pricePaise == 0L -> "Home List • ${item.unit}"; else -> buildString {
                     val pt = EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli)
                     append("${ratePrev ?: priceStr}")
@@ -57,7 +74,7 @@ private fun stepMilliFor(item: CatalogDisplayItem): Long = TamilNaduUnitEngine.s
     val unavail = role == UserRole.BUYER && !item.isEnabledInShop; var ratePrev by remember { mutableStateOf<String?>(null) }; val priceTxt = remember(item.pricePaise, item.unit, unavail, role) { when { unavail -> "N/A"; role == UserRole.BUYER && item.pricePaise == 0L -> "Home"; else -> "${CatalogFilterEngine.formatRs(item.pricePaise)}/${item.unit}" } }
     Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth().alpha(if (unavail) 0.45f else 1f).combinedClickable(onClick = onTap, onLongClick = { if (role == UserRole.SELLER) onSellerEditItem(item) else onTap() })) {
         Column(Modifier.fillMaxWidth().padding(if (mini) 5.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            ProductVectorIcon(item.productId, item.nameEn, if (mini) 32 else 44, item.categoryCode, item.nameTa); Spacer(Modifier.height(3.dp))
+            ProductVectorIcon(item.productId, item.nameEn, if (mini) 32 else 44, item.categoryCode, item.nameTa, item.iconResName); Spacer(Modifier.height(3.dp))
             Text(PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa), fontSize = if (mini) 11.sp else 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             if (!mini && LocalIndiaLang.current.code != "en" && customization.language == AppLanguage.BILINGUAL) Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             Surface(shape = RoundedCornerShape(6.dp), color = if (ratePrev != null) MaterialTheme.colorScheme.primary else Color.Transparent, modifier = if (role == UserRole.SELLER && !mini) Modifier.touchHoldSlideScrub(TouchPresets.RATE_DELTA, 2, true, { onSellerEditItem(item) }, { ratePrev = it }, { d -> if (d != 0L) onSellerQuickPriceDelta(item, d) }) else Modifier) { Text(ratePrev ?: priceTxt, Modifier.padding(horizontal = 4.dp, vertical = 1.dp), fontSize = if (mini) 10.sp else 11.sp, color = if (ratePrev != null) Color.White else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1) }
@@ -79,7 +96,7 @@ internal fun ExpandedProductDetailPanel(
     val step = remember(item.unit, item.categoryCode, item.unitStepMode) { stepMilliFor(item) }
 
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ProductVectorIcon(item.productId, item.nameEn, if (role == UserRole.BUYER && !isHome && !unavail) minOf(largeIconDp, 64) else largeIconDp, item.categoryCode, item.nameTa)
+        ProductVectorIcon(item.productId, item.nameEn, if (role == UserRole.BUYER && !isHome && !unavail) minOf(largeIconDp, 64) else largeIconDp, item.categoryCode, item.nameTa, item.iconResName)
         Spacer(Modifier.height(4.dp))
         Text("#${item.productId}  ${PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)}", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (LocalIndiaLang.current.code != "en") Text(item.nameEn, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
