@@ -3,8 +3,34 @@ package com.mecheri636.offline.domain
 import com.mecheri636.offline.data.db.CatalogDisplayItem
 import com.mecheri636.offline.ui.catalog.EmojiVisualCodec
 import java.util.Locale
-import kotlin.math.min
 import kotlin.math.roundToLong
+
+enum class VoiceConfidenceTier {
+    HIGH,
+    MEDIUM,
+    LOW
+}
+
+data class VoiceProductCandidate(
+    val productId: Int,
+    val displayName: String,
+    val nameEn: String,
+    val unit: String,
+    val pricePaise: Long,
+    val score: Int,
+    val isNonEdible: Boolean,
+    val matchedViaPersonalMemory: Boolean = false
+)
+
+data class VoiceCandidateGroup(
+    val spokenPhrase: String,
+    val qtyAmount: Double,
+    val unitKindName: String,
+    val confidenceTier: VoiceConfidenceTier,
+    val topCandidates: List<VoiceProductCandidate>,
+    val hasNonEdibleConflict: Boolean = false,
+    val preferLoose: Boolean = false
+)
 
 data class VoicePosLine(
     val productId: Int,
@@ -13,132 +39,161 @@ data class VoicePosLine(
     val tierKey: String,
     val qtyMilli: Long,
     val overridePaise: Long?,
-    val estimatedPaise: Long
+    val estimatedPaise: Long,
+    val confidence: Int = 100,
+    val isNonEdible: Boolean = false,
+    val matchedViaPersonalMemory: Boolean = false
 )
 
 data class VoicePosParseResult(
     val lines: List<VoicePosLine>,
-    val unmatchedTokens: List<String>
+    val unmatchedTokens: List<String>,
+    val suggestions: List<VoiceCandidateGroup> = emptyList()
 )
 
 object OfflineVoicePosParser {
-    private val PLU_RX = Regex("""^#?(\d+)(?:#([1-4a-dA-D]))?([*@])(\d+(?:\.\d+)?)([kKgGpP]?)$""")
+    const val HIGH_CONFIDENCE_THRESHOLD = 85
+    const val MEDIUM_CONFIDENCE_THRESHOLD = 55
 
-    private val TAMIL_DIGITS = mapOf(
-        '௦' to '0', '௧' to '1', '௨' to '2', '௩' to '3', '௪' to '4',
-        '௫' to '5', '௬' to '6', '௭' to '7', '௮' to '8', '௯' to '9'
+    private val PLU_RX = Regex("""^#?(\d+)(?:#([1-9a-jA-J]))?([*@])(\d+(?:\.\d+)?)([kKgGlLmMpP]?)$""")
+
+    private val NON_EDIBLE_INTENT_KEYWORDS: Set<String> = setOf(
+        "pooja", "puja", "lamp", "deepam", "camphor", "karpooram", "soodam", "choodam",
+        "incense", "agarbatti", "oodhubathi", "bathi", "vibhuti", "kumkum", "sandalwood",
+        "soap", "soppu", "sop", "shampoo", "sampu", "saampu", "detergent", "surf", "sarf",
+        "dishwash", "phenyl", "bleach", "acid", "cleaner", "mosquito", "coil", "rat", "poison",
+        "toothpaste", "paste", "pest", "parpasai", "toothbrush", "brush", "napkin", "sanitary",
+        "diaper", "matchbox", "theepetti", "theepatti", "candle", "broom", "mop", "battery",
+        "bulb", "pen", "pencil", "notebook", "blade", "razor", "non-edible", "hair",
+        "பூஜை", "விளக்கு", "தீபம்", "கற்பூரம்", "சூடம்", "ஊதுபத்தி", "பத்தி", "விபூதி", "குங்குமம்",
+        "சோப்பு", "சோப்", "ஷாம்பு", "சாம்பு", "சர்ப்", "பேஸ்ட்", "பற்பசை", "தீப்பெட்டி",
+        "தீப்பட்டி", "மெழுகுவர்த்தி", "துடைப்பம்", "கொசு"
     )
 
-    private val NUMBER_WORDS = mapOf(
-        "kaal" to "0.25", "kal" to "0.25", "கால்" to "0.25", "quarter" to "0.25",
-        "arai" to "0.5", "half" to "0.5", "அரை" to "0.5",
-        "mukkaal" to "0.75", "mukkal" to "0.75", "முக்கால்" to "0.75",
-        "onnarai" to "1.5", "ஒன்னரை" to "1.5", "ஒன்றரை" to "1.5",
-        "oru" to "1", "one" to "1", "ஒரு" to "1", "ஒன்று" to "1",
-        "rendu" to "2", "two" to "2", "ரெண்டு" to "2", "இரண்டு" to "2",
-        "moonu" to "3", "three" to "3", "மூணு" to "3", "மூன்று" to "3",
-        "naalu" to "4", "nalu" to "4", "four" to "4", "நாலு" to "4", "நான்கு" to "4",
-        "anju" to "5", "five" to "5", "அஞ்சு" to "5", "ஐந்து" to "5",
-        "aaru" to "6", "six" to "6", "ஆறு" to "6",
-        "ezhu" to "7", "seven" to "7", "ஏழு" to "7",
-        "ettu" to "8", "eight" to "8", "எட்டு" to "8",
-        "pathu" to "10", "ten" to "10", "பத்து" to "10",
-        "irupathu" to "20", "twenty" to "20", "இருபது" to "20",
-        "aimbathu" to "50", "fifty" to "50", "ஐம்பது" to "50",
-        "nooru" to "100", "hundred" to "100", "நூறு" to "100"
+    private val NON_EDIBLE_CATS: Set<String> = setOf(
+        "POOJA", "POOJ", "GROC_HOME", "HOME", "CLEAN", "CHEM", "PERSONAL", "STATIONERY", "HARDWARE", "PET"
     )
 
-    private val UNIT_KG = setOf("kg", "kgs", "kilo", "kilos", "கிலோ", "கி")
-    private val UNIT_G = setOf("g", "gm", "gms", "gram", "grams", "கிராம்")
-    private val UNIT_PC = setOf("pc", "pcs", "piece", "pieces", "no", "nos", "பீஸ்", "எண்ணிக்கை")
-    private val UNIT_BN = setOf("bn", "bunch", "bunches", "kattu", "கட்டு")
-    private val UNIT_DOZ = setOf("dozen", "doz", "டஜன்")
-    private val UNIT_RS = setOf("rs", "inr", "rupee", "rupees", "rooba", "roobai", "ரூபாய்", "ரூபா", "ரூ")
-
-    private val TANGLISH_ALIASES = mapOf(
-        "thakkali" to "tomato", "takkali" to "tomato", "தக்காளி" to "tomato",
-        "vengayam" to "onion", "venkayam" to "onion", "வெங்காயம்" to "onion",
+    // Built-in fallback dialect roots when corpusEntries is omitted by 2-arg callers
+    private val FALLBACK_DIALECT_ALIASES: Map<String, String> = mapOf(
+        "thakkali" to "tomato", "takkali" to "tomato", "தக்காளி" to "tomato", "தக்காலி" to "tomato",
+        "vengayam" to "onion", "venkayam" to "onion", "வெங்காயம்" to "onion", "வெங்காயோ" to "onion",
         "chinnavengayam" to "small onion", "sambarvengayam" to "small onion",
-        "urulai" to "potato", "urulakizhangu" to "potato", "உருளை" to "potato", "உருளைக்கிழங்கு" to "potato",
-        "vendakkai" to "ladies finger", "வெண்டைக்காய்" to "ladies finger",
+        "urulai" to "potato", "urula" to "potato", "urulakizhangu" to "potato", "உருளை" to "potato", "உருளைக்கிழங்கு" to "potato",
+        "vendakkai" to "ladies finger", "vendakka" to "ladies finger", "வெண்டைக்காய்" to "ladies finger",
         "kathirikkai" to "brinjal", "kathiri" to "brinjal", "கத்திரிக்காய்" to "brinjal",
-        "kothamalli" to "coriander", "கொத்தமல்லி" to "coriander",
-        "karuveppilai" to "curry leaves", "கறிவேப்பிலை" to "curry leaves",
-        "pachaimilagai" to "green chilli", "milagai" to "green chilli", "பச்சைமிளகாய்" to "green chilli",
+        "kothamalli" to "coriander", "kothumalli" to "coriander", "கொத்தமல்லி" to "coriander",
+        "karuveppilai" to "curry leaves", "karuvapla" to "curry leaves", "கறிவேப்பிலை" to "curry leaves", "கருவேப்பிலை" to "curry leaves",
+        "pachaimilagai" to "green chilli", "pachamolaga" to "green chilli", "பச்சைமிளகாய்" to "green chilli",
         "inji" to "ginger", "இஞ்சி" to "ginger",
-        "poondu" to "garlic", "பூண்டு" to "garlic",
+        "poondu" to "garlic", "poodu" to "garlic", "பூண்டு" to "garlic", "பூடு" to "garlic",
         "murungakkai" to "drumstick", "முருங்கைக்காய்" to "drumstick",
         "keerai" to "spinach", "கீரை" to "spinach",
-        "vazhaipazham" to "banana", "வாழைப்பழம்" to "banana",
+        "vazhaipazham" to "banana", "valapazham" to "banana", "vayapayam" to "banana", "வாழைப்பழம்" to "banana", "வாயப்பயம்" to "banana",
         "elumichai" to "lemon", "எலுமிச்சை" to "lemon",
-        "thengai" to "coconut", "தேங்காய்" to "coconut",
+        "thengai" to "coconut", "thenga" to "coconut", "தேங்காய்" to "coconut",
         "muttaikos" to "cabbage", "முட்டைகோஸ்" to "cabbage",
         "pudalangai" to "snake gourd", "புடலங்காய்" to "snake gourd",
         "sorakkai" to "bottle gourd", "சுரைக்காய்" to "bottle gourd",
         "pavakkai" to "bitter gourd", "பாகற்காய்" to "bitter gourd",
         "kovakkai" to "ivy gourd", "கோவக்காய்" to "ivy gourd",
-        "mullangi" to "radish", "முள்ளங்கி" to "radish"
+        "mullangi" to "radish", "முள்ளங்கி" to "radish",
+        "manjal" to "turmeric powder", "manja" to "turmeric powder", "மஞ்சள்" to "turmeric powder", "மஞ்ச" to "turmeric powder",
+        "molaga podi" to "chilli powder", "milagai thool" to "chilli powder", "மொளகா பொடி" to "chilli powder",
+        "malli thool" to "coriander powder", "மல்லி தூள்" to "coriander powder",
+        "seeni" to "sugar", "சீனி" to "sugar", "சக்கர" to "sugar",
+        "vellam" to "jaggery", "manda vellam" to "jaggery", "மண்ட வெல்லம்" to "jaggery",
+        "nallennai" to "gingelly oil", "nallenne" to "gingelly oil", "நல்லெண்ணெ" to "gingelly oil",
+        "kadalai ennai" to "groundnut oil", "kadalenne" to "groundnut oil", "கடலெண்ணெ" to "groundnut oil",
+        "thooram paruppu" to "toor dal", "தோரம் பருப்பு" to "toor dal"
     )
 
-    private enum class UnitKind { KG, G, PC, BN, DOZEN, RS, DEFAULT }
+    private enum class UnitKind { KG, G, L, ML, PC, BN, DOZEN, PACK, RS, DEFAULT }
+
     private sealed class Tok {
         data class Qty(val amount: Double, val unit: UnitKind) : Tok()
         data class Word(val text: String) : Tok()
     }
 
-    fun parse(rawInput: String, catalog: List<CatalogDisplayItem>): VoicePosParseResult {
-        if (rawInput.isBlank() || catalog.isEmpty()) return VoicePosParseResult(emptyList(), emptyList())
+    private data class ClauseItem(
+        val phrase: String,
+        val qty: Tok.Qty,
+        val preferLoose: Boolean
+    )
+
+    fun parse(
+        rawInput: String,
+        catalog: List<CatalogDisplayItem>,
+        corpusEntries: List<SttProductEntry> = emptyList(),
+        personalAliases: Map<String, Int> = emptyMap()
+    ): VoicePosParseResult {
+        if (rawInput.isBlank() || catalog.isEmpty()) return VoicePosParseResult(emptyList(), emptyList(), emptyList())
         val lines = ArrayList<VoicePosLine>()
         val unmatched = ArrayList<String>()
+        val suggestions = ArrayList<VoiceCandidateGroup>()
         val catMap = catalog.associateBy { it.productId }
+        val corpusMap = corpusEntries.associateBy { it.productId }
 
         val clauses = rawInput.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }
         clauses.forEach { clause ->
             val pluMatch = PLU_RX.matchEntire(clause.replace(" ", ""))
             if (pluMatch != null) {
-                parsePlu(pluMatch, catMap)?.let { lines.add(it) } ?: unmatched.add(clause)
+                parsePlu(pluMatch, catMap, corpusMap)?.let { lines.add(it) } ?: unmatched.add(clause)
             } else {
-                val (cLines, cMiss) = parseNaturalClause(clause, catalog)
+                val (cLines, cMiss, cSugg) = parseNaturalClause(clause, catalog, catMap, corpusMap, personalAliases)
                 lines.addAll(cLines)
                 unmatched.addAll(cMiss)
+                suggestions.addAll(cSugg)
             }
         }
-        return VoicePosParseResult(lines, unmatched)
+        return VoicePosParseResult(lines, unmatched, suggestions)
     }
 
-    private fun parsePlu(m: MatchResult, catMap: Map<Int, CatalogDisplayItem>): VoicePosLine? {
+    private fun parsePlu(
+        m: MatchResult,
+        catMap: Map<Int, CatalogDisplayItem>,
+        corpusMap: Map<Int, SttProductEntry>
+    ): VoicePosLine? {
         val pid = m.groupValues[1].toIntOrNull() ?: return null
         val prod = catMap[pid] ?: return null
         val rawTier = m.groupValues[2].uppercase(Locale.US)
         val tierKey = when (rawTier) {
-            "2", "B" -> "B"; "3", "C" -> "C"; "4", "D" -> "D"; else -> "A"
+            "2", "B" -> "B"; "3", "C" -> "C"; "4", "D" -> "D"
+            "5", "E" -> "E"; "6", "F" -> "F"; "7", "G" -> "G"
+            "8", "H" -> "H"; "9", "I" -> "I"; "J" -> "J"
+            else -> "A"
         }
         val op = m.groupValues[3]
         val num = m.groupValues[4].toDoubleOrNull() ?: return null
         val suffix = m.groupValues[5].lowercase(Locale.US)
         if (num <= 0.0) return null
+        val nonEd = isProductNonEdible(prod, corpusMap[prod.productId])
         return if (op == "@") {
-            buildLine(prod, tierKey, num, UnitKind.RS)
+            buildLine(prod, tierKey, num, UnitKind.RS, 100, nonEd, false)
         } else {
             val uKind = when {
                 suffix == "k" -> UnitKind.KG
                 suffix == "g" -> UnitKind.G
+                suffix == "l" -> UnitKind.L
+                suffix == "m" -> UnitKind.ML
                 suffix == "p" -> UnitKind.PC
                 prod.unit == "kg" && num >= 50.0 -> UnitKind.G
                 prod.unit == "kg" -> UnitKind.KG
+                prod.unit == "L" && num >= 50.0 -> UnitKind.ML
+                prod.unit == "L" -> UnitKind.L
                 else -> UnitKind.PC
             }
-            buildLine(prod, tierKey, num, uKind)
+            buildLine(prod, tierKey, num, uKind, 100, nonEd, false)
         }
     }
 
-    private fun normalizeText(raw: String): List<String> {
+    private fun normalizeTokens(raw: String): List<String> {
         val sb = StringBuilder(raw.length + 16)
         raw.forEach { ch ->
             when {
-                ch in TAMIL_DIGITS -> sb.append(TAMIL_DIGITS[ch])
+                ch in TamilDialectLexicon.TAMIL_DIGITS -> sb.append(TamilDialectLexicon.TAMIL_DIGITS[ch])
                 ch == '₹' -> sb.append(" rs ")
-                ch == '/' || ch == '-' -> sb.append(' ')
+                ch == '/' || ch == '-' || ch == '?' || ch == '!' -> sb.append(' ')
                 else -> sb.append(ch)
             }
         }
@@ -146,27 +201,88 @@ object OfflineVoicePosParser {
             .replace(Regex("""(\d+(?:\.\d+)?)([^\d.\s]+)"""), "$1 $2")
             .replace(Regex("""([^\d.\s]+)(\d+(?:\.\d+)?)"""), "$1 $2")
             .lowercase(Locale.US)
-        return spaced.split(Regex("""\s+""")).filter { it.isNotBlank() }.map { tok ->
-            NUMBER_WORDS[tok] ?: tok
+        val rawSplit = spaced.split(Regex("""\s+""")).filter { it.isNotBlank() }
+
+        // Resolve spoken Tamil & Tanglish number/fraction words first
+        val mapped = rawSplit.map { tok ->
+            val numVal = TamilDialectLexicon.resolveNumberOrFraction(tok)
+                ?: TamilDialectLexicon.resolveNumberOrFraction(TamilPhoneticNormalizer.stripTamilCaseSuffix(tok))
+            if (numVal != null) numVal.toString() else tok
+        }
+
+        // Fold compound spoken numbers (e.g., 20 + 5 -> 25, 100 + 50 -> 150, 1 + 0.5 -> 1.5)
+        val folded = ArrayList<String>(mapped.size)
+        var i = 0
+        while (i < mapped.size) {
+            val curD = mapped[i].toDoubleOrNull()
+            if (curD != null && i + 1 < mapped.size) {
+                val nxtD = mapped[i + 1].toDoubleOrNull()
+                if (nxtD != null && canFoldCompoundNumber(curD, nxtD)) {
+                    var sum = curD + nxtD
+                    i += 2
+                    if (i < mapped.size) {
+                        val thirdD = mapped[i].toDoubleOrNull()
+                        if (thirdD != null && canFoldCompoundNumber(sum, thirdD)) {
+                            sum += thirdD
+                            i++
+                        }
+                    }
+                    folded.add(sum.toString())
+                    continue
+                }
+            }
+            folded.add(mapped[i])
+            i++
+        }
+        return folded
+    }
+
+    private fun canFoldCompoundNumber(a: Double, b: Double): Boolean = when {
+        a >= 100.0 && a % 100.0 == 0.0 && b > 0.0 && b < 100.0 -> true
+        a in setOf(20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0) && b in 1.0..9.0 -> true
+        a >= 1.0 && a % 1.0 == 0.0 && b in setOf(0.25, 0.5, 0.75) -> true
+        else -> false
+    }
+
+    private fun unitKindOf(tok: String): UnitKind? {
+        val t = tok.trim().lowercase(Locale.US)
+        val stripped = TamilPhoneticNormalizer.stripTamilCaseSuffix(t)
+        return when {
+            t in TamilDialectLexicon.UNIT_KG || stripped in TamilDialectLexicon.UNIT_KG -> UnitKind.KG
+            t in TamilDialectLexicon.UNIT_G || stripped in TamilDialectLexicon.UNIT_G -> UnitKind.G
+            t in TamilDialectLexicon.UNIT_L || stripped in TamilDialectLexicon.UNIT_L -> UnitKind.L
+            t in TamilDialectLexicon.UNIT_ML || stripped in TamilDialectLexicon.UNIT_ML -> UnitKind.ML
+            t in TamilDialectLexicon.UNIT_RS || stripped in TamilDialectLexicon.UNIT_RS -> UnitKind.RS
+            t in TamilDialectLexicon.UNIT_DOZ || stripped in TamilDialectLexicon.UNIT_DOZ -> UnitKind.DOZEN
+            t in TamilDialectLexicon.UNIT_BN || stripped in TamilDialectLexicon.UNIT_BN -> UnitKind.BN
+            t in TamilDialectLexicon.UNIT_PACK || stripped in TamilDialectLexicon.UNIT_PACK -> UnitKind.PACK
+            t in TamilDialectLexicon.UNIT_PC || stripped in TamilDialectLexicon.UNIT_PC -> UnitKind.PC
+            else -> null
         }
     }
 
-    private fun unitKindOf(tok: String): UnitKind? = when (tok) {
-        in UNIT_KG -> UnitKind.KG
-        in UNIT_G -> UnitKind.G
-        in UNIT_PC -> UnitKind.PC
-        in UNIT_BN -> UnitKind.BN
-        in UNIT_DOZ -> UnitKind.DOZEN
-        in UNIT_RS -> UnitKind.RS
-        else -> null
-    }
-
-    private fun parseNaturalClause(clause: String, catalog: List<CatalogDisplayItem>): Pair<List<VoicePosLine>, List<String>> {
-        val rawToks = normalizeText(clause)
+    private fun parseNaturalClause(
+        clause: String,
+        catalog: List<CatalogDisplayItem>,
+        catMap: Map<Int, CatalogDisplayItem>,
+        corpusMap: Map<Int, SttProductEntry>,
+        personalAliases: Map<String, Int>
+    ): Triple<List<VoicePosLine>, List<String>, List<VoiceCandidateGroup>> {
+        val rawToks = normalizeTokens(clause)
         val tokens = ArrayList<Tok>()
+        var preferLoose = false
         var i = 0
         while (i < rawToks.size) {
             val t = rawToks[i]
+            if (t in TamilDialectLexicon.FILLER_WORDS) {
+                i++
+                continue
+            }
+            if (t in TamilDialectLexicon.LOOSE_HINTS) {
+                preferLoose = true
+                i++
+                continue
+            }
             val num = t.toDoubleOrNull()
             val uHere = unitKindOf(t)
             if (uHere == UnitKind.RS && i + 1 < rawToks.size && rawToks[i + 1].toDoubleOrNull() != null) {
@@ -182,121 +298,287 @@ object OfflineVoicePosParser {
                     i += 1
                 }
             } else if (uHere != null) {
-                i += 1 // ignore stray unit
+                i += 1 // ignore stray unit word like "packet" without number
             } else {
                 tokens.add(Tok.Word(t))
                 i += 1
             }
         }
-        if (tokens.isEmpty()) return emptyList<VoicePosLine>() to emptyList()
+        if (tokens.isEmpty()) return Triple(emptyList(), emptyList(), emptyList())
 
-        val pairs = ArrayList<Pair<String, Tok.Qty>>()
+        // Fold compound weight/volume quantities: e.g. [2 KG, 500 G] -> [2.5 KG], [1 L, 500 ML] -> [1.5 L]
+        val mergedTokens = ArrayList<Tok>(tokens.size)
+        var k = 0
+        while (k < tokens.size) {
+            val cur = tokens[k]
+            val nxt = tokens.getOrNull(k + 1)
+            if (cur is Tok.Qty && nxt is Tok.Qty && cur.unit == UnitKind.KG && nxt.unit == UnitKind.G) {
+                mergedTokens.add(Tok.Qty(cur.amount + nxt.amount / 1000.0, UnitKind.KG))
+                k += 2
+            } else if (cur is Tok.Qty && nxt is Tok.Qty && cur.unit == UnitKind.L && nxt.unit == UnitKind.ML) {
+                mergedTokens.add(Tok.Qty(cur.amount + nxt.amount / 1000.0, UnitKind.L))
+                k += 2
+            } else {
+                mergedTokens.add(cur)
+                k++
+            }
+        }
+
+        // Pair words and quantities supporting all 4 orders: [Prod+Qty], [Qty+Prod], [Prod+Rs], [Rs+Prod]
+        val items = ArrayList<ClauseItem>()
         val misses = ArrayList<String>()
-        val qtyFirst = tokens.first() is Tok.Qty
+        val qtyFirst = mergedTokens.first() is Tok.Qty
         if (qtyFirst) {
             var idx = 0
-            while (idx < tokens.size) {
-                val cur = tokens[idx]
+            while (idx < mergedTokens.size) {
+                val cur = mergedTokens[idx]
                 if (cur is Tok.Qty) {
                     idx++
                     val words = ArrayList<String>()
-                    while (idx < tokens.size && tokens[idx] is Tok.Word) {
-                        words.add((tokens[idx] as Tok.Word).text); idx++
+                    while (idx < mergedTokens.size && mergedTokens[idx] is Tok.Word) {
+                        words.add((mergedTokens[idx] as Tok.Word).text)
+                        idx++
                     }
-                    if (words.isNotEmpty()) pairs.add(words.joinToString(" ") to cur)
+                    if (words.isNotEmpty()) items.add(ClauseItem(words.joinToString(" "), cur, preferLoose))
                 } else {
-                    misses.add((cur as Tok.Word).text); idx++
+                    misses.add((cur as Tok.Word).text)
+                    idx++
                 }
             }
         } else {
             var idx = 0
-            while (idx < tokens.size) {
+            while (idx < mergedTokens.size) {
                 val words = ArrayList<String>()
-                while (idx < tokens.size && tokens[idx] is Tok.Word) {
-                    words.add((tokens[idx] as Tok.Word).text); idx++
+                while (idx < mergedTokens.size && mergedTokens[idx] is Tok.Word) {
+                    words.add((mergedTokens[idx] as Tok.Word).text)
+                    idx++
                 }
-                val q = if (idx < tokens.size && tokens[idx] is Tok.Qty) {
-                    val found = tokens[idx] as Tok.Qty; idx++; found
-                } else Tok.Qty(1.0, UnitKind.DEFAULT)
-                if (words.isNotEmpty()) pairs.add(words.joinToString(" ") to q)
+                val q = if (idx < mergedTokens.size && mergedTokens[idx] is Tok.Qty) {
+                    val found = mergedTokens[idx] as Tok.Qty
+                    idx++
+                    found
+                } else {
+                    Tok.Qty(1.0, UnitKind.DEFAULT)
+                }
+                if (words.isNotEmpty()) items.add(ClauseItem(words.joinToString(" "), q, preferLoose))
             }
         }
 
         val outLines = ArrayList<VoicePosLine>()
-        pairs.forEach { (phrase, qtyTok) ->
-            val prod = matchProduct(phrase, catalog)
-            if (prod != null) outLines.add(buildLine(prod, "A", qtyTok.amount, qtyTok.unit))
-            else misses.add(phrase)
+        val outSuggestions = ArrayList<VoiceCandidateGroup>()
+        items.forEach { ci ->
+            val (top3, hasNonEdConflict) = rankCandidates(ci.phrase, catalog, catMap, corpusMap, personalAliases)
+            val best = top3.firstOrNull()
+            val tier = when {
+                best == null || best.score < MEDIUM_CONFIDENCE_THRESHOLD -> VoiceConfidenceTier.LOW
+                best.score >= HIGH_CONFIDENCE_THRESHOLD -> VoiceConfidenceTier.HIGH
+                else -> VoiceConfidenceTier.MEDIUM
+            }
+            outSuggestions.add(
+                VoiceCandidateGroup(
+                    spokenPhrase = ci.phrase,
+                    qtyAmount = ci.qty.amount,
+                    unitKindName = ci.qty.unit.name,
+                    confidenceTier = tier,
+                    topCandidates = top3,
+                    hasNonEdibleConflict = hasNonEdConflict,
+                    preferLoose = ci.preferLoose
+                )
+            )
+            if (tier == VoiceConfidenceTier.HIGH && best != null) {
+                val prod = catMap[best.productId]
+                if (prod != null) {
+                    val slotKey = pickPreferredSlotKey(prod, ci.preferLoose)
+                    outLines.add(
+                        buildLine(
+                            prod = prod,
+                            tierKey = slotKey,
+                            amount = ci.qty.amount,
+                            unitKind = ci.qty.unit,
+                            confidence = best.score,
+                            isNonEdible = best.isNonEdible,
+                            matchedViaPersonalMemory = best.matchedViaPersonalMemory
+                        )
+                    )
+                }
+            } else {
+                misses.add(ci.phrase)
+            }
         }
-        return outLines to misses
+        return Triple(outLines, misses, outSuggestions)
     }
 
-    private fun buildLine(prod: CatalogDisplayItem, tierKey: String, amount: Double, unitKind: UnitKind): VoicePosLine {
+    private fun pickPreferredSlotKey(prod: CatalogDisplayItem, preferLoose: Boolean): String {
+        val pt = EmojiVisualCodec.decode(prod.varietyTag, prod.stockQtyMilli)
+        if (preferLoose && pt.isV2) {
+            val looseKey = EmojiVisualCodec.activeSlotKeys(pt).firstOrNull { k ->
+                EmojiVisualCodec.isTierAvail(pt, k) &&
+                    EmojiVisualCodec.slotUnitFor(pt, k, prod.unit).let { it == "kg" || it == "L" }
+            }
+            if (looseKey != null) return looseKey
+        }
+        return EmojiVisualCodec.firstAvailKey(pt)
+    }
+
+    private fun hasExplicitNonEdibleIntent(phrase: String): Boolean {
+        val lower = phrase.lowercase(Locale.US)
+        val tokens = lower.split(Regex("\\s+")).map { TamilPhoneticNormalizer.stripTamilCaseSuffix(it) }
+        return tokens.any { it in NON_EDIBLE_INTENT_KEYWORDS } ||
+            NON_EDIBLE_INTENT_KEYWORDS.any { it.length >= 4 && lower.contains(it) }
+    }
+
+    private fun isProductNonEdible(prod: CatalogDisplayItem, entry: SttProductEntry?): Boolean {
+        if (entry != null) return entry.isNonEdible
+        val enL = " ${prod.nameEn.lowercase(Locale.US)} "
+        if ("pooja" in enL || "lamp oil" in enL || "non-edible" in enL || "பூஜை" in prod.nameTa || "விளக்கு" in prod.nameTa) return true
+        if (prod.categoryCode.uppercase(Locale.US) in NON_EDIBLE_CATS) return true
+        return false
+    }
+
+    private fun rankCandidates(
+        phrase: String,
+        catalog: List<CatalogDisplayItem>,
+        catMap: Map<Int, CatalogDisplayItem>,
+        corpusMap: Map<Int, SttProductEntry>,
+        personalAliases: Map<String, Int>
+    ): Pair<List<VoiceProductCandidate>, Boolean> {
+        val clean = phrase.trim().lowercase(Locale.US)
+        val compact = clean.replace(" ", "")
+        val nonEdibleIntent = hasExplicitNonEdibleIntent(clean)
+
+        // 1. Personal 1-tap voice memory takes instant priority (100% personal accuracy!)
+        val learnedPid = LocalVoiceAliasStore.lookupInMap(personalAliases, clean)
+        if (learnedPid != null) {
+            val learnedProd = catMap[learnedPid]
+            if (learnedProd != null) {
+                val nonEd = isProductNonEdible(learnedProd, corpusMap[learnedPid])
+                val top = VoiceProductCandidate(
+                    productId = learnedProd.productId,
+                    displayName = learnedProd.nameTa.ifBlank { learnedProd.nameEn },
+                    nameEn = learnedProd.nameEn,
+                    unit = learnedProd.unit,
+                    pricePaise = learnedProd.pricePaise,
+                    score = 100,
+                    isNonEdible = nonEd,
+                    matchedViaPersonalMemory = true
+                )
+                return listOf(top) to false
+            }
+        }
+
+        // Fallback English alias hint when corpusEntries wasn't supplied
+        val fallbackEn = FALLBACK_DIALECT_ALIASES[clean] ?: FALLBACK_DIALECT_ALIASES[compact]
+
+        val scored = ArrayList<Pair<VoiceProductCandidate, Int>>(16)
+        var edibleHighHit = false
+        var nonEdibleRawHit = false
+
+        for (prod in catalog) {
+            val entry = corpusMap[prod.productId]
+            val nonEd = isProductNonEdible(prod, entry)
+            val aliases = entry?.aliases ?: emptyList()
+            val skeletons = entry?.skeletons ?: emptyList()
+
+            var rawScore = TamilPhoneticNormalizer.scorePhraseAgainstProduct(
+                queryRaw = clean,
+                primaryTa = prod.nameTa,
+                primaryEn = prod.nameEn,
+                aliases = aliases,
+                skeletons = skeletons,
+                searchKeywords = prod.searchKeywords
+            )
+            if (fallbackEn != null && rawScore < 95) {
+                val fbScore = TamilPhoneticNormalizer.scorePhraseAgainstProduct(
+                    queryRaw = fallbackEn,
+                    primaryTa = prod.nameTa,
+                    primaryEn = prod.nameEn,
+                    aliases = aliases,
+                    skeletons = skeletons,
+                    searchKeywords = prod.searchKeywords
+                )
+                if (fbScore > rawScore) rawScore = fbScore
+            }
+
+            if (rawScore < MEDIUM_CONFIDENCE_THRESHOLD) continue
+
+            if (!nonEd && rawScore >= 75) edibleHighHit = true
+            if (nonEd && rawScore >= 75) nonEdibleRawHit = true
+
+            // Non-edible safety guard: without explicit pooja/soap/lamp words, push non-edible items below cooking items
+            val safeScore = if (nonEd && !nonEdibleIntent) {
+                (rawScore - 28).coerceAtLeast(0)
+            } else if (nonEd && nonEdibleIntent) {
+                minOf(100, rawScore + 4)
+            } else {
+                rawScore
+            }
+            if (safeScore < MEDIUM_CONFIDENCE_THRESHOLD) continue
+
+            // Tie-breaker priority: enabled in shop > starter staple (id < 1000) > shorter primary name
+            val tieBonus = (if (prod.isEnabledInShop) 40 else 0) +
+                (if (prod.productId < 1000) 20 else 0) +
+                (20 - prod.nameEn.length.coerceAtMost(20))
+
+            scored.add(
+                VoiceProductCandidate(
+                    productId = prod.productId,
+                    displayName = prod.nameTa.ifBlank { prod.nameEn },
+                    nameEn = prod.nameEn,
+                    unit = prod.unit,
+                    pricePaise = prod.pricePaise,
+                    score = safeScore,
+                    isNonEdible = nonEd,
+                    matchedViaPersonalMemory = false
+                ) to tieBonus
+            )
+        }
+
+        val top3 = scored
+            .sortedWith(
+                compareByDescending<Pair<VoiceProductCandidate, Int>> { it.first.score }
+                    .thenByDescending { it.second }
+                    .thenBy { it.first.productId }
+            )
+            .take(3)
+            .map { it.first }
+
+        val hasNonEdConflict = !nonEdibleIntent && edibleHighHit && nonEdibleRawHit
+        return top3 to hasNonEdConflict
+    }
+
+    private fun buildLine(
+        prod: CatalogDisplayItem,
+        tierKey: String,
+        amount: Double,
+        unitKind: UnitKind,
+        confidence: Int,
+        isNonEdible: Boolean,
+        matchedViaPersonalMemory: Boolean
+    ): VoicePosLine {
         val pt = EmojiVisualCodec.decode(prod.varietyTag, prod.stockQtyMilli)
         val disp = prod.nameTa.ifBlank { prod.nameEn }
+        val slotUnit = EmojiVisualCodec.slotUnitFor(pt, tierKey, prod.unit)
+        val slotBaseP = EmojiVisualCodec.slotBasePricePaise(prod.pricePaise, pt, tierKey)
         if (unitKind == UnitKind.RS) {
             val targetP = (amount * 100.0).roundToLong().coerceAtLeast(1L)
-            val tierP = EmojiVisualCodec.unitPriceWithBulkPaise(prod.pricePaise, pt, tierKey, 1000L, prod.bulkMinQtyMilli, prod.bulkPricePaise).first
-                .coerceAtLeast(prod.pricePaise.coerceAtLeast(100L))
-            val qtyM = SellerOperationsEngine.rupeesToMilliQty(targetP, tierP).coerceAtLeast(1L)
-            return VoicePosLine(prod.productId, disp, prod.unit, tierKey, qtyM, targetP, targetP)
+            val rateP = EmojiVisualCodec.unitPriceWithBulkPaise(prod.pricePaise, pt, tierKey, 1000L, prod.bulkMinQtyMilli, prod.bulkPricePaise).first
+                .coerceAtLeast(slotBaseP.coerceAtLeast(100L))
+            val qtyM = UniversalConverterEngine.rupeesToQtyMilli(targetP, rateP).coerceAtLeast(1L)
+            return VoicePosLine(prod.productId, disp, slotUnit, tierKey, qtyM, targetP, targetP, confidence, isNonEdible, matchedViaPersonalMemory)
         }
         val qtyMilli = when (unitKind) {
-            UnitKind.KG -> (amount * 1000.0).roundToLong()
-            UnitKind.G -> amount.roundToLong()
+            UnitKind.KG, UnitKind.L -> (amount * 1000.0).roundToLong()
+            UnitKind.G, UnitKind.ML -> amount.roundToLong()
             UnitKind.DOZEN -> (amount * 12_000.0).roundToLong()
-            UnitKind.PC, UnitKind.BN -> (amount * 1000.0).roundToLong()
-            UnitKind.DEFAULT -> if (prod.unit == "kg" && amount >= 50.0) amount.roundToLong() else (amount * 1000.0).roundToLong()
+            UnitKind.PC, UnitKind.BN, UnitKind.PACK -> (amount * 1000.0).roundToLong()
+            UnitKind.DEFAULT -> when {
+                (slotUnit == "kg" || slotUnit == "L") && amount >= 50.0 -> amount.roundToLong()
+                else -> (amount * 1000.0).roundToLong()
+            }
             UnitKind.RS -> 1000L
         }.coerceAtLeast(1L)
         val effUnitP = EmojiVisualCodec.unitPriceWithBulkPaise(prod.pricePaise, pt, tierKey, qtyMilli, prod.bulkMinQtyMilli, prod.bulkPricePaise).first
-        val estP = SellerOperationsEngine.computeLinePaise(qtyMilli, effUnitP)
-        return VoicePosLine(prod.productId, disp, prod.unit, tierKey, qtyMilli, null, estP)
-    }
-
-    private fun matchProduct(phrase: String, catalog: List<CatalogDisplayItem>): CatalogDisplayItem? {
-        val clean = phrase.trim().lowercase(Locale.US)
-        val compact = clean.replace(" ", "")
-        val enabledFirst = catalog.sortedByDescending { it.isEnabledInShop }
-
-        // 1. Direct Tanglish / Tamil alias table (exact or edit distance <= 1 for typos like "takali")
-        val mappedEn = TANGLISH_ALIASES[clean]
-            ?: TANGLISH_ALIASES[compact]
-            ?: TANGLISH_ALIASES.entries.firstOrNull { (k, _) ->
-                k.all { it in 'a'..'z' } && compact.all { it in 'a'..'z' } && k.length >= 4 && levenshtein(compact, k) <= 2
-            }?.value
-
-        val queryTerms = listOfNotNull(mappedEn, clean)
-        for (q in queryTerms) {
-            enabledFirst.firstOrNull { it.nameEn.equals(q, true) || it.nameTa.equals(q, true) }?.let { return it }
-            enabledFirst.firstOrNull {
-                it.nameEn.lowercase(Locale.US).contains(q) ||
-                    it.nameTa.lowercase(Locale.US).contains(q) ||
-                    it.searchKeywords.lowercase(Locale.US).contains(q)
-            }?.let { return it }
-        }
-        // 2. Bounded Levenshtein <= 2 on ASCII names
-        if (clean.length >= 4 && clean.all { it in 'a'..'z' || it == ' ' }) {
-            return enabledFirst.minByOrNull { levenshtein(clean, it.nameEn.lowercase(Locale.US)) }
-                ?.takeIf { levenshtein(clean, it.nameEn.lowercase(Locale.US)) <= 2 }
-        }
-        return null
-    }
-
-    private fun levenshtein(a: String, b: String): Int {
-        if (a == b) return 0
-        if (a.isEmpty()) return b.length
-        if (b.isEmpty()) return a.length
-        val prev = IntArray(b.length + 1) { it }
-        val curr = IntArray(b.length + 1)
-        for (i in 1..a.length) {
-            curr[0] = i
-            for (j in 1..b.length) {
-                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-                curr[j] = min(min(curr[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost)
-            }
-            curr.copyInto(prev)
-        }
-        return prev[b.length]
+        val estP = UniversalConverterEngine.qtyMilliToRupeesPaise(qtyMilli, effUnitP)
+        return VoicePosLine(prod.productId, disp, slotUnit, tierKey, qtyMilli, null, estP, confidence, isNonEdible, matchedViaPersonalMemory)
     }
 }
