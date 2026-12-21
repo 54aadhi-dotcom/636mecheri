@@ -116,6 +116,15 @@ object CatalogFilterEngine {
 
     fun formatRs(paise: Long): String = "₹${"%.2f".format(paise / 100.0)}"
 
+    fun formatRsClean(paise: Long): String {
+        val neg = paise < 0L
+        val absP = kotlin.math.abs(paise)
+        val rs = absP / 100L
+        val rem = absP % 100L
+        val sign = if (neg) "-" else ""
+        return if (rem == 0L) "${sign}₹$rs" else "${sign}₹$rs.%02d".format(java.util.Locale.US, rem)
+    }
+
     fun formatQty(milli: Long, unit: String): String =
         TamilNaduUnitEngine.formatQty(milli, unit)
 }

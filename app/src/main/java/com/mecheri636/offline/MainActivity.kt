@@ -309,9 +309,10 @@ fun MecheriRootApp(
                                 } else when (selectedTab) {
                                     0 -> Column(Modifier.fillMaxSize()) {
                                         var showAddCustom by remember { mutableStateOf(false) }
+                                        var sellerToolsOpen by remember { mutableStateOf(false) }
                                         val activeTypes = remember(prof.shopType) { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.parseCodes(prof.shopType) }
                                         val shopFilteredSeller = remember(rawSellerItems, prof.shopType) { rawSellerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(prof.shopType, it.categoryCode, it.productId) } }
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
                                                 val picked = opt.code in activeTypes
                                                 FilterChip(selected = picked, onClick = { val nextSet = if (picked && activeTypes.size > 1) activeTypes - opt.code else activeTypes + opt.code; vm.createOrUpdateShop(prof.shopName, prof.shopArea, prof.upiVpa, prof.upiPayeeName, com.mecheri636.offline.ui.catalog.ShopTypeRegistry.encodeCodes(nextSet)) }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.shopTypeText(opt.code)}", fontSize = 10.sp, maxLines = 1) })
@@ -319,7 +320,7 @@ fun MecheriRootApp(
                                             FilterChip(selected = false, onClick = { showAddCustom = true }, label = { Text("➕ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Add Item", "புதிய பொருள்"), fontSize = 10.sp, maxLines = 1) })
                                         }
                                         if (showAddCustom) QuickCustomItemDialog(onSave = { en, ta, u, p -> vm.upsertCustomPosItem(null, en, ta, u, p, 0.0); showAddCustom = false }, onDismiss = { showAddCustom = false })
-                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta") { it -> simpleRateItem = it }
+                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }) { it -> simpleRateItem = it }
                                         val vis = remember(shopFilteredSeller, filter) { CatalogFilterEngine.apply(shopFilteredSeller, UserRole.SELLER, filter) }
                                         MultiViewCatalogBrowser(
                                             vis, UserRole.SELLER, filter, customization,
@@ -336,7 +337,8 @@ fun MecheriRootApp(
                                                 priceUndoAction = "${PanIndiaProduceNames.nameForCode(indiaLangCode, it.productId, it.nameEn, it.nameTa)}: ₹${next.toInt()}" to { vm.updateMorningRate(it.productId, prev, cost, oos) }
                                             },
                                             { m -> vm.updateFilter { it.copy(viewMode = m) } },
-                                            vm::showStatus, scrollToTopTick
+                                            vm::showStatus, scrollToTopTick,
+                                            showAdvancedControls = sellerToolsOpen
                                         )
                                     }
                                     1 -> SellerLiveBoardQrScreen(prof, vm.sellerShopBoardQrFrames.collectAsStateWithLifecycle().value, vm::updateShopUpi, { activeScanner = ActiveScanner.SELLER_SCAN_CART }, false, {})
@@ -363,14 +365,15 @@ fun MecheriRootApp(
                                         val bTot = remember(buyerCart, buyerCatMap, mtVer) { buyerCart.sumOf { ci -> BuyerMultiTierCartStore.computeItemTotalPaise(appCtx, ci, buyerCatMap[ci.productId]) } }
                                         val bLbl = if (buyerCart.isNotEmpty()) "${uiStr.cart} ${CatalogFilterEngine.formatRs(bTot)} (${buyerCart.size})" else null
                                         var buyerShopType by remember(selectedShopId) { mutableStateOf("ALL") }
+                                        var buyerToolsOpen by remember { mutableStateOf(false) }
                                         val shopFilteredBuyer = remember(rawBuyerItems, buyerShopType) { if (buyerShopType == "ALL") rawBuyerItems else rawBuyerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(buyerShopType, it.categoryCode, it.productId) } }
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             FilterChip(selected = buyerShopType == "ALL", onClick = { buyerShopType = "ALL" }, label = { Text("🏪 ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All", "அனைத்து")}", fontSize = 10.sp, maxLines = 1) })
                                             com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
                                                 FilterChip(selected = buyerShopType == opt.code, onClick = { buyerShopType = if (buyerShopType == opt.code) "ALL" else opt.code }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.shopTypeText(opt.code)}", fontSize = 10.sp, maxLines = 1) })
                                             }
                                         }
-                                        CatalogToolbar(UserRole.BUYER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredBuyer, buyerScores, indiaLangCode == "ta") { it -> if (it.isEnabledInShop) vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) }
+                                        CatalogToolbar(UserRole.BUYER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredBuyer, buyerScores, indiaLangCode == "ta", toolsOpen = buyerToolsOpen, onToggleTools = { buyerToolsOpen = !buyerToolsOpen }) { it -> if (it.isEnabledInShop) vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) }
                                         val vis = remember(shopFilteredBuyer, filter) { CatalogFilterEngine.apply(shopFilteredBuyer, UserRole.BUYER, filter) }
                                         MultiViewCatalogBrowser(
                                             vis, UserRole.BUYER, filter, customization,
@@ -380,7 +383,8 @@ fun MecheriRootApp(
                                             volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent,
                                             { _, _ -> }, { m -> vm.updateFilter { it.copy(viewMode = m) } },
                                             vm::showStatus, scrollToTopTick, bLbl, false, { selectedTab = 1 },
-                                            cartUndoLabel, if (cartUndoLabel != null) ({ vm.undoLastCartAction() }) else null
+                                            cartUndoLabel, if (cartUndoLabel != null) ({ vm.undoLastCartAction() }) else null,
+                                            showAdvancedControls = buyerToolsOpen
                                         )
                                     }
                                     else -> SimpleBuyerCartScreen(
