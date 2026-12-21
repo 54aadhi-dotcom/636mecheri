@@ -146,7 +146,7 @@ object BinaryQrCodec {
                 "A" -> 0; "B" -> 1; "C" -> 2; else -> 3
             }
             val stockBits = q.stockStatus.coerceIn(0, 3)
-            val cleanTag = q.varietyTag.replace("~", " ").replace(";", " ").replace(",", " ").replace("\n", " ").replace("\r", " ").filter { it >= ' ' && it != '\u007F' }.trim().take(160)
+            val cleanTag = q.varietyTag.replace("~", " ").replace(";", " ").replace(",", " ").replace("\n", " ").replace("\r", " ").filter { it >= ' ' && it != '\u007F' }.trim().take(512)
             var f = 0
             if (q.stockQtyMilli > 0L) f = f or 1
             if (q.bulkMinQtyMilli > 0L || q.bulkPricePaise > 0L) f = f or 2

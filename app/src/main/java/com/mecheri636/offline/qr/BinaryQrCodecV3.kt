@@ -8,8 +8,9 @@ import java.util.zip.Inflater
 /**
  * Core 2-QR Protocol v3 (636mecheri):
  * - Shop QR #1 ("M636S3:"): Full Board, Daily Delta QR, or Aisle Wall QR with
- *   Per-Shop Brand Dictionary (1..255) and shop-scoped Custom 10001+ items.
- * - Cart QR #2 ("M636C3:"): Zero-trust Buyer cart (productId + slot + qty/rupeeTarget + flags/modifier),
+ *   Per-Shop Label Dictionary (1..255), shop-scoped Custom 10001+ items, and
+ *   backward-compatible 10-slot (0..9) + packUnit + signedBps extension (meta bit 0x04).
+ * - Cart QR #2 ("M636C3:"): Zero-trust Buyer cart (productId + slot 0..9 + qty/rupeeTarget + flags/modifier),
  *   auto-splitting cleanly into Part 1/N, Part 2/N whenever cart exceeds 80 items.
  * - Transport: Zlib Deflater + 2-byte CRC-16 + RFC 9285 Base45 (100% QR Alphanumeric mode).
  */
@@ -22,10 +23,16 @@ object BinaryQrCodecV3 {
     const val MAX_SINGLE_QR_CHARS = 640
     const val MAX_DECOMPRESSED_BYTES = 65_536
     const val MAX_BRANDS = 255
+    const val MAX_SLOT_INDEX = 9 // 10 slots: 0=A .. 9=J
 
     private const val MAGIC_SHOP = 0x53
     private const val MAGIC_CART = 0x43
     private const val PROTO_VER = 3
+
+    // Shop item extension bit (backward-compatible free bit in meta byte)
+    private const val FLAG_SHOP_EXT = 0x04
+    private const val EXT_HAS_PACK_UNIT = 0x10
+    private const val EXT_HAS_SIGNED_BPS = 0x20
 
     // Cart service mode (2 bits in header)
     const val SERVICE_GROCERY = 0
@@ -33,12 +40,13 @@ object BinaryQrCodecV3 {
     const val SERVICE_PARCEL = 2
     const val SERVICE_OWN_VESSEL = 3
 
-    // Per-line cart flags (1 byte)
+    // Per-line cart flags (bits 0..4 public; bit 5 internal extended slot 4..9)
     const val FLAG_RUPEE_TARGET = 0x01
     const val FLAG_ALLOW_SUB = 0x02
     const val FLAG_OWN_VESSEL = 0x04
     const val FLAG_DISCREET_WRAP = 0x08
     const val FLAG_HAS_MODIFIER = 0x10
+    private const val FLAG_EXT_SLOT = 0x20
 
     // Common 1-byte Hotel / Butcher modifiers
     const val MOD_NONE = 0x00
@@ -71,11 +79,13 @@ object BinaryQrCodecV3 {
 
     data class ShopItemV3(
         val productId: Int,
-        val slotIndex: Int = 0,          // 0=A, 1=B, 2=C, 3=D
+        val slotIndex: Int = 0,          // 0=A .. 9=J
         val pricePaise: Long,
-        val brandIndex: Int = 0,         // 0=unbranded, 1..255 index into brandDict
+        val brandIndex: Int = 0,         // 0=none, 1..255 index into brandDict (seller-defined labels)
         val inStock: Boolean = true,
-        val qualityTag: String = ""
+        val qualityTag: String = "",
+        val packUnit: String = "",       // optional per-slot pack unit (e.g. "100g", "1kg", "kg", "500ml")
+        val signedBps: Long = 0L         // optional signed basis points vs base (-10000..+500000)
     )
 
     data class ShopBoardV3(
@@ -92,7 +102,7 @@ object BinaryQrCodecV3 {
 
     data class CartLineV3(
         val productId: Int,
-        val slotIndex: Int = 0,          // 0=A, 1=B, 2=C, 3=D
+        val slotIndex: Int = 0,          // 0=A .. 9=J
         val qtyMilli: Long = 0L,         // > 0 for normal qty; 0 allowed if FLAG_RUPEE_TARGET set
         val lineFlags: Int = 0,
         val targetPaise: Long = 0L,      // > 0 when FLAG_RUPEE_TARGET set
@@ -125,7 +135,7 @@ object BinaryQrCodecV3 {
         writeStr(out, QrFirewall.sanitizeText(board.langCode.ifBlank { "ta" }, 6))
         writeVarInt(out, board.epochMinutes.coerceAtLeast(0L))
 
-        // Per-shop brand dictionary (1..255)
+        // Per-shop label dictionary (1..255)
         out.write(cleanBrands.size and 0xFF)
         for (b in cleanBrands) {
             writeStr(out, b)
@@ -144,7 +154,7 @@ object BinaryQrCodecV3 {
             writeStr(out, QrFirewall.sanitizeText(c.categoryCode.ifBlank { "CUSTOM" }, 16))
         }
 
-        // Core 6-field stocked quotes (delta-encoded by productId)
+        // Stocked quotes (delta-encoded by productId)
         val sortedItems = board.items
             .filter { it.productId > 0 && it.pricePaise >= 0L }
             .sortedWith(compareBy<ShopItemV3> { it.productId }.thenBy { it.slotIndex })
@@ -153,17 +163,30 @@ object BinaryQrCodecV3 {
         for (item in sortedItems) {
             writeVarInt(out, (item.productId - prevPid).toLong())
             prevPid = item.productId
-            val slot = item.slotIndex.coerceIn(0, 3)
+            val safeSlot = item.slotIndex.coerceIn(0, MAX_SLOT_INDEX)
             val brand = item.brandIndex.coerceIn(0, cleanBrands.size)
             val cleanQ = QrFirewall.sanitizeText(item.qualityTag, 24)
-            var meta = slot shl 6
+            val cleanPack = QrFirewall.sanitizeText(item.packUnit, 12)
+            val cleanBps = item.signedBps.coerceIn(-10_000L, 500_000L)
+            val hasExt = safeSlot >= 4 || cleanPack.isNotBlank() || cleanBps != 0L
+            val slot2Bits = if (safeSlot <= 3) safeSlot else 0
+            var meta = slot2Bits shl 6
             if (item.inStock) meta = meta or 0x20
             if (brand > 0) meta = meta or 0x10
             if (cleanQ.isNotBlank()) meta = meta or 0x08
+            if (hasExt) meta = meta or FLAG_SHOP_EXT
             out.write(meta)
             writeQuantized50p(out, item.pricePaise)
             if (brand > 0) out.write(brand and 0xFF)
             if (cleanQ.isNotBlank()) writeStr(out, cleanQ)
+            if (hasExt) {
+                var extFlags = safeSlot and 0x0F
+                if (cleanPack.isNotBlank()) extFlags = extFlags or EXT_HAS_PACK_UNIT
+                if (cleanBps != 0L) extFlags = extFlags or EXT_HAS_SIGNED_BPS
+                out.write(extFlags)
+                if (cleanPack.isNotBlank()) writeStr(out, cleanPack)
+                if (cleanBps != 0L) writeZigZagVarInt(out, cleanBps)
+            }
         }
 
         return frameV3(PREFIX_SHOP_V3, out.toByteArray())
@@ -205,15 +228,25 @@ object BinaryQrCodecV3 {
             pid += r.readVarInt().toInt()
             require(pid > 0) { "Invalid productId in M636S3" }
             val meta = r.readU8()
-            val slot = (meta ushr 6) and 0x03
+            var slot = (meta ushr 6) and 0x03
             val inStock = (meta and 0x20) != 0
             val hasBrand = (meta and 0x10) != 0
             val hasQual = (meta and 0x08) != 0
+            val hasExt = (meta and FLAG_SHOP_EXT) != 0
             val pricePaise = r.readQuantized50p()
             val brandIdx = if (hasBrand) r.readU8() else 0
             require(brandIdx <= brandDict.size) { "Out-of-range brand index in M636S3" }
             val qual = if (hasQual) r.readStr(96) else ""
-            items.add(ShopItemV3(pid, slot, pricePaise, brandIdx, inStock, qual))
+            var packUnit = ""
+            var signedBps = 0L
+            if (hasExt) {
+                val extFlags = r.readU8()
+                slot = extFlags and 0x0F
+                require(slot in 0..MAX_SLOT_INDEX) { "Out-of-range slotIndex in M636S3" }
+                if ((extFlags and EXT_HAS_PACK_UNIT) != 0) packUnit = r.readStr(24)
+                if ((extFlags and EXT_HAS_SIGNED_BPS) != 0) signedBps = r.readZigZagVarInt()
+            }
+            items.add(ShopItemV3(pid, slot, pricePaise, brandIdx, inStock, qual, packUnit, signedBps))
         }
 
         return ShopBoardV3(
@@ -239,7 +272,7 @@ object BinaryQrCodecV3 {
         require(cart.shopId.isNotBlank()) { "Cart shopId cannot be blank" }
         val validItems = cart.items.filter { line ->
             val isRupee = (line.lineFlags and FLAG_RUPEE_TARGET) != 0
-            line.productId > 0 && line.slotIndex in 0..3 &&
+            line.productId > 0 && line.slotIndex in 0..MAX_SLOT_INDEX &&
                 if (isRupee) line.targetPaise > 0L else line.qtyMilli > 0L
         }
         val chunks = if (validItems.isEmpty()) listOf(emptyList()) else validItems.chunked(MAX_ITEMS_PER_CART_QR)
@@ -276,9 +309,14 @@ object BinaryQrCodecV3 {
         for (line in sorted) {
             writeVarInt(out, (line.productId - prevPid).toLong())
             prevPid = line.productId
+            val safeSlot = line.slotIndex.coerceIn(0, MAX_SLOT_INDEX)
             val hasMod = (line.lineFlags and FLAG_HAS_MODIFIER) != 0 || line.modifierByte != 0
-            val cleanFlags = (line.lineFlags and 0x1F) or (if (hasMod) FLAG_HAS_MODIFIER else 0)
-            val packedFlags = ((line.slotIndex and 0x03) shl 6) or (cleanFlags and 0x3F)
+            val hasExtSlot = safeSlot >= 4
+            val cleanFlags = (line.lineFlags and 0x1F) or
+                (if (hasMod) FLAG_HAS_MODIFIER else 0) or
+                (if (hasExtSlot) FLAG_EXT_SLOT else 0)
+            val slot2Bits = if (hasExtSlot) 0 else (safeSlot and 0x03)
+            val packedFlags = (slot2Bits shl 6) or (cleanFlags and 0x3F)
             out.write(packedFlags)
             if ((cleanFlags and FLAG_RUPEE_TARGET) != 0) {
                 writeQuantized50p(out, line.targetPaise)
@@ -287,6 +325,9 @@ object BinaryQrCodecV3 {
             }
             if (hasMod) {
                 out.write(line.modifierByte and 0xFF)
+            }
+            if (hasExtSlot) {
+                out.write(safeSlot and 0xFF)
             }
         }
         return frameV3(PREFIX_CART_V3, out.toByteArray())
@@ -312,12 +353,17 @@ object BinaryQrCodecV3 {
             pid += r.readVarInt().toInt()
             require(pid > 0) { "Invalid productId in M636C3" }
             val packedFlags = r.readU8()
-            val slotIndex = (packedFlags ushr 6) and 0x03
-            val lineFlags = packedFlags and 0x3F
-            val isRupee = (lineFlags and FLAG_RUPEE_TARGET) != 0
+            var slotIndex = (packedFlags ushr 6) and 0x03
+            val rawFlags = packedFlags and 0x3F
+            val isRupee = (rawFlags and FLAG_RUPEE_TARGET) != 0
             val qtyMilli = if (isRupee) 0L else r.readQuantized10g()
             val targetPaise = if (isRupee) r.readQuantized50p() else 0L
-            val modByte = if ((lineFlags and FLAG_HAS_MODIFIER) != 0) r.readU8() else 0
+            val modByte = if ((rawFlags and FLAG_HAS_MODIFIER) != 0) r.readU8() else 0
+            if ((rawFlags and FLAG_EXT_SLOT) != 0) {
+                slotIndex = r.readU8()
+                require(slotIndex in 0..MAX_SLOT_INDEX) { "Out-of-range slotIndex in M636C3" }
+            }
+            val lineFlags = rawFlags and 0x1F
             if (isRupee) {
                 require(targetPaise > 0L) { "Zero rupee target in M636C3" }
             } else {
@@ -437,6 +483,11 @@ object BinaryQrCodecV3 {
         out.write(v.toInt())
     }
 
+    private fun writeZigZagVarInt(out: ByteArrayOutputStream, signedValue: Long) {
+        val zz = (signedValue shl 1) xor (signedValue shr 63)
+        writeVarInt(out, zz)
+    }
+
     private fun writeQuantized10g(out: ByteArrayOutputStream, qtyMilli: Long) {
         val q = qtyMilli.coerceAtLeast(0L)
         if (q % 10L == 0L) writeVarInt(out, (q / 10L) shl 1)
@@ -480,6 +531,11 @@ object BinaryQrCodecV3 {
                 shift += 7
             }
             throw IllegalArgumentException("VarInt overflow in v3 QR")
+        }
+
+        fun readZigZagVarInt(): Long {
+            val zz = readVarInt()
+            return (zz ushr 1) xor -(zz and 1L)
         }
 
         fun readQuantized10g(): Long {

@@ -67,7 +67,7 @@ object TierStockSyncHelper {
             else -> 1
         }
         return SyncedTierStockResult(
-            varietyTag = EmojiVisualCodec.encodeParsed(nextPt).take(256),
+            varietyTag = EmojiVisualCodec.encodeParsed(nextPt).take(640),
             stockQtyMilli = tot,
             stockStatus = st,
             qualityGrade = EmojiVisualCodec.firstAvailKey(nextPt)

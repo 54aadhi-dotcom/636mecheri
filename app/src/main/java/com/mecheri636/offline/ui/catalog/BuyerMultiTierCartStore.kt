@@ -22,7 +22,7 @@ val LocalBuyerCartBridge = staticCompositionLocalOf { BuyerCartBridge() }
 object BuyerMultiTierCartStore {
     private const val PREFS = "mecheri636_multi_tier_cart"
     const val HOME_SHOP_KEY = "__HOME__"
-    private val ORDER = listOf("A", "B", "C", "D")
+    private val ORDER = EmojiVisualCodec.SLOT_KEYS
     fun normShop(shopId: String): String = if (shopId.isBlank() || shopId == "HOME_LIST" || shopId == HOME_SHOP_KEY) HOME_SHOP_KEY else shopId
     fun isHomeShop(shopId: String): Boolean = normShop(shopId) == HOME_SHOP_KEY
 
@@ -80,12 +80,12 @@ object BuyerMultiTierCartStore {
         bulkMinQtyMilli: Long,
         bulkPricePaise: Long
     ): Long {
-        if (targetPaise <= 0L || basePricePaise <= 0L) return 0L
-        val singleP = (basePricePaise * (100L - EmojiVisualCodec.tierDiscPct(pt, tierKey))) / 100L
+        if (targetPaise <= 0L) return 0L
+        val singleP = EmojiVisualCodec.slotBasePricePaise(basePricePaise, pt, tierKey)
         if (singleP <= 0L) return 0L
-        val q1 = SellerOperationsEngine.rupeesToMilliQty(targetPaise, singleP)
+        val q1 = com.mecheri636.offline.domain.UniversalConverterEngine.rupeesToQtyMilli(targetPaise, singleP)
         val (effP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(basePricePaise, pt, tierKey, q1, bulkMinQtyMilli, bulkPricePaise)
-        return if (effP in 1L until singleP) SellerOperationsEngine.rupeesToMilliQty(targetPaise, effP) else q1
+        return if (effP in 1L until singleP) com.mecheri636.offline.domain.UniversalConverterEngine.rupeesToQtyMilli(targetPaise, effP) else q1
     }
 
     fun getExistingTotal(ctx: Context, shopId: String, productId: Int): Long {

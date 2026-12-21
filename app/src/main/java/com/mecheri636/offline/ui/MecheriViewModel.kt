@@ -563,7 +563,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val next = if (signedDeltaMilli < 0L) EmojiVisualCodec.deductTierStock(pt, tierKey, -signedDeltaMilli) else EmojiVisualCodec.addTierStock(pt, tierKey, signedDeltaMilli)
         val tot = EmojiVisualCodec.totalTierStockMilli(next)
         val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
-        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(256), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
+        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(640), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
     }
     fun adjustSellerTierStock(productId: Int, tierKey: String, signedDeltaMilli: Long, unitCostRs: Double = 0.0, asWaste: Boolean = false, note: String = "") = viewModelScope.launch {
         if (productId <= 0 || signedDeltaMilli == 0L) return@launch
@@ -572,7 +572,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val next = if (signedDeltaMilli < 0L) EmojiVisualCodec.deductTierStock(pt, tierKey, -signedDeltaMilli) else EmojiVisualCodec.addTierStock(pt, tierKey, signedDeltaMilli)
         val tot = EmojiVisualCodec.totalTierStockMilli(next)
         val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
-        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(256), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
+        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(640), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
         val costP = if (unitCostRs > 0.0) (unitCostRs * 100.0).roundToLong() else si.costPricePaise
         if (asWaste && signedDeltaMilli < 0L) {
             val wM = -signedDeltaMilli; val lossP = SellerOperationsEngine.computeLinePaise(wM, si.costPricePaise)
@@ -592,7 +592,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         if (moved <= 0L) return@launch
         val tot = EmojiVisualCodec.totalTierStockMilli(next)
         val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
-        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(256), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
+        dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(640), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
         if (toKey == "WASTE") {
             val lossP = SellerOperationsEngine.computeLinePaise(moved, si.costPricePaise)
             dao.insertWaste(SellerWasteEntity(productId = productId, wastedQtyMilli = moved, lossPaise = lossP, reason = "$fromKey->$reason", createdAt = now))

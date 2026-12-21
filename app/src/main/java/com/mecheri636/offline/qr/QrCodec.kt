@@ -86,7 +86,11 @@ object QrCodec {
         val safeShop = QrFirewall.sanitizeText(board.shopName, 28)
         val safeUpi = QrFirewall.sanitizeText(board.upiVpa, 48)
         val itemPart = board.items.joinToString(",") { q ->
-            val tag = QrFirewall.sanitizeText(q.varietyTag, 12).replace(":", "").replace(",", "")
+            val tag = if (q.varietyTag.startsWith("V2|")) {
+                q.varietyTag.take(512).replace("|", "^").replace(":", "~").replace(",", ";")
+            } else {
+                QrFirewall.sanitizeText(q.varietyTag, 12).replace(":", "").replace(",", "")
+            }
             "${q.productId}:${q.pricePaise}:${q.qualityGrade.take(1)}${q.stockStatus}:${q.stockQtyMilli}:${q.bulkMinQtyMilli}:${q.bulkPricePaise}:${q.minOrderMilli}:${q.stepQtyMilli}:$tag"
         }
         val raw = "S2|${board.catalogVersion}|${board.shopId}|$safeShop|${board.epochMinutes}|${board.boardValidUntil}|$safeUpi|$itemPart"
@@ -131,7 +135,9 @@ object QrCodec {
                         bulkPricePaise = seg.getOrNull(5)?.toLongOrNull() ?: 0L,
                         minOrderMilli = seg.getOrNull(6)?.toLongOrNull() ?: 100L,
                         stepQtyMilli = seg.getOrNull(7)?.toLongOrNull() ?: 100L,
-                        varietyTag = seg.getOrNull(8).orEmpty()
+                        varietyTag = seg.getOrNull(8).orEmpty().let { rawT ->
+                            if (rawT.startsWith("V2^")) rawT.replace("^", "|").replace("~", ":").replace(";", ",") else rawT
+                        }
                     )
                 }
                 SellerBoardPayload(ver, parts[2], parts[3], ep, items, parts[5].toLongOrNull() ?: 0L, parts[6])
