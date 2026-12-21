@@ -155,7 +155,8 @@ data class SellerOrderItemEntity(
     @ColumnInfo(name = "product_name_snapshot") val productNameSnapshot: String = "",
     @ColumnInfo(name = "unit_cogs_paise") val unitCogsPaise: Long = 0L,
     @ColumnInfo(name = "is_freebie") val isFreebie: Boolean = false,
-    @ColumnInfo(name = "returned_qty_milli") val returnedQtyMilli: Long = 0L
+    @ColumnInfo(name = "returned_qty_milli") val returnedQtyMilli: Long = 0L,
+    @ColumnInfo(name = "variant_code") val variantCode: Int = 0
 )
 
 @Entity(tableName = "seller_stock_ledger", indices = [Index(value = ["product_id"]), Index(value = ["created_at"])])
@@ -315,7 +316,8 @@ data class PosDraftEntity(
     @ColumnInfo(name = "qty_milli") val qtyMilli: Long,
     @ColumnInfo(name = "unit_price_paise") val unitPricePaise: Long,
     @ColumnInfo(name = "override_line_total_paise") val overrideLineTotalPaise: Long? = null,
-    @ColumnInfo(name = "updated_at") val updatedAt: Long
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "variant_code") val variantCode: Int = 0
 )
 
 @Entity(tableName = "buyer_profile")
@@ -336,6 +338,84 @@ data class ShopExpenseEntity(
     @ColumnInfo(name = "amount_paise") val amountPaise: Long,
     @ColumnInfo(name = "is_cash") val isCash: Boolean = true
 )
+
+@Entity(
+    tableName = "seller_product_variants",
+    indices = [
+        Index(name = "index_seller_product_variants_product_id_variant_code", value = ["product_id", "variant_code"], unique = true),
+        Index(name = "index_seller_product_variants_product_id", value = ["product_id"]),
+        Index(name = "index_seller_product_variants_brand_name", value = ["brand_name"])
+    ]
+)
+data class SellerProductVariantEntity(
+    @PrimaryKey(autoGenerate = true)
+    @ColumnInfo(name = "variant_id") val variantId: Long = 0L,
+    @ColumnInfo(name = "product_id") val productId: Int,
+    @ColumnInfo(name = "variant_code") val variantCode: Int,
+    @ColumnInfo(name = "sub_type_code") val subTypeCode: Int = 0,
+    @ColumnInfo(name = "brand_name") val brandName: String = "",
+    @ColumnInfo(name = "variant_style") val variantStyle: String = "",
+    @ColumnInfo(name = "pack_mode_code") val packModeCode: Int = 2,
+    @ColumnInfo(name = "measure_code") val measureCode: Int = 0,
+    @ColumnInfo(name = "unit_net_milli") val unitNetMilli: Long = 1000L,
+    @ColumnInfo(name = "pack_count") val packCount: Int = 1,
+    @ColumnInfo(name = "display_label") val displayLabel: String = "",
+    @ColumnInfo(name = "selling_price_paise") val sellingPricePaise: Long = 0L,
+    @ColumnInfo(name = "cost_price_paise") val costPricePaise: Long = 0L,
+    @ColumnInfo(name = "stock_tracked") val stockTracked: Boolean = false,
+    @ColumnInfo(name = "stock_qty_milli") val stockQtyMilli: Long = 0L,
+    @ColumnInfo(name = "is_available") val isAvailable: Boolean = true,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = 0L
+)
+
+@Entity(
+    tableName = "buyer_shop_variants",
+    primaryKeys = ["shop_id", "product_id", "variant_code"],
+    indices = [
+        Index(name = "index_buyer_shop_variants_shop_id_product_id", value = ["shop_id", "product_id"]),
+        Index(name = "index_buyer_shop_variants_product_id", value = ["product_id"])
+    ]
+)
+data class BuyerShopVariantEntity(
+    @ColumnInfo(name = "shop_id") val shopId: String,
+    @ColumnInfo(name = "product_id") val productId: Int,
+    @ColumnInfo(name = "variant_code") val variantCode: Int,
+    @ColumnInfo(name = "sub_type_code") val subTypeCode: Int = 0,
+    @ColumnInfo(name = "brand_name") val brandName: String = "",
+    @ColumnInfo(name = "variant_style") val variantStyle: String = "",
+    @ColumnInfo(name = "pack_mode_code") val packModeCode: Int = 2,
+    @ColumnInfo(name = "measure_code") val measureCode: Int = 0,
+    @ColumnInfo(name = "unit_net_milli") val unitNetMilli: Long = 1000L,
+    @ColumnInfo(name = "pack_count") val packCount: Int = 1,
+    @ColumnInfo(name = "display_label") val displayLabel: String = "",
+    @ColumnInfo(name = "selling_price_paise") val sellingPricePaise: Long = 0L,
+    @ColumnInfo(name = "stock_tracked") val stockTracked: Boolean = false,
+    @ColumnInfo(name = "stock_qty_milli") val stockQtyMilli: Long = 0L,
+    @ColumnInfo(name = "is_available") val isAvailable: Boolean = true,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = 0L
+)
+
+@Entity(
+    tableName = "buyer_cart_variants",
+    primaryKeys = ["shop_id", "product_id", "variant_code"],
+    indices = [
+        Index(name = "index_buyer_cart_variants_shop_id", value = ["shop_id"]),
+        Index(name = "index_buyer_cart_variants_shop_id_product_id", value = ["shop_id", "product_id"])
+    ]
+)
+data class BuyerCartVariantEntity(
+    @ColumnInfo(name = "shop_id") val shopId: String,
+    @ColumnInfo(name = "product_id") val productId: Int,
+    @ColumnInfo(name = "variant_code") val variantCode: Int,
+    @ColumnInfo(name = "qty_milli") val qtyMilli: Long,
+    @ColumnInfo(name = "snapshot_price_paise") val snapshotPricePaise: Long = 0L,
+    @ColumnInfo(name = "billing_lock_mode") val billingLockMode: String = "LOCK_QTY",
+    @ColumnInfo(name = "target_rupees_paise") val targetRupeesPaise: Long = 0L,
+    @ColumnInfo(name = "added_at") val addedAt: Long = 0L
+)
+
 
 data class CatalogDisplayItem(
     val productId: Int,

@@ -28,9 +28,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CashZReportEntity::class,
         PosDraftEntity::class,
         BuyerProfileEntity::class,
-        ShopExpenseEntity::class
+        ShopExpenseEntity::class,
+        SellerProductVariantEntity::class,
+        BuyerShopVariantEntity::class,
+        BuyerCartVariantEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -199,6 +202,86 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Non-destructive v5 migration: Unlimited Product Variant Matrix v3 tables + variant_code columns
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE seller_order_items ADD COLUMN variant_code INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE pos_drafts ADD COLUMN variant_code INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `seller_product_variants` (
+                        `variant_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `product_id` INTEGER NOT NULL,
+                        `variant_code` INTEGER NOT NULL,
+                        `sub_type_code` INTEGER NOT NULL,
+                        `brand_name` TEXT NOT NULL,
+                        `variant_style` TEXT NOT NULL,
+                        `pack_mode_code` INTEGER NOT NULL,
+                        `measure_code` INTEGER NOT NULL,
+                        `unit_net_milli` INTEGER NOT NULL,
+                        `pack_count` INTEGER NOT NULL,
+                        `display_label` TEXT NOT NULL,
+                        `selling_price_paise` INTEGER NOT NULL,
+                        `cost_price_paise` INTEGER NOT NULL,
+                        `stock_tracked` INTEGER NOT NULL,
+                        `stock_qty_milli` INTEGER NOT NULL,
+                        `is_available` INTEGER NOT NULL,
+                        `sort_order` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_seller_product_variants_product_id_variant_code` ON `seller_product_variants` (`product_id`, `variant_code`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_seller_product_variants_product_id` ON `seller_product_variants` (`product_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_seller_product_variants_brand_name` ON `seller_product_variants` (`brand_name`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `buyer_shop_variants` (
+                        `shop_id` TEXT NOT NULL,
+                        `product_id` INTEGER NOT NULL,
+                        `variant_code` INTEGER NOT NULL,
+                        `sub_type_code` INTEGER NOT NULL,
+                        `brand_name` TEXT NOT NULL,
+                        `variant_style` TEXT NOT NULL,
+                        `pack_mode_code` INTEGER NOT NULL,
+                        `measure_code` INTEGER NOT NULL,
+                        `unit_net_milli` INTEGER NOT NULL,
+                        `pack_count` INTEGER NOT NULL,
+                        `display_label` TEXT NOT NULL,
+                        `selling_price_paise` INTEGER NOT NULL,
+                        `stock_tracked` INTEGER NOT NULL,
+                        `stock_qty_milli` INTEGER NOT NULL,
+                        `is_available` INTEGER NOT NULL,
+                        `sort_order` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL,
+                        PRIMARY KEY(`shop_id`, `product_id`, `variant_code`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_buyer_shop_variants_shop_id_product_id` ON `buyer_shop_variants` (`shop_id`, `product_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_buyer_shop_variants_product_id` ON `buyer_shop_variants` (`product_id`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `buyer_cart_variants` (
+                        `shop_id` TEXT NOT NULL,
+                        `product_id` INTEGER NOT NULL,
+                        `variant_code` INTEGER NOT NULL,
+                        `qty_milli` INTEGER NOT NULL,
+                        `snapshot_price_paise` INTEGER NOT NULL,
+                        `billing_lock_mode` TEXT NOT NULL,
+                        `target_rupees_paise` INTEGER NOT NULL,
+                        `added_at` INTEGER NOT NULL,
+                        PRIMARY KEY(`shop_id`, `product_id`, `variant_code`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_buyer_cart_variants_shop_id` ON `buyer_cart_variants` (`shop_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_buyer_cart_variants_shop_id_product_id` ON `buyer_cart_variants` (`shop_id`, `product_id`)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -206,7 +289,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .build()
                     .also { INSTANCE = it }

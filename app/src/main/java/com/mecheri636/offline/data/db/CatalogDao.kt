@@ -372,14 +372,23 @@ interface CatalogDao {
         val orderId = insertSellerOrder(order)
         insertSellerOrderItems(items.map { it.copy(orderId = orderId) })
         items.filter { it.productId > 0 && it.qtyMilli > 0L }.forEach { item ->
-            val current = getSellerItemById(item.productId)
-            if (current != null) {
-                val tKey = com.mecheri636.offline.domain.TierStockSyncHelper.extractTierKey(item.productNameSnapshot)
-                val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, tKey, -item.qtyMilli)
-                updateSellerTierStock(item.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+            val vCode = com.mecheri636.offline.domain.VariantMigrationAndStockHelper.extractVariantCode(item.productNameSnapshot, item.variantCode)
+            val variantRow = if (vCode > 0) getSellerVariant(item.productId, vCode) else null
+            if (variantRow != null) {
+                val updated = com.mecheri636.offline.domain.VariantMigrationAndStockHelper.applyVariantDelta(variantRow, -item.qtyMilli, now)
+                updateSellerVariantStock(item.productId, vCode, updated.stockTracked, updated.stockQtyMilli, updated.isAvailable, now)
+                syncParentSummaryFromVariants(item.productId, now)
                 incrementOrderCount(item.productId)
             } else {
-                deductStockOnSale(item.productId, item.qtyMilli, now)
+                val current = getSellerItemById(item.productId)
+                if (current != null) {
+                    val tKey = com.mecheri636.offline.domain.TierStockSyncHelper.extractTierKey(item.productNameSnapshot)
+                    val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, tKey, -item.qtyMilli)
+                    updateSellerTierStock(item.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+                    incrementOrderCount(item.productId)
+                } else {
+                    deductStockOnSale(item.productId, item.qtyMilli, now)
+                }
             }
             insertStockLedger(
                 SellerStockLedgerEntity(
@@ -623,14 +632,23 @@ interface CatalogDao {
         getOrderItems(orderId).filter { it.productId > 0 && it.qtyMilli > 0L }.forEach { li ->
             val restoreQty = (li.qtyMilli - li.returnedQtyMilli).coerceAtLeast(0L)
             if (restoreQty > 0L) {
-                val current = getSellerItemById(li.productId)
-                if (current != null) {
-                    val tKey = com.mecheri636.offline.domain.TierStockSyncHelper.extractTierKey(li.productNameSnapshot)
-                    val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, tKey, restoreQty)
-                    updateSellerTierStock(li.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+                val vCode = com.mecheri636.offline.domain.VariantMigrationAndStockHelper.extractVariantCode(li.productNameSnapshot, li.variantCode)
+                val variantRow = if (vCode > 0) getSellerVariant(li.productId, vCode) else null
+                if (variantRow != null) {
+                    val updated = com.mecheri636.offline.domain.VariantMigrationAndStockHelper.applyVariantDelta(variantRow, restoreQty, now)
+                    updateSellerVariantStock(li.productId, vCode, updated.stockTracked, updated.stockQtyMilli, updated.isAvailable, now)
+                    syncParentSummaryFromVariants(li.productId, now)
                     decrementOrderCount(li.productId)
                 } else {
-                    restoreStockOnVoid(li.productId, restoreQty, now)
+                    val current = getSellerItemById(li.productId)
+                    if (current != null) {
+                        val tKey = com.mecheri636.offline.domain.TierStockSyncHelper.extractTierKey(li.productNameSnapshot)
+                        val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, tKey, restoreQty)
+                        updateSellerTierStock(li.productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+                        decrementOrderCount(li.productId)
+                    } else {
+                        restoreStockOnVoid(li.productId, restoreQty, now)
+                    }
                 }
                 insertStockLedger(SellerStockLedgerEntity(productId = li.productId, entryType = "VOID_RESTORE", deltaMilli = restoreQty, unitCostPaise = li.unitCogsPaise, note = order.receiptCode, createdAt = now))
             }
@@ -739,7 +757,9 @@ interface CatalogDao {
     @Transaction
     suspend fun deleteSavedShopAndData(shopId: String) {
         clearShopCart(shopId)
+        clearBuyerCartVariantsForShop(shopId)
         clearShopPrices(shopId)
+        clearBuyerShopVariants(shopId)
         deleteBuyerSavedShop(shopId)
     }
 
@@ -1009,7 +1029,7 @@ interface CatalogDao {
         updateSellerItemFull(
             productId, pricePaise, costPricePaise, grade, stockStatus,
             stockQtyMilli, bulkMinQtyMilli, bulkPricePaise, minOrd, stepQ,
-            varietyTag.trim().take(256), now
+            varietyTag.trim().take(640), now
         )
         if (pricePaise > 0L || stockQtyMilli > 0L || existing?.isEnabled == true) {
             setSellerItemEnabled(productId, true, now)
@@ -1254,13 +1274,21 @@ interface CatalogDao {
             reduceUdhaarBalance(ord.customerId, adj.udhaarReductionPaise, now)
         }
         if (productId > 0) {
-            val current = getSellerItemById(productId)
-            if (current != null) {
-                val tKey = com.mecheri636.offline.domain.TierStockSyncHelper.extractTierKey(line.productNameSnapshot)
-                val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, tKey, actualReturn)
-                updateSellerTierStock(productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+            val vCode = com.mecheri636.offline.domain.VariantMigrationAndStockHelper.extractVariantCode(line.productNameSnapshot, line.variantCode)
+            val variantRow = if (vCode > 0) getSellerVariant(productId, vCode) else null
+            if (variantRow != null) {
+                val updated = com.mecheri636.offline.domain.VariantMigrationAndStockHelper.applyVariantDelta(variantRow, actualReturn, now)
+                updateSellerVariantStock(productId, vCode, updated.stockTracked, updated.stockQtyMilli, updated.isAvailable, now)
+                syncParentSummaryFromVariants(productId, now)
             } else {
-                adjustStockDelta(productId, actualReturn, now)
+                val current = getSellerItemById(productId)
+                if (current != null) {
+                    val tKey = com.mecheri636.offline.domain.TierStockSyncHelper.extractTierKey(line.productNameSnapshot)
+                    val synced = com.mecheri636.offline.domain.TierStockSyncHelper.applyDelta(current, tKey, actualReturn)
+                    updateSellerTierStock(productId, synced.varietyTag, synced.stockQtyMilli, synced.stockStatus, synced.qualityGrade, now)
+                } else {
+                    adjustStockDelta(productId, actualReturn, now)
+                }
             }
             insertStockLedger(
                 SellerStockLedgerEntity(
@@ -1290,15 +1318,172 @@ data class ItemwiseSalesRow(
     val billCount: Int
 ) {
     val netProfitPaise: Long get() = grossSalesPaise - totalCogsPaise
+
+    // ========== VARIANT MATRIX V3 (UNLIMITED PRODUCT VARIATIONS) ==========
+
+    @Query("SELECT * FROM seller_product_variants WHERE product_id = :productId ORDER BY sort_order ASC, variant_code ASC")
+    fun observeSellerVariantsForProduct(productId: Int): Flow<List<SellerProductVariantEntity>>
+
+    @Query("SELECT * FROM seller_product_variants ORDER BY product_id ASC, sort_order ASC, variant_code ASC")
+    fun observeAllSellerVariants(): Flow<List<SellerProductVariantEntity>>
+
+    @Query("SELECT * FROM seller_product_variants WHERE product_id = :productId ORDER BY sort_order ASC, variant_code ASC")
+    suspend fun getSellerVariantsForProduct(productId: Int): List<SellerProductVariantEntity>
+
+    @Query("SELECT * FROM seller_product_variants WHERE product_id = :productId AND variant_code = :variantCode LIMIT 1")
+    suspend fun getSellerVariant(productId: Int, variantCode: Int): SellerProductVariantEntity?
+
+    @Query("SELECT * FROM seller_product_variants ORDER BY product_id ASC, sort_order ASC, variant_code ASC")
+    suspend fun getAllSellerVariants(): List<SellerProductVariantEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSellerVariant(variant: SellerProductVariantEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSellerVariants(variants: List<SellerProductVariantEntity>)
+
+    @Query(
+        """
+        UPDATE seller_product_variants
+        SET stock_tracked = :stockTracked,
+            stock_qty_milli = :stockQtyMilli,
+            is_available = :isAvailable,
+            updated_at = :now
+        WHERE product_id = :productId AND variant_code = :variantCode
+        """
+    )
+    suspend fun updateSellerVariantStock(
+        productId: Int,
+        variantCode: Int,
+        stockTracked: Boolean,
+        stockQtyMilli: Long,
+        isAvailable: Boolean,
+        now: Long
+    )
+
+    @Query("DELETE FROM seller_product_variants WHERE product_id = :productId AND variant_code = :variantCode")
+    suspend fun deleteSellerVariant(productId: Int, variantCode: Int)
+
+    @Query("DELETE FROM seller_product_variants WHERE product_id = :productId")
+    suspend fun clearSellerVariantsForProduct(productId: Int)
+
+    @Transaction
+    suspend fun syncParentSummaryFromVariants(productId: Int, now: Long) {
+        val current = getSellerItemById(productId) ?: return
+        val variants = getSellerVariantsForProduct(productId)
+        if (variants.isEmpty()) return
+        val rollup = com.mecheri636.offline.domain.VariantMigrationAndStockHelper.computeParentRollup(
+            variants,
+            current.lowStockMilli
+        )
+        updateSellerTierStock(
+            productId,
+            current.varietyTag,
+            rollup.totalTrackedStockMilli,
+            rollup.stockStatus,
+            current.qualityGrade.ifBlank { "A" },
+            now
+        )
+    }
+
+    @Transaction
+    suspend fun replaceSellerVariantsForProductAtomically(
+        productId: Int,
+        variants: List<SellerProductVariantEntity>,
+        now: Long
+    ) {
+        clearSellerVariantsForProduct(productId)
+        if (variants.isNotEmpty()) {
+            upsertSellerVariants(variants.map { it.copy(productId = productId, updatedAt = now) })
+            syncParentSummaryFromVariants(productId, now)
+        }
+    }
+
+    @Transaction
+    suspend fun breakSellerBaleToPacksAtomically(
+        productId: Int,
+        baleVariantCode: Int,
+        targetSingleVariantCode: Int,
+        balesToBreak: Int,
+        now: Long
+    ): Boolean {
+        val bale = getSellerVariant(productId, baleVariantCode) ?: return false
+        val single = getSellerVariant(productId, targetSingleVariantCode) ?: return false
+        val res = com.mecheri636.offline.domain.VariantMigrationAndStockHelper.breakBaleEntities(
+            bale, single, balesToBreak, now
+        ).getOrNull() ?: return false
+        updateSellerVariantStock(
+            productId, baleVariantCode,
+            res.updatedBale.stockTracked, res.updatedBale.stockQtyMilli, res.updatedBale.isAvailable, now
+        )
+        updateSellerVariantStock(
+            productId, targetSingleVariantCode,
+            res.updatedSinglePack.stockTracked, res.updatedSinglePack.stockQtyMilli, res.updatedSinglePack.isAvailable, now
+        )
+        syncParentSummaryFromVariants(productId, now)
+        insertAuditLog(
+            AuditLogEntity(
+                actionType = "BALE_BREAK",
+                refId = "#$productId:V$baleVariantCode->V$targetSingleVariantCode",
+                summary = "Broke ${res.balesBroken} bale -> +${res.singlePacksAdded} packs",
+                deltaPaise = 0L,
+                createdAt = now
+            )
+        )
+        return true
+    }
+
+    @Query("SELECT * FROM buyer_shop_variants WHERE shop_id = :shopId ORDER BY product_id ASC, sort_order ASC, variant_code ASC")
+    fun observeBuyerVariantsForShop(shopId: String): Flow<List<BuyerShopVariantEntity>>
+
+    @Query("SELECT * FROM buyer_shop_variants WHERE shop_id = :shopId AND product_id = :productId ORDER BY sort_order ASC, variant_code ASC")
+    fun observeBuyerVariantsForProduct(shopId: String, productId: Int): Flow<List<BuyerShopVariantEntity>>
+
+    @Query("SELECT * FROM buyer_shop_variants WHERE shop_id = :shopId ORDER BY product_id ASC, sort_order ASC, variant_code ASC")
+    suspend fun getBuyerVariantsForShop(shopId: String): List<BuyerShopVariantEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertBuyerShopVariants(variants: List<BuyerShopVariantEntity>)
+
+    @Query("DELETE FROM buyer_shop_variants WHERE shop_id = :shopId")
+    suspend fun clearBuyerShopVariants(shopId: String)
+
+    @Transaction
+    suspend fun replaceShopVariantsSnapshot(
+        shop: BuyerSavedShopEntity,
+        prices: List<BuyerShopPriceEntity>,
+        variants: List<BuyerShopVariantEntity>
+    ) {
+        upsertBuyerSavedShop(shop)
+        clearShopPrices(shop.shopId)
+        insertShopPrices(prices)
+        clearBuyerShopVariants(shop.shopId)
+        if (variants.isNotEmpty()) {
+            variants.chunked(300).forEach { chunk -> upsertBuyerShopVariants(chunk) }
+        }
+    }
+
+    @Query("SELECT * FROM buyer_cart_variants WHERE shop_id = :shopId ORDER BY product_id ASC, variant_code ASC")
+    fun observeBuyerCartVariants(shopId: String): Flow<List<BuyerCartVariantEntity>>
+
+    @Query("SELECT * FROM buyer_cart_variants WHERE shop_id = :shopId ORDER BY product_id ASC, variant_code ASC")
+    suspend fun getBuyerCartVariantsOnce(shopId: String): List<BuyerCartVariantEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertBuyerCartVariant(item: BuyerCartVariantEntity)
+
+    @Query("DELETE FROM buyer_cart_variants WHERE shop_id = :shopId AND product_id = :productId AND variant_code = :variantCode")
+    suspend fun deleteBuyerCartVariant(shopId: String, productId: Int, variantCode: Int)
+
+    @Query("DELETE FROM buyer_cart_variants WHERE shop_id = :shopId AND product_id = :productId")
+    suspend fun clearBuyerCartVariantsForProduct(shopId: String, productId: Int)
+
+    @Query("DELETE FROM buyer_cart_variants WHERE shop_id = :shopId")
+    suspend fun clearBuyerCartVariantsForShop(shopId: String)
+
+    @Transaction
+    suspend fun replaceBuyerCartVariantsSnapshot(shopId: String, items: List<BuyerCartVariantEntity>) {
+        clearBuyerCartVariantsForShop(shopId)
+        items.forEach { upsertBuyerCartVariant(it.copy(shopId = shopId)) }
+    }
 }
-
-data class ProductSuggestionScore(val productId: Int, val score: Int)
-
-data class OrderAggregateRow(
-    val completedOrders: Int, val totalSalesPaise: Long, val originalBilledPaise: Long, val totalCogsPaise: Long,
-    val cashPaise: Long, val upiPaise: Long, val roundOffPaise: Long, val shortFalsePayPaise: Long,
-    val shortFalsePayCount: Int, val udhaarPendingPaise: Long, val pendingPaymentCount: Int
-)
-
-data class CoOccurrencePairRow(val itemA: Int, val itemB: Int, val pairCount: Int)
-data class ProductOrderCountRow(val productId: Int, val orderCount: Int)
