@@ -7,10 +7,10 @@ import java.util.Locale
 /**
  * Deterministic, R8-safe Vector Icon Registry & Strict Word-Boundary Matcher:
  * - Directly maps Room's `iconResName` ("ic_shop_001".."ic_shop_085" and "ic_prod_001".."ic_prod_160").
- * - Uses strict word boundaries for English keywords so:
+ * - Uses strict word boundaries for English keywords and safe Tamil checks so:
  *   "boiled" NEVER triggers "oil", "grated"/"marathi" NEVER trigger "rat",
- *   "papad" NEVER triggers "pad", "steam" NEVER triggers "tea", "bundle" NEVER triggers "bun".
- * - Checks finished/compound items (Papad/Chips/Vadam/Meals/Oils) before raw base ingredients (Urad/Rice).
+ *   "papad" NEVER triggers "pad", "steam" NEVER triggers "tea", "bundle" NEVER triggers "bun",
+ *   and "தீப்பெட்டி" NEVER triggers "தீப".
  */
 object ShopVectorRegistry {
 
@@ -66,10 +66,10 @@ object ShopVectorRegistry {
             // 1. High-priority Safety / Pooja / Discreet / Baby / Personal Care / Cleaning
             w("acid") || w("bleach") || w("bleaching") || w("toilet") || w("drain") || t("ஆசிட்") -> "ic_shop_066"
             w("rat") || w("bait") || w("poison") || w("cockroach") || w("ant") || t("எலி") -> "ic_shop_068"
-            w("lamp") || w("deepam") || w("panchadeepam") || w("neem oil") || w("iluppai") || t("தீப") || t("விளக்கு") || t("விளக்கெண்ணெய்") -> "ic_shop_071"
-            w("camphor") || w("sambrani") || w("loban") || t("கற்பூரம்") || t("சாம்பிராணி") -> "ic_shop_070"
             w("agarbathi") || w("incense") || w("dhoop") || w("matchbox") || t("ஊதுபத்தி") || t("தீப்பெட்டி") -> "ic_shop_069"
-            w("vibhuti") || w("kumkum") || w("sandhanam") || w("carry bag") || w("cloth bag") || w("garbage") || w("foil") || w("paper plates") || w("paper cups") || t("மஞ்சப்பை") || t("திருநீறு") || t("குங்குமம்") -> "ic_shop_072"
+            w("lamp") || w("deepam") || w("panchadeepam") || w("neem oil") || w("iluppai") || t("தீபம்") || t("தீப ") || t("விளக்கு") || t("விளக்கெண்ணெய்") -> "ic_shop_071"
+            w("camphor") || w("sambrani") || w("loban") || t("கற்பூரம்") || t("சாம்பிராணி") -> "ic_shop_070"
+            w("vibhuti") || w("kumkum") || w("sandhanam") || w("panneer") || w("rose water") || w("carry bag") || w("cloth bag") || w("garbage") || w("foil") || w("paper plates") || w("paper cups") || t("பன்னீர்") || t("மஞ்சப்பை") || t("திருநீறு") || t("குங்குமம்") -> "ic_shop_072"
             w("sanitary") || w("panty") || w("liner") || w("liners") || w("personal care") || t("சானிட்டரி") || t("தனிப்பட்ட பராமரிப்பு") -> "ic_shop_058"
             w("adult diaper") || w("adult care") || t("பெரியவர் கேர்") || t("பெரியவர் டயப்பர்") -> "ic_shop_059"
             w("formula") || w("infant") || w("cereal") || t("குழந்தை உணவு") -> "ic_shop_057"
@@ -104,18 +104,18 @@ object ShopVectorRegistry {
             w("bun") || w("rusk") || w("pav") || w("pizza base") || t("பன்") || t("ரஸ்க்") -> "ic_shop_037"
             w("bread") || t("பிரெட்") || t("ரொட்டி") -> "ic_shop_036"
 
-            // 3. Milk Fat Colors & Dairy
-            (w("milk") || t("பால்")) && (w("blue") || w("toned") || t("நீல")) -> "ic_shop_027"
-            (w("milk") || t("பால்")) && (w("green") || w("standard") || t("பச்சை")) -> "ic_shop_028"
-            (w("milk") || t("பால்")) && (w("orange") || w("full cream") || t("ஆரஞ்சு") || t("கிரீம்")) -> "ic_shop_029"
-            (w("milk") || t("பால்")) && (w("pink") || w("diet") || w("rose milk") || t("பிங்க்") || t("ரோஸ் மில்க்")) -> "ic_shop_030"
+            // 3. Milk Fat Colors & Dairy (Guard t("பால்") against "பால் சுறா கருவாடு")
+            (w("milk") || (t("பால்") && !t("கருவாடு"))) && (w("blue") || w("toned") || t("நீல")) -> "ic_shop_027"
+            (w("milk") || (t("பால்") && !t("கருவாடு"))) && (w("green") || w("standard") || t("பச்சை")) -> "ic_shop_028"
+            (w("milk") || (t("பால்") && !t("கருவாடு"))) && (w("orange") || w("full cream") || t("ஆரஞ்சு") || t("கிரீம்")) -> "ic_shop_029"
+            (w("milk") || (t("பால்") && !t("கருவாடு"))) && (w("pink") || w("diet") || w("rose milk") || t("பிங்க்") || t("ரோஸ் மில்க்")) -> "ic_shop_030"
             w("cow milk") || w("loose milk") || t("பசும்பால்") -> "ic_shop_031"
             w("curd") || w("buttermilk") || w("lassi") || w("cream") || t("தயிர்") || t("மோர்") -> "ic_shop_032"
             w("paneer") || t("பனீர்") -> "ic_shop_033"
             w("butter") || w("cheese") || t("வெண்ணெய்") || t("சீஸ்") -> "ic_shop_034"
             w("batter") || w("ready chapati") || w("ready malabar") || t("தோசை மாவு") -> "ic_shop_035"
             w("ghee") || w("vanaspati") || t("நெய்") -> "ic_shop_026"
-            w("milk") || t("பால்") -> "ic_shop_027"
+            w("milk") || (t("பால்") && !t("கருவாடு")) -> "ic_shop_027"
 
             // 4. Edible Oils (Strict whole-word `w("oil")` — NEVER matches "boiled"!)
             w("chekku") || w("gingelly") || w("sesame oil") || w("groundnut oil") || w("coconut oil") || (w("mustard") && w("oil")) || t("நல்லெண்ணெய்") || t("செக்கு") -> "ic_shop_024"
