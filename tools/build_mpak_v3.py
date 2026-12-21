@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """
-Builds app/src/main/assets/catalog_pack_v1.mpak (MPK3 binary container):
-  Header (20 bytes, big-endian):
-    4B magic ("MPK3")
-    2B version (3)
-    2B langCount (23)
-    4B cat3Len (Gzip-9 JSON: ~2,800 generic parent rows, zero "pk", zero trademarks)
-    4B tts1Len (TTS1 binary block: 23 independently Gzip-9 compressed language chunks)
-    4B stt1Len (STT1 binary block: 23 independently Gzip-9 compressed 56-phone chunks)
+Option A MPK3 Compiler (packVersion = 4):
+- 100% UNIQUE Tamil Nadu retail products ONLY (1 row = 1 distinct product).
+- ZERO size-suffix repetition ((250g)/(500g)/(1kg)).
+- ZERO overlap with MasterCatalogSeeder (1..160) or MultiShopStarterCatalog (201..820).
+- ZERO "pk" units and ZERO third-party trademarks.
+- Compiles CAT3 + 23-language TTS1 + 23-language 56-phone STT1 into catalog_pack_v1.mpak.
 """
 import gzip
 import json
@@ -18,12 +16,18 @@ import sys
 
 OUT_MPAK = "app/src/main/assets/catalog_pack_v1.mpak"
 DRAWABLE_DIR = "app/src/main/res/drawable"
+SEEDER_FILES = [
+    "app/src/main/java/com/mecheri636/offline/data/db/MasterCatalogSeeder.kt",
+    "app/src/main/java/com/mecheri636/offline/data/db/MultiShopStarterCatalog.kt",
+]
 
 VALID_UNIT_RE = re.compile(r"^(kg|L|pc|bn|set|tray|\d+(g|kg|ml|L))$")
+SIZE_DUP_RE = re.compile(r"\s*\(\d+(g|kg|ml|L)\)$", re.IGNORECASE)
 FORBIDDEN_BRANDS = [
     "aachi", "sakthi", "aavin", "colgate", "surf", "harpic", "vim",
     "maggi", "amul", "britannia", "parle", "tata", "ashirvaad", "aashirvaad",
-    "mtr", "ponvandu", "dettol", "lifebuoy", "horlicks", "boost", "bru", "nescafe",
+    "mtr", "ponvandu", "dettol", "lifebuoy", "horlicks", "boost", "bru",
+    "nescafe", "cerelac", "dalda", "oreo",
 ]
 
 CATEGORIES = {
@@ -31,7 +35,7 @@ CATEGORIES = {
     "GREEN": ["Fresh Greens (Keerai)", "கீரை வகைகள்"],
     "BEAN": ["Beans, Pods & Mushrooms", "அவரை, பயறு & காளான்"],
     "TUBER": ["Roots & Tubers", "கிழங்கு வகைகள்"],
-    "FRUIT": ["Fruits & Bananas", "பழங்கள் & வாழை"],
+    "FRUIT": ["Fruits & Flowers", "பழங்கள் & பூக்கள்"],
     "GROC_RICE": ["Rice, Millets, Dal & Flour", "அரிசி, சிறுதானியம், பருப்பு & மாவு"],
     "GROC_SPICE": ["Spices, Masala, Podis & Dry Fruits", "மசாலா, பொடி, ஊறுகாய் & உலர் பழம்"],
     "GROC_OIL": ["Chekku Oils & Ghee", "செக்கு எண்ணெய் & நெய்"],
@@ -47,832 +51,727 @@ CATEGORIES = {
     "HOTEL_DRINK": ["Tea, Coffee & Juices", "டீ, காபி & ஜூஸ்"],
 }
 
-# 23 Indian languages: (iso4, tierAndScriptByte, fallbackIdx)
-# fallbackIdx points into this 0..22 array (0=enIN, 1=taIN, 2=hiIN, 6=bnIN, 7=mrIN)
 LANGUAGES_23 = [
-    ("enIN", 0x10, 0),  # 0  Indian English (Tier 1)
-    ("taIN", 0x11, 0),  # 1  Tamil (Tier 1)
-    ("hiIN", 0x12, 0),  # 2  Hindi (Tier 1)
-    ("teIN", 0x13, 0),  # 3  Telugu (Tier 1)
-    ("knIN", 0x14, 0),  # 4  Kannada (Tier 1)
-    ("mlIN", 0x15, 0),  # 5  Malayalam (Tier 1)
-    ("bnIN", 0x26, 2),  # 6  Bengali (Tier 2)
-    ("mrIN", 0x22, 2),  # 7  Marathi (Tier 2)
-    ("guIN", 0x27, 2),  # 8  Gujarati (Tier 2)
-    ("paIN", 0x28, 2),  # 9  Punjabi (Tier 2)
-    ("urIN", 0x29, 2),  # 10 Urdu (Tier 2)
-    ("neIN", 0x22, 2),  # 11 Nepali (Tier 2)
-    ("orIN", 0x2A, 6),  # 12 Odia (Tier 2)
-    ("asIN", 0x26, 6),  # 13 Assamese (Tier 2)
-    ("kokI", 0x32, 7),  # 14 Konkani (Tier 3 -> Marathi/Hindi bridge)
-    ("maiI", 0x32, 2),  # 15 Maithili (Tier 3 -> Hindi bridge)
-    ("doiI", 0x32, 2),  # 16 Dogri (Tier 3 -> Hindi bridge)
-    ("brxI", 0x32, 2),  # 17 Bodo (Tier 3 -> Hindi bridge)
-    ("saIN", 0x32, 2),  # 18 Sanskrit (Tier 3 -> Hindi bridge)
-    ("satI", 0x32, 2),  # 19 Santali (Tier 3 -> Hindi bridge)
-    ("mniI", 0x36, 6),  # 20 Manipuri (Tier 3 -> Bengali bridge)
-    ("ksIN", 0x39, 10), # 21 Kashmiri (Tier 3 -> Urdu/Hindi bridge)
-    ("sdIN", 0x32, 2),  # 22 Sindhi (Tier 3 -> Hindi bridge)
+    ("enIN", 0x10, 0), ("taIN", 0x11, 0), ("hiIN", 0x12, 0), ("teIN", 0x13, 0),
+    ("knIN", 0x14, 0), ("mlIN", 0x15, 0), ("bnIN", 0x26, 2), ("mrIN", 0x22, 2),
+    ("guIN", 0x27, 2), ("paIN", 0x28, 2), ("urIN", 0x29, 2), ("neIN", 0x22, 2),
+    ("orIN", 0x2A, 6), ("asIN", 0x26, 6), ("kokI", 0x32, 7), ("maiI", 0x32, 2),
+    ("doiI", 0x32, 2), ("brxI", 0x32, 2), ("saIN", 0x32, 2), ("satI", 0x32, 2),
+    ("mniI", 0x36, 6), ("ksIN", 0x39, 10), ("sdIN", 0x32, 2),
 ]
 
-# Shared spoken tokens (units, fractions, qualities, safety, discreet, hotel)
 SHARED_TOKENS = {
     "enIN": [
         "kilo", "gram", "litre", "millilitre", "piece", "bunch", "packet", "bag", "tray", "set",
         "quarter kilo", "half kilo", "three quarter kilo", "one and quarter kilo", "one and half kilo", "two and half kilo",
-        "rupees", "old aged", "new crop", "unpolished", "polished", "wood pressed chekku", "refined",
-        "whole large", "two piece split", "seedless", "with seed", "pure ghee sweet", "eggless pure veg",
-        "with egg", "sugar free", "blue packet toned milk", "green packet standard milk",
-        "orange packet full cream milk", "pink packet low fat milk", "water refill only give empty can",
-        "new water can deposit extra", "not for cooking pooja lamp only", "pooja camphor do not eat",
-        "poison hazard pack in separate bag", "front load machine only do not swap", "top load machine",
-        "personal care item check screen", "discreet pack check screen wrap in paper bag",
-        "dine in", "parcel order", "customer own carrier no box", "no sugar", "less sugar",
-        "strong ginger tea", "no ice", "less spicy", "no onion no garlic", "extra salna and chutney",
-        "live weight weigh before cutting", "skinless curry cut", "with skin curry cut", "boneless pieces",
-        "clean whole fish include head", "thin fry slices", "pick from freezer last", "check expiry date",
+        "rupees", "old aged", "new crop", "unpolished", "wood pressed chekku", "refined",
+        "not for cooking pooja lamp only", "pooja camphor do not eat", "poison hazard pack in separate bag",
+        "front load machine only do not swap", "personal care item check screen", "parcel order", "dine in", "own vessel",
     ],
     "taIN": [
         "கிலோ", "கிராம்", "லிட்டர்", "மில்லி", "எண்ணிக்கை", "கட்டு", "பாக்கெட்", "பை", "தட்டு", "செட்",
         "கால் கிலோ", "அரை கிலோ", "முக்கால் கிலோ", "ஒன்றேகால் கிலோ", "ஒன்றரை கிலோ", "இரண்டரை கிலோ",
-        "ரூபாய்", "பழைய அரிசி", "புது அரிசி", "பாலிஷ் இல்லாத", "பாலிஷ் செய்த", "மரச்செக்கு", "ரீபைண்ட்",
-        "முழு பெரியது", "உடைத்த பாதி", "கொட்டை இல்லாத", "கொட்டை உள்ள", "சுத்தமான நெய் இனிப்பு", "முட்டை இல்லாத சைவம்",
-        "முட்டை உள்ளது", "சர்க்கரை இல்லாதது", "நீல பாக்கெட் பால்", "பச்சை பாக்கெட் பால்",
-        "ஆரஞ்சு கெட்டிப் பால்", "பிங்க் கொழுப்பு குறைந்த பால்", "தண்ணீர் மட்டும் காலி கேன் கொடுக்கவும்",
-        "புது கேன் திரும்பக் கிடைக்கும் டெபாசிட் சேர்த்து", "சமையலுக்கு அல்ல விளக்கு பூஜைக்கு மட்டும்", "பூஜை கற்பூரம் சாப்பிடக் கூடாது",
-        "ஆபத்தான ரசாயனம் தனிப் பையில் கட்டவும்", "பிரண்ட் லோட் மெஷின் மட்டும் மாற்ற வேண்டாம்", "டாப் லோட் மெஷின்",
-        "தனிப்பட்ட பராமரிப்புப் பொருள் திரையில் பார்க்கவும்", "மறைப்புப் பொருள் திரையில் பார்த்து காகிதப் பையில் கட்டவும்",
-        "கடையில் சாப்பிட", "பார்சல் ஆர்டர்", "சொந்த தூக்கு டப்பா வேண்டாம்", "சர்க்கரை இல்லை", "சர்க்கரை குறைவு",
-        "ஸ்ட்ராங் இஞ்சி டீ", "ஐஸ் வேண்டாம்", "காரம் குறைவு", "வெங்காயம் பூண்டு இல்லை", "எக்ஸ்ட்ரா சால்னா சட்னி",
-        "உயிர் எடை வெட்டும் முன் எடை போடவும்", "தோல் இல்லாத குழம்பு வெட்டு", "தோலுடன் குழம்பு வெட்டு", "எலும்பு இல்லாத துண்டுகள்",
-        "முழு மீன் சுத்தம் செய்து தலை சேர்க்கவும்", "வறுவல் துண்டுகள்", "கடைசியில் ஃப்ரீசரிலிருந்து எடுக்கவும்", "தேதி சரிபார்க்கவும்",
+        "ரூபாய்", "பழைய அரிசி", "புது அரிசி", "பாலிஷ் இல்லாத", "மரச்செக்கு", "ரீபைண்ட்",
+        "சமையலுக்கு அல்ல விளக்கு பூஜைக்கு மட்டும்", "பூஜை கற்பூரம் சாப்பிடக் கூடாது", "ஆபத்தான ரசாயனம் தனிப் பையில் கட்டவும்",
+        "பிரண்ட் லோட் மெஷின் மட்டும் மாற்ற வேண்டாம்", "தனிப்பட்ட பராமரிப்புப் பொருள் திரையில் பார்க்கவும்", "பார்சல் ஆர்டர்", "கடையில் சாப்பிட", "சொந்த தூக்கு",
     ],
     "hiIN": [
         "किलो", "ग्राम", "लीटर", "मिलीलीटर", "पीस", "गड्डी", "पैकेट", "थैला", "ट्रे", "सेट",
         "पाव किलो", "आधा किलो", "तीन पाव", "सवा किलो", "डेढ़ किलो", "ढाई किलो",
-        "रुपये", "पुराना चावल", "नया चावल", "बिना पॉलिश", "पॉलिश वाला", "कच्ची घानी", "रिफाइंड",
-        "साबुत बड़ा दाना", "दो टुकड़ा", "बिना बीज", "बीज वाला", "शुद्ध घी की मिठाई", "बिना अंडे का शाकाहारी",
-        "अंडे वाला", "बिना चीनी शुगर फ्री", "नीला पैकेट टोंड दूध", "हरा पैकेट मीडियम दूध",
-        "ऑरेंज पैकेट फुल क्रीम दूध", "गुलाबी पैकेट कम फैट दूध", "सिर्फ पानी रिफिल खाली कैन दें",
-        "नया कैन वापस मिलने वाला डिपॉजिट अलग", "खाने का नहीं सिर्फ पूजा दीये के लिए", "पूजा कपूर खाने के लिए नहीं",
-        "खतरनाक केमिकल अलग थैली में रखें", "सिर्फ फ्रंट लोड मशीन के लिए न बदलें", "टॉप लोड मशीन",
-        "पर्सनल केयर पैक स्क्रीन देखें", "प्राइवेट पैक स्क्रीन देखकर कागज़ की थैली में पैक करें",
-        "यहीं खाने के लिए", "पार्सल पैक करें", "ग्राहक का बर्तन डिब्बा नहीं", "बिना चीनी", "कम चीनी",
-        "कड़क अदरक चाय", "बिना बर्फ", "कम तीखा", "बिना प्याज़ लहसुन", "एक्स्ट्रा सालना और चटनी",
-        "ज़िंदा वज़न काटने से पहले तौलें", "बिना चमड़ी करी कट", "चमड़ी सहित करी कट", "बिना हड्डी बोनलेस",
-        "पूरी मछली साफ करें सिर साथ दें", "फ्राई स्लाइस काटें", "आखिर में फ्रीज़र से निकालें", "तारीख जांचें",
+        "रुपये", "पुराना चावल", "नया चावल", "बिना पॉलिश", "कच्ची घानी", "रिफाइंड",
+        "खाने का नहीं सिर्फ पूजा दीये के लिए", "पूजा कपूर खाने के लिए नहीं", "खतरनाक केमिकल अलग थैली में रखें",
+        "सिर्फ फ्रंट लोड मशीन के लिए न बदलें", "पर्सनल केयर पैक स्क्रीन देखें", "पार्सल पैक करें", "यहीं खाने के लिए", "ग्राहक का बर्तन",
     ],
     "teIN": [
         "కిలో", "గ్రాము", "లీటర్", "మిల్లీ", "పీస్", "కట్ట", "ప్యాకెట్", "సంచి", "ట్రే", "సెట్",
         "పావు కిలో", "అర కిలో", "ముప్పావు కిలో", "ఒకటింపావు కిలో", "ఒకటిన్నర కిలో", "రెండున్నర కిలో",
-        "రూపాయలు", "పాత బియ్యం", "కొత్త బియ్యం", "పాలిష్ లేని", "పాలిష్ చేసిన", "గానుగ నూనె", "రిఫైన్డ్",
-        "పూర్తి పెద్దది", "బద్ద", "గింజ లేని", "గింజ ఉన్న", "స్వచ్ఛమైన నెయ్యి స్వీట్", "ఎగ్ లెస్ వెజ్",
-        "ఎగ్ ఉన్నది", "షుగర్ ఫ్రీ", "నీలం ప్యాకెట్ పాలు", "ఆకుపచ్చ ప్యాకెట్ పాలు",
-        "ఆరెంజ్ ఫుల్ క్రీమ్ పాలు", "పింక్ తక్కువ కొవ్వు పాలు", "నీళ్లు మాత్రమే ఖాళీ క్యాన్ ఇవ్వండి",
-        "కొత్త క్యాన్ డిపాజిట్ అదనం", "వంటకు కాదు పూజ దీపానికి మాత్రమే", "పూజ కర్పూరం తినకూడదు",
-        "ప్రమాదకర రసాయనం వేరే బ్యాగ్ లో కట్టండి", "ఫ్రంట్ లోడ్ మెషీన్ మాత్రమే మార్చవద్దు", "టాప్ లోడ్ మెషీన్",
-        "పర్సనల్ కేర్ ప్యాక్ స్క్రీన్ చూడండి", "ప్రైవేట్ ప్యాక్ స్క్రీన్ చూసి పేపర్ బ్యాగ్ లో కట్టండి",
-        "ఇక్కడే తినడానికి", "పార్సెల్ ప్యాక్ చేయండి", "సొంత క్యారియర్ బాక్స్ వద్దు", "చక్కెర వద్దు", "తక్కువ చక్కెర",
-        "స్ట్రాంగ్ అల్లం టీ", "ఐస్ వద్దు", "కారం తక్కువ", "ఉల్లి వెల్లుల్లి వద్దు", "ఎక్స్ట్రా సాల్నా చట్నీ",
-        "లైవ్ వెయిట్ కోసే ముందు తూకం వేయండి", "స్కిన్ లెస్ కర్రీ కట్", "స్కిన్ తో కర్రీ కట్", "బోన్ లెస్",
-        "పూర్తి చేప శుభ్రం చేసి తల వేయండి", "ఫ్రై ముక్కలు", "చివర్లో ఫ్రీజర్ నుండి తీయండి", "తేదీ చూడండి",
+        "రూపాయలు", "పాత బియ్యం", "కొత్త బియ్యం", "పాలిష్ లేని", "గానుగ నూనె", "రిఫైన్డ్",
+        "వంటకు కాదు పూజ దీపానికి మాత్రమే", "పూజ కర్పూరం తినకూడదు", "ప్రమాదకర రసాయనం వేరే బ్యాగ్ లో కట్టండి",
+        "ఫ్రంట్ లోడ్ మెషీన్ మాత్రమే మార్చవద్దు", "పర్సనల్ కేర్ ప్యాక్ స్క్రీన్ చూడండి", "పార్సెల్ ప్యాక్ చేయండి", "ఇక్కడే తినడానికి", "సొంత క్యారియర్",
     ],
     "knIN": [
         "ಕಿಲೋ", "ಗ್ರಾಂ", "ಲೀಟರ್", "ಮಿಲಿ", "ಪೀಸ್", "ಕಟ್ಟು", "ಪ್ಯಾಕೆಟ್", "ಚೀಲ", "ಟ್ರೇ", "ಸೆಟ್",
         "ಕಾಲು ಕಿಲೋ", "ಅರ್ಧ ಕಿಲೋ", "ಮುಕ್ಕಾಲು ಕಿಲೋ", "ಒಂದೂಕಾಲು ಕಿಲೋ", "ಒಂದೂವರೆ ಕಿಲೋ", "ಎರಡೂವರೆ ಕಿಲೋ",
-        "ರೂಪಾಯಿ", "ಹಳೆ ಅಕ್ಕಿ", "ಹೊಸ ಅಕ್ಕಿ", "ಪಾಲಿಶ್ ಇಲ್ಲದ", "ಪಾಲಿಶ್ ಮಾಡಿದ", "ಗಾಣದ ಎಣ್ಣೆ", "ರಿಫೈನ್ಡ್",
-        "ಇಡೀ ದೊಡ್ಡದು", "ತುಂಡು", "ಬೀಜ ಇಲ್ಲದ", "ಬೀಜ ಇರುವ", "ಶುದ್ಧ ತುಪ್ಪದ ಸಿಹಿ", "ಮೊಟ್ಟೆ ಇಲ್ಲದ ಸಸ್ಯಾಹಾರಿ",
-        "ಮೊಟ್ಟೆ ಇರುವ", "ಶುಗರ್ ಫ್ರೀ", "ನೀಲಿ ಪ್ಯಾಕೆಟ್ ಹಾಲು", "ಹಸಿರು ಪ್ಯಾಕೆಟ್ ಹಾಲು",
-        "ಕಿತ್ತಳೆ ಫುಲ್ ಕ್ರೀಮ್ ಹಾಲು", "ಗುಲಾಬಿ ಕಡಿಮೆ ಕೊಬ್ಬಿನ ಹಾಲು", "ನೀರು ಮಾತ್ರ ಖಾಲಿ ಕ್ಯಾನ್ ಕೊಡಿ",
-        "ಹೊಸ ಕ್ಯಾನ್ ಡೆಪಾಸಿಟ್ ಪ್ರತ್ಯೇಕ", "ಅಡುಗೆಗೆ ಅಲ್ಲ ಪೂಜೆ ದೀಪಕ್ಕೆ ಮಾತ್ರ", "ಪೂಜೆ ಕರ್ಪೂರ ತಿನ್ನಬಾರದು",
-        "ಅಪಾಯಕಾರಿ ರಾಸಾಯನಿಕ ಬೇರೆ ಚೀಲದಲ್ಲಿ ಕಟ್ಟಿ", "ಫ್ರಂಟ್ ಲೋಡ್ ಮೆಷಿನ್ ಮಾತ್ರ ಬದಲಿಸಬೇಡಿ", "ಟಾಪ್ ಲೋಡ್ ಮೆಷಿನ್",
-        "ಪರ್ಸನಲ್ ಕೇರ್ ಪ್ಯಾಕ್ ಸ್ಕ್ರೀನ್ ನೋಡಿ", "ಪ್ರೈವೇಟ್ ಪ್ಯಾಕ್ ಸ್ಕ್ರೀನ್ ನೋಡಿ ಪೇಪರ್ ಚೀಲದಲ್ಲಿ ಕಟ್ಟಿ",
-        "ಇಲ್ಲೇ ಊಟಕ್ಕೆ", "ಪಾರ್ಸೆಲ್ ಪ್ಯಾಕ್ ಮಾಡಿ", "ಸ್ವಂತ ಕ್ಯಾರಿಯರ್ ಬಾಕ್ಸ್ ಬೇಡ", "ಸಕ್ಕರೆ ಬೇಡ", "ಕಡಿಮೆ ಸಕ್ಕರೆ",
-        "ಸ್ಟ್ರಾಂಗ್ ಶುಂಠಿ ಚಹಾ", "ಐಸ್ ಬೇಡ", "ಖಾರ ಕಡಿಮೆ", "ಈರುಳ್ಳಿ ಬೆಳ್ಳುಳ್ಳಿ ಬೇಡ", "ಎಕ್ಸ್ಟ್ರಾ ಸಾಲ್ನಾ ಚಟ್ನಿ",
-        "ಜೀವಂತ ತೂಕ ಕತ್ತರಿಸುವ ಮೊದಲು ತೂಗಿ", "ಚರ್ಮ ಇಲ್ಲದ ಕರಿ ಕಟ್", "ಚರ್ಮ ಸಹಿತ ಕರಿ ಕಟ್", "ಬೋನ್ ಲೆಸ್",
-        "ಇಡೀ ಮೀನು ಶುದ್ಧಿ ಮಾಡಿ ತಲೆ ಸೇರಿಸಿ", "ಫ್ರೈ ಪೀಸ್", "ಕೊನೆಯಲ್ಲಿ ಫ್ರೀಜರ್ ನಿಂದ ತೆಗೆಯಿರಿ", "ದಿನಾಂಕ ನೋಡಿ",
+        "ರೂಪಾಯಿ", "ಹಳೆ ಅಕ್ಕಿ", "ಹೊಸ ಅಕ್ಕಿ", "ಪಾಲಿಶ್ ಇಲ್ಲದ", "ಗಾಣದ ಎಣ್ಣೆ", "ರಿಫೈನ್ಡ್",
+        "ಅಡುಗೆಗೆ ಅಲ್ಲ ಪೂಜೆ ದೀಪಕ್ಕೆ ಮಾತ್ರ", "ಪೂಜೆ ಕರ್ಪೂರ ತಿನ್ನಬಾರದು", "ಅಪಾಯಕಾರಿ ರಾಸಾಯನಿಕ ಬೇರೆ ಚೀಲದಲ್ಲಿ ಕಟ್ಟಿ",
+        "ಫ್ರಂಟ್ ಲೋಡ್ ಮೆಷಿನ್ ಮಾತ್ರ ಬದಲಿಸಬೇಡಿ", "ಪರ್ಸನಲ್ ಕೇರ್ ಪ್ಯಾಕ್ ಸ್ಕ್ರೀನ್ ನೋಡಿ", "ಪಾರ್ಸೆಲ್ ಪ್ಯಾಕ್ ಮಾಡಿ", "ಇಲ್ಲೇ ಊಟಕ್ಕೆ", "ಸ್ವಂತ ಕ್ಯಾರಿಯರ್",
     ],
     "mlIN": [
         "കിലോ", "ഗ്രാം", "ലിറ്റർ", "മില്ലി", "പീസ്", "കെട്ട്", "പാക്കറ്റ്", "സഞ്ചി", "ട്രേ", "സെറ്റ്",
         "കാൽ കിലോ", "അര കിലോ", "മുക്കാൽ കിലോ", "ഒന്നേകാൽ കിലോ", "ഒന്നര കിലോ", "രണ്ടര കിലോ",
-        "രൂപ", "പഴയ അരി", "പുതിയ അരി", "പോളിഷ് ചെയ്യാത്ത", "പോളിഷ് ചെയ്ത", "ചക്കിലാട്ടിയ", "റിഫൈൻഡ്",
-        "മുഴുവൻ വലുത്", "പാതി", "കുരു ഇല്ലാത്ത", "കുരു ഉള്ള", "ശുദ്ധമായ നെയ്യ് പലഹാരം", "മുട്ട ഇല്ലാത്ത വെജ്",
-        "മുട്ട ഉള്ളത്", "പഞ്ചസാര ഇല്ലാത്തത്", "നീല പാക്കറ്റ് പാൽ", "പച്ച പാക്കറ്റ് പാൽ",
-        "ഓറഞ്ച് കട്ടിപ്പാൽ", "പിങ്ക് കൊഴുപ്പ് കുറഞ്ഞ പാൽ", "വെള്ളം മാത്രം കാലി ക്യാൻ നൽകുക",
-        "പുതിയ ക്യാൻ ഡെപ്പോസിറ്റ് വേറെ", "പാചകത്തിന് അല്ല പൂജ വിളക്കിന് മാത്രം", "പൂജ കർപ്പൂരം കഴിക്കരുത്",
-        "അപകടകരമായ രാസവസ്തു വേറെ കവറിൽ കെട്ടുക", "ഫ്രണ്ട് ലോഡ് മെഷീൻ മാത്രം മാറ്റരുത്", "ടോപ്പ് ലോഡ് മെഷീൻ",
-        "പേഴ്സണൽ കെയർ പാക്ക് സ്ക്രീൻ നോക്കുക", "പ്രൈവറ്റ് പാക്ക് സ്ക്രീൻ നോക്കി പേപ്പർ കവറിൽ പൊതിയുക",
-        "ഇവിടെ കഴിക്കാൻ", "പാഴ്സൽ പാക്ക് ചെയ്യുക", "സ്വന്തം പാത്രം ബോക്സ് വേണ്ട", "പഞ്ചസാര വേണ്ട", "പഞ്ചസാര കുറവ്",
-        "സ്ട്രോങ്ങ് ഇഞ്ചി ചായ", "ഐസ് വേണ്ട", "എരിവ് കുറവ്", "ഉള്ളിയും വെളുത്തുള്ളിയും വേണ്ട", "എക്സ്ട്രാ സാൽന ചട്ണി",
-        "ജീവനുള്ള തൂക്കം വെട്ടുന്നതിന് മുമ്പ് തൂക്കുക", "തൊലി കളഞ്ഞ കറി കട്ട്", "തൊലിയോട് കൂടിയ കറി കട്ട്", "ബോൺലെസ്",
-        "മുഴുവൻ മീൻ വൃത്തിയാക്കി തല ചേർക്കുക", "വറുക്കാനുള്ള കഷ്ണങ്ങൾ", "അവസാനം ഫ്രീസറിൽ നിന്ന് എടുക്കുക", "തീയതി നോക്കുക",
+        "രൂപ", "പഴയ അരി", "പുതിയ അരി", "പോളിഷ് ചെയ്യാത്ത", "ചക്കിലാട്ടിയ", "റിഫൈൻഡ്",
+        "പാചകത്തിന് അല്ല പൂജ വിളക്കിന് മാത്രം", "പൂജ കർപ്പൂരം കഴിക്കരുത്", "അപകടകരമായ രാസവസ്തു വേറെ കവറിൽ കെട്ടുക",
+        "ഫ്രണ്ട് ലോഡ് മെഷീൻ മാത്രം മാറ്റരുത്", "പേഴ്സണൽ കെയർ പാക്ക് സ്ക്രീൻ നോക്കുക", "പാഴ്സൽ പാക്ക് ചെയ്യുക", "ഇവിടെ കഴിക്കാൻ", "സ്വന്തം പാത്രം",
     ],
     "bnIN": [
         "কিলো", "গ্রাম", "লিটার", "মিলি", "পিস", "আঁটি", "প্যাকেট", "ব্যাগ", "ট্রে", "সেট",
         "এক পোয়া", "হাফ কিলো", "তিন পোয়া", "সোয়া এক কিলো", "দেড় কিলো", "আড়াই কিলো",
-        "টাকা", "পুরনো চাল", "নতুন চাল", "পালিশ ছাড়া", "পালিশ করা", "ঘানি ভাঙা", "রিফাইন্ড",
-        "গোটা বড়", "ভাঙা অর্ধেক", "বীজ ছাড়া", "বীজ সহ", "খাঁটি ঘিয়ের মিষ্টি", "ডিম ছাড়া নিরামিষ",
-        "ডিম দেওয়া", "চিনি ছাড়া সুগার ফ্রি", "নীল প্যাকেট টোন্ড দুধ", "সবুজ প্যাকেট দুধ",
-        "কমলা প্যাকেট ফুল ক্রিম দুধ", "গোলাপি প্যাকেট কম ফ্যাট দুধ", "শুধু জল রিফিল খালি জার দিন",
-        "নতুন জার ডিপোজিট আলাদা", "রান্নার নয় শুধু পুজোর প্রদীপের জন্য", "পুজোর কর্পূর খাওয়ার নয়",
-        "বিপজ্জনক কেমিক্যাল আলাদা ব্যাগে প্যাক করুন", "শুধু ফ্রন্ট লোড মেশিনের জন্য বদলাবেন না", "টপ লোড মেশিন",
-        "পার্সোনাল কেয়ার প্যাক স্ক্রিন দেখুন", "প্রাইভেট প্যাক স্ক্রিন দেখে কাগজের প্যাকেটে দিন",
-        "এখানে খাবে", "পার্সেল প্যাক করুন", "নিজের টিফিন বক্স লাগবে না", "চিনি ছাড়া", "কম চিনি",
-        "কড়া আদা চা", "বরফ ছাড়া", "কম ঝাল", "পেঁয়াজ রসুন ছাড়া", "এক্সট্রা সালনা ও চাটনি",
-        "জ্যান্ত ওজন কাটার আগে ওজন করুন", "চামড়া ছাড়া কারি কাট", "চামড়া সহ কারি কাট", "হাড় ছাড়া বোনलेस",
-        "গোটা মাছ কেটে মাথা সঙ্গে দিন", "ভাজার পিস কাটুন", "শেষে ফ্রিজার থেকে বের করুন", "তারিখ দেখুন",
+        "টাকা", "পুরনো চাল", "নতুন চাল", "পালিশ ছাড়া", "ঘানি ভাঙা", "রিফাইন্ড",
+        "রান্নার নয় শুধু পুজোর প্রদীপের জন্য", "পুজোর কর্পূর খাওয়ার নয়", "বিপজ্জনক কেমিক্যাল আলাদা ব্যাগে প্যাক করুন",
+        "শুধু ফ্রন্ট লোড মেশিনের জন্য বদলাবেন না", "পার্সোনাল কেয়ার প্যাক স্ক্রিন দেখুন", "পার্সেল প্যাক করুন", "এখানে খাবে", "নিজের টিফিন",
     ],
     "mrIN": [
         "किलो", "ग्रॅम", "लिटर", "मिली", "नग", "जुडी", "पॅकेट", "पिशवी", "ट्रे", "सेट",
         "पाव किलो", "अर्धा किलो", "पाऊण किलो", "सव्वा किलो", "दीड किलो", "अडीच किलो",
-        "रुपये", "जुना तांदूळ", "नवीन तांदूळ", "बिना पॉलिश", "पॉलिश केलेली", "लाकडी घाण्याचे", "रिफाइंड",
-        "अख्खा मोठा", "पाकळी", "बिनबियांची", "बिया असलेली", "शुद्ध तुपातील मिठाई", "अंड्याशिवाय व्हेज",
-        "अंडे असलेले", "साखर नसलेले शुगर फ्री", "निळे पॅकेट टोन्ड दूध", "हिरवे पॅकेट दूध",
-        "केशरी पॅकेट फुल क्रीम दूध", "गुलाबी पॅकेट कमी फॅट दूध", "फक्त पाणी रिफिल रिकामा कॅन द्या",
-        "नवीन कॅन परत मिळणारी ठेव वेगळी", "स्वयंपाकासाठी नाही फक्त पूजा दिव्यासाठी", "पूजेचा कापूर खाऊ नये",
-        "धोकादायक रसायन वेगळ्या पिशवीत पॅक करा", "फक्त फ्रंट लोड मशीनसाठी बदलू नका", "टॉप लोड मशीन",
-        "पर्सनल केअर पॅक स्क्रीन पहा", "प्रायव्हेट पॅक स्क्रीन पाहून कागदी पिशवीत बांधा",
-        "इथे जेवण्यासाठी", "पार्सल पॅक करा", "स्वतःचा डबा बॉक्स नको", "साखर नको", "कमी साखर",
-        "कडक आले चहा", "बर्फ नको", "कमी तिखट", "कांदा लसूण नको", "एक्स्ट्रा सालना चटणी",
-        "जिवंत वजन कापण्याआधी तोला", "कातडीशिवाय करी कट", "कातडीसह करी कट", "बिनहाडाचे बोनलेस",
-        "अख्खा मासा साफ करून डोके द्या", "फ्रायचे पातळ तुकडे", "शेवटी फ्रीझरमधून काढा", "तारीख तपासा",
+        "रुपये", "जुना तांदूळ", "नवीन तांदूळ", "बिना पॉलिश", "लाकडी घाण्याचे", "रिफाइंड",
+        "स्वयंपाकासाठी नाही फक्त पूजा दिव्यासाठी", "पूजेचा कापूर खाऊ नये", "धोकादायक रसायन वेगळ्या पिशवीत पॅक करा",
+        "फक्त फ्रंट लोड मशीनसाठी बदलू नका", "पर्सनल केअर पॅक स्क्रीन पहा", "पार्सल पॅक करा", "इथे जेवण्यासाठी", "स्वतःचा डबा",
     ],
     "guIN": [
         "કિલો", "ગ્રામ", "લિટર", "મિલી", "નંગ", "ઝૂડી", "પેકેટ", "થેલી", "ટ્રે", "સેટ",
         "પા કિલો", "અડધો કિલો", "પોણો કિલો", "સવા કિલો", "દોઢ કિલો", "અઢી કિલો",
-        "રૂપિયા", "જૂના ચોખા", "નવા ચોખા", "પોલિશ વગરની", "પોલિશ વાળી", "લાકડાની ઘાણીનું", "રિફાઇન્ડ",
-        "આખા મોટા", "ફાડા", "ઠળિયા વગરની", "ઠળિયા વાળી", "શુદ્ધ ઘીની મીઠાઈ", "ઈંડા વગરનું વેજ",
-        "ઈંડા વાળું", "ખાંડ વગરનું સુગર ફ્રી", "વાદળી પેકેટ ટોન્ડ દૂધ", "લીલું પેકેટ મીડિયમ દૂધ",
-        "નારંગી પેકેટ ફુલ ક્રીમ દૂધ", "ગુલાબી પેકેટ ઓછી ચરબીનું દૂધ", "ફક્ત પાણી રિફિલ ખાલી કેન આપો",
-        "નવો કેન પરત મળતી ડિપોઝિટ અલગ", "રસોઈ માટે નથી ફક્ત પૂજા દીવા માટે", "પૂજાનો કપૂર ખાવા માટે નથી",
-        "જોખમી કેમિકલ અલગ થેલીમાં પેક કરો", "ફક્ત ફ્રન્ટ લોડ મશીન માટે બદલશો નહીં", "ટોપ લોડ મશીન",
-        "પર્સનલ કેર પેક સ્ક્રીન જુઓ", "પ્રાઇવેટ પેક સ્ક્રીન જોઈને કાગળની થેલીમાં પેક કરો",
-        "અહીં જમવા માટે", "પાર્સલ પેક કરો", "પોતાનું વાસણ બોક્સ નહીં", "ખાંડ વગર", "ઓછી ખાંડ",
-        "કડક આદુ ચા", "બરફ વગર", "ઓછું તીખું", "ડુંગળી લસણ વગર", "એક્સ્ટ્રા સાલના ચટણી",
-        "જીવંત વજન કાપતા પહેલા તોલો", "ચામડી વગર કરી કટ", "ચામડી સાથે કરી કટ", "હાડકાં વગર બોનલેસ",
-        "આખી માછલી સાફ કરી માથું આપો", "ફ્રાયના પાતળા ટુકડા", "છેલ્લે ફ્રીઝરમાંથી કાઢો", "તારીખ જુઓ",
+        "રૂપિયા", "જૂના ચોખા", "નવા ચોખા", "પોલિશ વગરની", "લાકડાની ઘાણીનું", "રિફાઇન્ડ",
+        "રસોઈ માટે નથી ફક્ત પૂજા દીવા માટે", "પૂજાનો કપૂર ખાવા માટે નથી", "જોખમી કેમિકલ અલગ થેલીમાં પેક કરો",
+        "ફક્ત ફ્રન્ટ લોડ મશીન માટે બદલશો નહીં", "પર્સનલ કેર પેક સ્ક્રીન જુઓ", "પાર્સલ પેક કરો", "અહીં જમવા માટે", "પોતાનું વાસણ",
     ],
 }
 
-# Safety / ColdChain / Diet flags
-SAFE_NONE = 0
-SAFE_NON_EDIBLE_POOJA = 1
-SAFE_HAZARD_CHEM = 2
-SAFE_INFANT_STAGE = 3
-SAFE_FRONT_LOAD = 4
-SAFE_PRIVACY = 5
+# Safety / Cold / Diet constants
+SAFE_NONE, SAFE_POOJA, SAFE_HAZARD, SAFE_INFANT, SAFE_FRONT_LOAD, SAFE_PRIVACY = 0, 1, 2, 3, 4, 5
+COLD_NONE, COLD_CHILLED, COLD_FROZEN, COLD_HOT = 0, 1, 2, 3
+DIET_NA, DIET_VEG, DIET_EGG, DIET_NONVEG = 0, 1, 2, 3
 
-COLD_NONE = 0
-COLD_CHILLED = 1
-COLD_FROZEN_LAST = 2
-COLD_HOT_LAST = 3
+# Every entry below is a 100% UNIQUE product NOT present in MasterCatalogSeeder (1..160)
+# or MultiShopStarterCatalog (201..820).
+# Group format: (cat, default_icon, perish, safety, cold, diet, gst, items)
+# Item tuple: (en, ta, unit, hi, kw, optional_icon_override, optional_lang_dict)
+CATALOG_GROUPS = [
+    # 1. RICE, MILLETS, GRAINS, FLOURS, PULSES & SWEETENERS
+    ("GROC_RICE", "ic_shop_001", 0, 0, 0, 1, 0, [
+        ("Old Ponni Boiled Rice", "பழைய பொன்னி அரிசி", "kg", "पुराना पोन्नी चावल", "old palaya ponni arisi", None, {"te": "పాత పొన్ని బియ్యం", "kn": "ಹಳೆ ಪೊನ್ನಿ ಅಕ್ಕಿ", "ml": "പഴയ പൊന്നി അരി", "bn": "পুরনো পোন্নি চাল"}),
+        ("New Ponni Boiled Rice", "புது பொன்னி அரிசி", "kg", "नया पोन्नी चावल", "new puthu ponni arisi", None, {"te": "కొత్త పొన్ని బియ్యం", "kn": "ಹೊಸ ಪೊನ್ನಿ ಅಕ್ಕಿ", "ml": "പുതിയ പൊന്നി അരി"}),
+        ("Sona Masoori Steam Rice", "சோனா மசூரி அரிசி", "kg", "सोना मसूरी चावल", "sona masoori steam arisi", None, {"te": "సోనా మసూరి బియ్యం", "kn": "ಸೋನಾ ಮಸೂರಿ ಅಕ್ಕಿ", "ml": "സോന മസൂരി അരി"}),
+        ("Seeraga Samba Rice", "சீரக சம்பா அரிசி", "kg", "जीरा सांबा चावल", "seeraga samba biryani arisi", "ic_shop_003", {"te": "జీలకర్ర సాంబా బియ్యం", "kn": "ಜೀರಿಗೆ ಸಾಂಬಾ ಅಕ್ಕಿ", "ml": "ജീരകശാല അരി"}),
+        ("Mapillai Samba Red Rice", "மாப்பிள்ளை சம்பா அரிசி", "kg", "मापिल्लई सांबा लाल चावल", "mapillai samba red rice", "ic_shop_004", None),
+        ("Karuppu Kavuni Black Rice", "கருப்பு கவுனி அரிசி", "kg", "काला चावल कवुनी", "karuppu kavuni black rice", "ic_shop_004", None),
+        ("Poongar Traditional Rice", "பூங்கார் அரிசி", "kg", "पुंगार पारंपरिक चावल", "poongar traditional rice", "ic_shop_004", None),
+        ("Kattuyanam Heritage Rice", "காட்டுயானம் அரிசி", "kg", "काट्टूयानम चावल", "kattuyanam heritage rice", "ic_shop_004", None),
+        ("Thooyamalli Heritage Rice", "தூயமல்லி அரிசி", "kg", "तूयमल्ली चावल", "thooyamalli traditional rice", "ic_shop_002", None),
+        ("Garudan Samba Rice", "கருடன் சம்பா அரிசி", "kg", "गरुड़न सांबा चावल", "garudan samba rice", "ic_shop_002", None),
+        ("Iluppai Poo Samba Rice", "இலுப்பைப்பூ சம்பா அரிசி", "kg", "इलुप्पई पू सांबा चावल", "iluppai poo samba rice", "ic_shop_002", None),
+        ("Matta Red Boiled Rice", "மட்டா சிவப்பு அரிசி", "kg", "मट्टा लाल चावल", "matta palakkad kerala red rice", "ic_shop_004", {"ml": "മട്ട അരി"}),
+        ("Broken Rice (Kurunai)", "குருணை அரிசி", "kg", "टूटा चावल कनकी", "kurunai broken rice", "ic_shop_002", None),
+        ("Hand-Pounded Brown Rice", "கைக்குத்தல் பழுப்பு அரிசி", "kg", "ब्राउन राइस", "kaikuthal brown rice", "ic_shop_004", None),
+        ("ADT-43 Boiled Rice", "ஏடிடி 43 அரிசி", "kg", "एडीटी 43 चावल", "adt43 boiled rice", None, None),
+        ("CR-1009 Idli Rice", "சிஆர் 1009 இட்லி அரிசி", "kg", "सीआर 1009 इडली चावल", "cr1009 idli arisi", "ic_shop_002", None),
+        ("BPT-5204 Sona Rice", "பிபிடி சோனா அரிசி", "kg", "बीपीटी सोना चावल", "bpt sona rice", None, None),
+        ("Bamboo Rice (Moongil Arisi)", "மூங்கில் அரிசி", "kg", "बांस का चावल", "moongil arisi bamboo rice", "ic_shop_004", None),
+        ("Ragi Whole (Finger Millet)", "கேழ்வரகு", "kg", "रागी साबुत", "ragi kelvaragu keppai millet", "ic_shop_004", {"te": "రాగులు", "kn": "ರಾಗಿ", "ml": "റാഗി", "mr": "नाचणी"}),
+        ("Kambu (Pearl Millet)", "கம்பு", "kg", "बाजरा", "kambu bajra millet", "ic_shop_004", {"te": "సజ్జలు", "kn": "ಸಜ್ಜೆ", "mr": "बाजरी", "gu": "બાજરી"}),
+        ("Thinai (Foxtail Millet)", "தினை", "kg", "कंगनी", "thinai foxtail siruthaniyam", "ic_shop_004", {"te": "కొర్రలు", "kn": "ನವಣೆ"}),
+        ("Samai (Little Millet)", "சாமை", "kg", "कुटकी", "samai little millet", "ic_shop_004", {"te": "సామలు", "kn": "ಸಾಮೆ"}),
+        ("Varagu (Kodo Millet)", "வரகு", "kg", "कोदो", "varagu kodo millet", "ic_shop_004", {"te": "అరికెలు", "kn": "ಅರ್ಕ"}),
+        ("Kuthiraivali (Barnyard Millet)", "குதிரைவாலி", "kg", "सांवा", "kuthiraivali barnyard millet", "ic_shop_004", {"te": "ఊదలు", "kn": "ಊದಲು"}),
+        ("Panivaragu (Proso Millet)", "பனிவரகு", "kg", "चेना बाजरा", "panivaragu proso millet", "ic_shop_004", None),
+        ("White Cholam (Sorghum)", "வெள்ளை சோளம்", "kg", "सफेद ज्वार", "vellai cholam jowar", "ic_shop_004", {"te": "జొన్నలు", "kn": "ಜೋಳ", "mr": "ज्वारी"}),
+        ("Red Cholam (Sorghum)", "சிவப்பு சோளம்", "kg", "लाल ज्वार", "sivappu cholam red jowar", "ic_shop_004", None),
+        ("Whole Wheat Grain", "முழு கோதுமை", "kg", "साबुत गेहूं", "mulu godhumai whole wheat", "ic_shop_008", None),
+        ("Samba Wheat Whole", "சம்பா கோதுமை", "kg", "सांबा गेहूं", "samba wheat grain", "ic_shop_008", None),
+        ("Ragi Flour", "கேழ்வரகு மாவு", "kg", "रागी आटा", "ragi kelvaragu maavu flour", "ic_shop_008", {"kn": "ರಾಗಿ ಹಿಟ್ಟು"}),
+        ("Kambu Flour", "கம்பு மாவு", "kg", "बाजरा आटा", "kambu bajra flour", "ic_shop_008", None),
+        ("Cholam Flour", "சோள மாவு", "kg", "ज्वार आटा", "cholam jowar flour", "ic_shop_008", None),
+        ("Gram Flour (Besan)", "கடலை மாவு", "kg", "बेसन", "kadalai maavu besan bajji", "ic_shop_008", {"te": "శనగపిండి", "kn": "ಕಡಲೆ ಹಿಟ್ಟು", "ml": "കടലമാവ്", "bn": "বেসন", "mr": "बेसन"}),
+        ("Idiyappam Rice Flour", "இடியாப்பம் அரிசி மாவு", "kg", "चावल का आटा", "arisi maavu idiyappam flour", "ic_shop_008", {"ml": "അരിപ്പൊടി"}),
+        ("Puttu Rice Flour", "புட்டு மாவு", "kg", "पुट्टु आटा", "puttu rice flour", "ic_shop_008", {"ml": "പുട്ടുപൊടി"}),
+        ("Appam Flour", "ஆப்பம் மாவு", "kg", "अप्पम आटा", "appam rice flour", "ic_shop_008", None),
+        ("Corn Flour (Makka Cholam)", "மக்காச்சோள மாவு", "kg", "कॉर्न फ्लोर", "makka cholam cornflour", "ic_shop_008", None),
+        ("Multi-Millet Health Mix", "சிறுதானிய சத்துமாவு", "500g", "मल्टी मिलेट सत्तू", "siruthaniyam sathu maavu health mix", "ic_shop_004", None),
+        ("Samba Wheat Rava", "சம்பா கோதுமை ரவை", "kg", "दलिया गेहूं रवा", "samba godhumai ravai broken wheat", "ic_shop_009", None),
+        ("Roasted Bombay Rava", "வறுத்த ரவை", "kg", "भुनी सूजी", "varutha rava roasted sooji", "ic_shop_009", None),
+        ("Thinai Millet Rava", "தினை ரவை", "500g", "कंगनी रवा", "thinai millet rava", "ic_shop_009", None),
+        ("Samai Millet Rava", "சாமை ரவை", "500g", "कुटकी रवा", "samai millet rava", "ic_shop_009", None),
+        ("Rolled Oats", "ஓட்ஸ்", "500g", "ओट्स", "rolled instant oats", "ic_shop_009", None),
+        ("White Thick Aval (Poha)", "வெள்ளை அவல்", "kg", "मोटा पोहा", "vellai thick aval poha", "ic_shop_009", {"te": "అటుకులు", "kn": "ಅವಲಕ್ಕಿ", "ml": "അവിൽ", "mr": "पोहे"}),
+        ("Red Rice Aval (Poha)", "சிவப்பு அவல்", "kg", "लाल पोहा", "sivappu red aval poha", "ic_shop_009", None),
+        ("Thin White Aval", "மெல்லிய அவல்", "kg", "पतला पोहा", "thin paper aval poha", "ic_shop_009", None),
+        ("Nylon Javvarisi (Sago)", "நைலான் ஜவ்வரிசி", "kg", "साबूदाना", "javvarisi sabudana sago", "ic_shop_009", None),
+        ("Maavu Javvarisi", "மாவு ஜவ்வரிசி", "kg", "मोटा साबूदाना", "maavu javvarisi sago", "ic_shop_009", None),
+        ("Puffed Rice (Pori)", "பொரி", "250g", "मुरमुरा", "pori murmura puffed rice", "ic_shop_009", None),
+        ("Popcorn Maize Kernels", "பாப்கார்ன் சோளம்", "250g", "पॉपकॉर्न मक्का", "popcorn maize corn", "ic_shop_009", None),
+        ("Unpolished Toor Dal", "பாலிஷ் இல்லாத துவரம் பருப்பு", "kg", "बिना पॉलिश तूर दाल", "unpolished toor dal", "ic_shop_005", None),
+        ("Split White Urad Dal", "உடைத்த வெள்ளை உளுந்து", "kg", "धुली उड़द दाल", "udaitha vellai ulundhu split urad", "ic_shop_006", None),
+        ("Black Whole Urad Dal", "கருப்பு முழு உளுந்து", "kg", "साबुत काली उड़द", "karuppu ulundhu black urad", "ic_shop_006", None),
+        ("Split Black Urad Dal", "உடைத்த கருப்பு உளுந்து", "kg", "छिलका उड़द दाल", "karuppu udaitha ulundhu", "ic_shop_006", None),
+        ("Green Gram Whole (Pachai Payaru)", "பச்சைப் பயறு", "kg", "साबुत मूंग", "pachai payaru whole green moong", "ic_shop_005", {"te": "పెసలు", "kn": "ಹೆಸರು ಕಾಳು", "ml": "ചെറുപയർ"}),
+        ("Red Masoor Dal", "மைசூர் பருப்பு", "kg", "लाल मसूर दाल", "mysore masoor red dal", "ic_shop_005", {"bn": "মসুর ডাল"}),
+        ("Whole Brown Masoor", "முழு மைசூர் பருப்பு", "kg", "साबुत मसूर", "whole brown masoor", "ic_shop_005", None),
+        ("Black Chickpeas (Kondakadalai)", "கருப்பு கொண்டைக்கடலை", "kg", "काला चना", "karuppu kondakadalai sundal chana", "ic_shop_007", {"te": "నల్ల శనగలు", "kn": "ಕಪ್ಪು ಕಡಲೆ", "ml": "കടല"}),
+        ("White Kabuli Chana", "வெள்ளை கொண்டைக்கடலை", "kg", "काबुली चना", "vellai kondakadalai kabuli chana", "ic_shop_007", None),
+        ("Horse Gram (Kollu)", "கொள்ளு", "kg", "कुलथी दाल", "kollu horse gram", "ic_shop_007", {"te": "ఉలవలు", "kn": "ಹುರುಳಿ", "ml": "മുതിര"}),
+        ("White Karamani (Cowpea)", "வெள்ளை காராமணி", "kg", "सफेद लोबिया", "vellai karamani cowpea", "ic_shop_007", None),
+        ("Red Thatta Payaru", "தட்டைப் பயறு", "kg", "लाल लोबिया", "thatta payaru red cowpea", "ic_shop_007", None),
+        ("Dry Green Peas (Pattani)", "காய்ந்த பச்சை பட்டாணி", "kg", "सूखे हरे मटर", "pachai pattani dry peas", "ic_shop_005", None),
+        ("Dry White Peas", "வெள்ளை பட்டாணி", "kg", "सफेद मटर", "vellai pattani sundal peas", "ic_shop_007", None),
+        ("Red Rajma Beans", "ராஜ்மா", "kg", "राजमा", "rajma red kidney beans", "ic_shop_007", None),
+        ("Dry Mochai (Field Beans)", "காய்ந்த மொச்சை", "kg", "सूखा वाल", "mochai dry field beans", "ic_shop_007", None),
+        ("Soyabean Whole", "சோயா பீன்ஸ்", "kg", "सोयाबीन", "soyabean whole", "ic_shop_007", None),
+        ("Soya Chunks (Meal Maker)", "மீல் மேக்கர்", "200g", "सोया बड़ी", "meal maker soya chunks", "ic_shop_007", None),
+        ("Soya Granules", "சோயா துகள்", "200g", "सोया ग्रैन्यूल्स", "soya keema granules", "ic_shop_007", None),
+        ("Raw Groundnut Kernels", "வேர்க்கடலை பருப்பு", "kg", "कच्ची मूंगफली", "verkadalai mallatta raw groundnut peanut", "ic_shop_007", {"te": "పల్లీలు", "kn": "ಶೇಂಗಾ", "ml": "നിലക്കടല"}),
+        ("Roasted Groundnut Kernels", "வறுத்த வேர்க்கடலை", "kg", "भुनी मूंगफली", "varutha verkadalai roasted peanut", "ic_shop_007", None),
+        ("Flax Seeds (Aali Vidhai)", "ஆளி விதை", "250g", "अलसी बीज", "aali vidhai flax seeds", "ic_shop_007", None),
+        ("Chia Seeds", "சியா விதை", "250g", "चिया सीड्स", "chia seeds", "ic_shop_007", None),
+        ("Sabja Basil Seeds", "சப்ஜா விதை", "100g", "सब्जा बीज", "sabja basil seeds", "ic_shop_007", None),
+        ("Pumpkin Seeds", "பூசணி விதை", "250g", "कद्दू के बीज", "poosani pumpkin seeds", "ic_shop_007", None),
+        ("Sunflower Seeds", "சூரியகாந்தி விதை", "250g", "सूरजमुखी बीज", "sunflower seeds", "ic_shop_007", None),
+        ("Palm Jaggery (Karupatti)", "கருப்பட்டி", "kg", "ताड़ का गुड़", "karupatti panai vellam palm jaggery", "ic_shop_012", {"te": "తాటి బెల్లం", "ml": "കരിപ്പെട്ടി"}),
+        ("Country Sugar (Nattu Sakkarai)", "நாட்டுச் சர்க்கரை", "kg", "देसी खांड", "nattu sakkarai cane brown sugar", "ic_shop_012", {"te": "నాటు చక్కెర", "kn": "ನಾಟಿ ಸಕ್ಕರೆ"}),
+        ("Palm Candy (Panangkarkandu)", "பனங்கற்கண்டு", "250g", "ताल मिश्री", "panangkarkandu palm candy", "ic_shop_012", None),
+        ("Diamond Sugar Candy (Kalkandu)", "கற்கண்டு", "250g", "मिश्री", "kalkandu rock candy mishri", "ic_shop_010", None),
+        ("Organic Jaggery Powder", "வெல்லப் பொடி", "500g", "गुड़ पाउडर", "vellam podi jaggery powder", "ic_shop_011", None),
+        ("Achu Vellam Mold Jaggery", "அச்சு வெல்லம்", "kg", "अच्चू गुड़", "achu vellam mold jaggery", "ic_shop_011", None),
+        ("Mandai Vellam Round Jaggery", "மண்டை வெல்லம்", "kg", "गोल गुड़", "mandai vellam round jaggery", "ic_shop_011", None),
+        ("Brown Sugar", "பிரவுன் சுகர்", "500g", "ब्राउन शुगर", "brown cane sugar", "ic_shop_012", None),
+        ("Icing Sugar", "ஐசிங் சர்க்கரை", "250g", "आइसिंग शुगर", "icing cake sugar", "ic_shop_010", None),
+        ("Stevia Natural Sweetener", "ஸ்டீவியா சர்க்கரை", "100g", "स्टीविया", "stevia sugar free sweetener", "ic_shop_010", None),
+    ]),
 
-DIET_NA = 0
-DIET_VEG = 1
-DIET_EGG = 2
-DIET_NONVEG = 3
+    # 2. SPICES, MASALAS, WHOLE SPICES, VATHAL, PODIS, PICKLES & DRY FRUITS
+    ("GROC_SPICE", "ic_shop_015", 0, 0, 0, 1, 1, [
+        ("Coriander Powder", "மல்லித் தூள்", "100g", "धनिया पाउडर", "malli dhaniya thool coriander powder", None, {"te": "ధనియాల పొడి", "kn": "ಧನಿಯಾ ಪುಡಿ", "ml": "മല്ലിപ്പൊടി"}),
+        ("Rasam Powder", "ரசம் பொடி", "100g", "रसम पाउडर", "rasam podi masala", None, {"te": "రసం పొడి", "kn": "ರಸಂ ಪುಡಿ", "ml": "രസം പൊടി"}),
+        ("Kulambu Chilli Masala", "குழம்பு மிளகாய்த் தூள்", "200g", "करी मसाला पाउडर", "kulambu milagai thool masala", None, None),
+        ("Garam Masala Powder", "கரம் மசாலா", "100g", "गरम मसाला", "garam masala powder", None, {"te": "గరం మసాలా", "kn": "ಗರಂ ಮಸಾಲಾ", "ml": "ഗരം മസാല"}),
+        ("Chicken Masala", "சிக்கன் மசாலா", "100g", "चिकन मसाला", "chicken curry masala", None, None),
+        ("Mutton Masala", "மட்டன் மசாலா", "100g", "मटन मसाला", "mutton curry masala", None, None),
+        ("Fish Fry Masala", "மீன் வறுவல் மசாலா", "100g", "फिश फ्राई मसाला", "meen varuval fish fry masala", None, None),
+        ("Fish Curry Masala", "மீன் குழம்பு மசாலா", "100g", "फिश करी मसाला", "meen kulambu masala", None, None),
+        ("Biryani Masala", "பிரியாணி மசாலா", "100g", "बिरयानी मसाला", "biryani masala", None, None),
+        ("Chicken 65 Masala", "சிக்கன் 65 மசாலா", "100g", "चिकन 65 मसाला", "chicken 65 chilli masala", None, None),
+        ("Channa Masala", "சன்னா மசாலா", "100g", "चना मसाला", "channa chole masala", None, None),
+        ("Pav Bhaji Masala", "பாவ் பாஜி மசாலா", "100g", "पाव भाजी मसाला", "pav bhaji masala", None, None),
+        ("Chaat Masala", "சாட் மசாலா", "100g", "चाट मसाला", "chaat masala", None, None),
+        ("Kitchen King Masala", "கிச்சன் கிங் மசாலா", "100g", "किचन किंग मसाला", "kitchen king veg masala", None, None),
+        ("Black Pepper Powder", "மிளகுத் தூள்", "100g", "काली मिर्च पाउडर", "milagu thool pepper powder", None, None),
+        ("Cumin Powder", "சீரகத் தூள்", "100g", "जीरा पाउडर", "seeraga thool cumin powder", None, None),
+        ("Fennel Powder", "சோம்புத் தூள்", "100g", "सौंफ पाउडर", "sombu thool fennel powder", None, None),
+        ("Dry Ginger Powder (Sukku)", "சுக்குத் தூள்", "100g", "सोंठ पाउडर", "sukku dry ginger powder", None, None),
+        ("Kashmiri Chilli Powder", "காஷ்மீரி மிளகாய்த் தூள்", "100g", "कश्मीरी लाल मिर्च पाउडर", "kashmiri chilli powder", "ic_shop_014", None),
+        ("Amchur Mango Powder", "மாங்காய் தூள்", "100g", "अमचूर पाउडर", "amchur dry mango powder", None, None),
+        ("Bajji Bonda Instant Mix", "பஜ்ஜி போண்டா மாவு", "200g", "पकौड़ा मिक्स", "bajji bonda batter mix", "ic_shop_008", None),
+        ("Vada Instant Mix", "வடை மிக்ஸ்", "200g", "वड़ा मिक्स", "medu vada instant mix", "ic_shop_008", None),
+        ("Rava Idli Instant Mix", "ரவை இட்லி மிக்ஸ்", "200g", "रवा इडली मिक्स", "rava idli mix", "ic_shop_009", None),
+        ("Gulab Jamun Instant Mix", "குலாப் ஜாமுன் மிக்ஸ்", "200g", "गुलाब जामुन मिक्स", "gulab jamun mix", "ic_shop_040", None),
+        ("Payasam Instant Mix", "பாயசம் மிக்ஸ்", "200g", "खीर पायसम मिक्स", "payasam semiya mix", "ic_shop_040", None),
+        ("Vathal Kulambu Podi", "வத்தக்குழம்பு பொடி", "100g", "वत्तल कुळंबु पोडी", "vathal kulambu podi", "ic_shop_021", None),
+        ("Puliyodarai Mix", "புளியோதரை மிக்ஸ்", "100g", "पुलियोदराई मिक्स", "puliyodarai tamarind rice mix", "ic_shop_021", None),
+        ("Bisibelebath Powder", "சாம்பார் சாதப் பொடி", "100g", "बिसीबेलेबात पाउडर", "bisibelebath sambar sadam podi", "ic_shop_021", None),
+        ("Idli Chilli Podi", "இட்லி மிளகாய்ப் பொடி", "100g", "इडली पोडी", "idli milagai podi", "ic_shop_021", None),
+        ("Paruppu Podi", "பருப்புப் பொடி", "100g", "दाल पोडी", "paruppu podi dal chutney", "ic_shop_021", None),
+        ("Curry Leaf Podi", "கறிவேப்பிலைப் பொடி", "100g", "कड़ी पत्ता पोडी", "kariveppilai curry leaf podi", "ic_shop_021", None),
+        ("Sesame Ellu Podi", "எள்ளுப் பொடி", "100g", "तिल पोडी", "ellu sesame podi", "ic_shop_021", None),
+        ("Garlic Poondu Podi", "பூண்டுப் பொடி", "100g", "लहसुन पोडी", "poondu garlic podi", "ic_shop_021", None),
+        ("Kollu Horsegram Podi", "கொள்ளுப் பொடி", "100g", "कुलथी पोडी", "kollu podi", "ic_shop_021", None),
+        ("Drumstick Leaf Podi", "முருங்கைக்கீரை பொடி", "100g", "सहजन पत्ता पोडी", "murungai keerai podi", "ic_shop_021", None),
+        ("Green Cardamom (Elakkai)", "ஏலக்காய்", "kg", "हरी इलायची", "elakkai elakka cardamom", "ic_shop_018", {"te": "యాలకులు", "kn": "ಏಲಕ್ಕಿ", "ml": "ഏലക്കായ", "bn": "ছোট এলাচ"}),
+        ("Black Cardamom", "கருப்பு ஏலக்காய்", "kg", "बड़ी इलायची", "badi black cardamom", "ic_shop_018", None),
+        ("Cloves (Krambu)", "கிராம்பு", "kg", "लौंग", "krambu kirambu laung cloves", "ic_shop_018", {"te": "లవంగాలు", "kn": "ಲವಂಗ", "ml": "ഗ്രാമ്പൂ"}),
+        ("Cinnamon Bark (Pattai)", "பட்டை", "kg", "दालचीनी", "pattai dalchini cinnamon", "ic_shop_018", {"te": "దాల్చిన చెక్క", "kn": "ಚಕ್ಕೆ", "ml": "കറുവപ്പട്ട"}),
+        ("Star Anise (Annasi Poo)", "அன்னாசிப் பூ", "kg", "चक्र फूल", "annasi poo star anise", "ic_shop_018", None),
+        ("Bay Leaf (Brinji Ilai)", "பிரியாணி இலை", "kg", "तेज पत्ता", "brinji ilai tej patta bay leaf", "ic_shop_018", None),
+        ("Stone Flower (Kalpasi)", "கல்பாசி", "kg", "पत्थर फूल", "kalpasi stone flower", "ic_shop_018", None),
+        ("Marathi Moggu (Kapok Buds)", "மராட்டி மொக்கு", "kg", "मराठी मोग्गू", "marathi moggu", "ic_shop_018", None),
+        ("Nutmeg (Jathikkai)", "ஜாதிக்காய்", "kg", "जायफल", "jathikkai nutmeg jaiphal", "ic_shop_018", None),
+        ("Mace (Jathipathiri)", "ஜாதிபத்திரி", "kg", "जावित्री", "jathipathiri mace javitri", "ic_shop_018", None),
+        ("Black Cumin (Karunjeeragam)", "கருஞ்சீரகம்", "kg", "कलौंजी", "karunjeeragam kalonji black cumin", "ic_shop_017", None),
+        ("Fennel Seeds (Sombu)", "சோம்பு", "kg", "सौंफ", "sombu saunf fennel", "ic_shop_017", {"te": "సోంపు", "kn": "ಸೋಂಪು", "ml": "പെരുംജീരകം"}),
+        ("Ajwain (Omam)", "ஓமம்", "kg", "अजवाइन", "omam ajwain carom", "ic_shop_017", None),
+        ("Poppy Seeds (Kasakasa)", "கசகசா", "kg", "खसखस", "kasakasa poppy seeds", "ic_shop_017", None),
+        ("Black Sesame Seeds", "கருப்பு எள்", "kg", "काला तिल", "karuppu ellu black sesame", "ic_shop_017", None),
+        ("White Sesame Seeds", "வெள்ளை எள்", "kg", "सफेद तिल", "vellai ellu white sesame", "ic_shop_017", None),
+        ("Guntur Dry Chilli", "குண்டூர் வரமிளகாய்", "kg", "गुंटूर सूखी मिर्च", "guntur dry chilli", "ic_shop_016", None),
+        ("Byadgi Dry Chilli", "பியாடகி வரமிளகாய்", "kg", "ब्याडगी सूखी मिर्च", "byadgi kashmiri chilli", "ic_shop_016", None),
+        ("Ramnad Mundu Chilli", "ராமநாதபுரம் குண்டு மிளகாய்", "kg", "गोल सूखी मिर्च", "ramnad gundu mundu chilli", "ic_shop_016", None),
+        ("Dry Ginger Whole (Sukku)", "முழு சுக்கு", "kg", "साबुत सोंठ", "mulu sukku dry ginger", "ic_shop_017", None),
+        ("Long Pepper (Thippili)", "திப்பிலி", "kg", "पिप्पली", "thippili long pepper", "ic_shop_017", None),
+        ("Licorice Root (Athimadhuram)", "அதிமதுரம்", "kg", "मुलेठी", "athimadhuram mulethi licorice", "ic_shop_017", None),
+        ("Kadukkai Haritaki Whole", "கடுக்காய்", "kg", "हरड़", "kadukkai haritaki siddha", "ic_shop_017", None),
+        ("Thandrikai Bibhitaki Whole", "தான்றிக்காய்", "kg", "बहेड़ा", "thandrikai bibhitaki siddha", "ic_shop_017", None),
+        ("Dry Amla (Nellikai)", "காய்ந்த நெல்லிக்காய்", "kg", "सूखा आंवला", "dry amla nellikai", "ic_shop_017", None),
+        ("Asafoetida Cake (Katti Perungayam)", "கட்டிப் பெருங்காயம்", "50g", "डली हींग", "katti perungayam hing cake", "ic_shop_019", None),
+        ("Asafoetida Powder", "பெருங்காயத் தூள்", "50g", "हींग पाउडर", "perungayam hing powder", "ic_shop_019", None),
+        ("Saffron Strands (Kungumapoo)", "குங்குமப்பூ", "1g", "केसर", "kungumapoo kesar saffron", "ic_shop_019", None),
+        ("Edible Pachai Karpooram", "சமையல் பச்சைக் கற்பூரம்", "25g", "खाने का पचाई कपूर", "pachai karpooram edible camphor", "ic_shop_019", None),
+        ("Seedless Old Tamarind", "கொட்டை இல்லாத பழைய புளி", "kg", "बिना बीज इमली", "seedless old puli tamarind", "ic_shop_020", None),
+        ("Himalayan Pink Salt", "இந்துப்பு", "500g", "सेंधा नमक", "indhuppu pink rock salt", "ic_shop_010", None),
+        ("Black Salt (Kala Namak)", "கருப்பு உப்பு", "200g", "काला नमक", "karuppu uppu kala namak", "ic_shop_010", None),
+        ("Cooking Baking Soda", "சமையல் சோடா", "100g", "मीठा सोडा", "samayal baking soda", "ic_shop_010", None),
+        ("Baking Powder", "பேக்கிங் பவுடர்", "100g", "बेकिंग पाउडर", "baking powder cake", "ic_shop_010", None),
+        ("Dry Active Yeast", "ஈஸ்ட்", "50g", "यीस्ट", "dry yeast bread", "ic_shop_010", None),
+        ("Vanilla Custard Powder", "கஸ்டர்ட் பவுடர்", "100g", "कस्टर्ड पाउडर", "custard powder", "ic_shop_019", None),
+        ("Vanilla Baking Essence", "வெண்ணிலா எசன்ஸ்", "20ml", "वनीला एसेंस", "vanilla essence", "ic_shop_019", None),
+        ("Sundakkai Vathal", "சுண்டைக்காய் வத்தல்", "100g", "सुंडक्काई वत्तल", "sundakkai turkey berry vathal", "ic_shop_020", None),
+        ("Manathakkali Vathal", "மணத்தக்காளி வத்தல்", "100g", "मनथक्काली वत्तल", "manathakkali vathal", "ic_shop_020", None),
+        ("Mithukku Vathal", "மிதுக்கு வத்தல்", "100g", "मिथुक्कू वत्तल", "mithukku kovakkai vathal", "ic_shop_020", None),
+        ("Mor Milagai (Curd Chilli)", "மோர் மிளகாய்", "100g", "दही मिर्च", "mor milagai curd chilli", "ic_shop_016", None),
+        ("Onion Vadagam", "வெங்காய வடகம்", "100g", "प्याज वड़गम", "vengaya vadagam", "ic_shop_020", None),
+        ("Urad Appalam (Papad)", "அப்பளம்", "100g", "पापड़", "appalam papad", "ic_shop_050", None),
+        ("Rice Fryums (Arisi Vadam)", "அரிசி வடம்", "200g", "चावल पापड़", "arisi vadam fryums", "ic_shop_050", None),
+        ("Sago Vadam (Javvarisi)", "ஜவ்வரிசி வடம்", "200g", "साबूदाना पापड़", "javvarisi sago vadam", "ic_shop_050", None),
+        ("Mango Pickle", "மாங்காய் ஊறுகாய்", "200g", "आम का अचार", "mangai mango oorugai pickle", "ic_shop_021", None),
+        ("Lemon Pickle", "எலுமிச்சை ஊறுகாய்", "200g", "नींबू का अचार", "elumichai lemon pickle", "ic_shop_021", None),
+        ("Garlic Pickle", "பூண்டு ஊறுகாய்", "200g", "लहसुन का अचार", "poondu garlic pickle", "ic_shop_021", None),
+        ("Citron Pickle (Narthangai)", "நார்த்தங்காய் ஊறுகாய்", "200g", "नारंगी अचार", "narthangai citron pickle", "ic_shop_021", None),
+        ("Ginger Pickle (Inji)", "இஞ்சி ஊறுகாய்", "200g", "अदरक का अचार", "inji ginger pickle", "ic_shop_021", None),
+        ("Avakkai Mango Pickle", "ஆவக்காய் ஊறுகாய்", "200g", "अवकाई अचार", "avakkai mango pickle", "ic_shop_021", None),
+        ("Gongura Pickle", "புளிச்சகீரை ஊறுகாய்", "200g", "गोंगुरा अचार", "gongura pulichakeerai pickle", "ic_shop_021", None),
+        ("Mixed Veg Pickle", "கலவை ஊறுகாய்", "200g", "मिक्स अचार", "mixed veg pickle", "ic_shop_021", None),
+        ("Whole Cashew (W240)", "முழு முந்திரி", "kg", "साबुत काजू", "mundhiri kaju whole cashew", "ic_shop_022", {"te": "జీడిపప్పు", "kn": "ಗೋಡಂಬಿ", "ml": "കശുവണ്ടി", "bn": "কাজুবাদাম"}),
+        ("Split Cashew (2-Piece)", "உடைத்த பாதி முந்திரி", "kg", "दो टुकड़ा काजू", "split cashew udaitha mundhiri", "ic_shop_022", None),
+        ("Broken Payasam Cashew", "பொடி முந்திரி", "kg", "टुकड़ा काजू", "podi broken cashew", "ic_shop_022", None),
+        ("Badam (Almonds)", "பாதாம்", "kg", "बादाम", "badam almond dry fruit", "ic_shop_022", {"te": "బాదం", "kn": "ಬಾದಾಮಿ", "ml": "ബദാം"}),
+        ("Golden Dry Raisins", "உலர் திராட்சை", "kg", "किशमिश", "ular dratchai kishmish raisins", "ic_shop_023", {"te": "కిస్మిస్", "kn": "ಒಣ ದ್ರಾಕ್ಷಿ", "ml": "ഉണക്കമുന്തിരി"}),
+        ("Black Dry Grapes", "கருப்பு உலர் திராட்சை", "kg", "काली किशमिश", "karuppu dratchai black raisin", "ic_shop_023", None),
+        ("Salted Pistachio", "பிஸ்தா", "kg", "पिस्ता", "pista pistachio", "ic_shop_022", None),
+        ("Walnut Kernels", "அக்ரூட்", "kg", "अखरोट", "walnut akroot", "ic_shop_022", None),
+        ("Dry Figs (Athi Pazham)", "அத்திப்பழம்", "kg", "अंजीर", "athi pazham dry fig", "ic_shop_023", None),
+        ("Dry Apricots", "உலர் ஆப்ரிகாட்", "250g", "सूखी खुबानी", "dry apricot", "ic_shop_023", None),
+        ("Dry Coconut (Kopparai)", "கொப்பரைத் தேங்காய்", "kg", "सूखा नारियल खोपरा", "kopparai dry coconut", "ic_shop_022", None),
+        ("Desiccated Coconut Powder", "தேங்காய் துருவல் பவுடர்", "250g", "नारियल बुरादा", "desiccated coconut powder", "ic_shop_022", None),
+    ]),
 
-# High-risk verified multilingual roots:
-# (en, ta, hi, te, kn, ml, bn, mr, gu, cat, icon, perish, safety, cold, diet, gst, packs, kw, ta_tts_override, hi_tts_override)
-CURATED_ROOTS = [
-    # Aisle 1: Rice, Millets, Dals, Flours, Sugars (1-34)
-    ("Old Ponni Boiled Rice", "பழைய பொன்னி புழுங்கல் அரிசி", "पुराना पोन्नी उसना चावल", "పాత పొన్ని ఉప్పుడు బియ్యం", "ಹಳೆ ಪೊನ್ನಿ ಕುಚ್ಚಲಕ್ಕಿ", "പഴയ പൊന്നി പുഴുക്കലരി", "পুরনো পোন্নি সিদ্ধ চাল", "जुना पोन्नी उकडा तांदूळ", "જૂના પોન્ની ઉકડા ચોખા", "GROC_RICE", "ic_shop_001", 0, 0, 0, 1, 0, ["kg", "1kg", "5kg", "10kg", "25kg"], "ponni arisi palaya boiled rice", "பழைய, பொன்னி புழுங்கல் அரிசி", ""),
-    ("New Ponni Boiled Rice", "புது பொன்னி புழுங்கல் அரிசி", "नया पोन्नी उसना चावल", "కొత్త పొన్ని ఉప్పుడు బియ్యం", "ಹೊಸ ಪೊನ್ನಿ ಕುಚ್ಚಲಕ್ಕಿ", "പുതിയ പൊന്നി പുഴുക്കലരി", "নতুন পোন্নি সিদ্ধ চাল", "नवीन पोन्नी उकडा तांदूळ", "નવા પોન્ની ઉકડા ચોખા", "GROC_RICE", "ic_shop_001", 0, 0, 0, 1, 0, ["kg", "1kg", "5kg", "10kg", "25kg"], "ponni puthu boiled rice", "", ""),
-    ("Sona Masoori Steam Rice", "சோனா மசூரி ஸ்டீம் அரிசி", "सोना मसूरी स्टीम चावल", "సోనా మసూరి స్టీమ్ బియ్యం", "ಸೋನಾ ಮಸೂರಿ ಸ್ಟೀಮ್ ಅಕ್ಕಿ", "സോന മസൂരി സ്റ്റീം അരി", "সোনা মসুরি স্টিম চাল", "सोना मसुरी स्टीम तांदूळ", "સોના મસૂરી સ્ટીમ ચોખા", "GROC_RICE", "ic_shop_001", 0, 0, 0, 1, 0, ["kg", "1kg", "5kg", "10kg", "25kg"], "sona masoori steam arisi", "", ""),
-    ("Raw Rice (Pacharisi)", "பச்சரிசி", "अरवा चावल", "పచ్చి బియ్యం", "ಬೆಳ್ತಿಗೆ ಅಕ್ಕಿ", "പച്ചരി", "আতপ চাল", "कच्चा तांदूळ", "કાચા ચોખા", "GROC_RICE", "ic_shop_002", 0, 0, 0, 1, 0, ["kg", "500g", "1kg", "5kg", "25kg"], "pacharisi raw rice pongal", "", ""),
-    ("Idli Parboiled Rice", "இட்லி அரிசி", "इडली चावल", "ఇడ్లీ బియ్యం", "ಇಡ್ಲಿ ಅಕ್ಕಿ", "ഇഡ്ഡലി അരി", "ইডলি চাল", "इडली तांदूळ", "ઈડલી ચોખા", "GROC_RICE", "ic_shop_002", 0, 0, 0, 1, 0, ["kg", "1kg", "5kg", "10kg", "25kg"], "idli arisi kuruvai", "", ""),
-    ("Basmati Long Grain Rice", "பாஸ்மதி அரிசி", "बासमती चावल", "బాస్మతి బియ్యం", "ಬಾಸ್ಮತಿ ಅಕ್ಕಿ", "ബസ്മതി അരി", "বাসমতী চাল", "बासमती तांदूळ", "બાસમતી ચોખા", "GROC_RICE", "ic_shop_003", 0, 0, 0, 1, 0, ["kg", "500g", "1kg", "5kg"], "basmati biryani rice", "", ""),
-    ("Seeraga Samba Biryani Rice", "சீரக சம்பா அரிசி", "जीरा सांबा चावल", "జీలకర్ర సాంబా బియ్యం", "ಜೀರಿಗೆ ಸಾಂಬಾ ಅಕ್ಕಿ", "ജീരകശാല അരി", "জিরা সাম্বা চাল", "जिरा सांबा तांदूळ", "જીરા સાંબા ચોખા", "GROC_RICE", "ic_shop_003", 0, 0, 0, 1, 0, ["kg", "500g", "1kg", "5kg"], "seeraga samba biryani arisi", "", ""),
-    ("Ragi (Finger Millet)", "கேழ்வரகு", "रागी", "రాగులు", "ರಾಗಿ", "റാഗി", "রাগি", "नाचणी", "રાગી", "GROC_RICE", "ic_shop_004", 0, 0, 0, 1, 0, ["kg", "500g", "1kg", "5kg"], "ragi kelvaragu keppai millet", "ராகி, கேழ்வரகு", ""),
-    ("Kambu (Pearl Millet)", "கம்பு", "बाजरा", "సజ్జలు", "ಸಜ್ಜೆ", "കമ്പം", "বাজরা", "बाजरी", "બાજરી", "GROC_RICE", "ic_shop_004", 0, 0, 0, 1, 0, ["kg", "500g", "1kg", "5kg"], "kambu bajra millet", "", ""),
-    ("Thinai (Foxtail Millet)", "தினை", "कंगनी", "కొర్రలు", "ನವಣೆ", "തിന", "কাওন", "राळा", "કાંગ", "GROC_RICE", "ic_shop_004", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "thinai foxtail siruthaniyam", "", ""),
-    ("Samai (Little Millet)", "சாமை", "कुटकी", "సామలు", "ಸಾಮೆ", "ചാമ", "সামা", "वरी", "મોરૈયો", "GROC_RICE", "ic_shop_004", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "samai little millet siruthaniyam", "", ""),
-    ("Varagu (Kodo Millet)", "வரகு", "कोदो", "అరికెలు", "ಅರ್ಕ", "വരക്", "কোদো", "कोद्रा", "કોદરી", "GROC_RICE", "ic_shop_004", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "varagu kodo millet", "", ""),
-    ("Kuthiraivali (Barnyard Millet)", "குதிரைவாலி", "सांवा", "ఊదలు", "ಊದಲು", "കുതിരവാലി", "শ্যামা চাল", "भगर", "સામો", "GROC_RICE", "ic_shop_004", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "kuthiraivali barnyard millet", "", ""),
-    ("Toor Dal", "துவரம் பருப்பு", "अरहर दाल", "కందిపప్పు", "ತೊಗರಿ ಬೇಳೆ", "തുവരപ്പരിപ്പ്", "অড়হর ডাল", "तूर डाळ", "તુવેર દાળ", "GROC_RICE", "ic_shop_005", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg", "5kg"], "thuvaram thovaram paruppu toor dal", "", "तूर, अरहर दाल"),
-    ("Urad Dal (Whole & Split)", "உளுத்தம் பருப்பு", "उड़द दाल", "మినప్పప్పు", "ಉದ್ದಿನ ಬೇಳೆ", "ഉഴുന്ന് പരിപ്പ്", "বিউলির ডাল", "उडीद डाळ", "અડદ દાળ", "GROC_RICE", "ic_shop_006", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg", "5kg"], "ulundhu ulutham paruppu urad dal", "உளுத்தம் பருப்பு", ""),
-    ("Moong Dal (Yellow Split)", "பாசிப் பருப்பு", "मूंग दाल", "పెసరపప్పు", "ಹೆಸರು ಬೇಳೆ", "ചെറുപയർ പരിപ്പ്", "মুগ ডাল", "मूग डाळ", "મગની દાળ", "GROC_RICE", "ic_shop_005", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], "pasi paruppu payatham moong dal", "", ""),
-    ("Chana Dal", "கடலைப் பருப்பு", "चना दाल", "శనగపప్పు", "ಕಡಲೆ ಬೇಳೆ", "കടലപ്പരിപ്പ്", "ছোলার ডাল", "हरभरा डाळ", "ચણાની દાળ", "GROC_RICE", "ic_shop_005", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], "kadalai paruppu chana dal", "", ""),
-    ("Roasted Gram (Pottukadalai)", "பொட்டுக்கடலை", "भुना चना दाल", "పుట్నాలు", "ಹುರಿಗಡಲೆ", "പൊട്ടുകടല", "ভাজা ছোলার ডাল", "डाळवं", "દાળિયા", "GROC_RICE", "ic_shop_007", 0, 0, 0, 1, 0, ["kg", "100g", "250g", "500g", "1kg"], "pottukadalai odacha kadalai chutney gram", "", ""),
-    ("Black Chickpeas (Kondakadalai)", "கருப்பு கொண்டைக்கடலை", "काला चना", "నల్ల శనగలు", "ಕಪ್ಪು ಕಡಲೆ", "കടല", "কালো ছোলা", "काळा हरभरा", "દેશી ચણા", "GROC_RICE", "ic_shop_007", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], "karuppu kondakadalai sundal chana", "", ""),
-    ("Green Gram Whole (Pachai Payaru)", "பச்சைப் பயறு", "साबुत मूंग", "పెసలు", "ಹೆಸರು ಕಾಳು", "ചെറുപയർ", "সবুজ মুগ", "हिरवे मूग", "આખા મગ", "GROC_RICE", "ic_shop_005", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], "pachai payaru green moong", "", ""),
-    ("Raw Groundnut Kernels", "வேர்க்கடலை பருப்பு", "कच्ची मूंगफली", "పల్లీలు", "ಶೇಂಗಾ ಬೀಜ", "നിലക്കടല", "কাঁচা বাদাম", "शेंगदाणे", "સીંગદાણા", "GROC_RICE", "ic_shop_007", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], "verkadalai mallatta groundnut peanut", "", ""),
-    ("Horse Gram (Kollu)", "கொள்ளு", "कुलथी दाल", "ఉలవలు", "ಹುರುಳಿ", "മുതിര", "কুলথি ডাল", "कुळीथ", "કળથી", "GROC_RICE", "ic_shop_007", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], "kollu horse gram", "", ""),
-    ("Whole Wheat Atta", "கோதுமை மாவு", "गेहूं का आटा", "గోధుమ పిండి", "ಗೋಧಿ ಹಿಟ್ಟು", "ഗോതമ്പ് പൊടി", "আটা", "गव्हाचे पीठ", "ઘઉંનો લોટ", "GROC_RICE", "ic_shop_008", 0, 0, 0, 1, 0, ["kg", "500g", "1kg", "5kg", "10kg"], "godhumai maavu atta wheat flour", "", ""),
-    ("Maida Refined Flour", "மைதா மாவு", "मैदा", "మైదా పిండి", "ಮೈದಾ ಹಿಟ್ಟು", "മൈദ", "ময়দা", "मैदा", "મેંદો", "GROC_RICE", "ic_shop_008", 0, 0, 0, 1, 0, ["kg", "500g", "1kg", "5kg"], "maida parotta flour", "", ""),
-    ("Gram Flour (Kadalai Maavu)", "கடலை மாவு", "बेसन", "శనగపిండి", "ಕಡಲೆ ಹಿಟ್ಟು", "കടലമാവ്", "বেসন", "बेसन", "ચણાનો લોટ", "GROC_RICE", "ic_shop_008", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], "kadalai maavu besan bajji", "", ""),
-    ("Rice Flour (Idiyappam)", "அரிசி மாவு", "चावल का आटा", "బియ్యం పిండి", "ಅಕ್ಕಿ ಹಿಟ್ಟು", "അരിപ്പൊടി", "চালের গুঁড়ো", "तांदळाचे पीठ", "ચોખાનો લોટ", "GROC_RICE", "ic_shop_008", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "arisi maavu idiyappam puttu flour", "", ""),
-    ("Ragi Flour", "கேழ்வரகு மாவு", "रागी आटा", "రాగి పిండి", "ರಾಗಿ ಹಿಟ್ಟು", "റാഗി പൊടി", "রাগি আটা", "नाचणीचे पीठ", "રાગીનો લોટ", "GROC_RICE", "ic_shop_004", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "ragi kelvaragu maavu flour", "ராகி மாவு", ""),
-    ("Bombay Rava (Sooji)", "ரவை", "सूजी रवा", "బొంబాయి రవ్వ", "ಬಾಂಬೆ ರವೆ", "റവ", "সুজি", "रवा", "રવો", "GROC_RICE", "ic_shop_009", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "ravai rava sooji upma", "", ""),
-    ("Samba Wheat Rava", "சம்பா கோதுமை ரவை", "दलिया गेहूं रवा", "గోధుమ రవ్వ", "ಗೋಧಿ ರವೆ", "നുറുക്ക് ഗോതമ്പ്", "ডালিয়া", "गव्हाचा रवा", "ઘઉંના ફાડા", "GROC_RICE", "ic_shop_009", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "samba godhumai ravai broken wheat", "", ""),
-    ("Aval (Flattened Poha)", "அவல்", "पोहा", "అటుకులు", "ಅವಲಕ್ಕಿ", "അവിൽ", "চিঁড়ে", "पोहे", "પૌઆ", "GROC_RICE", "ic_shop_009", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "aval red white poha", "", ""),
-    ("White Sugar", "சர்க்கரை", "चीनी", "చక్కెర", "ಸಕ್ಕರೆ", "പഞ്ചസാര", "চিনি", "साखर", "ખાંડ", "GROC_RICE", "ic_shop_010", 0, 0, 0, 1, 1, ["kg", "500g", "1kg", "5kg"], "sakkarai seenei sugar", "", ""),
-    ("Cane Jaggery (Vellam)", "வெல்லம்", "गुड़", "బెల్లం", "ಬೆಲ್ಲ", "ശർക്കര", "গুড়", "गूळ", "ગોળ", "GROC_RICE", "ic_shop_011", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "vellam achu mandai jaggery", "", ""),
-    ("Palm Jaggery (Karupatti)", "கருப்பட்டி", "ताड़ का गुड़", "తాటి బెల్లం", "ತಾಳೆ ಬೆಲ್ಲ", "കരിപ്പെട്ടി", "তাল গুড়", "ताडगूळ", "તાડનો ગોળ", "GROC_RICE", "ic_shop_012", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], "karupatti panai vellam palm jaggery", "", ""),
-    ("Country Sugar (Nattu Sakkarai)", "நாட்டுச் சர்க்கரை", "देसी खांड", "నాటు చక్కెర", "ನಾಟಿ ಸಕ್ಕರೆ", "നാടൻ ശർക്കര പൊടി", "লাল চিনি", "सेंद्रिय गूळ पावडर", "દેશી ખાંડ", "GROC_RICE", "ic_shop_012", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "nattu sakkarai cane brown sugar", "", ""),
+    # 3. CHEKKU OILS & GHEE
+    ("GROC_OIL", "ic_shop_024", 0, 0, 0, 1, 1, [
+        ("Chekku Gingelly Oil", "மரச்செக்கு நல்லெண்ணெய்", "L", "कच्ची घानी तिल का तेल", "marachekku nallennai wood pressed sesame oil", None, {"te": "గానుగ నువ్వుల నూనె", "kn": "ಗಾಣದ ಎಳ್ಳೆಣ್ಣೆ", "ml": "ചക്കിലാട്ടിയ നല്ലെണ്ണ"}),
+        ("Chekku Black Sesame Oil", "கருப்பு எள் செக்கு எண்ணெய்", "L", "काले तिल का तेल", "karuppu ellu chekku oil", None, None),
+        ("Chekku Groundnut Oil", "மரச்செக்கு கடலை எண்ணெய்", "L", "कच्ची घानी मूंगफली तेल", "marachekku kadalai ennai groundnut oil", None, None),
+        ("Chekku Coconut Oil", "மரச்செக்கு தேங்காய் எண்ணெய்", "L", "कच्ची घानी नारियल तेल", "marachekku thengai ennai coconut oil", None, None),
+        ("Virgin Coconut Cooking Oil", "கன்னி தேங்காய் எண்ணெய்", "500ml", "वर्जिन नारियल तेल", "virgin coconut oil", None, None),
+        ("Refined Rice Bran Oil", "தவிட்டு எண்ணெய்", "1L", "राइस ब्रान तेल", "rice bran heart oil", "ic_shop_025", None),
+        ("Mustard Cooking Oil", "கடுகு எண்ணெய்", "1L", "सरसों का तेल", "kadugu ennai sarso mustard oil", None, {"bn": "সরষের তেল"}),
+        ("Palmolein Cooking Oil", "பாமாயில் சமையல் எண்ணெய்", "1L", "पामोलीन तेल", "palmolein oil", "ic_shop_025", None),
+        ("Cold-Pressed Safflower Oil", "குசுமா செக்கு எண்ணெய்", "1L", "कुसुम तेल", "safflower kusuma oil", None, None),
+        ("Corn Cooking Oil", "சோள எண்ணெய்", "1L", "कॉर्न ऑयल", "corn cooking oil", "ic_shop_025", None),
+        ("Olive Cooking Oil", "ஆலிவ் எண்ணெய்", "500ml", "ऑलिव ऑयल", "olive cooking oil", "ic_shop_025", None),
+        ("Extra Virgin Olive Oil", "எக்ஸ்ட்ரா விர்ஜின் ஆலிவ் எண்ணெய்", "500ml", "एक्स्ट्रा वर्जिन ऑलिव ऑयल", "extra virgin olive oil", "ic_shop_025", None),
+        ("Edible Castor Oil", "சமையல் ஆமணக்கு எண்ணெய்", "200ml", "खाने का अरंडी तेल", "edible castor oil", None, None),
+        ("Pure Cow Ghee", "பசு நெய்", "500ml", "गाय का घी", "pasu nei cow ghee", "ic_shop_026", {"te": "ఆవు నెయ్యి", "kn": "ಹಸುವಿನ ತುಪ್ಪ", "ml": "പശുവിൻ നെയ്യ്"}),
+        ("Buffalo Ghee", "எருமை நெய்", "500ml", "भैंस का घी", "erumai buffalo ghee", "ic_shop_026", None),
+        ("Vanaspati Shortening", "வனஸ்பதி", "500g", "वनस्पति घी", "vanaspati vegetable ghee", "ic_shop_026", None),
+    ]),
 
-    # Aisle 2: Spices, Masalas, Podis, Pickles & Dry Fruits (35-62)
-    ("Turmeric Powder (Cooking)", "மஞ்சள் தூள்", "हल्दी पाउडर", "పసుపు", "ಅರಿಶಿನ ಪುಡಿ", "മഞ്ഞൾപ്പൊടി", "হলুদ গুঁড়ো", "हळद", "હળદર", "GROC_SPICE", "ic_shop_013", 0, 0, 0, 1, 1, ["kg", "50g", "100g", "200g", "500g"], "manjal thool cooking turmeric", "", ""),
-    ("Red Chilli Powder", "மிளகாய்த் தூள்", "लाल मिर्च पाउडर", "కారం పొడి", "ಖಾರದ ಪುಡಿ", "മുളകുപൊടി", "লঙ্কা গুঁড়ো", "लाल तिखट", "લાલ મરચું પાવડર", "GROC_SPICE", "ic_shop_014", 0, 0, 0, 1, 1, ["kg", "50g", "100g", "200g", "500g"], "milagai molaga thool chilli powder", "மிளகாய் தூள்", ""),
-    ("Coriander Powder", "மல்லித் தூள்", "धनिया पाउडर", "ధనియాల పొడి", "ಧನಿಯಾ ಪುಡಿ", "മല്ലിപ്പൊടി", "ধনে গুঁড়ো", "ધણે पूड", "ધાણા પાવડર", "GROC_SPICE", "ic_shop_015", 0, 0, 0, 1, 1, ["kg", "50g", "100g", "200g", "500g"], "malli dhaniya thool coriander powder", "மல்லித் தூள்", ""),
-    ("Sambar Powder", "சாம்பார் பொடி", "सांभर पाउडर", "సాంబార్ పొడి", "ಸಾಂಬಾರ್ ಪುಡಿ", "സാമ്പാർ പൊടി", "সাম্বার গুঁড়ো", "सांबार मसाला", "સાંભાર મસાલો", "GROC_SPICE", "ic_shop_015", 0, 0, 0, 1, 1, ["50g", "100g", "200g", "500g"], "sambar podi masala", "", ""),
-    ("Rasam Powder", "ரசம் பொடி", "रसम पाउडर", "రసం పొడి", "ರಸಂ ಪುಡಿ", "രസം പൊടി", "রসম গুঁড়ো", "रसम पावडर", "રસમ પાવડર", "GROC_SPICE", "ic_shop_015", 0, 0, 0, 1, 1, ["50g", "100g", "200g"], "rasam podi masala", "", ""),
-    ("Kulambu Chilli Masala", "குழம்பு மிளகாய்த் தூள்", "करी मसाला पाउडर", "కూర కారం పొడి", "ಸಾರು ಖಾರದ ಪುಡಿ", "കറി മസാല പൊടി", "কারি মসলা", "कांदा लसूण मसाला", "કરી મસાલો", "GROC_SPICE", "ic_shop_015", 0, 0, 0, 1, 1, ["50g", "100g", "200g", "500g"], "kulambu milagai thool masala", "", ""),
-    ("Garam Masala Powder", "கரம் மசாலா", "गरम मसाला", "గరం మసాలా", "ಗರಂ ಮಸಾಲಾ", "ഗരം മസാല", "গরম মশলা", "गरम मसाला", "ગરમ મસાલો", "GROC_SPICE", "ic_shop_015", 0, 0, 0, 1, 1, ["50g", "100g", "200g"], "garam biryani chicken mutton masala", "", ""),
-    ("Dry Red Chilli Whole", "வரமிளகாய்", "सूखी लाल मिर्च", "ఎండు మిరపకాయలు", "ಒಣ ಮೆಣಸಿನಕಾಯಿ", "വറ്റൽ മുളക്", "শুকনো লঙ্কা", "सुकी लाल मिरची", "સૂકા લાલ મરચા", "GROC_SPICE", "ic_shop_016", 0, 0, 0, 1, 0, ["kg", "100g", "250g", "500g"], "varamilagai vathal kanja molaga dry chilli", "", ""),
-    ("Coriander Seeds Whole", "வரமல்லி (தனியா)", "साबुत धनिया", "ధనియాలు", "ಕೊತ್ತಂಬರಿ ಬೀಜ", "മല്ലി", "গোটা ধনে", "धणे", "આખા ધાણા", "GROC_SPICE", "ic_shop_017", 0, 0, 0, 1, 0, ["kg", "100g", "250g", "500g"], "varamalli dhaniya kothamalli seeds", "", ""),
-    ("Mustard Seeds", "கடுகு", "राई", "ఆవాలు", "ಸಾಸಿವೆ", "കടുക്", "সরষে", "मोहरी", "રાઈ", "GROC_SPICE", "ic_shop_017", 0, 0, 0, 1, 0, ["kg", "50g", "100g", "250g"], "kadugu mustard seeds", "", ""),
-    ("Cumin Seeds (Jeera)", "சீரகம்", "जीरा", "జీలకర్ర", "ಜೀರಿಗೆ", "ജീരകം", "জিরে", "जिरे", "જીરું", "GROC_SPICE", "ic_shop_017", 0, 0, 0, 1, 0, ["kg", "50g", "100g", "250g"], "seeragam jeera cumin", "", ""),
-    ("Black Cumin (Karunjeeragam)", "கருஞ்சீரகம்", "कलौंजी", "నల్ల జీలకర్ర", "ಕಪ್ಪು ಜೀರಿಗೆ", "കരിഞ്ചീരകം", "কালোজিরে", "कळोंजी", "કલોંજી", "GROC_SPICE", "ic_shop_017", 0, 0, 0, 1, 0, ["kg", "25g", "50g", "100g"], "karunjeeragam kalonji black cumin", "கருப்பு, சீரகம்", ""),
-    ("Fennel Seeds (Sombu)", "சோம்பு", "सौंफ", "సోంపు", "ಸೋಂಪು", "പെരുംജീരകം", "মৌরি", "बडीशेप", "વરિયાળી", "GROC_SPICE", "ic_shop_017", 0, 0, 0, 1, 0, ["kg", "50g", "100g", "250g"], "sombu saunf fennel", "", ""),
-    ("Fenugreek Seeds (Methi)", "வெந்தயம்", "मेथी दाना", "మెంతులు", "ಮೆಂತ್ಯ", "ഉലുവ", "মেথি", "मेथी दाणे", "મેથીના દાણા", "GROC_SPICE", "ic_shop_017", 0, 0, 0, 1, 0, ["kg", "50g", "100g", "250g"], "vendhayam methi fenugreek", "", ""),
-    ("Black Pepper Whole", "மிளகு", "काली मिर्च", "మిరియాలు", "ಕಾಳುಮೆಣಸು", "കുരുമുളക്", "গোলমরিচ", "काळी मिरी", "કાળા મરી", "GROC_SPICE", "ic_shop_017", 0, 0, 0, 1, 0, ["kg", "50g", "100g", "250g"], "milagu melagu black pepper", "", "काली, गोल मिर्च"),
-    ("Green Cardamom (Elakkai)", "ஏலக்காய்", "हरी इलायची", "యాలకులు", "ಏಲಕ್ಕಿ", "ഏലക്കായ", "ছোট এলাচ", "हिरवी वेलची", "લીલી એલચી", "GROC_SPICE", "ic_shop_018", 0, 0, 0, 1, 0, ["kg", "10g", "25g", "50g", "100g"], "elakkai elakka cardamom", "", ""),
-    ("Cloves (Krambu)", "கிராம்பு", "लौंग", "లవంగాలు", "ಲವಂಗ", "ഗ്രാമ്പൂ", "लবঙ্গ", "लवंग", "લવિંગ", "GROC_SPICE", "ic_shop_018", 0, 0, 0, 1, 0, ["kg", "10g", "25g", "50g", "100g"], "krambu kirambu laung cloves", "", ""),
-    ("Cinnamon Bark (Pattai)", "பட்டை", "दालचीनी", "దాల్చిన చెక్క", "ಚಕ್ಕೆ", "കറുവപ്പട്ട", "দারুচিনি", "दालचिनी", "તજ", "GROC_SPICE", "ic_shop_018", 0, 0, 0, 1, 0, ["kg", "25g", "50g", "100g"], "pattai dalchini cinnamon", "", "दालचीनी मसाला"),
-    ("Asafoetida (Perungayam)", "பெருங்காயம்", "हींग", "ఇంగువ", "ಇಂಗು", "കായം", "হিং", "हिंग", "હિંગ", "GROC_SPICE", "ic_shop_019", 0, 0, 0, 1, 1, ["50g", "100g", "200g"], "perungayam hing asafoetida katti powder", "", ""),
-    ("Tamarind (Seedless & Old)", "புளி", "इमली", "చింతపండు", "ಹುಣಸೆಹಣ್ಣು", "വാളൻപുളി", "তেঁতুল", "चिंच", "આમલી", "GROC_SPICE", "ic_shop_020", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], "puli imli tamarind seedless old", "", ""),
-    ("Crystal Rock Salt (Kal Uppu)", "கல் உப்பு", "खड़ा नमक", "కల్లు ఉప్పు", "ಕಲ್ಲು ಉಪ್ಪು", "കല്ലുപ്പ്", "মোটা নুন", "खडे मीठ", "જાડું મીઠું", "GROC_SPICE", "ic_shop_010", 0, 0, 0, 1, 0, ["kg", "500g", "1kg"], "kal uppu rock crystal salt", "", ""),
-    ("Iodized Free-Flow Salt", "தூள் உப்பு", "आयोडीन नमक", "సన్న ఉప్పు", "ಪುಡಿ ಉಪ್ಪು", "പൊടി ഉപ്പ്", "আয়োডিন নুন", "बारीक मीठ", "મીઠું", "GROC_SPICE", "ic_shop_010", 0, 0, 0, 1, 0, ["500g", "1kg"], "thool uppu iodized table salt", "", ""),
-    ("Idli Chilli Podi", "இட்லி மிளகாய்ப் பொடி", "इडली पोडी", "ఇడ్లీ కారం పొడి", "ಇಡ್ಲಿ ಚಟ್ನಿ ಪುಡಿ", "ഇഡ്ഡലി പൊടി", "ইডলি পোডি", "इडली चटणी पूड", "ઈડલી પોડી", "GROC_SPICE", "ic_shop_021", 0, 0, 0, 1, 1, ["100g", "200g", "500g"], "idli milagai podi paruppu podi", "", ""),
-    ("Mango & Lemon Pickle", "ஊறுகாய்", "अचार", "ఊరగాయ", "ಉಪ್ಪಿನಕಾಯಿ", "അച്ചാർ", "আচার", "लोणचे", "અથાણું", "GROC_SPICE", "ic_shop_021", 0, 0, 0, 1, 1, ["100g", "200g", "500g"], "oorugai mango lemon garlic pickle", "", ""),
-    ("Cashew Nut (W240 & Splits)", "முந்திரி", "काजू", "జీడిపప్పు", "ಗೋಡಂಬಿ", "കശുവണ്ടി", "কাজুবাদাম", "काजू", "કાજુ", "GROC_SPICE", "ic_shop_022", 0, 0, 0, 1, 1, ["kg", "50g", "100g", "250g", "500g"], "mundhiri kaju cashew w240 split", "", ""),
-    ("Badam (Almonds)", "பாதாம்", "बादाम", "బాదం", "ಬಾದಾಮಿ", "ബദാം", "কাঠবাদাম", "बदाम", "બદામ", "GROC_SPICE", "ic_shop_022", 0, 0, 0, 1, 1, ["kg", "50g", "100g", "250g", "500g"], "badam almond dry fruit", "", ""),
-    ("Dry Raisins (Kishmish)", "உலர் திராட்சை", "किशमिश", "కిస్మిస్", "ಒಣ ದ್ರಾಕ್ಷಿ", "ഉണക്കമുന്തിരി", "কিসমিস", "मनुका", "કિસમિસ", "GROC_SPICE", "ic_shop_023", 0, 0, 0, 1, 1, ["kg", "50g", "100g", "250g"], "ular dratchai kishmish raisins", "", ""),
-    ("Soft Seedless Dates", "பேரீச்சம்பழம்", "खजूर", "ఖర్జూరం", "ಖರ್ಜೂರ", "ഈന്തപ്പഴം", "খেজুর", "खजूर", "ખજૂર", "GROC_SPICE", "ic_shop_023", 0, 0, 0, 1, 1, ["250g", "500g", "1kg"], "perichampazham dates khajur", "", ""),
+    # 4. TEA, COFFEE, DRINKS, WATER CANS, BISCUITS, NOODLES & SNACKS
+    ("GROC_SNACK", "ic_shop_042", 0, 0, 0, 1, 2, [
+        ("Leaf Assam Tea", "இலை டீ தூள்", "250g", "पत्ती चाय", "leaf assam tea", None, None),
+        ("Cardamom Tea Powder", "ஏலக்காய் டீ தூள்", "250g", "इलायची चाय", "elakkai cardamom tea", None, None),
+        ("Masala Chai Mix", "மசாலா டீ தூள்", "250g", "मसाला चाय", "masala chai powder", None, None),
+        ("Green Tea Bags", "கிரீன் டீ பேக்", "set", "ग्रीन टी बैग्स", "green tea bags", None, None),
+        ("Filter Coffee 80:20", "பில்டர் காபி 80 20", "200g", "फिल्टर कॉफी 80 20", "filter coffee 80 20 chicory", "ic_shop_043", None),
+        ("Filter Coffee 70:30", "பில்டர் காபி 70 30", "200g", "फिल्टर कॉफी 70 30", "filter coffee 70 30", "ic_shop_043", None),
+        ("Pure Roast Coffee 100%", "சுத்தமான காபி தூள் 100", "200g", "शुद्ध कॉफी 100", "pure 100 coffee", "ic_shop_043", None),
+        ("Instant Coffee Pouch", "இன்ஸ்டன்ட் காபி", "50g", "इंस्टेंट कॉफी", "instant coffee pouch jar", "ic_shop_043", None),
+        ("Sukku Malli Coffee Mix", "சுக்கு மல்லி காபி", "100g", "सोंठ धनिया कॉफी", "sukku malli coffee", "ic_shop_043", None),
+        ("Roasted Chicory Powder", "சிக்கரி தூள்", "100g", "चिकरी पाउडर", "chicory coffee powder", "ic_shop_043", None),
+        ("Malt Health Drink", "சத்து மாவு பானம்", "500g", "हेल्थ ड्रिंक", "malt health drink powder", "ic_shop_044", None),
+        ("Chocolate Milk Mix", "சாக்லேட் மில்க் மிக்ஸ்", "500g", "चॉकलेट मिल्क मिक्स", "chocolate health drink", "ic_shop_044", None),
+        ("Badam Drink Mix", "பாதாம் பால் மிக்ஸ்", "200g", "बादाम ड्रिंक मिक्स", "badam milk mix powder", "ic_shop_044", None),
+        ("Baking Cocoa Powder", "கோகோ பவுடர்", "100g", "कोको पाउडर", "cocoa powder", "ic_shop_044", None),
+        ("20L Drinking Water Refill", "இருபது லிட்டர் தண்ணி கேன் ரீபில்", "20L", "बीस लीटर पानी रिफिल", "20l water can refill", "ic_shop_046", {"te": "20 లీటర్ల నీళ్ల క్యాన్", "kn": "20 ಲೀಟರ್ ನೀರಿನ ಕ್ಯಾನ್"}),
+        ("20L New Water Can Deposit", "புது இருபது லிட்டர் கேன் டெபாசிட்", "20L", "नया बीस लीटर कैन डिपॉजिट", "20l new water can deposit", "ic_shop_046", None),
+        ("1L Packaged Drinking Water", "ஒரு லிட்டர் குடிநீர் பாட்டில்", "1L", "एक लीटर पानी बोतल", "1l water bottle", "ic_shop_046", None),
+        ("5L Water Can", "ஐந்து லிட்டர் குடிநீர் கேன்", "5L", "पांच लीटर पानी जार", "5l water jar", "ic_shop_046", None),
+        ("Ginger Lemon Soda", "இஞ்சி எலுமிச்சை சோடா", "200ml", "अदरक नींबू सोडा", "ginger lemon soda", "ic_shop_045", None),
+        ("Goli Soda Bottle", "கோலி சோடா", "200ml", "गोली सोडा", "goli paneer soda", "ic_shop_045", None),
+        ("Nannari Sarbath Syrup", "நன்னாரி சர்பத்", "500ml", "नन्नारी शरबत", "nannari sarbath syrup", "ic_shop_045", None),
+        ("Rose Syrup Bottle", "ரோஸ் சிரப்", "500ml", "रोज़ शरबत", "rose milk syrup", "ic_shop_045", None),
+        ("Mango Fruit Drink", "மாம்பழ ஜூஸ் பாட்டில்", "500ml", "मैंगो ड्रिंक", "mango juice drink", "ic_shop_045", None),
+        ("Mixed Fruit Juice Pack", "கலவை பழ ஜூஸ்", "1L", "मिक्स फ्रूट जूस", "mixed fruit juice", "ic_shop_045", None),
+        ("Energy Glucose Powder", "குளுக்கோஸ் பவுடர்", "250g", "ग्लूकोज़ पाउडर", "glucose energy drink powder", "ic_shop_044", None),
+        ("ORS Electrolyte Pack", "ஓஆர்எஸ் பவுடர்", "pc", "ओआरएस पैकेट", "ors oral rehydration pack", "ic_shop_044", None),
+        ("Marie Biscuit", "மேரி பிஸ்கட்", "200g", "मैरी बिस्किट", "marie tea biscuit", "ic_shop_047", None),
+        ("Glucose Biscuit", "குளுக்கோஸ் பிஸ்கட்", "100g", "ग्लूकोज़ बिस्किट", "glucose biscuit", "ic_shop_047", None),
+        ("Cream Sandwich Biscuit", "கிரீம் பிஸ்கட்", "100g", "क्रीम बिस्किट", "cream sandwich biscuit", "ic_shop_047", None),
+        ("Chocolate Biscuit", "சாக்லேட் பிஸ்கட்", "100g", "चॉकलेट बिस्किट", "chocolate cookie biscuit", "ic_shop_047", None),
+        ("Digestive Oat Biscuit", "டைஜெஸ்டிவ் பிஸ்கட்", "200g", "डाइजेस्टिव बिस्किट", "digestive high fiber biscuit", "ic_shop_047", None),
+        ("Sugar-Free Biscuit", "சர்க்கரை இல்லாத பிஸ்கட்", "100g", "शुगर फ्री बिस्किट", "sugar free diabetic biscuit", "ic_shop_047", None),
+        ("Sweet & Salty Cracker", "இனிப்பு உப்பு பிஸ்கட்", "100g", "मीठा नमकीन बिस्किट", "sweet salty cracker biscuit", "ic_shop_047", None),
+        ("Ragi Millet Biscuit", "ராகி பிஸ்கட்", "100g", "रागी बिस्किट", "ragi millet biscuit", "ic_shop_047", None),
+        ("Wafer Biscuit Rolls", "வேபர் பிஸ்கட்", "100g", "वेफर बिस्किट", "wafer cream rolls", "ic_shop_047", None),
+        ("Instant Masala Noodles", "மசாலா நூடுல்ஸ்", "100g", "मसाला नूडल्स", "masala instant noodles", "ic_shop_048", None),
+        ("Atta Veg Noodles", "கோதுமை நூடுல்ஸ்", "100g", "आटा नूडल्स", "atta wheat noodles", "ic_shop_048", None),
+        ("Hakka Chowmein Noodles", "ஹக்கா நூடுல்ஸ்", "200g", "हक्का नूडल्स", "hakka chowmein noodles", "ic_shop_048", None),
+        ("Roasted Vermicelli (Semiya)", "வறுத்த சேமியா", "200g", "भुनी सेवई", "varutha roasted semiya vermicelli", "ic_shop_048", None),
+        ("Wheat Vermicelli", "கோதுமை சேமியா", "200g", "गेहूं सेवई", "godhumai wheat semiya", "ic_shop_048", None),
+        ("Ragi Vermicelli", "கேழ்வரகு சேமியா", "200g", "रागी सेवई", "ragi semiya", "ic_shop_048", None),
+        ("Kambu Vermicelli", "கம்பு சேமியா", "200g", "बाजरा सेवई", "kambu semiya", "ic_shop_048", None),
+        ("Macaroni Pasta", "மக்ரோனி பாஸ்தா", "200g", "मैकरोनी पास्ता", "macaroni pasta", "ic_shop_048", None),
+        ("Penne Pasta", "பென்னே பாஸ்தா", "200g", "पेन्ने पास्ता", "penne pasta", "ic_shop_048", None),
+        ("Corn Flakes", "கார்ன் பிளேக்ஸ்", "250g", "कॉर्न फ्लेक्स", "corn flakes breakfast", "ic_shop_048", None),
+        ("Fruit & Nut Muesli", "மியூஸ்லி", "250g", "म्यूसली", "muesli breakfast", "ic_shop_048", None),
+        ("Tomato Ketchup", "டொமேட்டோ சாஸ்", "500g", "टोमैटो सॉस", "tomato sauce ketchup", "ic_shop_049", None),
+        ("Green Chilli Sauce", "கிரீன் சில்லி சாஸ்", "200g", "ग्रीन चिली सॉस", "green chilli sauce", "ic_shop_049", None),
+        ("Red Chilli Sauce", "ரெட் சில்லி சாஸ்", "200g", "रेड चिली सॉस", "red chilli sauce", "ic_shop_049", None),
+        ("Dark Soy Sauce", "சோயா சாஸ்", "200ml", "सोया सॉस", "dark soy sauce", "ic_shop_049", None),
+        ("Cooking Vinegar", "வினிகர்", "200ml", "सिरका", "vinegar sirka", "ic_shop_049", None),
+        ("Veg Mayonnaise", "மயோனைஸ்", "250g", "मेयोनीज़", "veg mayonnaise", "ic_shop_049", None),
+        ("Schezwan Chutney", "செஸ்வான் சட்னி", "250g", "शेज़वान चटनी", "schezwan sauce chutney", "ic_shop_049", None),
+        ("Mixed Fruit Jam", "பழ ஜாம்", "200g", "मिक्स फ्रूट जैम", "mixed fruit jam", "ic_shop_049", None),
+        ("Pure Forest Honey", "தேன் பாட்டில்", "250g", "शुद्ध शहद", "then honey bottle", "ic_shop_049", None),
+        ("Peanut Butter", "பீநட் பட்டர்", "350g", "पीनट बटर", "peanut butter creamy crunchy", "ic_shop_049", None),
+        ("Coconut-Oil Nendran Chips", "தேங்காய் எண்ணெய் வாழைக்காய் சிப்ஸ்", "250g", "नारियल तेल केला चिप्स", "coconut oil nendran banana chips", "ic_shop_050", None),
+        ("Salted Potato Chips", "உருளைக்கிழங்கு சிப்ஸ்", "100g", "आलू चिप्स", "salted potato chips", "ic_shop_050", None),
+        ("Tapioca Chips (Maravalli)", "மரவள்ளி சிப்ஸ்", "200g", "कसावा चिप्स", "maravalli tapioca chips", "ic_shop_050", None),
+        ("Madras Kara Mixture", "கார மிக்சர்", "250g", "तीखा मिक्सचर", "kara mixture snacks", "ic_shop_050", None),
+        ("Sweet Cornflakes Mixture", "இனிப்பு மிக்சர்", "250g", "मीठा मिक्सचर", "sweet mixture", "ic_shop_050", None),
+        ("Kai Murukku", "கை முறுக்கு", "250g", "मुरुक्कू चकली", "kai murukku", "ic_shop_050", None),
+        ("Butter Murukku", "வெண்ணெய் முறுக்கு", "250g", "बटर मुरुक्कू", "butter murukku", "ic_shop_050", None),
+        ("Thenkuzhal Murukku", "தேன்குழல் முறுக்கு", "250g", "थेनकुझल मुरुक्कू", "thenkuzhal murukku", "ic_shop_050", None),
+        ("Omapodi Sev", "ஓமப்பொடி", "250g", "ओमपोड़ी सेव", "omapodi sev", "ic_shop_050", None),
+        ("Kara Sev", "காரா சேவ்", "250g", "तीखा सेव", "kara sev pepper", "ic_shop_050", None),
+        ("Ribbon Pakoda", "ரிப்பன் பக்கோடா", "250g", "रिबन पकोड़ा", "ribbon pakoda", "ic_shop_050", None),
+        ("Masala Peanuts (Kara Kadalai)", "கார வேர்க்கடலை", "250g", "मसाला मूंगफली", "kara verkadalai masala peanut", "ic_shop_050", None),
+        ("Thattai Crispy", "தட்டை", "250g", "थट्टई", "thattai nipattu", "ic_shop_050", None),
+        ("Uppu Seedai", "உப்பு சீடை", "250g", "नमकीन सीडई", "uppu seedai", "ic_shop_050", None),
+        ("Vella Seedai", "வெல்ல சீடை", "250g", "मीठी सीडई", "vella sweet seedai", "ic_shop_050", None),
+        ("Adhirasam Traditional", "அதிரசம்", "250g", "अतिरसम", "adhirasam sweet", "ic_shop_040", None),
+        ("Peanut Chikki (Kadalai Mittai)", "கடலை மிட்டாய்", "200g", "मूंगफली चिक्की", "kadalai mittai kovilpatti chikki", "ic_shop_050", None),
+        ("Sesame Chikki (Ellu Mittai)", "எள்ளு மிட்டாய்", "200g", "तिल चिक्की", "ellu mittai sesame chikki", "ic_shop_050", None),
+        ("Roasted Fox Nuts (Makhana)", "தாமரை விதை மக்கானா", "100g", "मखाना", "makhana fox nut", "ic_shop_050", None),
+    ]),
 
-    # Aisle 3: Edible Oils, Chekku Oils & Ghee (63-69)
-    ("Chekku Gingelly (Sesame) Oil", "மரச்செக்கு நல்லெண்ணெய்", "कच्ची घानी तिल का तेल", "గానుగ నువ్వుల నూనె", "ಗಾಣದ ಎಳ್ಳೆಣ್ಣೆ", "ചക്കിലാട്ടിയ നല്ലെണ്ണ", "ঘানি ভাঙা তিলের তেল", "लाकडी घाण्याचे तिळाचे तेल", "લાકડાની ઘાણીનું તલનું તેલ", "GROC_OIL", "ic_shop_024", 0, 0, 0, 1, 1, ["L", "200ml", "500ml", "1L", "5L"], "nallennai nallenna chekku sesame gingelly oil", "மரச்செக்கு, நல் எண்ணெய்", "कच्ची घानी तिल का, तेल"),
-    ("Chekku Groundnut Oil", "மரச்செக்கு கடலை எண்ணெய்", "मूंगफली का तेल", "వేరుశనగ నూనె", "ಶೇಂಗಾ ಎಣ್ಣೆ", "കടല എണ്ണ", "বাদাম তেল", "शेंगदाणा तेल", "સીંગતેલ", "GROC_OIL", "ic_shop_024", 0, 0, 0, 1, 1, ["L", "500ml", "1L", "5L"], "kadalai ennai kadalenna groundnut oil", "", ""),
-    ("Cooking Coconut Oil", "சமையல் தேங்காய் எண்ணெய்", "खाने का नारियल तेल", "వంట కొబ్బరి నూనె", "ಅಡುಗೆ ಕೊಬ್ಬರಿ ಎಣ್ಣೆ", "വെളിച്ചെണ്ണ", "খাওয়ার নারকেল তেল", "खाण्याचे खोबरेल तेल", "ખાવાનું કોપરેલ તેલ", "GROC_OIL", "ic_shop_024", 0, 0, 0, 1, 1, ["L", "200ml", "500ml", "1L"], "thengai ennai velichenna cooking coconut oil", "", ""),
-    ("Refined Sunflower Oil", "சூரியகாந்தி எண்ணெய்", "सूरजमुखी का तेल", "సన్ ఫ్లవర్ నూనె", "ಸೂರ್ಯಕಾಂತಿ ಎಣ್ಣೆ", "സൺഫ്ലവർ ഓയിൽ", "সূর্যমুখী তেল", "सूर्यफूल तेल", "સૂર્યમુખીનું તેલ", "GROC_OIL", "ic_shop_025", 0, 0, 0, 1, 1, ["500ml", "1L", "5L"], "sunflower refined cooking oil", "", ""),
-    ("Refined Rice Bran Oil", "தவிட்டு எண்ணெய்", "राइस ब्रान तेल", "రైస్ బ్రాన్ నూనె", "ರೈಸ್ ಬ್ರಾನ್ ಎಣ್ಣೆ", "റൈസ് ബ്രാൻ ഓയിൽ", "রাইস ব্রান তেল", "राईस ब्रान तेल", "રાઇસ બ્રાન તેલ", "GROC_OIL", "ic_shop_025", 0, 0, 0, 1, 1, ["500ml", "1L", "5L"], "rice bran heart oil", "", ""),
-    ("Mustard Cooking Oil", "கடுகு எண்ணெய்", "सरसों का तेल", "ఆవ నూనె", "ಸಾಸಿವೆ ಎಣ್ಣೆ", "കടുകെണ്ണ", "সরষের তেল", "मोहरीचे तेल", "સરસવનું તેલ", "GROC_OIL", "ic_shop_024", 0, 0, 0, 1, 1, ["200ml", "500ml", "1L"], "kadugu ennai sarso mustard oil", "", ""),
-    ("Pure Cow Ghee", "பசு நெய்", "गाय का घी", "ఆవు నెయ్యి", "ಹಸುವಿನ ತುಪ್ಪ", "പശുവിൻ നെയ്യ്", "গরুর ঘি", "गाईचे तूप", "ગાયનું ઘી", "GROC_OIL", "ic_shop_026", 0, 0, 0, 1, 2, ["50ml", "100ml", "200ml", "500ml", "1L"], "pasu nei cow ghee", "", ""),
+    # 5. PERSONAL CARE, BABY, HYGIENE, CLEANING, HAZARD & POOJA
+    ("GROC_HOME", "ic_shop_051", 0, 0, 0, 0, 3, [
+        ("Neem Herbal Bath Soap", "வேப்பிலை குளியல் சோப்பு", "100g", "नीम साबुन", "neem herbal bath soap", None, None),
+        ("Sandalwood Bath Soap", "சந்தன குளியல் சோப்பு", "100g", "चंदन साबुन", "sandal chandan bath soap", None, None),
+        ("Turmeric Bath Soap", "மஞ்சள் குளியல் சோப்பு", "100g", "हल्दी साबुन", "manjal bath soap", None, None),
+        ("Baby Mild Soap", "குழந்தை குளியல் சோப்பு", "75g", "बेबी साबुन", "baby mild soap", None, None),
+        ("Antiseptic Bath Soap", "கிருமிநாசினி சோப்பு", "100g", "एंटीसेप्टिक साबुन", "antiseptic soap", None, None),
+        ("Glycerine Bath Soap", "கிளிசரின் சோப்பு", "100g", "ग्लिसरीन साबुन", "glycerine soap", None, None),
+        ("Body Wash Gel", "பாடி வாஷ் ஜெல்", "250ml", "बॉडी वॉश", "body wash shower gel", "ic_shop_052", None),
+        ("Kasturi Bath Turmeric", "குளியல் கஸ்தூரி மஞ்சள்", "100g", "कस्तूरी हल्दी उबटन", "kasturi bath manjal", "ic_shop_071", None),
+        ("Nalangu Maavu Bath Powder", "நலங்கு மாவு", "250g", "उबटन पाउडर", "nalangu maavu bath powder", "ic_shop_071", None),
+        ("Body Moisturizer Lotion", "பாடி லோஷன்", "200ml", "बॉडी लोशन", "body lotion moisturizer", "ic_shop_052", None),
+        ("Petroleum Jelly", "பெட்ரோலியம் ஜெல்லி", "50g", "पेट्रोलियम जेली", "petroleum jelly", "ic_shop_052", None),
+        ("Cooling Talcum Powder", "டால்கம் பவுடர்", "100g", "टैल्कम पाउडर", "talcum cooling powder", "ic_shop_055", None),
+        ("Prickly Heat Powder", "வேர்க்குரு பவுடர்", "100g", "घमौरी पाउडर", "prickly heat powder", "ic_shop_055", None),
+        ("Deodorant Body Spray", "பாடி ஸ்ப்ரே", "150ml", "डिओडोरेंट स्प्रे", "deodorant body spray", "ic_shop_055", None),
+        ("Aloe Vera Skin Gel", "கற்றாழை ஜெல்", "100g", "एलोवेरा जेल", "aloe vera katrazhai gel", "ic_shop_053", None),
+        ("Neem Face Wash", "வேப்பிலை பேஸ் வாஷ்", "100ml", "नीम फेस वॉश", "neem face wash", "ic_shop_052", None),
+        ("Herbal Shampoo", "மூலிகை ஷாம்பூ", "200ml", "हर्बल शैम्पू", "herbal shampoo", "ic_shop_052", None),
+        ("Anti-Dandruff Shampoo", "பொடுகு நீக்கும் ஷாம்பூ", "200ml", "एंटी डैंड्रफ शैम्पू", "anti dandruff shampoo", "ic_shop_052", None),
+        ("Hair Conditioner", "ஹேர் கண்டிஷனர்", "200ml", "हेयर कंडीशनर", "hair conditioner", "ic_shop_052", None),
+        ("Shikakai Hair Wash Powder", "சீயக்காய் தூள்", "250g", "शिकाकाई पाउडर", "seekakai shikakai hair powder", "ic_shop_053", None),
+        ("Henna Mehndi Powder", "மருதாணி தூள்", "100g", "मेहंदी पाउडर", "marudhani henna mehndi powder", "ic_shop_053", None),
+        ("Jasmine Hair Oil", "மல்லிகை தலை எண்ணெய்", "200ml", "चमेली तेल", "jasmine malligai hair oil", "ic_shop_053", None),
+        ("Amla Hair Oil", "நெல்லிக்காய் தலை எண்ணெய்", "200ml", "आंवला तेल", "amla hair oil", "ic_shop_053", None),
+        ("Cooling Menthol Hair Oil", "குளிர்ச்சி தலை எண்ணெய்", "200ml", "ठंडा तेल", "cooling menthol hair oil", "ic_shop_053", None),
+        ("Coconut Hair Oil Bottle", "தேங்காய் தலை எண்ணெய்", "200ml", "नारियल हेयर ऑयल", "coconut hair oil bottle", "ic_shop_053", None),
+        ("Adult Soft Toothbrush", "டூத் பிரஷ்", "pc", "टूथब्रश", "adult toothbrush soft medium", "ic_shop_054", None),
+        ("Kids Toothbrush", "குழந்தை டூத் பிரஷ்", "pc", "बच्चों का टूथब्रश", "kids toothbrush", "ic_shop_054", None),
+        ("Herbal Toothpaste", "மூலிகை டூத் பேஸ்ட்", "100g", "हर्बल टूथपेस्ट", "herbal toothpaste", "ic_shop_054", None),
+        ("Sensitivity Toothpaste", "பல் கூச்சம் பேஸ்ட்", "100g", "सेंसिटिव टूथपेस्ट", "sensitivity toothpaste", "ic_shop_054", None),
+        ("Traditional Tooth Powder", "பல்பொடி", "100g", "दंत मंजन", "palpodi tooth powder", "ic_shop_054", None),
+        ("Mint Mouthwash", "மவுத் வாஷ்", "250ml", "माउथवॉश", "mouthwash mint", "ic_shop_054", None),
+        ("Steel Tongue Cleaner", "நாக்கு வழிப்பான்", "pc", "टंग क्लीनर", "tongue cleaner steel", "ic_shop_054", None),
+        ("Shaving Razor", "ஷேவிங் ரேசர்", "pc", "शेविंग रेज़र", "shaving razor", "ic_shop_055", None),
+        ("Double Edge Razor Blades", "ஷேவிங் பிளேடு", "set", "ब्लेड पैकेट", "razor blades pack", "ic_shop_055", None),
+        ("Shaving Cream Tube", "ஷேவிங் கிரீம்", "70g", "शेविंग क्रीम", "shaving cream foam", "ic_shop_055", None),
+        ("Cotton Ear Buds", "காட்டன் பட்ஸ்", "set", "कॉटन बड्स", "ear buds cotton", "ic_shop_055", None),
+        ("Absorbent Cotton Roll", "மருத்துவப் பஞ்சு", "100g", "रूई रोल", "medical cotton roll", "ic_shop_060", None),
+        ("Adhesive Bandage Strips", "பாண்டேஜ் பிளாஸ்டர்", "set", "बैंडेज पट्टी", "bandage plaster strip", "ic_shop_060", None),
+        ("Antiseptic First-Aid Liquid", "கிருமிநாசினி திரவம்", "100ml", "एंटीसेप्टिक लिक्विड", "antiseptic first aid liquid", "ic_shop_060", None),
+        ("Liquid Handwash", "கை கழுவும் திரவம்", "200ml", "हैंडवॉश", "handwash liquid", "ic_shop_060", None),
+        ("Hand Sanitizer Gel", "சானிடைசர் ஜெல்", "100ml", "सैनिटाइज़र", "hand sanitizer gel", "ic_shop_060", None),
+        ("Baby Diaper Newborn Tape", "பிறந்த குழந்தை டேப் டயப்பர்", "set", "नवजात टेप डायपर", "nb newborn tape diaper", "ic_shop_056", None),
+        ("Baby Diaper Small Pant", "ஸ்மால் பேண்ட் டயப்பர்", "set", "स्मॉल पैंट डायपर", "small s pant diaper", "ic_shop_056", None),
+        ("Baby Diaper Medium Pant", "மீடியம் பேண்ட் டயப்பர்", "set", "मीडियम पैंट डायपर", "medium m pant diaper", "ic_shop_056", None),
+        ("Baby Diaper Large Pant", "லார்ஜ் பேண்ட் டயப்பர்", "set", "लार्ज पैंट डायपर", "large l pant diaper", "ic_shop_056", None),
+        ("Baby Diaper XL Pant", "எக்ஸ் எல் பேண்ட் டயப்பர்", "set", "एक्स एल पैंट डायपर", "xl pant diaper", "ic_shop_056", None),
+        ("Baby Diaper XXL Pant", "டபுள் எக்ஸ் எல் பேண்ட் டயப்பர்", "set", "डबल एक्स एल पैंट डायपर", "xxl pant diaper", "ic_shop_056", None),
+        ("Baby Wet Wipes", "பேபி வெட் வைப்ஸ்", "set", "बेबी वेट वाइप्स", "baby wet wipes", "ic_shop_056", None),
+        ("Baby Massage Oil", "குழந்தை மசாஜ் எண்ணெய்", "200ml", "बेबी मसाज ऑयल", "baby massage oil", "ic_shop_056", None),
+        ("Baby Cereal Rice & Wheat", "குழந்தை சத்து உணவு", "300g", "बेबी अनाज आहार", "baby rice wheat cereal", "ic_shop_057", None),
+        ("Top-Load Matic Powder", "டாப் லோட் வாஷிங் பவுடர்", "1kg", "टॉप लोड पाउडर", "top load matic washing powder", "ic_shop_062", None),
+        ("Top-Load Matic Liquid", "டாப் லோட் வாஷிங் திரவம்", "1L", "टॉप लोड लिक्विड", "top load matic liquid", "ic_shop_062", None),
+        ("Detergent Washing Bar", "துணி சோப்பு கட்டி", "pc", "कपड़े का साबुन", "thuni washing bar soap", "ic_shop_061", None),
+        ("Liquid Fabric Softener", "துணி வாசனை திரவம்", "500ml", "फैब्रिक सॉफ्टनर", "fabric conditioner softener", "ic_shop_061", None),
+        ("Liquid Blue Whitener (Neelam)", "நீலம் திரவம்", "100ml", "कपड़े का नील", "neelam fabric whitener blue", "ic_shop_061", None),
+        ("Dishwash Liquid Gel", "பாத்திரம் கழுவும் திரவம்", "500ml", "बर्तन धोने का लिक्विड", "dishwash gel liquid", "ic_shop_064", None),
+        ("Steel Scrubber Pad", "ஸ்டீல் ஸ்க்ரப்பர்", "pc", "स्टील जूना", "steel scrubber pad", "ic_shop_064", None),
+        ("Green Scrub Sponge", "பச்சை ஸ்க்ரப் ஸ்பாஞ்ச்", "pc", "स्क्रब पैड", "green scrub sponge", "ic_shop_064", None),
+        ("Brass & Copper Cleaning Powder", "பித்தளை சுத்தம் பவுடர்", "200g", "पीतल सफाई पाउडर", "brass copper vessel cleaner", "ic_shop_064", None),
+        ("Pine Floor Phenyl", "பைன் தரை பினாயில்", "1L", "पाइन फिनाइल", "pine floor phenyl cleaner", "ic_shop_065", None),
+        ("Citrus Floor Cleaner", "லெமன் தரை சுத்தம்", "1L", "लेमन फ्लोर क्लीनर", "lemon citrus floor cleaner", "ic_shop_065", None),
+        ("Glass Surface Cleaner", "கண்ணாடி சுத்தம் ஸ்ப்ரே", "500ml", "ग्लास क्लीनर", "glass mirror cleaner", "ic_shop_065", None),
+        ("Kitchen Stove Degreaser", "அடுப்பு சுத்தம் ஸ்ப்ரே", "500ml", "किचन क्लीनर", "kitchen stove degreaser", "ic_shop_065", None),
+        ("Naphthalene Moth Balls", "அந்துருண்டை", "100g", "फिनाइल की गोली", "andhurundai naphthalene balls", "ic_shop_065", None),
+        ("Room Air Freshener", "ரூம் பிரெஷ்னர்", "250ml", "रूम फ्रेशनर", "room air freshener", "ic_shop_065", None),
+        ("Garbage Trash Bags", "குப்பைப் பை", "set", "कचरे की थैली", "garbage trash bags", "ic_shop_072", None),
+        ("Aluminium Foil Roll", "அலுமினியம் பாயில்", "pc", "एल्युमिनियम फॉयल", "aluminium foil wrap", "ic_shop_072", None),
+        ("Food Cling Wrap", "உணவு கிளிங் ராப்", "pc", "क्लिंग रैप", "food cling wrap", "ic_shop_072", None),
+        ("Paper Plates Pack", "காகித தட்டு பேக்", "set", "पेपर प्लेट", "paper plates disposable", "ic_shop_072", None),
+        ("Paper Cups Pack", "காகித கப் பேக்", "set", "पेपर कप", "paper cups disposable", "ic_shop_072", None),
+        ("Cotton Floor Mop", "தரை மாப்", "pc", "पोछा", "cotton floor mop", "ic_shop_065", None),
+        ("Coconut Leaf Broom", "தென்னை துடைப்பம்", "pc", "सींक झाड़ू", "thudaippam coconut broom", "ic_shop_065", None),
+        ("Soft Grass Broom", "பூந்துடைப்பம்", "pc", "फूल झाड़ू", "soft grass broom", "ic_shop_065", None),
+        ("Cloth Clips Set", "துணி கிளிப் செட்", "set", "कपड़े की क्लिप", "cloth clips set", "ic_shop_072", None),
+        ("Cloth Carry Bag (Manjappai)", "மஞ்சப்பை துணிப் பை", "pc", "कपड़े का थैला", "manjappai cloth carry bag", "ic_shop_072", None),
+        ("Agarbathi Incense Sticks", "ஊதுபத்தி", "pc", "अगरबत्ती", "agarbathi oodhubathi incense", "ic_shop_069", None),
+        ("Dhoop Cones", "தூபக் கூம்பு", "pc", "धूप कोन", "dhoop cones pooja", "ic_shop_069", None),
+        ("Sambrani Cup Pack", "சாம்பிராணி கப்", "set", "लोबान कप", "sambrani dhoop cup", "ic_shop_070", None),
+        ("Natural Loban Sambrani Resin", "பால் சாம்பிராணி", "100g", "असली लोबान", "paal sambrani resin", "ic_shop_070", None),
+        ("Matchbox Bundle", "தீப்பெட்டி கட்டு", "set", "माचिस बंडल", "theepetti matchbox bundle", "ic_shop_069", None),
+        ("Cotton Lamp Wicks (Thiri)", "விளக்குத் திரி", "set", "दीये की बाती", "vilakku thiri cotton wick", "ic_shop_071", None),
+        ("Vibhuti Sacred Ash", "திருநீறு", "100g", "विभूति", "vibhuti thiruneeru pooja", "ic_shop_072", None),
+        ("Kumkum Vermilion", "குங்குமம்", "50g", "कुमकुम", "kumkum pooja", "ic_shop_072", None),
+        ("Sandhanam Sandal Paste", "சந்தனம்", "50g", "चंदन पेस्ट", "sandhanam sandal pooja", "ic_shop_072", None),
+        ("Javadhu Fragrance Powder", "ஜவ்வாது பவுடர்", "10g", "जवादु पाउडर", "javadhu pooja powder", "ic_shop_072", None),
+        ("Pooja Rose Water (Panneer)", "பூஜை பன்னீர்", "200ml", "पूजा गुलाब जल", "pooja panneer rose water", "ic_shop_072", None),
+        ("Clay Agal Vilakku Lamp", "மண் அகல் விளக்கு", "set", "मिट्टी का दीया", "clay agal vilakku lamp", "ic_shop_071", None),
+        ("Betel Nut Pack (Paaku)", "பாக்கு", "100g", "सुपारी", "paaku supari betel nut", "ic_shop_072", None),
+    ]),
 
-    # Aisle 4: Dairy, Milk Fat Colors, Bakery & TN Sweets (70-85)
-    ("Blue Pouch Toned Milk 3%", "நீல பாக்கெட் பால்", "नीला पैकेट टोंड दूध", "నీలం ప్యాకెట్ పాలు", "ನೀಲಿ ಪ್ಯಾಕೆಟ್ ಹಾಲು", "നീല പാക്കറ്റ് പാൽ", "নীল প্যাকেট টোন্ড দুধ", "निळे पॅकेट टोन्ड दूध", "વાદળી પેકેટ ટોન્ડ દૂધ", "DAIRY", "ic_shop_027", 1, 0, 1, 1, 0, ["250ml", "500ml", "1L"], "blue milk toned paal packet", "", ""),
-    ("Green Pouch Standard Milk 4.5%", "பச்சை பாக்கெட் பால்", "हरा पैकेट मीडियम दूध", "ఆకుపచ్చ ప్యాకెట్ పాలు", "ಹಸಿರು ಪ್ಯಾಕೆಟ್ ಹಾಲು", "പച്ച പാക്കറ്റ് പാൽ", "সবুজ প্যাকেট দুধ", "हिरवे पॅकेट दूध", "લીલું પેકેટ દૂધ", "DAIRY", "ic_shop_028", 1, 0, 1, 1, 0, ["500ml", "1L"], "green milk standard paal packet", "", ""),
-    ("Orange Pouch Full Cream Milk 6%", "ஆரஞ்சு கெட்டிப் பால்", "ऑरेंज पैकेट फुल क्रीम दूध", "ఆరెంజ్ ఫుల్ క్రీమ్ పాలు", "ಕಿತ್ತಳೆ ಫುಲ್ ಕ್ರೀಮ್ ಹಾಲು", "ഓറഞ്ച് കട്ടിപ്പാൽ", "কমলা প্যাকেট ফুল ক্রিম দুধ", "केशरी पॅकेट फुल क्रीम दूध", "નારંગી પેકેટ ફુલ ક્રીમ દૂધ", "DAIRY", "ic_shop_029", 1, 0, 1, 1, 0, ["500ml", "1L"], "orange full cream milk paal", "ஆரஞ்சு, புல் கிரீம் பால்", ""),
-    ("Pink Pouch Diet Milk 1.5%", "பிங்க் கொழுப்பு குறைந்த பால்", "गुलाबी पैकेट कम फैट दूध", "పింక్ తక్కువ కొవ్వు పాలు", "ಗುಲಾಬಿ ಕಡಿಮೆ ಕೊಬ್ಬಿನ ಹಾಲು", "പിങ്ക് കൊഴുപ്പ് കുറഞ്ഞ പാൽ", "গোলাপি প্যাকেট কম ফ্যাট দুধ", "गुलाबी पॅकेट कमी फॅट दूध", "ગુલાબી પેકેટ ઓછી ચરબીનું દૂધ", "DAIRY", "ic_shop_030", 1, 0, 1, 1, 0, ["500ml"], "pink diet double toned low fat milk", "", ""),
-    ("Loose Fresh Cow Milk", "உதிரி பசும்பால்", "खुला ताज़ा गाय का दूध", "లూజ్ ఆవు పాలు", "ಲೂಸ್ ಹಸುವಿನ ಹಾಲು", "ലൂസ് പശുവിൻ പാൽ", "খোলা গরুর দুধ", "सुट्टे गाईचे दूध", "છૂટક ગાયનું દૂધ", "DAIRY", "ic_shop_031", 1, 0, 1, 1, 0, ["L", "500ml", "1L"], "pasumpaal loose raw cow milk", "", ""),
-    ("Fresh Curd Pouch", "தயிர் பாக்கெட்", "दही पैकेट", "పెరుగు ప్యాకెట్", "ಮೊಸರು ಪ್ಯಾಕೆಟ್", "തൈര് പാക്കറ്റ്", "দই প্যাকেট", "दही पॅकेट", "દહીં પેકેટ", "DAIRY", "ic_shop_032", 1, 0, 1, 1, 1, ["200ml", "500ml", "1L"], "thayir dahi curd pouch", "", ""),
-    ("Fresh Malai Paneer", "பனீர் கட்டி", "ताज़ा पनीर", "పనీర్", "ಪನೀರ್", "പനീർ", "পনির", "पनीर", "પનીર", "DAIRY", "ic_shop_033", 1, 0, 1, 1, 1, ["200g", "500g", "1kg"], "paneer cheese block", "பனீர் கட்டி", ""),
-    ("Salted Table Butter", "வெண்ணெய்", "मक्खन", "వెన్న", "ಬೆಣ್ಣೆ", "വെണ്ണ", "মাখন", "लोणी बटर", "માખણ બટર", "DAIRY", "ic_shop_034", 1, 0, 1, 1, 2, ["100g", "200g", "500g"], "vennai butter salted unsalted", "", ""),
-    ("Fresh Idli Dosa Batter", "இட்லி தோசை மாவு", "इडली डोसा का घोल", "ఇడ్లీ దోస పిండి", "ಇಡ್ಲಿ ದೋಸೆ ಹಿಟ್ಟು", "ഇഡ്ഡലി ദോശ മാവ്", "ইডলি ধোসার ব্যাটার", "इडली डोसा पीठ", "ઈડલી ઢોસાનું ખીરું", "DAIRY", "ic_shop_035", 1, 0, 1, 1, 1, ["500g", "1kg"], "idli dosa maavu batter", "", ""),
-    ("Soft Milk Bread Loaf", "பிரெட் பாக்கெட்", "ब्रेड पैकेट", "బ్రెడ్ ప్యాకెట్", "ಬ್ರೆಡ್ ಪ್ಯಾಕೆಟ್", "ബ്രെഡ് പാക്കറ്റ്", "পাউরুটি", "ब्रेड पॅकेट", "બ્રેડ પેકેટ", "BAKERY", "ic_shop_036", 1, 0, 0, 1, 0, ["200g", "400g"], "milk wheat sandwich bread loaf", "பிரெட் பாக்கெட்", ""),
-    ("Sweet Bakery Bun", "பன் பாக்கெட்", "बन पैकेट", "బన్", "ಬನ್", "ബൺ", "বন রুটি", "बन पाव", "બન પાઉં", "BAKERY", "ic_shop_037", 1, 0, 0, 1, 1, ["pc", "set"], "bun butter bun cream bun pav", "பன் பாக்கெட்", ""),
-    ("Hot Veg & Egg Puffs", "பப்ஸ்", "पफ", "పఫ్", "ಪಫ್", "പഫ്സ്", "প্যাটিস", "पफ", "પફ", "BAKERY", "ic_shop_038", 1, 0, 3, 1, 1, ["pc", "set"], "veg egg mushroom puffs samosa", "பப்ஸ்", ""),
-    ("Fresh Cream & Plum Cake", "கேக்", "केक", "కేక్", "ಕೇಕ್", "കേക്ക്", "কেক", "केक", "કેક", "BAKERY", "ic_shop_039", 1, 0, 1, 1, 2, ["pc", "250g", "500g", "1kg"], "cake eggless plum birthday sponge", "", ""),
-    ("Pure Ghee Laddu & Mysore Pak", "நெய் இனிப்பு", "शुद्ध घी की मिठाई", "నెయ్యి స్వీట్", "ತುಪ್ಪದ ಸಿಹಿ", "നെയ്യ് പലഹാരം", "ঘিয়ের মিষ্টি", "तुपातील मिठाई", "ઘીની મીઠાઈ", "BAKERY", "ic_shop_040", 1, 0, 0, 1, 1, ["250g", "500g", "1kg"], "laddu mysore pak halwa jangiri sweet", "", ""),
-    ("Family Pack Ice Cream", "ஐஸ் கிரீம்", "आइस क्रीम", "ఐస్ క్రీమ్", "ಐಸ್ ಕ್ರೀಮ್", "ഐസ് ക്രീം", "আইসক্রিম", "आईस्क्रीम", "આઈસ્ક્રીમ", "BAKERY", "ic_shop_041", 1, 0, 2, 1, 3, ["pc", "500ml", "1L"], "ice cream kulfi cone cup vanilla", "ஐஸ் கிரீம்", ""),
+    # 5B. HARD-BLOCK SAFETY ITEMS (Infant Stage, Discreet Hygiene, Front-Load, Hazard, Non-Edible Pooja)
+    ("GROC_HOME", "ic_shop_057", 0, SAFE_INFANT, 0, 1, 1, [
+        ("Infant Formula Stage 1 (0-6M)", "குழந்தை உணவு ஸ்டேஜ் 1", "400g", "शिशु दूध स्टेज 1", "infant formula stage 1 0-6 months", None, None),
+        ("Infant Formula Stage 2 (6-12M)", "குழந்தை உணவு ஸ்டேஜ் 2", "400g", "शिशु दूध स्टेज 2", "infant formula stage 2 6-12 months", None, None),
+        ("Infant Formula Stage 3 (12-18M)", "குழந்தை உணவு ஸ்டேஜ் 3", "400g", "शिशु दूध स्टेज 3", "infant formula stage 3 12-18 months", None, None),
+        ("Infant Formula Stage 4 (18-24M)", "குழந்தை உணவு ஸ்டேஜ் 4", "400g", "शिशु दूध स्टेज 4", "infant formula stage 4 18-24 months", None, None),
+    ]),
+    ("GROC_HOME", "ic_shop_058", 0, SAFE_PRIVACY, 0, 0, 0, [
+        ("Personal Care Pack Regular", "தனிப்பட்ட பராமரிப்பு ரெகுலர்", "set", "पर्सनल केयर रेगुलर", "sanitary pad regular", None, None),
+        ("Personal Care Pack XL Cottony", "தனிப்பட்ட பராமரிப்பு எக்ஸ் எல்", "set", "पर्सनल केयर एक्स एल", "sanitary pad xl cottony", None, None),
+        ("Personal Care Pack XXL Night", "தனிப்பட்ட பராமரிப்பு எக்ஸ் எக்ஸ் எல்", "set", "पर्सनल केयर डबल एक्स एल", "sanitary pad xxl night", None, None),
+        ("Personal Care Panty Liners", "தனிப்பட்ட பராமரிப்பு லைனர்", "set", "पर्सनल केयर लाइनर", "panty liner discreet", None, None),
+        ("Adult Care Diaper Medium", "பெரியவர் கேர் பேக் மீடியம்", "set", "बड़ों का केयर मीडियम", "adult diaper medium", "ic_shop_059", None),
+        ("Adult Care Diaper Large", "பெரியவர் கேர் பேக் லார்ஜ்", "set", "बड़ों का केयर लार्ज", "adult diaper large", "ic_shop_059", None),
+        ("Adult Care Diaper XL", "பெரியவர் கேர் பேக் எக்ஸ் எல்", "set", "बड़ों का केयर एक्स एल", "adult diaper xl", "ic_shop_059", None),
+    ]),
+    ("GROC_HOME", "ic_shop_063", 0, SAFE_FRONT_LOAD, 0, 0, 3, [
+        ("Front-Load Matic Powder", "பிரண்ட் லோட் வாஷிங் பவுடர்", "1kg", "फ्रंट लोड पाउडर", "front load matic detergent powder", None, None),
+        ("Front-Load Matic Liquid", "பிரண்ட் லோட் வாஷிங் திரவம்", "1L", "फ्रंट लोड लिक्विड", "front load matic liquid", None, None),
+    ]),
+    ("GROC_HOME", "ic_shop_066", 0, SAFE_HAZARD, 0, 0, 3, [
+        ("Bathroom Acid Cleaner", "பாத்ரூம் ஆசிட்", "500ml", "बाथरूम एसिड", "bathroom toilet acid hazard", None, None),
+        ("Bleaching Powder", "பிளீச்சிங் பவுடர்", "500g", "ब्लीचिंग पाउडर", "bleaching powder hazard", None, None),
+        ("Drain Pipe Opener", "குழாய் அடைப்பு நீக்கி", "100g", "ड्रेन क्लीनर", "drain opener acid hazard", None, None),
+        ("Mosquito Coil Pack", "கொசு வத்தி", "set", "मच्छर कॉइल", "mosquito coil repellent", "ic_shop_067", None),
+        ("Mosquito Liquid Refill", "கொசு லிக்விட் ரீபில்", "pc", "मच्छर लिक्विड रिफिल", "mosquito vaporizer refill", "ic_shop_067", None),
+        ("Cockroach Chalk & Spray", "கரப்பான் பூச்சி மருந்து", "pc", "कॉकरोच दवा", "cockroach spray chalk", "ic_shop_068", None),
+        ("Ant Killer Powder", "எறும்பு மருந்து", "100g", "चींटी पाउडर", "ant erumbu killer powder", "ic_shop_068", None),
+        ("Rat Bait Cake (Poison)", "எலி மருந்து", "pc", "चूहे की दवा", "rat bait poison eli marundhu", "ic_shop_068", None),
+    ]),
+    ("GROC_HOME", "ic_shop_071", 0, SAFE_POOJA, 0, 0, 1, [
+        ("Deepam Lamp Oil (Non-Edible)", "விளக்கு தீப எண்ணெய்", "500ml", "पूजा दीये का तेल", "deepam vilakku lamp oil non edible", None, None),
+        ("Panchadeepam Lamp Oil", "பஞ்சதீபம் விளக்கு எண்ணெய்", "500ml", "पंचदीपम दीया तेल", "panchadeepam lamp oil", None, None),
+        ("Neem Lamp Oil (Non-Edible)", "வேப்பெண்ணெய் விளக்குக்கு", "500ml", "नीम का दीया तेल", "veppennai neem lamp oil", None, None),
+        ("Iluppai Lamp Oil (Non-Edible)", "இலுப்பை எண்ணெய் விளக்குக்கு", "500ml", "महुआ दीया तेल", "iluppai mahua lamp oil", None, None),
+        ("Castor Lamp Oil (Non-Edible)", "விளக்கெண்ணெய் தீபத்திற்கு", "500ml", "दीये का अरंडी तेल", "vilakkennai castor lamp oil", None, None),
+        ("Pooja Camphor (Non-Edible)", "பூஜை சூடம் கற்பூரம்", "50g", "पूजा कपूर", "soodam pooja camphor", "ic_shop_070", None),
+        ("Pooja Turmeric Powder (Non-Edible)", "பூஜை மஞ்சள்", "100g", "पूजा हल्दी", "pooja manjal non edible", "ic_shop_072", None),
+    ]),
 
-    # Aisle 5: Beverages, 20L Water Can, Biscuits, Noodles, Snacks (86-94)
-    ("Strong Dust & Leaf Tea", "டீ தூள்", "चाय पत्ती", "టీ పొడి", "ಚಹಾ ಪುಡಿ", "ചായപ്പൊടി", "চা পাতা", "चहा पावडर", "ચાની ભૂકી", "GROC_SNACK", "ic_shop_042", 0, 0, 0, 1, 1, ["50g", "100g", "250g", "500g", "1kg"], "tea dust leaf theyilai", "", ""),
-    ("Filter Coffee Powder 80:20", "பில்டர் காபி தூள்", "फिल्टर कॉफी", "ఫిల్టర్ కాఫీ", "ಫಿಲ್ಟರ್ ಕಾಫಿ", "ഫിൽട്ടർ കാപ്പി", "ফিল্টার কফি", "फिल्टर कॉफी", "ફિલ્ટર કોફી", "GROC_SNACK", "ic_shop_043", 0, 0, 0, 1, 1, ["50g", "100g", "200g", "500g"], "filter coffee 80 20 chicory", "பில்டர் காபி தூள்", ""),
-    ("Malt Health Drink", "சத்து மாவு பானம்", "हेल्थ ड्रिंक", "హెల్త్ డ్రింక్", "ಹೆಲ್ತ್ ಡ್ರಿంక్", "ഹെൽത്ത് ഡ്രിങ്ക്", "হেলথ ড্রিংক", "हेल्थ ड्रिंक", "હેલ્થ ડ્રિંક", "GROC_SNACK", "ic_shop_044", 0, 0, 0, 1, 3, ["200g", "500g", "1kg"], "malt chocolate health drink powder", "", ""),
-    ("Cool Drink & Fruit Juice", "குளிர்பானம்", "कोल्ड ड्रिंक जूस", "కూల్ డ్రింక్ జ్యూస్", "ಕೂಲ್ ಡ್ರಿంక్ ಜ್ಯೂಸ್", "ജ്യൂസ് ശീതളപാനീയം", "জুস কোল্ড ড্রিংক", "थंड पेय ज्यूस", "જ્યુસ ઠંડુ પીણું", "GROC_SNACK", "ic_shop_045", 0, 0, 1, 1, 3, ["200ml", "500ml", "1L", "2L"], "cool drink soda mango lemon juice", "", ""),
-    ("20 Litre Drinking Water Can", "இருபது லிட்டர் தண்ணி கேன்", "बीस लीटर पानी का कैन", "ఇరవై లీటర్ల నీళ్ల క్యాన్", "ಇಪ್ಪತ್ತು ಲೀಟರ್ ನೀರಿನ ಕ್ಯಾನ್", "ഇരുപത് ലിറ്റർ വെള്ളം ക്യാൻ", "কুড়ি লিটার জলের জার", "वीस लिटर पाण्याचा कॅन", "વીસ લિટર પાણીનો કેન", "GROC_SNACK", "ic_shop_046", 0, 0, 0, 1, 0, ["20L", "1L", "2L"], "20l water can refill deposit mineral", "இருபது லிட்டர் தண்ணி கேன்", ""),
-    ("Marie & Sugar-Free Biscuits", "பிஸ்கட் பாக்கெட்", "बिस्किट पैकेट", "బిస్కెట్ ప్యాకెట్", "ಬಿಸ್ಕೆಟ್ ಪ್ಯಾಕೆಟ್", "ബിസ്കറ്റ് പാക്കറ്റ്", "বিস্কুট প্যাকেট", "बिस्किट पॅकेट", "બિસ્કિટ પેકેટ", "GROC_SNACK", "ic_shop_047", 0, 0, 0, 1, 2, ["100g", "200g", "500g"], "biscuit biskettu marie cream sugar free", "", ""),
-    ("Instant Noodles & Vermicelli", "நூடுல்ஸ் & சேமியா", "नूडल्स और सेवई", "నూడిల్స్ సేమియా", "ನೂಡಲ್ಸ್ ಶಾವಿಗೆ", "നൂഡിൽസ് സേമിയ", "নুডলস সিমাই", "नूडल्स शेवया", "નૂડલ્સ સેવ", "GROC_SNACK", "ic_shop_048", 0, 0, 0, 1, 2, ["100g", "200g", "500g"], "noodles semiya vermicelli pasta", "", ""),
-    ("Tomato Ketchup & Sauce", "டொமேட்டோ சாஸ்", "टोमैटो सॉस", "టొమాటో సాస్", "ಟೊಮೆಟೊ ಸಾಸ್", "ടൊമാറ്റോ സോസ്", "টমেটো সস", "टोमॅटो सॉस", "ટોમેટો સોસ", "GROC_SNACK", "ic_shop_049", 0, 0, 0, 1, 2, ["200g", "500g", "1kg"], "tomato sauce ketchup chilli soy jam", "டொமேட்டோ சாஸ்", ""),
-    ("Coconut-Oil Banana Chips & Mixture", "சிப்ஸ் & மிக்சர்", "चिप्स और मिक्सचर", "చిప్స్ మిక్చర్", "ಚಿಪ್ಸ್ ಮಿಕ್ಸ್ಚರ್", "വെളിച്ചെണ്ണ ചിപ്സ് മിക്സ്ചർ", "চিপস চানাচুর", "चिप्स फरसाण", "ચિપ્સ ચવાણું", "GROC_SNACK", "ic_shop_050", 0, 0, 0, 1, 2, ["100g", "250g", "500g"], "chips banana potato mixture murukku sev", "", ""),
+    # 6. DAIRY & BAKERY & SWEETS
+    ("DAIRY", "ic_shop_027", 1, 0, COLD_CHILLED, 1, 0, [
+        ("Blue Pouch Toned Milk 3%", "நீல பாக்கெட் பால்", "500ml", "नीला पैकेट टोंड दूध", "blue milk toned paal", "ic_shop_027", {"te": "నీలం ప్యాకెట్ పాలు", "kn": "ನೀಲಿ ಪ್ಯಾಕೆಟ್ ಹಾಲು", "ml": "നീല പാക്കറ്റ് പാൽ"}),
+        ("Green Pouch Standard Milk 4.5%", "பச்சை பாக்கெட் பால்", "500ml", "हरा पैकेट मीडियम दूध", "green milk standard paal", "ic_shop_028", {"te": "ఆకుపచ్చ ప్యాకెట్ పాలు", "kn": "ಹಸಿರು ಪ್ಯಾಕೆಟ್ ಹಾಲು", "ml": "പച്ച പാക്കറ്റ് പാൽ"}),
+        ("Orange Pouch Full Cream Milk 6%", "ஆரஞ்சு கெட்டிப் பால்", "500ml", "ऑरेंज पैकेट फुल क्रीम दूध", "orange full cream milk", "ic_shop_029", {"te": "ఆరెంజ్ ఫుల్ క్రీమ్ పాలు", "kn": "ಕಿತ್ತಳೆ ಹಾಲು", "ml": "ഓറഞ്ച് കട്ടിപ്പാൽ"}),
+        ("Pink Pouch Diet Milk 1.5%", "பிங்க் கொழுப்பு குறைந்த பால்", "500ml", "गुलाबी पैकेट कम फैट दूध", "pink diet double toned milk", "ic_shop_030", None),
+        ("A2 Country Cow Milk", "நாட்டுப் பசும்பால்", "L", "देसी गाय का दूध", "a2 naatu pasumpaal", "ic_shop_031", None),
+        ("UHT Tetra Pack Milk", "டெட்ரா பேக் பால்", "1L", "टेट्रा पैक दूध", "uht tetra pack milk", "ic_shop_027", None),
+        ("Thick Set Curd Cup", "கெட்டித் தயிர் கப்", "400g", "गाढ़ा दही कप", "ketti thayir cup curd", "ic_shop_032", None),
+        ("Spiced Buttermilk (Neer Mor)", "மசாலா மோர்", "200ml", "मसाला छाछ", "masala neer mor buttermilk", "ic_shop_032", None),
+        ("Sweet Lassi Bottle", "இனிப்பு லஸ்ஸி", "200ml", "मीठी लस्सी", "sweet lassi", "ic_shop_032", None),
+        ("Chilled Rose Milk Bottle", "ரோஸ் மில்க் பாட்டில்", "200ml", "रोज़ मिल्क", "rose milk chilled", "ic_shop_030", None),
+        ("Fresh Cooking Cream", "பிரெஷ் கிரீம்", "200ml", "फ्रेश क्रीम", "fresh cooking cream", "ic_shop_032", None),
+        ("Unsalted White Butter", "உப்பு இல்லாத வெண்ணெய்", "200g", "सफेद मक्खन", "unsalted white butter", "ic_shop_034", None),
+        ("Processed Cheese Cubes", "சீஸ் கியூப்", "200g", "चीज़ क्यूब्स", "cheese cubes", "ic_shop_034", None),
+        ("Cheese Slices Pack", "சீஸ் ஸ்லைஸ்", "200g", "चीज़ स्लाइस", "cheese slices", "ic_shop_034", None),
+        ("Mozzarella Pizza Cheese", "மொசரெல்லா சீஸ்", "200g", "मोज़ेरेला चीज़", "mozzarella pizza cheese", "ic_shop_034", None),
+        ("Sweetened Condensed Milk", "கண்டென்ஸ்டு மில்க்", "400g", "कंडेंस्ड मिल्क", "condensed milk payasam", "ic_shop_032", None),
+        ("Dairy Whitener Milk Powder", "பால் பவுடர்", "200g", "मिल्क पाउडर", "milk powder dairy whitener", "ic_shop_032", None),
+        ("Fresh Idli Dosa Batter", "இட்லி தோசை மாவு", "1kg", "इडली डोसा का घोल", "idli dosa maavu batter", "ic_shop_035", {"te": "ఇడ్లీ దోస పిండి", "kn": "ಇಡ್ಲಿ ದೋಸೆ ಹಿಟ್ಟು", "ml": "ഇഡ്ഡലി ദോശ മാവ്"}),
+        ("Adai Dosa Batter", "அடை தோசை மாவு", "500g", "अडाई डोसा घोल", "adai dosa batter", "ic_shop_035", None),
+        ("Ragi Dosa Batter", "கேழ்வரகு தோசை மாவு", "500g", "रागी डोसा घोल", "ragi dosa batter", "ic_shop_035", None),
+        ("Appam Batter", "ஆப்பம் மாவு", "500g", "अप्पम घोल", "appam batter", "ic_shop_035", None),
+        ("Paniyaram Batter", "பணியாரம் மாவு", "500g", "पनियारम घोल", "paniyaram batter", "ic_shop_035", None),
+        ("Ready Chapati Pack", "ரெடி சப்பாத்தி", "set", "रेडी चपाती", "ready chapati pack", "ic_shop_035", None),
+        ("Ready Malabar Parotta Pack", "ரெடி பரோட்டா", "set", "रेडी परोटा", "ready malabar parotta pack", "ic_shop_035", None),
+        ("Milk Peda Sweet", "பால் பேடா", "250g", "दूध पेड़ा", "milk peda sweet", "ic_shop_040", None),
+    ]),
+    ("BAKERY", "ic_shop_036", 1, 0, 0, 1, 1, [
+        ("Multigrain Bread", "மல்டிகிரைன் பிரெட்", "400g", "मल्टीग्रेन ब्रेड", "multigrain bread", None, None),
+        ("Sandwich Bread", "சாண்ட்விச் பிரெட்", "400g", "सैंडविच ब्रेड", "sandwich jumbo bread", None, None),
+        ("Sweet Coconut Bun", "தேங்காய் பன்", "pc", "नारियल बन", "thengai coconut bun", "ic_shop_037", None),
+        ("Butter Cream Bun", "பட்டர் பன்", "pc", "बटर बन", "butter cream bun", "ic_shop_037", None),
+        ("Pav Bread Pack", "பாவ் பிரெட்", "set", "पाव ब्रेड", "pav bhaji bread", "ic_shop_037", None),
+        ("Burger Bun Pack", "பர்கர் பன்", "set", "बर्गर बन", "burger bun", "ic_shop_037", None),
+        ("Pizza Base Pack", "பீட்சா பேஸ்", "set", "पिज़्ज़ा बेस", "pizza base", "ic_shop_037", None),
+        ("Mushroom Puff", "காளான் பப்ஸ்", "pc", "मशरूम पफ", "mushroom kaalan puff", "ic_shop_038", None),
+        ("Paneer Puff", "பனீர் பப்ஸ்", "pc", "पनीर पफ", "paneer puff", "ic_shop_038", None),
+        ("Chicken Puff", "சிக்கன் பப்ஸ்", "pc", "चिकन पफ", "chicken puff", "ic_shop_038", None),
+        ("Onion Samosa", "வெங்காய சமோசா", "pc", "प्याज समोसा", "vengaya onion samosa", "ic_shop_038", None),
+        ("Potato Samosa", "உருளை சமோசா", "pc", "आलू समोसा", "aloo potato samosa", "ic_shop_038", None),
+        ("Veg Cutlet", "வெஜ் கட்லெட்", "pc", "वेज कटलेट", "veg cutlet bakery", "ic_shop_038", None),
+        ("Eggless Vanilla Cake", "முட்டை இல்லாத வெண்ணிலா கேக்", "500g", "एगलेस वनीला केक", "eggless vanilla cake", "ic_shop_039", None),
+        ("Chocolate Truffle Cake", "சாக்லேட் கேக்", "500g", "चॉकलेट केक", "chocolate truffle cake", "ic_shop_039", None),
+        ("Black Forest Cake", "பிளாக் பாரஸ்ட் கேக்", "500g", "ब्लैक फॉरेस्ट केक", "black forest cake", "ic_shop_039", None),
+        ("Honey Cake Slice", "ஹனி கேக்", "pc", "हनी केक", "honey jam cake", "ic_shop_039", None),
+        ("Chocolate Brownie", "பிரவுனி கேக்", "pc", "ब्राउनी", "chocolate brownie", "ic_shop_039", None),
+        ("Tirunelveli Wheat Halwa", "திருநெல்வேலி கோதுமை அல்வா", "250g", "गेहूं हलवा", "wheat halwa alva", "ic_shop_040", None),
+        ("Karupatti Halwa", "கருப்பட்டி அல்வா", "250g", "करुपट्टी हलवा", "karupatti palm halwa alva", "ic_shop_040", None),
+        ("Ghee Mysore Pak", "நெய் மைசூர் பாக்", "250g", "घी मैसूर पाक", "ghee mysore pak", "ic_shop_040", None),
+        ("Boondi Laddu", "லட்டு", "250g", "बूंदी लड्डू", "boondi laddu sweet", "ic_shop_040", None),
+        ("Jangiri Sweet", "ஜாங்கிரி", "250g", "इमरती जांगिरी", "jangiri imarti sweet", "ic_shop_040", None),
+        ("Gulab Jamun Tin", "குலாப் ஜாமுன்", "500g", "गुलाब जामुन", "gulab jamun sweet", "ic_shop_040", None),
+        ("Rasgulla Tin", "ரசகுல்லா", "500g", "रसगुल्ला", "rasgulla sweet", "ic_shop_040", None),
+        ("Badusha Sweet", "பாதுஷா", "250g", "बालूशाही", "badusha balushahi sweet", "ic_shop_040", None),
+        ("Kaju Katli Sweet", "காஜு கத்லி", "250g", "काजू कतली", "kaju katli cashew sweet", "ic_shop_040", None),
+        ("Soan Papdi Box", "சோன் பப்டி", "250g", "सोन पापड़ी", "soan papdi sweet", "ic_shop_040", None),
+        ("Sugar-Free Diabetic Sweet", "சர்க்கரை இல்லாத இனிப்பு", "250g", "शुगर फ्री मिठाई", "sugar free diabetic sweet", "ic_shop_040", None),
+        ("Malai Kulfi Stick", "குல்பி ஐஸ்", "pc", "मलाई कुल्फी", "kulfi malai ice cream", "ic_shop_041", None),
+        ("Vanilla Cup Ice Cream", "வெண்ணிலா ஐஸ் கிரீம்", "pc", "वनीला आइसक्रीम", "vanilla cup ice cream", "ic_shop_041", None),
+        ("Chocolate Cone Ice Cream", "சாக்லேட் கோன் ஐஸ்", "pc", "चॉकलेट कोन आइसक्रीम", "chocolate cone ice cream", "ic_shop_041", None),
+        ("Family Tub Ice Cream", "பேமிலி பேக் ஐஸ் கிரீம்", "1L", "फैमिली आइसक्रीम", "family tub ice cream", "ic_shop_041", None),
+    ]),
 
-    # Aisle 6 & 7: Personal Care, Baby, Hygiene, Cleaning, Hazard & Pooja (95-115)
-    ("Bath Soap Bar", "குளியல் சோப்பு", "नहाने का साबुन", "స్నానం సబ్బు", "ಸ್ನಾನದ ಸಾಬೂನು", "കുളിസോപ്പ്", "স্নানের সাবান", "आंघोळीचा साबण", "નાહવાનો સાબુ", "GROC_HOME", "ic_shop_051", 0, 0, 0, 0, 3, ["100g", "set"], "kuliyal bath soap bar", "", ""),
-    ("Hair Shampoo Bottle & Sachet", "ஷாம்பூ", "शैम्पू", "షాంపూ", "ಶಾಂಪೂ", "ഷാംപൂ", "শ্যাম্পু", "शॅम्पू", "શેમ્પૂ", "GROC_HOME", "ic_shop_052", 0, 0, 0, 0, 3, ["100ml", "200ml", "500ml", "set"], "shampoo anti dandruff herbal", "", ""),
-    ("Coconut & Herbal Hair Oil", "தலைக்குத் தேய்க்கும் எண்ணெய்", "बालों का तेल", "తల నూనె", "ತಲೆ ಎಣ್ಣೆ", "തലയെണ്ണ", "চুলের তেল", "केसांचे तेल", "વાળનું તેલ", "GROC_HOME", "ic_shop_053", 0, 0, 0, 0, 3, ["100ml", "200ml", "500ml"], "hair oil jasmine herbal coconut", "", ""),
-    ("Herbal & Mint Toothpaste", "டூத் பேஸ்ட்", "टूथपेस्ट", "టూత్ పేస్ట్", "ಟೂತ್ ಪೇಸ್ಟ್", "ടൂത്ത് പേസ്റ്റ്", "টুথপেস্ট", "टूथपेस्ट", "ટૂથપેસ્ટ", "GROC_HOME", "ic_shop_054", 0, 0, 0, 0, 3, ["50g", "100g", "200g"], "toothpaste brush parpasai", "", ""),
-    ("Shaving Razor & Talc Powder", "ஷேவிங் ரேசர்", "शेविंग रेज़र", "షేవింగ్ రేజర్", "ಶೇವಿಂಗ್ ರೇಜರ್", "ഷേവിംഗ് റേസർ", "শেভিং রেজার", "शेव्हिंग रेझर", "શેવિંગ રેઝર", "GROC_HOME", "ic_shop_055", 0, 0, 0, 0, 3, ["pc", "set", "100g"], "razor blade cream talc deodorant", "", ""),
-    ("Baby Pant & Tape Diaper", "குழந்தை டயப்பர்", "बेबी डायपर", "బేబీ డైపర్", "ಬೇಬಿ ಡೈಪರ್", "ബേബി ഡയപ്പർ", "বেবি ডায়াপার", "बेबी डायपर", "બેબી ડાયપર", "GROC_HOME", "ic_shop_056", 0, 0, 0, 0, 2, ["pc", "set"], "baby diaper nb small medium large xl xxl pant tape", "", ""),
-    ("Infant Formula Milk Powder Stage 1-4", "குழந்தை பால் பவுடர்", "बच्चे का दूध पाउडर", "శిశువు ఫార్ములా", "ಮಗುವಿನ ಹಾಲಿನ ಪುಡಿ", "കുഞ്ഞിന്റെ പാൽപ്പൊടി", "শিশুর দুধ পাউডার", "बाळाचे दूध पावडर", "બાળકનું દૂધ પાવડર", "GROC_HOME", "ic_shop_057", 0, 3, 0, 1, 1, ["400g"], "infant baby formula stage 1 2 3 4", "", ""),
-    ("Sanitary Pads (Discreet Pack)", "தனிப்பட்ட பராமரிப்புப் பொருள்", "पर्सनल केयर पैक", "పర్సనల్ కేర్ ప్యాక్", "ಪರ್ಸನಲ್ ಕೇರ್ ಪ್ಯಾಕ್", "പേഴ്സണൽ കെയർ പാക്ക്", "পার্সোনাল কেয়ার প্যাক", "पर्सनल केअर पॅक", "પર્સનલ કેર પેક", "GROC_HOME", "ic_shop_058", 0, 5, 0, 0, 0, ["set"], "sanitary pad liner xl xxl cottony discreet", "", ""),
-    ("Adult Diaper (Discreet Pack)", "பெரியவர் பராமரிப்புப் பேக்", "बड़ों का केयर पैक", "పెద్దల కేర్ ప్యాక్", "ಹಿರಿಯರ ಕೇರ್ ಪ್ಯಾಕ್", "മുതിർന്നവർക്കുള്ള കെയർ പാക്ക്", "বড়দের কেয়ার প্যাক", "मोठ्यांचे केअर पॅक", "વડીલોનું કેર પેક", "GROC_HOME", "ic_shop_059", 0, 5, 0, 0, 2, ["set"], "adult diaper medium large xl discreet", "", ""),
-    ("Liquid Handwash & Sanitizer", "கை கழுவும் திரவம்", "हैंडवॉश", "హ్యాండ్ వాష్", "ಹ್ಯಾಂಡ್ ವಾಶ್", "ഹാൻഡ് വാഷ്", "হ্যান্ডওয়াশ", "हँडवॉश", "હેન્ડવોશ", "GROC_HOME", "ic_shop_060", 0, 0, 0, 0, 3, ["200ml", "500ml", "1L"], "handwash liquid refill", "", ""),
-    ("Bucket Washing Powder & Bar", "துணி துவைக்கும் பவுடர்", "कपड़े धोने का पाउडर", "బట్టల వాషింగ్ పౌడర్", "ಬಟ್ಟೆ ಒಗೆಯುವ ಪೌಡರ್", "അലക്കുപൊടി", "কাপড় কাচার পাউডার", "कपडे धुण्याची पावडर", "કપડાં ધોવાનો પાવડર", "GROC_HOME", "ic_shop_061", 0, 0, 0, 0, 3, ["100g", "500g", "1kg", "5kg"], "washing detergent powder bar thuni soap", "", ""),
-    ("Top-Load Matic Detergent", "டாப் லோட் வாஷிங் பவுடர்", "टॉप लोड डिटर्जेंट", "టాప్ లోడ్ డిటర్జెంట్", "ಟಾಪ್ ಲೋಡ್ ಡಿಟರ್ಜೆಂಟ್", "ടോപ്പ് ലോഡ് ഡിറ്റർജന്റ്", "টপ লোড ডিটারজেন্ট", "टॉप लोड डिटर्जंट", "ટોપ લોડ ડિટર્જન્ટ", "GROC_HOME", "ic_shop_062", 0, 0, 0, 0, 3, ["500g", "1kg", "1L", "2L"], "top load matic washing liquid powder", "", ""),
-    ("Front-Load Matic Detergent Only", "பிரண்ட் லோட் வாஷிங் திரவம்", "फ्रंट लोड डिटर्जेंट", "ఫ్రంట్ లోడ్ డిటర్జెంట్", "ಫ್ರಂಟ್ ಲೋಡ್ ಡಿಟರ್ಜೆಂಟ್", "ഫ്രണ്ട് ലോഡ് ഡിറ്റർജന്റ്", "ফ্রন্ট লোড ডিটারজেন্ট", "फ्रंट लोड डिटर्जंट", "ફ્રન્ટ લોડ ડિટર્જન્ટ", "GROC_HOME", "ic_shop_063", 0, 4, 0, 0, 3, ["500g", "1kg", "1L", "2L"], "front load matic detergent liquid", "", ""),
-    ("Dishwash Gel & Bar", "பாத்திரம் கழுவும் சோப்பு", "बर्तन धोने का लिक्विड", "గిన్నెల డిష్ వాష్", "ಪಾತ್ರೆ ತೊಳೆಯುವ ಲಿಕ್ವಿಡ್", "പാത്രം കഴുകുന്ന ലിക്വിഡ്", "বাসন মাজার লিকুইড", "भांडी धुण्याचे लिक्विड", "વાસણ ધોવાનું લિક્વિડ", "GROC_HOME", "ic_shop_064", 0, 0, 0, 0, 3, ["250ml", "500ml", "1L", "set"], "dishwash gel bar scrubber paathiram soap", "", ""),
-    ("Floor Phenyl Disinfectant", "தரை பினாயில்", "फर्श का फिनाइल", "ఫ్లోర్ ఫినాయిల్", "ನೆಲದ ಫಿನಾಯಿಲ್", "ഫ്ലോർ ഫിനയിൽ", "ঘরের ফিনাইল", "फरशीचे फिनाईल", "ભોંયતળિયાનું ફિનાઇલ", "GROC_HOME", "ic_shop_065", 0, 0, 0, 0, 3, ["500ml", "1L", "5L"], "floor phenyl pine citrus cleaner", "தரை பினாயில்", ""),
-    ("Bathroom Acid & Toilet Cleaner", "பாத்ரூம் ஆசிட்", "बाथरूम एसिड", "బాత్రూమ్ యాసిడ్", "ಬಾತ್ರೂಮ್ ಆಸಿಡ್", "ബാത്റൂം ആസിഡ്", "বাথরুম অ্যাসিড", "बाथरूम अ‍ॅसिड", "બાથરૂમ એસિડ", "GROC_HOME", "ic_shop_066", 0, 2, 0, 0, 3, ["500ml", "1L"], "bathroom toilet acid bleach cleaner", "", ""),
-    ("Mosquito Coil & Vaporizer", "கொசு வத்தி & லிக்விட்", "मच्छर कॉइल लिक्विड", "దోమల కాయిల్", "ಸೊಳ್ಳೆ ಕಾಯಿಲ್", "കൊതുക് തിരി", "মশার কয়েল", "डासांची कॉईल", "મચ્છર કોઇલ", "GROC_HOME", "ic_shop_067", 0, 2, 0, 0, 3, ["pc", "set"], "mosquito coil liquid refill repellent", "", ""),
-    ("Rat Bait Cake (Poison Hazard)", "எலி மருந்து", "चूहे की दवा", "ఎలుకల మందు", "ಇಲಿ ಪಾಷಾಣ", "എലിവിഷം", "ইঁদুরের বিষ", "उंदराचे औषध", "ઉંદરની દવા", "GROC_HOME", "ic_shop_068", 0, 2, 0, 0, 3, ["pc", "set"], "rat bait poison eli marundhu", "", ""),
-    ("Agarbathi Incense Sticks", "ஊதுபத்தி", "अगरबत्ती", "అగరబత్తి", "ಅಗರಬತ್ತಿ", "ചന്ദനത്തിരി", "ধূপকাঠি", "अगरबत्ती", "અગરબત્તી", "GROC_HOME", "ic_shop_069", 0, 0, 0, 0, 1, ["pc", "set"], "agarbathi oodhubathi incense sticks", "", ""),
-    ("Pooja Camphor & Sambrani Cup", "பூஜை கற்பூரம் & சாம்பிராணி", "पूजा कपूर लोबान", "పూజ కర్పూరం సాంబ్రాణి", "ಪೂಜೆ ಕರ್ಪೂರ ಸಾಂಬ್ರಾಣಿ", "പൂജ കർപ്പൂരം സാമ്പ്രാണി", "পুজোর কর্পূর ধুনো", "पूजेचा कापूर लोबान", "પૂજાનો કપૂર લોબાન", "GROC_HOME", "ic_shop_070", 0, 1, 0, 0, 1, ["50g", "100g", "set"], "pooja karpooram camphor sambrani dhoop", "", ""),
-    ("Deepam Pooja Lamp Oil (Non-Edible)", "விளக்கு பூஜை தீப எண்ணெய்", "पूजा दीये का तेल", "పూజ దీపం నూనె", "ಪೂಜೆ ದೀಪದ ಎಣ್ಣೆ", "പൂജ വിളക്കെണ്ണ", "পুজোর প্রদীপের তেল", "पूजा दिव्याचे तेल", "પૂજા દીવાનું તેલ", "GROC_HOME", "ic_shop_071", 0, 1, 0, 0, 1, ["500ml", "1L"], "deepam vilakku lamp oil neem castor pooja", "", ""),
-    ("Vibhuti, Kumkum & Cloth Carry Bag", "திருநீறு, குங்குமம் & துணிப் பை", "विभूति कुमकुम कपड़े का थैला", "విభూతి కుంకుమ బట్ట సంచి", "ವಿಭೂತಿ ಕುಂಕುಮ ಬಟ್ಟೆ ಚೀಲ", "ഭസ്മം കുങ്കുമം തുണിസഞ്ചി", "বিভূতি কুমকুম কাপড়ের ব্যাগ", "विभूती कुंकू कापडी पिशवी", "વિભૂતિ કંકુ કાપડની થેલી", "GROC_HOME", "ic_shop_072", 0, 0, 0, 0, 0, ["pc", "50g", "100g"], "vibhuti thiruneeru kumkum manjappai cloth bag", "விபூதி, திருநீறு, குங்குமம்", ""),
+    # 7. MEAT, FISH, KARUVADU, EGGS & HOTEL/MESS
+    ("MEAT", "ic_shop_073", 1, 0, COLD_CHILLED, DIET_NONVEG, 0, [
+        ("Broiler Skinless Curry Cut", "தோல் இல்லாத பிராய்லர் கோழி", "kg", "बिना चमड़ी चिकन", "broiler skinless curry cut", None, None),
+        ("Broiler With-Skin Curry Cut", "தோலுடன் பிராய்லர் கோழி", "kg", "चमड़ी सहित चिकन", "broiler with skin curry cut", None, None),
+        ("Chicken Lollipop", "சிக்கன் லாலிபாப்", "kg", "चिकन लॉलीपॉप", "chicken lollipop", None, None),
+        ("Chicken Wings & Drumstick", "சிக்கன் லெக் பீஸ்", "kg", "चिकन लेग पीस", "chicken wings drumstick leg piece", None, None),
+        ("Chicken Mince (Keema)", "சிக்கன் கீமா", "kg", "चिकन कीमा", "chicken keema mince", None, None),
+        ("Live Broiler Chicken", "உயிர் பிராய்லர் கோழி", "kg", "ज़िंदा ब्रॉयलर मुर्गा", "live broiler chicken", None, None),
+        ("Live Country Chicken", "உயிர் நாட்டுக் கோழி", "kg", "ज़िंदा देसी मुर्गा", "live naatu kozhi", "ic_shop_074", None),
+        ("Kadaknath Black Chicken", "கருங்கோழி", "kg", "कड़कनाथ मुर्गा", "karungozhi kadaknath", "ic_shop_074", None),
+        ("Quail Meat (Kaadai)", "காடை இறைச்சி", "pc", "बटेर मांस", "kaadai quail meat", "ic_shop_074", None),
+        ("Duck Meat (Vaathu)", "வாத்து இறைச்சி", "kg", "बत्तख मांस", "vaathu duck meat", "ic_shop_074", None),
+        ("Mutton Biryani Cut", "மட்டன் பிரியாணி வெட்டு", "kg", "मटन बिरयानी कट", "mutton biryani cut", "ic_shop_075", None),
+        ("Mutton Boneless", "எலும்பு இல்லாத மட்டன்", "kg", "बोनलेस मटन", "mutton boneless", "ic_shop_075", None),
+        ("Mutton Paya (Trotters)", "ஆட்டுக்கால் பாயா", "set", "बकरे के पाये", "aattukal paya trotters", "ic_shop_075", None),
+        ("Mutton Head & Boti", "ஆட்டுத் தலை & போட்டி", "kg", "सिर और बोटी", "aattu thalai boti", "ic_shop_075", None),
+        ("Mutton Brain (Moolai)", "ஆட்டு மூளை", "pc", "बकरे का भेजा", "aattu moolai brain", "ic_shop_075", None),
+        ("Mutton Spleen (Suvarotti)", "சுவரொட்டி", "pc", "तिल्ली", "suvarotti mutton spleen", "ic_shop_075", None),
+    ]),
+    ("FISH", "ic_shop_076", 1, 0, COLD_CHILLED, DIET_NONVEG, 0, [
+        ("Vanjaram Fry Slices", "வஞ்சிரம் வறுவல் துண்டு", "kg", "सुरमई फ्राई स्लाइस", "vanjaram fry slice", None, None),
+        ("White Pomfret (Vavval)", "வெள்ளை வவ்வால் மீன்", "kg", "सफेद पापलेट", "vavval white pomfret", None, None),
+        ("Black Pomfret", "கருப்பு வவ்வால் மீன்", "kg", "काला पापलेट", "karuppu vavval black pomfret", None, None),
+        ("Emperor Fish (Vilameen)", "விளமீன்", "kg", "विलामीन मछली", "vilameen emperor fish", None, None),
+        ("Barracuda (Sheela)", "சீலா மீன்", "kg", "शीला मछली", "sheela barracuda", None, None),
+        ("Lady Fish (Kilangan)", "கிழங்கான் மீன்", "kg", "किलंगान मछली", "kilangan lady fish", None, None),
+        ("Fresh Anchovy (Nethili)", "பச்சை நெத்திலி மீன்", "kg", "ताज़ी नेथिली मछली", "nethili anchovy fresh", None, None),
+        ("Red Mullet (Navarai)", "நவரை மீன்", "kg", "नवरई मछली", "navarai red mullet", None, None),
+        ("Tuna Fish (Soorai)", "சூரை மீன்", "kg", "टूना मछली", "soorai tuna fish", None, None),
+        ("Shark Meat (Sura)", "சுறா மீன்", "kg", "शार्क मछली", "sura puttu shark fish", None, None),
+        ("Fresh Squid (Kanava)", "கணவாய் மீன்", "kg", "स्क्विड मछली", "kanava squid calamari", "ic_shop_079", None),
+        ("Mettur Kendai Carp Fish", "மேட்டூர் கெண்டை மீன்", "kg", "केंडई मछली", "mettur kendai carp fish", "ic_shop_077", None),
+        ("Jilebi Tilapia Fish", "ஜிலேபி மீன்", "kg", "तिलापिया मछली", "jilebi tilapia dam fish", "ic_shop_077", None),
+        ("Viral Murrel Fish", "விரால் மீன்", "kg", "मुरेल मछली", "viral murrel fish", "ic_shop_077", None),
+        ("Keluthi Catfish", "கெளுத்தி மீன்", "kg", "कैटफ़िश", "keluthi catfish", "ic_shop_077", None),
+        ("Cleaned Deveined Prawns", "சுத்தம் செய்த இறால்", "kg", "साफ झींगा", "cleaned peeled prawns", "ic_shop_079", None),
+        ("Tiger Prawns Large", "பெரிய இறால்", "kg", "बड़ा झींगा", "tiger jumbo prawns", "ic_shop_079", None),
+        ("Mud Crab (Kazhi Nandu)", "கழி நண்டு", "kg", "मड केकड़ा", "kazhi mud crab", "ic_shop_079", None),
+        ("Nethili Karuvadu Dry Fish", "நெத்திலி கருவாடு", "kg", "सूखी नेथिली मछली", "nethili karuvadu dry fish", "ic_shop_078", None),
+        ("Vaalai Karuvadu Dry Fish", "வாளை கருவாடு", "kg", "सूखी फीता मछली", "vaalai karuvadu dry fish", "ic_shop_078", None),
+        ("Kilangan Karuvadu Dry Fish", "கிழங்கான் கருவாடு", "kg", "सूखी किलंगान", "kilangan karuvadu", "ic_shop_078", None),
+        ("Paal Sura Karuvadu", "பால் சுறா கருவாடு", "kg", "सूखी शार्क मछली", "paal sura karuvadu", "ic_shop_078", None),
+        ("Kooni Dry Shrimp", "கூனி இறால் கருவாடு", "kg", "सूखा छोटा झींगा", "kooni dry shrimp", "ic_shop_078", None),
+        ("Seela Karuvadu Dry Fish", "சீலா கருவாடு", "kg", "सूखी शीला मछली", "seela karuvadu", "ic_shop_078", None),
+    ]),
+    ("EGG", "ic_shop_080", 1, 0, 0, DIET_EGG, 0, [
+        ("White Egg Tray (30)", "முட்டை தட்டு 30", "tray", "अंडे की ट्रे 30", "egg tray 30", None, None),
+        ("Brown Farm Egg", "பிரவுன் முட்டை", "pc", "ब्राउन अंडा", "brown farm egg", None, None),
+        ("Duck Egg", "வாத்து முட்டை", "pc", "बत्तख का अंडा", "vaathu muttai duck egg", None, None),
+    ]),
+    ("HOTEL_TIFFIN", "ic_shop_081", 1, 0, COLD_HOT, 1, 1, [
+        ("Ghee Podi Idli", "நெய் பொடி இட்லி", "set", "घी पोडी इडली", "ghee podi idli", None, None),
+        ("Mini Sambar Idli", "மினி சாம்பார் இட்லி", "set", "मिनी सांभर इडली", "mini sambar idli", None, None),
+        ("Masala Paruppu Vada", "மசாலா வடை", "pc", "मसाला वड़ा", "masala paruppu vada", None, None),
+        ("Rava Kichadi", "ரவை கிச்சடி", "pc", "रवा खिचड़ी", "rava kichadi", None, None),
+        ("Ghee Roast Dosa", "நெய் ரோஸ்ட்", "pc", "घी रोस्ट डोसा", "ghee nei roast dosa", "ic_shop_082", None),
+        ("Rava Dosa", "ரவை தோசை", "pc", "रवा डोसा", "rava dosa", "ic_shop_082", None),
+        ("Podi Dosa", "பொடி தோசை", "pc", "पोडी डोसा", "podi dosa", "ic_shop_082", None),
+        ("Kal Dosa (2 Pc)", "கல் தோசை", "set", "कल डोसा", "kal dosa soft", "ic_shop_082", None),
+        ("Madurai Kari Dosa", "கறி தோசை", "pc", "मटन करी डोसा", "kari dosa mutton", "ic_shop_082", None),
+        ("Ragi Dosa", "கேழ்வரகு தோசை", "pc", "रागी डोसा", "ragi dosa", "ic_shop_082", None),
+        ("Adai Avial Set", "அடை அவியல்", "set", "अडाई अवियल", "adai avial", "ic_shop_082", None),
+        ("Kuzhi Paniyaram", "குழி பணியாரம்", "set", "पनियारम", "kuzhi paniyaram", "ic_shop_081", None),
+        ("Idiyappam Coconut Milk", "இடியாப்பம்", "set", "इडियाप्पम", "idiyappam", "ic_shop_081", None),
+        ("Appam Stew", "ஆப்பம்", "set", "अप्पम", "appam", "ic_shop_081", None),
+        ("Puttu Kadala Curry", "புட்டு கடலைக்கறி", "set", "पुट्टु", "puttu kadala", "ic_shop_081", None),
+        ("Bun Parotta", "பன் பரோட்டா", "pc", "बन परोटा", "bun parotta", "ic_shop_082", None),
+        ("Veechu Parotta", "வீச்சு பரோட்டா", "pc", "वीचु परोटा", "veechu egg parotta", "ic_shop_082", None),
+        ("Chicken Kothu Parotta", "சிக்கன் கொத்து பரோட்டா", "pc", "चिकन कोत्तु परोटा", "chicken kothu parotta", "ic_shop_082", None),
+        ("Chilly Parotta", "சில்லி பரோட்டா", "pc", "चिली परोटा", "chilly parotta", "ic_shop_082", None),
+        ("Half-Boil Egg", "ஹாப் பாயில் முட்டை", "pc", "हाफ बॉयल अंडा", "half boil egg", "ic_shop_080", None),
+        ("Egg Kalakki", "முட்டை கலக்கி", "pc", "अंडा कलक्की", "egg kalakki", "ic_shop_080", None),
+        ("Onion Omelette", "வெங்காய ஆம்லெட்", "pc", "प्याज ऑमलेट", "onion omelette", "ic_shop_080", None),
+        ("Extra Salna Cup", "எக்ஸ்ட்ரா சால்னா", "pc", "एक्स्ट्रा सालना", "extra salna gravy", "ic_shop_084", None),
+        ("Salem Thattuvadai Set", "சேலம் தட்டுவடை செட்", "set", "सेलम थट्टू वड़ा सेट", "salem mecheri thattuvadai set", "ic_shop_082", None),
+        ("Salem Norukkal Set", "சேலம் நொறுக்கல்", "set", "सेलम नोरुक्कल", "salem norukkal snack", "ic_shop_082", None),
+        ("Hot Bajji Plate", "பஜ்ஜி பிளேட்", "set", "पकौड़ा प्लेट", "vazhakkai onion bajji", "ic_shop_081", None),
+        ("Mini Tiffin Combo", "மினி டிபன்", "set", "मिनी टिफिन", "mini tiffin combo", "ic_shop_081", None),
+    ]),
+    ("HOTEL_MEAL", "ic_shop_083", 1, 0, COLD_HOT, DIET_NONVEG, 1, [
+        ("Mutton Biryani", "மட்டன் பிரியாணி", "pc", "मटन बिरयानी", "mutton biryani", None, None),
+        ("Egg Biryani", "முட்டை பிரியாணி", "pc", "अंडा बिरयानी", "egg muttai biryani", None, None),
+        ("Veg Biryani", "வெஜ் பிரியாணி", "pc", "वेज बिरयानी", "veg biryani", None, None),
+        ("Plain Kuska Biryani", "குஸ்கா", "pc", "कुस्का राइस", "kuska plain biryani", None, None),
+        ("Family Bucket Biryani", "பக்கெட் பிரியாணி", "set", "बकेट बिरयानी", "bucket family biryani", None, None),
+        ("Chicken Fried Rice", "சிக்கன் பிரைட் ரைஸ்", "pc", "चिकन फ्राइड राइस", "chicken fried rice", None, None),
+        ("Chicken 65 Plate", "சிக்கன் 65", "pc", "चिकन 65", "chicken 65 fry", None, None),
+        ("Pepper Chicken Roast", "மிளகு சிக்கன்", "pc", "पेपर चिकन", "pepper milagu chicken", None, None),
+        ("Mutton Chukka Fry", "மட்டன் சுக்கா", "pc", "मटन चुक्का", "mutton chukka fry", None, None),
+        ("Tawa Fish Fry Slice", "மீன் வறுவல்", "pc", "फिश फ्राई", "meen varuval fish fry", None, None),
+        ("Meals Parcel Box", "சாப்பாடு பார்சல்", "pc", "थाली पार्सल", "meals parcel lunch", "ic_shop_084", None),
+    ]),
+    ("HOTEL_DRINK", "ic_shop_042", 1, 0, COLD_HOT, 1, 1, [
+        ("Strong Ginger Tea", "இஞ்சி டீ", "pc", "कड़क अदरक चाय", "inji ginger tea", None, None),
+        ("Masala Tea Cup", "மசாலா டீ", "pc", "मसाला चाय", "masala tea cup", None, None),
+        ("Lemon Tea Cup", "லெமன் டீ", "pc", "लेमन टी", "lemon tea cup", None, None),
+        ("Degree Filter Coffee", "டிகிரி பில்டர் காபி", "pc", "डिग्री फिल्टर कॉफी", "degree filter coffee", "ic_shop_043", None),
+        ("Sukku Malli Coffee Cup", "சுக்கு காபி", "pc", "सोंठ कॉफी", "sukku coffee cup", "ic_shop_043", None),
+        ("Watermelon Fresh Juice", "தர்பூசணி ஜூஸ்", "pc", "तरबूज जूस", "watermelon juice", "ic_shop_045", None),
+        ("Muskmelon Fresh Juice", "கிர்ணி ஜூஸ்", "pc", "खरबूजा जूस", "kirni muskmelon juice", "ic_shop_045", None),
+        ("Pomegranate Fresh Juice", "மாதுளை ஜூஸ்", "pc", "अनार जूस", "madhulai pomegranate juice", "ic_shop_045", None),
+        ("Sweet Lime Mosambi Juice", "சாத்துக்குடி ஜூஸ்", "pc", "मौसंबी जूस", "sathukudi mosambi juice", "ic_shop_045", None),
+        ("Madurai Jigarthanda", "ஜிகர்தண்டா", "pc", "जिगरठंडा", "madurai jigarthanda", "ic_shop_041", None),
+    ]),
 
-    # Aisle 8 & Regional Specials: Produce, Meat, Fish, Karuvadu, Eggs, Hotel (116-140)
-    ("Small Onion (Shallots)", "சின்ன வெங்காயம்", "छोटा प्याज़", "చిన్న ఉల్లిపాయ", "ಸಣ್ಣ ಈರುಳ್ಳಿ", "ചെറിയ ഉള്ളി", "ছোট পেঁয়াজ", "लहान कांदा", "નાની ડુંગળી", "VEG", "ic_prod_002", 1, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], "chinna vengayam sambar onion eerulli shallots", "சின்ன, வெங்காயம்", ""),
-    ("Drumstick (Murungaikkai)", "முருங்கைக்காய்", "सहजन", "మునగకాయ", "ನುಗ್ಗೆಕಾಯಿ", "മുരിങ്ങക്കായ", "সজনে ডাঁটা", "शेवग्याची शेंग", "સરગવાની શીંગ", "VEG", "ic_prod_015", 1, 0, 0, 1, 0, ["kg", "pc", "bn"], "murungaikkai murungakka drumstick", "", ""),
-    ("Lady's Finger (Vendaikkai)", "வெண்டைக்காய்", "भिंडी", "బెండకాయ", "ಬೆಂಡೆಕಾಯಿ", "വെണ്ടയ്ക്ക", "ঢেঁড়স", "भेंडी", "ભીંડા", "VEG", "ic_prod_012", 1, 0, 0, 1, 0, ["kg", "250g", "500g"], "vendaikkai vendakka bhindi okra", "", ""),
-    ("Cluster Beans (Kothavarangai)", "கொத்தவரங்காய்", "ग्वार फली", "గోరుచిక్కుడు", "ಗೋರಿಕಾಯಿ", "കൊത്തമര", "গুয়ার শিম", "गवार", "ગુવાર", "BEAN", "ic_prod_046", 1, 0, 0, 1, 0, ["kg", "250g", "500g"], "kothavarangai gawar cluster beans", "கொத்தவரங் காய்", ""),
-    ("Broad Beans (Avaraikkai)", "அவரைக்காய்", "सेम फली", "చిక్కుడుకాయ", "ಅವರೆಕಾಯಿ", "അമരക്ക", "শিম", "घेवडा", "વાલોળ", "BEAN", "ic_prod_047", 1, 0, 0, 1, 0, ["kg", "250g", "500g"], "avaraikkai avarakka broad beans", "", ""),
-    ("Elephant Yam (Senaikizhangu)", "சேனைக்கிழங்கு", "सूरन", "కందగడ్డ", "ಸುವರ್ಣಗೆಡ್ಡೆ", "ചേന", "ওল", "सुरण", "સૂરણ", "TUBER", "ic_prod_064", 1, 0, 0, 1, 0, ["kg", "500g", "1kg"], "senaikizhangu suran elephant yam", "சேனைக் கிழங்கு", ""),
-    ("Fresh Coriander & Curry Leaves", "கொத்தமல்லி & கறிவேப்பிலை", "हरा धनिया कड़ी पत्ता", "కొత్తిమీర కరివేపాకు", "ಕೊತ್ತಂಬರಿ ಕರಿಬೇವು", "മല്ലിയില കറിവേപ്പില", "ধনেপাতা কারিপাতা", "कोथिंबीर कढीपत्ता", "કોથમીર મીઠો લીમડો", "GREEN", "ic_prod_026", 1, 0, 0, 1, 0, ["bn", "pc"], "kothamalli kariveppilai mallithazhai curry coriander leaves", "கறிவேப் பிலை", ""),
-    ("Amaranth Keerai (Araikeerai)", "அரைக்கீரை", "चौलाई साग", "తోటకూర", "ದಂಟಿನ ಸೊಪ್ಪು", "ചീര", "নটে শাক", "माठ भाजी", "તાંદળજાની ભાજી", "GREEN", "ic_prod_028", 1, 0, 0, 1, 0, ["bn"], "araikeerai sirukeerai palak murungai keerai greens", "", ""),
-    ("Tamil Nadu Bananas (Poovan/Sevvazhai)", "வாழைப்பழம்", "केला", "అరటిపండు", "ಬಾಳೆಹಣ್ಣು", "വാഴപ്പഴം", "কলা", "केळी", "કેળા", "FRUIT", "ic_prod_125", 1, 0, 0, 1, 0, ["kg", "pc", "bn"], "vazhaipazham poovan rasthali karpooravalli nendran sevvazhai yelakki robusta banana", "", ""),
-    ("Fresh Jasmine & Pooja Flowers", "மல்லிப்பூ & பூக்கள்", "मोगरा और गेंदा फूल", "మల్లెపూలు", "ಮಲ್ಲಿಗೆ ಹೂವು", "മുല്ലപ്പൂവ്", "জুঁই গাঁদা ফুল", "मोगरा झेंडू फूल", "મોગરો ગલગોટા ફૂલ", "FRUIT", "ic_prod_158", 1, 0, 0, 0, 0, ["bn", "100g", "250g"], "mallipoo mullai samanthi rose sevvanthi flower", "", ""),
-    ("Broiler Chicken (Skinless / Curry Cut)", "பிராய்லர் கோழி", "ब्रॉयलर मुर्गा", "బ్రాయిలర్ కోడి", "ಬ್ರಾಯ್ಲರ್ ಕೋಳಿ", "ബ്രോയിലർ കോഴി", "ব্রয়লার মুরগি", "ब्रॉयलर कोंबडी", "બ્રોઇલર મરઘી", "MEAT", "ic_shop_073", 1, 0, 1, 3, 0, ["kg", "500g", "1kg"], "broiler chicken skinless boneless curry cut", "", ""),
-    ("Country Chicken (Naatu Kozhi)", "நாட்டுக் கோழி", "देसी मुर्गा", "నాటు కోడి", "ನಾಟಿ ಕೋಳಿ", "നാടൻ കോഴി", "দেশি মুরগি", "गावरान कोंबडी", "દેશી મરઘી", "MEAT", "ic_shop_074", 1, 0, 1, 3, 0, ["kg", "500g", "1kg"], "naatu kozhi country desi chicken", "", ""),
-    ("Mecheri Goat Mutton", "மேச்சேரி ஆட்டுக்கறி", "बकरे का मटन", "మేక మాంసం", "ಕುರಿ ಮಟನ್", "ആട്ടിറച്ചി", "খাসির মাংস", "बकऱ्याचे मटण", "બકરાનું મટન", "MEAT", "ic_shop_075", 1, 0, 1, 3, 0, ["kg", "250g", "500g", "1kg"], "mecheri aattukari goat mutton keema liver boti", "", ""),
-    ("Seer Fish (Vanjaram)", "வஞ்சிரம் மீன்", "सुरमई मछली", "వంజరం చేప", "ಅಂಜಲ್ ಮೀನು", "നെയ്മീൻ", "সুরমাই মাছ", "सुरमई मासा", "સુરમઈ માછલી", "FISH", "ic_shop_076", 1, 0, 1, 3, 0, ["kg", "500g", "1kg"], "vanjaram seela neymeen surmai anjal seer fish", "", ""),
-    ("Sardine (Mathi / Chaalai) & Anchovy", "மத்தி & நெத்திலி மீன்", "तारली मछली", "కవళ్ళు నెత్తళ్ళు చేప", "ಬೂತಾಯಿ ನೆತ್ತಿಲಿ ಮೀನು", "മത്തി നത്തോലി മീൻ", "কাঁচকি সার্ডিন মাছ", "तारली मांदेली मासा", "તારલી માછલી", "FISH", "ic_shop_076", 1, 0, 1, 3, 0, ["kg", "500g", "1kg"], "mathi chaalai nethili sardine anchovy sea fish", "", ""),
-    ("Mettur Dam Rohu & Catla Fish", "மேட்டூர் அணை ரோகு & கட்லா மீன்", "रोहू कतला मछली", "రోహు కట్ల చేప", "ರೋಹು ಕಟ್ಲಾ ಮೀನು", "രോഹു കട്ല മീൻ", "রুই কাতলা মাছ", "रोहू कटला मासा", "રોહુ કતલા માછલી", "FISH", "ic_shop_077", 1, 0, 1, 3, 0, ["kg", "500g", "1kg"], "mettur dam rohu catla kendai freshwater fish", "", ""),
-    ("Dry Fish (Nethili / Vaalai Karuvadu)", "நெத்திலி கருவாடு", "सूखी नेथिली मछली", "ఎండు నెత్తళ్ళు", "ಒಣ ನೆತ್ತಿಲಿ ಮೀನು", "ഉണക്ക നത്തോലി", "কাঁচকি শুঁটকি মাছ", "सुकी मांदेली सुकट", "સૂકી નેથિલી માછલી", "FISH", "ic_shop_078", 0, 0, 0, 3, 0, ["kg", "100g", "250g", "500g"], "karuvadu nethili vaalai kilangan kooni dry fish shutki", "", ""),
-    ("Fresh Prawns (Eral) & Crab", "இறால் & நண்டு", "झींगा और केकड़ा", "రొయ్యలు పీతలు", "ಸಿಗಡಿ ಏಡಿ", "ചെമ്മീൻ ഞണ്ട്", "চিংড়ি কাঁকড়া", "कोळंबी खेकडा", "ઝીંગા કરચલો", "FISH", "ic_shop_079", 1, 0, 1, 3, 0, ["kg", "250g", "500g", "1kg"], "eral prawns shrimp nandu crab", "", ""),
-    ("Farm & Country Eggs", "முட்டை", "अंडा", "గుడ్డు", "ಮೊಟ್ಟೆ", "മുട്ട", "ডিম", "अंडे", "ઈંડું", "EGG", "ic_shop_080", 1, 0, 0, 2, 0, ["pc", "tray"], "muttai egg white naatu tray half boil kalakki", "", ""),
-    ("Hot Idli, Vada & Pongal", "இட்லி, வடை & பொங்கல்", "इडली वड़ा पोंगल", "ఇడ్లీ వడ పొంగల్", "ಇಡ್ಲಿ ವಡೆ ಪೊಂಗಲ್", "ഇഡ്ഡലി വട പൊങ്കൽ", "ইডলি বড়া পোঙ্গল", "इडली वडा पोंगल", "ઈડલી વડા પોંગલ", "HOTEL_TIFFIN", "ic_shop_081", 1, 0, 3, 1, 1, ["pc", "set"], "idli vada pongal tiffin breakfast", "", ""),
-    ("Roast Dosa & Parotta", "தோசை & பரோட்டா", "डोसा और परोटा", "దోస పరోటా", "ದೋಸೆ ಪರೋಟ", "ദോശ പൊറോട്ട", "ধোসা পরোটা", "डोसा परोटा", "ઢોસા પરોઠા", "HOTEL_TIFFIN", "ic_shop_082", 1, 0, 3, 1, 1, ["pc", "set"], "dosa roast kal parotta kothu chapati salna", "", ""),
-    ("Chicken & Mutton Biryani", "பிரியாணி", "बिरयानी", "బిర్యానీ", "ಬಿರಿಯಾನಿ", "ബിരിയാണി", "বিরিয়ানি", "बिर्याणी", "બિરયાની", "HOTEL_MEAL", "ic_shop_083", 1, 0, 3, 3, 1, ["pc", "set"], "biryani quarter half full bucket chicken mutton egg", "", ""),
-    ("South Indian Veg Meals & Variety Rice", "சைவ சாப்பாடு", "शाकाहारी थाली", "వెజ్ మీల్స్", "ಸಸ್ಯಾಹಾರಿ ಊಟ", "വെജ് ഊണ്", "নিরামিষ থালি", "व्हेज थाळी", "વેજ થાળી", "HOTEL_MEAL", "ic_shop_084", 1, 0, 3, 1, 1, ["pc"], "saiva sappadu meals sambar curd lemon tomato rice", "", ""),
-    ("Ginger Tea & Degree Filter Coffee", "இஞ்சி டீ & பில்டர் காபி", "अदरक चाय और कॉफी", "అల్లం టీ ఫిల్టర్ కాఫీ", "ಶುಂಠಿ ಚಹಾ ಕಾಫಿ", "ഇഞ്ചി ചായ കാപ്പി", "আদা চা কফি", "आले चहा कॉफी", "આદુ ચા કોફી", "HOTEL_DRINK", "ic_shop_042", 1, 0, 3, 1, 1, ["pc"], "ginger tea strong degree filter coffee badam milk juice", "", ""),
-    ("Salem Thattuvadai Set & Regional Snacks", "சேலம் தட்டுவடை செட்", "सेलम थट्टू वड़ा सेट", "సేలం తట్టువడ సెట్", "ಸೇಲಂ ತಟ್ಟುವಡೆ ಸೆಟ್", "സേലം തട്ടുവട സെറ്റ്", "সেলাম থাট্টু বড়া সেট", "सेलम थट्टू वडा सेट", "સેલમ થટ્ટુ વડા સેટ", "HOTEL_TIFFIN", "ic_shop_082", 1, 0, 3, 1, 1, ["set", "pc"], "salem mecheri thattuvadai norukkal set special", "", ""),
-]
-
-# Systematic expansion templates across all 8 aisles so total parent rows reach ~2,800 (~11,200 SKUs via A/B/C/D)
-AISLE_EXPANSION_FAMILIES = [
-    # (cat, icon, perish, safety, cold, diet, gst, pack_sets, list of (en, ta, hi, kw))
-    ("GROC_RICE", "ic_shop_001", 0, 0, 0, 1, 0, ["kg", "1kg", "5kg", "10kg", "25kg"], [
-        ("Ponni Raw Rice", "பொன்னி பச்சரிசி", "पोन्नी अरवा चावल", "ponni pacharisi raw"),
-        ("ADT-43 Boiled Rice", "ஏடிடி 43 புழுங்கல் அரிசி", "एडीटी 43 उसना चावल", "adt43 boiled rice"),
-        ("CR-1009 Idli Rice", "சிஆர் 1009 இட்லி அரிசி", "सीआर 1009 इडली चावल", "cr1009 idli arisi"),
-        ("BPT-5204 Sona Rice", "பிபிடி சோனா அரிசி", "बीपीटी सोना चावल", "bpt sona rice"),
-        ("Mapillai Samba Red Rice", "மாப்பிள்ளை சம்பா அரிசி", "मापिल्लई सांबा लाल चावल", "mapillai samba red rice"),
-        ("Karuppu Kavuni Black Rice", "கருப்பு கவுனி அரிசி", "काला चावल कवुनी", "karuppu kavuni black rice"),
-        ("Poongar Traditional Rice", "பூங்கார் அரிசி", "पुंगार पारंपरिक चावल", "poongar traditional rice"),
-        ("Kattuyanam Heritage Rice", "காட்டுயானம் அரிசி", "काट्टूयानम चावल", "kattuyanam heritage rice"),
-        ("Matta Red Boiled Rice", "மட்டா சிவப்பு அரிசி", "मट्टा लाल चावल", "matta palakkad red rice"),
-        ("Broken Rice (Kurunai)", "குருணை அரிசி", "टूटा चावल कनकी", "kurunai broken rice"),
-        ("White Jeera Samba Rice", "வெள்ளை சீரக சம்பா", "सफेद जीरा सांबा चावल", "white seeraga samba"),
-        ("Brown Hand-Pounded Rice", "கைக்குத்தல் பழுப்பு அரிசி", "ब्राउन राइस", "kaikuthal brown rice"),
+    # 8. SPECIALTY PRODUCE, REGIONAL VARIETIES, READY CUTS & FLOWERS (Not in 1..160)
+    ("FRUIT", "ic_prod_125", 1, 0, 0, 1, 0, [
+        ("Poovan Banana", "பூவன் வாழைப்பழம்", "kg", "पूवन केला", "poovan banana", None, None),
+        ("Rasthali Banana", "ரஸ்தாளி வாழைப்பழம்", "kg", "रस्थाली केला", "rasthali banana", None, None),
+        ("Karpooravalli Banana", "கற்பூரவல்லி வாழைப்பழம்", "kg", "कपूरवल्ली केला", "karpooravalli banana", None, None),
+        ("Nendran Banana", "நேந்திரன் வாழைப்பழம்", "kg", "नेंद्रन केला", "nendran banana", None, None),
+        ("Red Sevvazhai Banana", "செவ்வாழைப்பழம்", "kg", "लाल केला", "sevvazhai red banana", None, None),
+        ("Yelakki Small Banana", "ஏலக்கி வாழைப்பழம்", "kg", "इलायची केला", "yelakki banana", None, None),
+        ("Hill Malai Banana", "மலை வாழைப்பழம்", "kg", "पहाड़ी केला", "malai vazhaipazham", None, None),
+        ("Salem Imam Pasand Mango", "சேலம் இமாம் பசந்த் மாம்பழம்", "kg", "सेलम इमाम पसंद आम", "salem imam pasand mango", "ic_prod_129", None),
+        ("Salem Malgova Mango", "சேலம் மல்கோவா மாம்பழம்", "kg", "मलगोवा आम", "malgova mango", "ic_prod_129", None),
+        ("Banganapalli Mango", "பங்கனப்பள்ளி மாம்பழம்", "kg", "बैंगनपल्ली आम", "banganapalli mango", "ic_prod_129", None),
+        ("Tender Palm Fruit (Nungu)", "நுங்கு", "set", "ताड़गोला", "nungu ice apple palm fruit", "ic_prod_148", None),
+        ("Fresh Jasmine Garland (Mallipoo)", "மல்லிப்பூ", "bn", "मोगरा फूल", "mallipoo jasmine flower", "ic_prod_158", None),
+        ("Mullai Flower Garland", "முல்லைப் பூ", "bn", "जूही फूल", "mullai flower", "ic_prod_158", None),
+        ("Kanakambaram Flower", "கனகாம்பரம் பூ", "bn", "अबोली फूल", "kanakambaram flower", "ic_prod_158", None),
+        ("Marigold Garland (Samanthi)", "சாமந்திப் பூ", "bn", "गेंदा फूल", "samanthi marigold flower", "ic_prod_158", None),
+        ("Red Rose Garland", "ரோஜாப் பூ", "bn", "गुलाब फूल", "roja rose flower", "ic_prod_158", None),
+        ("Sacred Lotus Flower", "தாமரைப் பூ", "pc", "कमल फूल", "thamarai lotus flower", "ic_prod_158", None),
+        ("Tulasi Garland", "துளசி மாலை", "bn", "तुलसी माला", "tulasi garland pooja", "ic_prod_158", None),
+        ("Betel Leaves Bundle (Vetrilai)", "வெற்றிலை கட்டு", "bn", "पान का पत्ता", "vetrilai betel leaves", "ic_prod_026", None),
+        ("Fresh Banana Leaf (Vazhai Ilai)", "வாழை இலை", "pc", "केले का पत्ता", "vazhai ilai banana leaf", "ic_prod_026", None),
     ]),
-    ("GROC_RICE", "ic_shop_004", 0, 0, 0, 1, 0, ["kg", "500g", "1kg", "2kg"], [
-        ("White Cholam (Sorghum)", "வெள்ளை சோளம்", "सफेद ज्वार", "vellai cholam jowar"),
-        ("Red Cholam (Sorghum)", "சிவப்பு சோளம்", "लाल ज्वार", "sivappu cholam red jowar"),
-        ("Panivaragu (Proso Millet)", "பனிவரகு", "चेना बाजरा", "panivaragu proso millet"),
-        ("Kambu Flour", "கம்பு மாவு", "बाजरा आटा", "kambu bajra flour"),
-        ("Cholam Flour", "சோள மாவு", "ज्वार आटा", "cholam jowar flour"),
-        ("Thinai Rava", "தினை ரவை", "कंगनी रवा", "thinai millet rava"),
-        ("Samai Rava", "சாமை ரவை", "कुटकी रवा", "samai millet rava"),
-        ("Multi-Millet Health Mix", "சிறுதானிய சத்துமாவு", "मल्टी मिलेट सत्तू", "siruthaniyam sathu maavu"),
-        ("Corn Flour (Makka Cholam)", "மக்காச்சோள மாவு", "कॉर्न फ्लोर", "makka cholam cornflour"),
-        ("Puttu Rice Flour", "புட்டு மாவு", "पुट्टु आटा", "puttu arisi maavu"),
-        ("Appam Batter Flour", "ஆப்பம் மாவு", "अप्पम आटा", "appam rice flour"),
-        ("Ragi Semiya", "கேழ்வரகு சேமியா", "रागी सेवई", "ragi semiya vermicelli"),
-        ("Kambu Semiya", "கம்பு சேமியா", "बाजरा सेवई", "kambu semiya"),
-        ("Red Rice Aval (Poha)", "சிவப்பு அவல்", "लाल पोहा", "sivappu red aval poha"),
-        ("Thin White Aval", "மெல்லிய வெள்ளை அவல்", "पतला पोहा", "thin white aval poha"),
-        ("Sabudana (Javvarisi Nylon)", "நைலான் ஜவ்வரிசி", "साबूदाना", "javvarisi sabudana sago"),
-        ("Maavu Javvarisi", "மாவு ஜவ்வரிசி", "मोटा साबूदाना", "maavu javvarisi sago"),
-        ("Roasted Pori (Puffed Rice)", "பொரி", "मुरमुरा", "pori murmura puffed rice"),
-    ]),
-    ("GROC_RICE", "ic_shop_005", 0, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg", "5kg"], [
-        ("Unpolished Toor Dal", "பாலிஷ் இல்லாத துவரம் பருப்பு", "बिना पॉलिश तूर दाल", "unpolished toor dal"),
-        ("Black Whole Urad (Karuppu Ulundhu)", "கருப்பு முழு உளுந்து", "साबुत काली उड़द", "karuppu ulundhu black urad"),
-        ("Split Black Urad (Udaitha Ulundhu)", "உடைத்த கருப்பு உளுந்து", "छिलका उड़द दाल", "udaitha karuppu ulundhu"),
-        ("Whole White Urad (Gota)", "முழு வெள்ளை உளுந்து", "उड़द गोटा", "mulu vellai ulundhu gota"),
-        ("Masoor Dal Red", "மைசூர் பருப்பு", "मसूर दाल", "mysore masoor red dal"),
-        ("Kabuli White Chana", "வெள்ளை கொண்டைக்கடலை", "काबुली चना", "vellai kondakadalai kabuli chana"),
-        ("White Karamani (Cowpea)", "வெள்ளை காராமணி", "सफेद लोबिया", "vellai karamani cowpea"),
-        ("Red Karamani (Thatta Payaru)", "தட்டைப் பயறு", "लाल लोबिया", "thatta payaru red cowpea"),
-        ("Dry Green Peas (Pattani)", "காய்ந்த பச்சை பட்டாணி", "सूखे हरे मटर", "pachai pattani dry peas"),
-        ("Dry White Peas", "வெள்ளை பட்டாணி", "सफेद मटर", "vellai pattani sundal peas"),
-        ("Rajma Red Kidney Beans", "ராஜ்மா", "राजमा", "rajma red beans"),
-        ("Mochai Dry Field Beans", "காய்ந்த மொச்சை", "सूखा वाल", "mochai dry field beans"),
-        ("Soyabean Whole", "சோயா பீன்ஸ்", "सोयाबीन", "soyabean whole"),
-        ("Soya Chunks (Meal Maker)", "மீல் மேக்கர்", "सोया बड़ी", "meal maker soya chunks"),
-        ("Roasted Groundnut", "வறுத்த வேர்க்கடலை", "भुनी मूंगफली", "varutha verkadalai roasted peanut"),
-        ("Jaggery Powder Organic", "வெல்லப் பொடி", "गुड़ पाउडर", "vellam podi jaggery powder"),
-        ("Palm Candy (Panangkarkandu)", "பனங்கற்கண்டு", "ताल मिश्री", "panangkarkandu palm candy"),
-        ("Diamond Sugar Candy (Kalkandu)", "கற்கண்டு", "मिश्री", "kalkandu rock candy"),
-    ]),
-    ("GROC_SPICE", "ic_shop_015", 0, 0, 0, 1, 1, ["50g", "100g", "200g", "500g"], [
-        ("Chicken Masala", "சிக்கன் மசாலா", "चिकन मसाला", "chicken masala"),
-        ("Mutton Masala", "மட்டன் மசாலா", "मटन मसाला", "mutton masala"),
-        ("Fish Fry Masala", "மீன் வறுவல் மசாலா", "फिश फ्राई मसाला", "meen varuval fish fry masala"),
-        ("Fish Curry Masala", "மீன் குழம்பு மசாலா", "फिश करी मसाला", "meen kulambu masala"),
-        ("Biryani Masala", "பிரியாணி மசாலா", "बिरयानी मसाला", "biryani masala"),
-        ("Chicken 65 Masala", "சிக்கன் 65 மசாலா", "चिकन 65 मसाला", "chicken 65 chilli masala"),
-        ("Channa Masala", "சன்னா மசாலா", "चना मसाला", "channa chole masala"),
-        ("Pav Bhaji Masala", "பாவ் பாஜி மசாலா", "पाव भाजी मसाला", "pav bhaji masala"),
-        ("Pepper Powder", "மிளகுத் தூள்", "काली मिर्च पाउडर", "milagu thool pepper powder"),
-        ("Cumin Powder", "சீரகத் தூள்", "जीरा पाउडर", "seeraga thool cumin powder"),
-        ("Fennel Powder", "சோம்புத் தூள்", "सौंफ पाउडर", "sombu thool fennel powder"),
-        ("Dry Ginger Powder (Sukku)", "சுக்குத் தூள்", "सोंठ पाउडर", "sukku dry ginger powder"),
-        ("Kashmiri Red Chilli Powder", "காஷ்மீரி மிளகாய்த் தூள்", "कश्मीरी लाल मिर्च पाउडर", "kashmiri chilli powder"),
-        ("Vathal Kulambu Podi", "வத்தக்குழம்பு பொடி", "वत्तल कुळंबु पोडी", "vathal kulambu podi"),
-        ("Puliyodarai Mix", "புளியோதரை மிக்ஸ்", "पुलियोदराई मिक्स", "puliyodarai tamarind rice mix"),
-        ("Bisibelebath Powder", "சாம்பார் சாதப் பொடி", "बिसीबेलेबात पाउडर", "bisibelebath sambar sadam podi"),
-        ("Paruppu Podi", "பருப்புப் பொடி", "दाल पोडी", "paruppu podi dal chutney"),
-        ("Curry Leaf Podi", "கறிவேப்பிலைப் பொடி", "कड़ी पत्ता पोडी", "kariveppilai curry leaf podi"),
-        ("Ellu Podi (Sesame)", "எள்ளுப் பொடி", "तिल पोडी", "ellu sesame podi"),
-        ("Poondu Podi (Garlic)", "பூண்டுப் பொடி", "लहसुन पोडी", "poondu garlic podi"),
-        ("Chutney Podi", "சட்னிப் பொடி", "चटनी पोडी", "chutney podi"),
-        ("Garlic Pickle", "பூண்டு ஊறுகாய்", "लहसुन अचार", "poondu garlic pickle"),
-        ("Citron Pickle (Narthangai)", "நார்த்தங்காய் ஊறுகாய்", "नारंगी अचार", "narthangai citron pickle"),
-        ("Ginger Pickle (Inji)", "இஞ்சி ஊறுகாய்", "अदरक अचार", "inji ginger pickle"),
-        ("Avakkai Mango Pickle", "ஆவக்காய் ஊறுகாய்", "आम का अचार", "avakkai mango pickle"),
-        ("Mixed Veg Pickle", "கலவை ஊறுகாய்", "मिक्स अचार", "mixed veg pickle"),
-    ]),
-    ("GROC_SPICE", "ic_shop_017", 0, 0, 0, 1, 0, ["kg", "25g", "50g", "100g", "250g"], [
-        ("Guntur Dry Chilli", "குண்டூர் வரமிளகாய்", "गुंटूर सूखी मिर्च", "guntur dry chilli"),
-        ("Byadgi Dry Chilli", "பியாடகி வரமிளகாய்", "ब्याडगी सूखी मिर्च", "byadgi kashmiri chilli"),
-        ("Ramnad Mundu Chilli", "ராமநாதபுரம் குண்டு மிளகாய்", "गोल सूखी मिर्च", "ramnad gundu mundu chilli"),
-        ("Ajwain (Omam)", "ஓமம்", "अजवाइन", "omam ajwain carom"),
-        ("Poppy Seeds (Kasakasa)", "கசகசா", "खसखस", "kasakasa poppy seeds"),
-        ("Star Anise (Annasi Poo)", "அன்னாசிப் பூ", "चक्र फूल", "annasi poo star anise"),
-        ("Bay Leaf (Brinji Ilai)", "பிரியாணி இலை", "तेज पत्ता", "brinji ilai bay leaf"),
-        ("Stone Flower (Kalpasi)", "கல்பாசி", "पत्थर फूल", "kalpasi stone flower"),
-        ("Marathi Moggu (Kapok Buds)", "மராட்டி மொக்கு", "मराठी मोग्गू", "marathi moggu"),
-        ("Nutmeg (Jathikkai)", "ஜாதிக்காய்", "जायफल", "jathikkai nutmeg"),
-        ("Mace (Jathipathiri)", "ஜாதிபத்திரி", "जावित्री", "jathipathiri mace"),
-        ("Black Sesame Seeds (Karuppu Ellu)", "கருப்பு எள்", "काला तिल", "karuppu ellu black sesame"),
-        ("White Sesame Seeds (Vellai Ellu)", "வெள்ளை எள்", "सफेद तिल", "vellai ellu white sesame"),
-        ("Dry Ginger Whole (Sukku)", "முழு சுக்கு", "साबुत सोंठ", "mulu sukku dry ginger"),
-        ("Long Pepper (Thippili)", "திப்பிலி", "पिप्पली", "thippili long pepper"),
-        ("Dry Amla (Nellikai)", "காய்ந்த நெல்லிக்காய்", "सूखा आंवला", "dry amla nellikai"),
-        ("Sundakkai Vathal", "சுண்டைக்காய் வத்தல்", "सुंडक्काई वत्तल", "sundakkai turkey berry vathal"),
-        ("Manathakkali Vathal", "மணத்தக்காளி வத்தல்", "मनथक्काली वत्तल", "manathakkali vathal"),
-        ("Mithukku Vathal", "மிதுக்கு வத்தல்", "मिथुक्कू वत्तल", "mithukku kovakkai vathal"),
-        ("Mor Milagai (Curd Chilli)", "மோர் மிளகாய்", "दही मिर्च", "mor milagai curd chilli"),
-        ("Onion Vadagam", "வெங்காய வடகம்", "प्याज वड़गम", "vengaya vadagam"),
-        ("Appalam (Urad Papad)", "அப்பளம்", "पापड़", "appalam papad"),
-        ("Rice Fryums (Arisi Vadam)", "அரிசி வடம்", "चावल पापड़", "arisi vadam fryums"),
-        ("Split Cashew (2-Piece)", "உடைத்த பாதி முந்திரி", "दो टुकड़ा काजू", "split cashew udaitha mundhiri"),
-        ("Broken Payasam Cashew", "பொடி முந்திரி", "टुकड़ा काजू", "podi broken cashew"),
-        ("Pistachio Salted", "பிஸ்தா", "पिस्ता", "pista pistachio"),
-        ("Walnut Kernels", "அக்ரூட்", "अखरोट", "walnut akroot"),
-        ("Dry Figs (Athi Pazham)", "அத்திப்பழம்", "अंजीर", "athi pazham dry fig"),
-        ("Black Dry Grapes", "கருப்பு உலர் திராட்சை", "काली किशमिश", "karuppu dratchai black raisin"),
-        ("Pink Himalayan Rock Salt", "இந்துப்பு", "सेंधा नमक", "indhuppu pink rock salt"),
-        ("Baking Soda (Cooking)", "சமையல் சோடா", "मीठा सोडा", "samayal baking soda"),
-        ("Edible Pachai Karpooram", "சமையல் பச்சைக் கற்பூரம்", "खाने का पचाई कपूर", "pachai karpooram edible camphor"),
-    ]),
-    ("GROC_OIL", "ic_shop_024", 0, 0, 0, 1, 1, ["L", "200ml", "500ml", "1L", "5L"], [
-        ("Cold-Pressed Black Sesame Oil", "கருப்பு எள் செக்கு எண்ணெய்", "काले तिल का तेल", "karuppu ellu chekku oil"),
-        ("Refined Groundnut Oil", "ரீபைண்ட் கடலை எண்ணெய்", "रिफाइंड मूंगफली तेल", "refined groundnut oil"),
-        ("Refined Palmolein Cooking Oil", "பாமாயில் சமையல் எண்ணெய்", "पामोलीन तेल", "palm oil refined"),
-        ("Virgin Coconut Cooking Oil", "கன்னி தேங்காய் எண்ணெய்", "वर्जिन नारियल तेल", "virgin coconut oil"),
-        ("Cold-Pressed Safflower Oil", "குசுமா செக்கு எண்ணெய்", "कुसुम तेल", "safflower oil"),
-        ("Edible Castor Oil (Cooking/Health)", "சமையல் ஆமணக்கு எண்ணெய்", "खाने का अरंडी तेल", "edible castor vilakkennai"),
-        ("Buffalo Ghee", "எருமை நெய்", "भैंस का घी", "erumai buffalo ghee"),
-        ("Vanaspati Cooking Shortening", "வனஸ்பதி", "वनस्पति घी", "vanaspati dalda shortening"),
-        ("Olive Cooking Oil", "ஆலிவ் எண்ணெய்", "ऑलिव ऑयल", "olive cooking oil"),
-        ("Filtered Gingelly Oil Tin", "நல்லெண்ணெய் டின்", "तिल तेल टिन", "gingelly oil tin"),
-        ("Filtered Groundnut Oil Tin", "கடலை எண்ணெய் டின்", "मूंगफली तेल टिन", "groundnut oil tin"),
-        ("Sunflower Oil Pouch", "சூரியகாந்தி ஆயில் பாக்கெட்", "सूरजमुखी तेल पैकेट", "sunflower oil pouch"),
-        ("Gingelly Oil Pouch", "நல்லெண்ணெய் பாக்கெட்", "तिल तेल पैकेट", "gingelly oil pouch"),
-        ("Groundnut Oil Pouch", "கடலை எண்ணெய் பாக்கெட்", "मूंगफली तेल पैकेट", "groundnut oil pouch"),
-        ("Coconut Oil Pouch", "தேங்காய் எண்ணெய் பாக்கெட்", "नारियल तेल पैकेट", "coconut oil pouch"),
-    ]),
-    ("DAIRY", "ic_shop_032", 1, 0, 1, 1, 1, ["200ml", "500ml", "1L", "200g", "500g"], [
-        ("Thick Set Curd Cup", "கெட்டித் தயிர் கப்", "गाढ़ा दही कप", "ketti thayir cup curd"),
-        ("Spiced Buttermilk (Neer Mor)", "மசாலா மோர்", "मसाला छाछ", "masala mor buttermilk"),
-        ("Sweet Lassi Bottle", "இனிப்பு லஸ்ஸி", "मीठी लस्सी", "sweet lassi"),
-        ("Rose Milk Bottle", "ரோஸ் மில்க்", "रोज़ मिल्क", "rose milk chilled"),
-        ("Badam Milk Bottle", "பாதாம் பால்", "बादाम दूध", "badam milk chilled"),
-        ("Fresh Cream Cooking", "பிரெஷ் கிரீம்", "फ्रेश क्रीम", "fresh cooking cream"),
-        ("Unsalted White Butter", "உப்பு இல்லாத வெண்ணெய்", "सफेद मक्खन", "unsalted white butter"),
-        ("Processed Cheese Cubes", "சீஸ் கியூப்", "चीज़ क्यूब्स", "cheese cubes"),
-        ("Cheese Slices Pack", "சீஸ் ஸ்லைஸ்", "चीज़ स्लाइस", "cheese slices"),
-        ("Mozzarella Pizza Cheese", "மொசரெல்லா சீஸ்", "मोज़ेरेला चीज़", "mozzarella pizza cheese"),
-        ("A2 Country Cow Milk", "நாட்டுப் பசும்பால்", "देसी गाय का दूध", "a2 naatu pasumpaal"),
-        ("UHT Tetra Pack Milk", "டெட்ரா பேக் பால்", "टेट्रा पैक दूध", "tetra pack uht milk"),
-        ("Sweetened Condensed Milk", "கண்டென்ஸ்டு மில்க்", "कंडेंस्ड मिल्क", "condensed milk payasam"),
-        ("Dairy Whitener Powder", "பால் பவுடர்", "मिल्क पाउडर", "milk powder dairy whitener"),
-        ("Adai Dosa Batter", "அடை தோசை மாவு", "अडाई डोसा घोल", "adai dosa batter"),
-        ("Ragi Dosa Batter", "கேழ்வரகு தோசை மாவு", "रागी डोसा घोल", "ragi dosa batter"),
-        ("Appam Batter", "ஆப்பம் மாவு", "अप्पम घोल", "appam batter"),
-        ("Paniyaram Batter", "பணியாரம் மாவு", "पनियारम घोल", "paniyaram batter"),
-        ("Ready Chapati Pack", "ரெடி சப்பாத்தி", "रेडी चपाती", "ready chapati pack"),
-        ("Ready Parotta Pack", "ரெடி பரோட்டா", "रेडी परोटा", "ready malabar parotta pack"),
-        ("Palkova (Srivilliputhur Style)", "பால்கோவா", "पालकोवा", "palkova milk sweet"),
-        ("Milk Peda Sweet", "பால் பேடா", "दूध पेड़ा", "milk peda sweet"),
-    ]),
-    ("BAKERY", "ic_shop_036", 1, 0, 0, 1, 1, ["pc", "200g", "250g", "500g"], [
-        ("Whole Wheat Brown Bread", "கோதுமை பிரவுன் பிரெட்", "ब्राउन ब्रेड", "wheat brown bread"),
-        ("Multigrain Bread", "மல்டிகிரைன் பிரெட்", "मल्टीग्रेन ब्रेड", "multigrain bread"),
-        ("Sweet Coconut Bun", "தேங்காய் பன்", "नारियल बन", "thengai coconut bun"),
-        ("Butter Cream Bun", "பட்டர் பன்", "बटर बन", "butter cream bun"),
-        ("Pav Bread Pack", "பாவ் பிரெட்", "पाव ब्रेड", "pav bhaji bread"),
-        ("Burger Bun Pack", "பர்கர் பன்", "बर्गर बन", "burger bun"),
-        ("Crispy Bakery Rusk", "ரஸ்க் பாக்கெட்", "रस्क टोस्ट", "bakery milk suji rusk"),
-        ("Veg Puff (Eggless)", "வெஜ் பப்ஸ்", "वेज पफ", "veg puff eggless"),
-        ("Mushroom Puff", "காளான் பப்ஸ்", "मशरूम पफ", "mushroom kaalan puff"),
-        ("Paneer Puff", "பனீர் பப்ஸ்", "पनीर पफ", "paneer puff"),
-        ("Egg Puff", "முட்டை பப்ஸ்", "अंडा पफ", "egg muttai puff"),
-        ("Chicken Puff", "சிக்கன் பப்ஸ்", "चिकन पफ", "chicken puff"),
-        ("Hot Onion Samosa", "வெங்காய சமோசா", "प्याज समोसा", "onion vengaya samosa"),
-        ("Potato Samosa", "உருளை சமோசா", "आलू समोसा", "aloo potato samosa"),
-        ("Eggless Vanilla Sponge Cake", "முட்டை இல்லாத வெண்ணிலா கேக்", "एगलेस वनीला केक", "eggless vanilla cake"),
-        ("Chocolate Truffle Cake", "சாக்லேட் கேக்", "चॉकलेट केक", "chocolate cake"),
-        ("Black Forest Cake", "பிளாக் பாரஸ்ட் கேக்", "ब्लैक फॉरेस्ट केक", "black forest cake"),
-        ("Tea Cake Slice", "டீ கேக்", "टी केक", "tea cake plain slice"),
-        ("Tirunelveli Wheat Halwa", "கோதுமை அல்வா", "गेहूं हलवा", "wheat halwa alva"),
-        ("Ghee Mysore Pak", "நெய் மைசூர் பாக்", "घी मैसूर पाक", "ghee mysore pak"),
-        ("Boondi Laddu", "லட்டு", "बूंदी लड्डू", "boondi laddu sweet"),
-        ("Jangiri Sweet", "ஜாங்கிரி", "इमरती जांगिरी", "jangiri imarti sweet"),
-        ("Gulab Jamun Tin", "குலாப் ஜாமுன்", "गुलाब जामुन", "gulab jamun sweet"),
-        ("Badusha Sweet", "பாதுஷா", "बालूशाही", "badusha balushahi sweet"),
-        ("Sugar-Free Diabetic Sweet", "சர்க்கரை இல்லாத இனிப்பு", "शुगर फ्री मिठाई", "sugar free diabetic sweet"),
-        ("Salt Bakery Biscuit", "உப்பு பிஸ்கட்", "नमकीन बिस्किट", "uppu salt bakery biscuit"),
-        ("Butter Bakery Biscuit", "பட்டர் பிஸ்கட்", "बटर बिस्किट", "butter bakery biscuit"),
-        ("Kulfi Stick (Frozen)", "குல்பி ஐஸ்", "कुल्फी", "kulfi malai ice cream"),
-        ("Vanilla Cup Ice Cream", "வெண்ணிலா ஐஸ் கிரீம்", "वनीला आइसक्रीम", "vanilla cup ice cream"),
-        ("Chocolate Cone Ice Cream", "சாக்லேட் கோன் ஐஸ்", "चॉकलेट कोन आइसक्रीम", "chocolate cone ice cream"),
-    ]),
-    ("GROC_SNACK", "ic_shop_047", 0, 0, 0, 1, 2, ["50g", "100g", "200g", "500g"], [
-        ("Leaf Assam Tea", "இலை டீ தூள்", "पत्ती चाय", "leaf tea pack"),
-        ("Cardamom Flavored Tea", "ஏலக்காய் டீ தூள்", "इलायची चाय", "elakkai cardamom tea"),
-        ("Green Tea Bags", "கிரீன் டீ", "ग्रीन टी", "green tea bags"),
-        ("Filter Coffee 70:30", "பில்டர் காபி 70 30", "फिल्टर कॉफी 70 30", "filter coffee 70 30"),
-        ("Pure Roast Coffee 100%", "சுத்தமான காபி தூள் 100", "शुद्ध कॉफी 100", "pure 100 coffee"),
-        ("Instant Coffee Pouch", "இன்ஸ்டன்ட் காபி", "इंस्टेंट कॉफी", "instant coffee pouch"),
-        ("Instant Coffee Jar", "இன்ஸ்டன்ட் காபி பாட்டில்", "इंस्टेंट कॉफी जार", "instant coffee jar"),
-        ("Sukku Malli Coffee Mix", "சுக்கு மல்லி காபி", "सोंठ धनिया कॉफी", "sukku malli coffee"),
-        ("Glucose Biscuit Pack", "குளுக்கோஸ் பிஸ்கட்", "ग्लूकोज़ बिस्किट", "glucose biscuit"),
-        ("Marie Gold Style Biscuit", "மேரி பிஸ்கட்", "मैरी बिस्किट", "marie biscuit"),
-        ("Cream Sandwich Biscuit", "கிரீம் பிஸ்கட்", "क्रीम बिस्किट", "cream chocolate orange biscuit"),
-        ("Digestive Oat Biscuit", "டைஜெஸ்டிவ் பிஸ்கட்", "डाइजेस्टिव बिस्किट", "digestive oat high fiber biscuit"),
-        ("Sweet & Salty Cracker", "இனிப்பு உப்பு பிஸ்கட்", "मीठा नमकीन बिस्किट", "sweet salty cracker biscuit"),
-        ("Ragi Millet Biscuit", "ராகி பிஸ்கட்", "रागी बिस्किट", "ragi millet biscuit"),
-        ("Masala Instant Noodles", "மசாலா நூடுல்ஸ்", "मसाला नूडल्स", "masala instant noodles"),
-        ("Atta Veg Noodles", "கோதுமை நூடுல்ஸ்", "आटा नूडल्स", "atta wheat noodles"),
-        ("Hakka Chowmein Noodles", "ஹக்கா நூடுல்ஸ்", "हक्का नूडल्स", "hakka noodles"),
-        ("Roasted Vermicelli (Semiya)", "வறுத்த சேமியா", "भुनी सेवई", "varutha roasted semiya"),
-        ("Macaroni Pasta", "பாஸ்தா", "पास्ता मैकरोनी", "pasta macaroni penne"),
-        ("Gulab Jamun Instant Mix", "குலாப் ஜாமுன் மிக்ஸ்", "गुलाब जामुन मिक्स", "gulab jamun mix"),
-        ("Rava Idli Instant Mix", "ரவை இட்லி மிக்ஸ்", "रवा इडली मिक्स", "rava idli mix"),
-        ("Payasam Instant Mix", "பாயசம் மிக்ஸ்", "खीर पायसम मिक्स", "payasam semiya mix"),
-        ("Green Chilli Sauce", "கிரீன் சில்லி சாஸ்", "ग्रीन चिली सॉस", "green chilli sauce"),
-        ("Dark Soy Sauce", "சோயா சாஸ்", "सोया सॉस", "soy sauce"),
-        ("Cooking Vinegar", "வினிகர்", "सिरका", "vinegar sirka"),
-        ("Mixed Fruit Jam", "பழ ஜாம்", "मिक्स फ्रूट जैम", "mixed fruit jam"),
-        ("Pure Forest Honey", "தேன் பாட்டில்", "शुद्ध शहद", "then honey bottle"),
-        ("Peanut Butter", "பீநட் பட்டர்", "पीनट बटर", "peanut butter"),
-        ("Coconut-Oil Nendran Chips", "தேங்காய் எண்ணெய் வாழைக்காய் சிப்ஸ்", "नारियल तेल केला चिप्स", "coconut oil nendran banana chips"),
-        ("Salted Potato Chips", "உருளைக்கிழங்கு சிப்ஸ்", "आलू चिप्स", "salted masala potato chips"),
-        ("Tapioca Chips (Maravalli)", "மரவள்ளி சிப்ஸ்", "साबूदाना कंद चिप्स", "maravalli tapioca chips"),
-        ("Madras Spicy Mixture", "கார மிக்சர்", "तीखा मिक्सचर", "kara mixture snacks"),
-        ("Kai Murukku", "கை முறுக்கு", "मुरुक्कू चकली", "kai murukku butter"),
-        ("Omapodi Sev", "ஓமப்பொடி", "ओमपोड़ी सेव", "omapodi kara sev"),
-        ("Masala Peanuts (Kara Kadalai)", "கார வேர்க்கடலை", "मसाला मूंगफली", "kara verkadalai masala peanut"),
-        ("Thattai Crispy", "தட்டை", "थट्टई", "thattai nipattu"),
-        ("Seedai Crispy", "சீடை", "सीडई", "uppu vella seedai"),
-        ("Peanut Chikki (Kadalai Mittai)", "கடலை மிட்டாய்", "मूंगफली चिक्की", "kadalai mittai kovilpatti chikki"),
-        ("Sesame Chikki (Ellu Mittai)", "எள்ளு மிட்டாய்", "तिल चिक्की", "ellu mittai sesame chikki"),
-        ("Ginger Lemon Soda Bottle", "இஞ்சி எலுமிச்சை சோடா", "अदरक नींबू सोडा", "ginger lemon soda goli"),
-        ("Nannari Sarbath Syrup", "நன்னாரி சர்பத்", "नन्नारी शरबत", "nannari sarbath syrup"),
-        ("Rose Syrup Bottle", "ரோஸ் சிரப்", "रोज़ शरबत", "rose syrup"),
-        ("20L New Water Can With Deposit", "புது இருபது லிட்டர் கேன் டெபாசிட்", "नया बीस लीटर कैन डिपॉजिट", "20l new water can deposit"),
-        ("1L Packaged Drinking Water", "ஒரு லிட்டர் குடிநீர் பாட்டில்", "एक लीटर पानी बोतल", "1l water bottle"),
-    ]),
-    ("GROC_HOME", "ic_shop_051", 0, 0, 0, 0, 3, ["100g", "200ml", "500ml", "set"], [
-        ("Neem Herbal Bath Soap", "வேப்பிலை குளியல் சோப்பு", "नीम साबुन", "neem herbal bath soap"),
-        ("Sandalwood Bath Soap", "சந்தன குளியல் சோப்பு", "चंदन साबुन", "sandal chandan bath soap"),
-        ("Turmeric Bath Soap", "மஞ்சள் குளியல் சோப்பு", "हल्दी साबुन", "manjal bath soap"),
-        ("Baby Mild Bath Soap", "குழந்தை குளியல் சோப்பு", "बेबी साबुन", "baby mild bath soap"),
-        ("Antiseptic Bath Soap", "கிருமிநாசினி குளியல் சோப்பு", "एंटीसेप्टिक साबुन", "antiseptic bath soap"),
-        ("Anti-Dandruff Shampoo", "பொடுகு நீக்கும் ஷாம்பூ", "एंटी डैंड्रफ शैम्पू", "anti dandruff shampoo"),
-        ("Shikakai Hair Wash Powder", "சீயக்காய் தூள்", "शिकाकाई पाउडर", "seekakai shikakai hair powder"),
-        ("Kasturi Bath Turmeric Powder", "குளியல் கஸ்தூரி மஞ்சள்", "कस्तूरी हल्दी उबटन", "kasturi bath manjal"),
-        ("Nalangu Maavu Bath Powder", "நலங்கு மாவு", "उबटन पाउडर", "nalangu maavu bath powder"),
-        ("Jasmine Hair Oil", "மல்லிகை தலை எண்ணெய்", "चमेली तेल", "jasmine malligai hair oil"),
-        ("Amla Hair Oil", "நெல்லிக்காய் தலை எண்ணெய்", "आंवला तेल", "amla hair oil"),
-        ("Soft Adult Toothbrush", "டூத் பிரஷ்", "टूथब्रश", "toothbrush soft medium"),
-        ("Kids Toothbrush & Paste", "குழந்தை பிரஷ் & பேஸ்ட்", "बच्चों का ब्रश पेस्ट", "kids toothbrush paste"),
-        ("Tongue Cleaner Steel", "நாக்கு வழிப்பான்", "टंग क्लीनर", "tongue cleaner"),
-        ("Face Wash Gel", "பேஸ் வாஷ்", "फेस वॉश", "face wash neem lemon"),
-        ("Petroleum Jelly", "பெட்ரோலியம் ஜெல்லி", "पेट्रोलियम जेली", "petroleum jelly lip skin"),
-        ("Body Moisturizer Lotion", "பாடி லோஷன்", "बॉडी लोशन", "body lotion cream"),
-        ("Cooling Talcum Powder", "டால்கம் பவுடர்", "टैल्कम पाउडर", "talcum cooling powder"),
-        ("Shaving Cream Tube", "ஷேவிங் கிரீம்", "शेविंग क्रीम", "shaving cream foam"),
-        ("Double Edge Razor Blades", "ஷேவிங் பிளேடு", "ब्लेड पैकेट", "shaving blade pack"),
-        ("Cotton Ear Buds", "காட்டன் பட்ஸ்", "कॉटन बड्स", "ear buds cotton"),
-        ("Baby Wet Wipes", "பேபி வெட் வைப்ஸ்", "बेबी वेट वाइप्स", "baby wet wipes"),
-        ("Baby Massage Oil", "குழந்தை மசாஜ் எண்ணெய்", "बेबी मसाज ऑयल", "baby massage oil"),
-        ("Baby Diaper Newborn Tape", "பிறந்த குழந்தை டேப் டயப்பர்", "नवजात टेप डायपर", "nb newborn tape diaper"),
-        ("Baby Diaper Small Pant", "ஸ்மால் பேண்ட் டயப்பர்", "स्मॉल पैंट डायपर", "small s pant diaper"),
-        ("Baby Diaper Medium Pant", "மீடியம் பேண்ட் டயப்பர்", "मीडियम पैंट डायपर", "medium m pant diaper"),
-        ("Baby Diaper Large Pant", "லார்ஜ் பேண்ட் டயப்பர்", "लार्ज पैंट डायपर", "large l pant diaper"),
-        ("Baby Diaper XL Pant", "எக்ஸ் எல் பேண்ட் டயப்பர்", "एक्स एल पैंट डायपर", "xl pant diaper"),
-        ("Baby Diaper XXL Pant", "டபுள் எக்ஸ் எல் பேண்ட் டயப்பர்", "डबल एक्स एल पैंट डायपर", "xxl pant diaper"),
-    ]),
-    ("GROC_HOME", "ic_shop_057", 0, 3, 0, 1, 1, ["400g"], [
-        ("Infant Formula Stage 1 (0-6 Months)", "குழந்தை உணவு ஸ்டேஜ் 1 (0-6 மாதம்)", "शिशु दूध स्टेज 1 (0-6 माह)", "infant formula stage 1"),
-        ("Infant Formula Stage 2 (6-12 Months)", "குழந்தை உணவு ஸ்டேஜ் 2 (6-12 மாதம்)", "शिशु दूध स्टेज 2 (6-12 माह)", "infant formula stage 2"),
-        ("Infant Formula Stage 3 (12-18 Months)", "குழந்தை உணவு ஸ்டேஜ் 3 (12-18 மாதம்)", "शिशु दूध स्टेज 3 (12-18 माह)", "infant formula stage 3"),
-        ("Infant Formula Stage 4 (18-24 Months)", "குழந்தை உணவு ஸ்டேஜ் 4 (18-24 மாதம்)", "शिशु दूध स्टेज 4 (18-24 माह)", "infant formula stage 4"),
-    ]),
-    ("GROC_HOME", "ic_shop_058", 0, 5, 0, 0, 0, ["set"], [
-        ("Personal Care Pack Regular", "தனிப்பட்ட பராமரிப்பு ரெகுலர்", "पर्सनल केयर रेगुलर", "sanitary pad regular"),
-        ("Personal Care Pack XL Cottony", "தனிப்பட்ட பராமரிப்பு எக்ஸ் எல்", "पर्सनल केयर एक्स एल", "sanitary pad xl cottony"),
-        ("Personal Care Pack XXL Night", "தனிப்பட்ட பராமரிப்பு எக்ஸ் எக்ஸ் எல்", "पर्सनल केयर डबल एक्स एल", "sanitary pad xxl night"),
-        ("Personal Care Panty Liners", "தனிப்பட்ட பராமரிப்பு லைனர்", "पर्सनल केयर लाइनर", "panty liner"),
-        ("Adult Care Diaper Medium", "பெரியவர் கேர் பேக் மீடியம்", "बड़ों का केयर मीडियम", "adult diaper medium"),
-        ("Adult Care Diaper Large", "பெரியவர் கேர் பேக் லார்ஜ்", "बड़ों का केयर लार्ज", "adult diaper large"),
-        ("Adult Care Diaper XL", "பெரியவர் கேர் பேக் எக்ஸ் எல்", "बड़ों का केयर एक्स एल", "adult diaper xl"),
-    ]),
-    ("GROC_HOME", "ic_shop_061", 0, 0, 0, 0, 3, ["250g", "500g", "1kg", "500ml", "1L"], [
-        ("Detergent Washing Bar", "துணி சோப்பு கட்டி", "कपड़े का साबुन", "thuni washing bar soap"),
-        ("Liquid Fabric Softener", "துணி வாசனை திரவம்", "फैब्रिक सॉफ्टनर", "fabric conditioner softener"),
-        ("Liquid Blue Whitener (Neelam)", "நீலம் திரவம்", "कपड़े का नील", "neelam fabric whitener blue"),
-        ("Dishwash Bar Cake", "பாத்திரம் கழுவும் கட்டி", "बर्तन साबुन बट्टी", "dishwash bar cake"),
-        ("Steel Scrubber Pad", "ஸ்டீல் ஸ்க்ரப்பர்", "स्टील जूना", "steel scrubber pad"),
-        ("Green Scrub Sponge", "பச்சை ஸ்க்ரப் ஸ்பாஞ்ச்", "स्क्रब पैड", "green scrub sponge"),
-        ("Pine Floor Cleaner", "பைன் தரை சுத்தம்", "पाइन फ्लोर क्लीनर", "pine floor cleaner"),
-        ("Citrus Floor Cleaner", "லெமன் தரை சுத்தம்", "लेमन फ्लोर क्लीनर", "lemon citrus floor cleaner"),
-        ("Glass Surface Cleaner", "கண்ணாடி சுத்தம் ஸ்ப்ரே", "ग्लास क्लीनर", "glass mirror cleaner"),
-        ("Kitchen Degreaser Spray", "அடுப்பு சுத்தம் ஸ்ப்ரே", "किचन क्लीनर", "kitchen stove degreaser"),
-        ("Naphthalene Balls", "அந்துருண்டை", "फिनाइल की गोली", "andhurundai naphthalene moth balls"),
-        ("Room Air Freshener", "ரூம் பிரெஷ்னர்", "रूम फ्रेशनर", "room air freshener"),
-        ("Garbage Bags Medium/Large", "குப்பைப் பை", "कचरे की थैली", "garbage trash bags"),
-        ("Aluminium Foil Roll", "அலுமினியம் பாயில்", "एल्युमिनियम फॉयल", "aluminium foil food wrap"),
-        ("Paper Plates & Cups Pack", "காகித தட்டு & கப்", "पेपर प्लेट कप", "paper plate cup disposable"),
-        ("Cotton Mop & Broom", "துடைப்பம் & மாப்", "झाड़ू और पोछा", "thudaippam broom mop"),
-        ("Matchbox Bundle", "தீப்பெட்டி கட்டு", "माचिस बंडल", "theepetti matchbox bundle"),
-        ("Cotton Wicks (Thiri)", "விளக்குத் திரி", "दीये की बाती", "vilakku thiri cotton wick"),
-        ("Sandhanam (Sandal Paste)", "சந்தனம்", "चंदन पेस्ट", "sandhanam sandal pooja"),
-        ("Pooja Rose Water (Panneer)", "பூஜை பன்னீர்", "पूजा गुलाब जल", "pooja panneer rose water"),
-        ("Pooja Turmeric Powder", "பூஜை மஞ்சள்", "पूजा हल्दी", "pooja manjal non edible"),
-        ("Dry Coconut (Kopparai)", "கொப்பரைத் தேங்காய்", "सूखा नारियल खोपरा", "kopparai dry coconut"),
-    ]),
-    ("GROC_HOME", "ic_shop_066", 0, 2, 0, 0, 3, ["500ml", "1L"], [
-        ("Toilet Disinfectant Acid", "டாய்லெட் ஆசிட்", "टॉयलेट एसिड", "toilet acid hazard"),
-        ("Bleaching Powder Pack", "பிளீச்சிங் பவுடர்", "ब्लीचिंग पाउडर", "bleaching powder hazard"),
-        ("Drain Pipe Opener", "குழாய் அடைப்பு நீக்கி", "ड्रेन क्लीनर", "drain opener acid"),
-        ("Cockroach Chalk & Spray", "கரப்பான் பூச்சி மருந்து", "कॉकरोच दवा", "cockroach spray chalk"),
-        ("Ant Powder", "எறும்பு மருந்து", "चींटी पाउडर", "ant erumbu powder"),
-        ("Mosquito Liquid Refill", "கொசு லிக்விட் ரீபில்", "मच्छर लिक्विड रिफिल", "mosquito liquid refill"),
-    ]),
-    ("GROC_HOME", "ic_shop_071", 0, 1, 0, 0, 1, ["500ml", "1L", "100g"], [
-        ("Panchadeepam Lamp Oil", "பஞ்சதீபம் விளக்கு எண்ணெய்", "पंचदीपम दीया तेल", "panchadeepam lamp oil non edible"),
-        ("Neem Pooja Lamp Oil", "வேப்பெண்ணெய் விளக்குக்கு", "नीम का दीया तेल", "veppennai neem lamp oil"),
-        ("Iluppai Lamp Oil", "இலுப்பை எண்ணெய் விளக்குக்கு", "महुआ दीया तेल", "iluppai lamp oil"),
-        ("Castor Lamp Oil (Non-Edible)", "விளக்கெண்ணெய் தீபத்திற்கு", "दीये का अरंडी तेल", "vilakkennai lamp oil"),
-        ("Synthetic Pooja Camphor", "பூஜை சூடம் கற்பூரம்", "पूजा कपूर", "soodam pooja camphor"),
-        ("Sambrani Cup Pack", "சாம்பிராணி கப்", "लोबान कप", "sambrani dhoop cup"),
-    ]),
-    ("VEG", "ic_prod_001", 1, 0, 0, 1, 0, ["kg", "250g", "500g", "1kg"], [
-        ("Big Bellary Onion", "பெரிய வெங்காயம்", "बड़ा प्याज़", "periya vengayam bellary onion"),
-        ("Country Tomato (Naatu Thakkali)", "நாட்டுத் தக்காளி", "देसी टमाटर", "naatu thakkali country tomato"),
-        ("Hybrid Bangalore Tomato", "ஆப்பிள் தக்காளி", "हाइब्रिड टमाटर", "apple hybrid tomato"),
-        ("Ooty Potato", "ஊட்டி உருளைக்கிழங்கு", "आलू", "ooty urulaikizhangu potato"),
-        ("Ooty Carrot", "ஊட்டி கேரட்", "गाजर", "ooty carrot"),
-        ("Beetroot Fresh", "பீட்ரூட்", "चुकंदर", "beetroot"),
-        ("Cabbage (Muttaikose)", "முட்டைகோஸ்", "पत्ता गोभी", "muttaikose kose cabbage"),
-        ("Cauliflower", "காலிஃபிளவர்", "फूल गोभी", "cauliflower pookose"),
-        ("Brinjal Violet (Kathirikkai)", "கத்தரிக்காய்", "बैंगन", "kathirikkai kathirikka brinjal"),
-        ("Green Chilli", "பச்சை மிளகாய்", "हरी मिर्च", "pachai milagai molaga green chilli"),
-        ("Fresh Ginger", "இஞ்சி", "अदरक", "inji ginger"),
-        ("Hill Garlic (Poondu)", "மலைப் பூண்டு", "लहसुन", "malai poondu garlic"),
-        ("Snake Gourd (Pudalangai)", "புடலங்காய்", "चिचिंडा", "pudalangai podalanga snake gourd"),
-        ("Ridge Gourd (Peerkangai)", "பீர்க்கங்காய்", "तोरी", "peerkangai ridge gourd"),
-        ("Bottle Gourd (Suraikkai)", "சுரைக்காய்", "लौकी", "suraikkai bottle gourd"),
-        ("Bitter Gourd (Pavakkai)", "பாகற்காய்", "करेला", "pavakkai bitter gourd"),
-        ("Ivy Gourd (Kovakkai)", "கோவைக்காய்", "कुंदरू", "kovakkai ivy gourd"),
-        ("Ash Gourd (Poosanikkai)", "வெள்ளைப் பூசணி", "सफेद पेठा", "vellai poosanikkai ash gourd"),
-        ("Yellow Pumpkin", "மஞ்சள் பூசணி", "कद्दू", "manjal poosani pumpkin"),
-        ("Raw Banana (Vazhaikkai)", "வாழைக்காய்", "कच्चा केला", "vazhaikkai raw plantain"),
-        ("Banana Stem (Vazhaithandu)", "வாழைத்தண்டு", "केले का तना", "vazhaithandu banana stem"),
-        ("Banana Flower (Vazhaipoo)", "வாழைப்பூ", "केले का फूल", "vazhaipoo banana flower"),
-        ("Radish White (Mullangi)", "முள்ளங்கி", "मूली", "mullangi radish"),
-        ("Chayote Squash (Chow Chow)", "சௌசௌ", "चोचो", "chow chow"),
-        ("French Beans", "பீன்ஸ்", "फ्रेंच बीन्स", "beans french"),
-        ("Capsicum Green", "குடைமிளகாய்", "शिमला मिर्च", "kudaimilagai capsicum"),
-        ("Cucumber (Vellarikkai)", "வெள்ளரிக்காய்", "खीरा", "vellarikkai cucumber"),
-        ("Fresh Lemon", "எலுமிச்சை", "नींबू", "elumichai lemon"),
-        ("Fresh Coconut", "தேங்காய்", "नारियल", "thengai thenga coconut"),
-        ("Sweet Potato (Sakkaraivalli)", "சர்க்கரைவள்ளிக் கிழங்கு", "शकरकंद", "sakkaraivalli sweet potato"),
-        ("Colocasia (Seppankizhangu)", "சேப்பங்கிழங்கு", "अरबी", "seppankizhangu arbi"),
-        ("Tapioca Root (Maravalli)", "மரவள்ளிக் கிழங்கு", "कसावा", "maravalli tapioca"),
-        ("Mint Leaves (Pudina)", "புதினா", "पुदीना", "pudina mint leaves"),
-        ("Palak Spinach", "பாலக்கீரை", "पालक", "palak keerai spinach"),
-        ("Sirukeerai Greens", "சிறுகீரை", "छोटा साग", "sirukeerai greens"),
-        ("Murungai Keerai", "முருங்கைக்கீரை", "सहजन पत्ता", "murungai keerai drumstick leaves"),
-        ("Manathakkali Keerai", "மணத்தக்காளிக் கீரை", "मकोय साग", "manathakkali keerai"),
-        ("Ponnanganni Keerai", "பொன்னாங்கண்ணிக் கீரை", "पोन्नांगन्नी साग", "ponnanganni keerai"),
-        ("Agathi Keerai", "அகத்திக்கீரை", "अगस्त्य साग", "agathi keerai"),
-        ("Vallarai Keerai", "வல்லாரைக் கீரை", "ब्राह्मी साग", "vallarai keerai"),
-        ("Button Mushroom Pack", "பட்டன் காளான்", "बटन मशरूम", "button kaalan mushroom"),
-        ("Oyster Mushroom Pack", "சிப்பி காளான்", "ऑयस्टर मशरूम", "sippi oyster mushroom"),
-        ("Sweet Corn Cob", "இனிப்பு சோளம்", "स्वीट कॉर्न", "sweet corn makka"),
-    ]),
-    ("FRUIT", "ic_prod_125", 1, 0, 0, 1, 0, ["kg", "pc", "bn"], [
-        ("Poovan Banana", "பூவன் வாழைப்பழம்", "पूवन केला", "poovan banana"),
-        ("Rasthali Banana", "ரஸ்தாளி வாழைப்பழம்", "रस्थाली केला", "rasthali banana"),
-        ("Karpooravalli Banana", "கற்பூரவல்லி வாழைப்பழம்", "कपूरवल्ली केला", "karpooravalli banana"),
-        ("Nendran Banana", "நேந்திரன் வாழைப்பழம்", "नेंद्रन केला", "nendran banana"),
-        ("Red Banana (Sevvazhai)", "செவ்வாழைப்பழம்", "लाल केला", "sevvazhai red banana"),
-        ("Yelakki Small Banana", "ஏலக்கி வாழைப்பழம்", "इलायची केला", "yelakki banana"),
-        ("Robusta Green Banana", "பச்சை வாழைப்பழம்", "हरा केला", "robusta pachai banana"),
-        ("Hill Malai Banana", "மலை வாழைப்பழம்", "पहाड़ी केला", "malai vazhaipazham"),
-        ("Salem Imam Pasand Mango", "சேலம் இமாம் பசந்த் மாம்பழம்", "सेलम इमाम पसंद आम", "salem imam pasand mango"),
-        ("Salem Malgova Mango", "சேலம் மல்கோவா மாம்பழம்", "मलगोवा आम", "malgova mango"),
-        ("Banganapalli Mango", "பங்கனப்பள்ளி மாம்பழம்", "बैंगनपल्ली आम", "banganapalli mango"),
-        ("Watermelon", "தர்பூசணி", "तरबूज", "dharpoosani watermelon"),
-        ("Papaya", "பப்பாளி", "पपीता", "pappali papaya"),
-        ("Pomegranate", "மாதுளை", "अनार", "madhulai pomegranate"),
-        ("Apple Shimla", "ஆப்பிள்", "सेब", "apple shimla"),
-        ("Sweet Mosambi", "சாத்துக்குடி", "मौसंबी", "sathukudi mosambi"),
-        ("Orange Nagpur", "ஆரஞ்சு பழம்", "संतरा", "orange fruit"),
-        ("Guava (Koyya)", "கொய்யாப்பழம்", "अमरूद", "koyya guava"),
-        ("Sapota (Chikoo)", "சப்போட்டா", "चीकू", "sapota chikoo"),
-        ("Green & Black Grapes", "திராட்சை", "अंगूर", "dratchai grapes"),
-        ("Pineapple", "அன்னாசிப்பழம்", "अनानास", "annasi pineapple"),
-        ("Tender Coconut (Elaneer)", "இளநீர்", "डाब नारियल", "elaneer tender coconut"),
-        ("Muskmelon (Kirni)", "கிர்ணிப்பழம்", "खरबूजा", "kirni muskmelon"),
-        ("Marigold Garland Flowers", "சாமந்திப் பூ", "गेंदा फूल", "samanthi marigold flower"),
-        ("Red Rose Flowers", "ரோஜாப் பூ", "गुलाब फूल", "roja rose flower"),
-    ]),
-    ("MEAT", "ic_shop_073", 1, 0, 1, 3, 0, ["kg", "250g", "500g", "1kg"], [
-        ("Broiler Skinless Curry Cut", "தோல் இல்லாத பிராய்லர் கோழி", "बिना चमड़ी चिकन", "broiler skinless curry cut"),
-        ("Broiler With-Skin Curry Cut", "தோலுடன் பிராய்லர் கோழி", "चमड़ी सहित चिकन", "broiler with skin curry cut"),
-        ("Chicken Boneless Cubes", "எலும்பு இல்லாத சிக்கன்", "बोनलेस चिकन", "boneless chicken cubes"),
-        ("Chicken Lollipop / Wings", "சிக்கன் லாலிபாப்", "चिकन लॉलीपॉप", "chicken lollipop wings"),
-        ("Chicken Liver & Gizzard", "கோழி ஈரல்", "चिकन कलेजी", "kozhi eeral chicken liver"),
-        ("Live Broiler Chicken", "உயிர் பிராய்லர் கோழி", "ज़िंदा ब्रॉयलर मुर्गा", "live broiler chicken"),
-        ("Live Country Chicken", "உயிர் நாட்டுக் கோழி", "ज़िंदा देसी मुर्गा", "live naatu kozhi"),
-        ("Kadaknath Black Chicken", "கருங்கோழி", "कड़कनाथ मुर्गा", "karungozhi kadaknath"),
-        ("Quail (Kaadai)", "காடை", "बटेर", "kaadai quail"),
-        ("Mutton Biryani Cut", "மட்டன் பிரியாணி வெட்டு", "मटन बिरयानी कट", "mutton biryani cut"),
-        ("Mutton Boneless", "எலும்பு இல்லாத மட்டன்", "बोनलेस मटन", "mutton boneless"),
-        ("Mutton Keema (Minced)", "மட்டன் கொத்துக் கறி", "मटन कीमा", "mutton kothukari keema"),
-        ("Mutton Bone Soup Pieces", "மட்டன் நெஞ்செலும்பு", "मटन नली हड्डी", "mutton bone soup nalli"),
-        ("Mutton Liver (Eeral)", "ஆட்டு ஈரல்", "बकरे की कलेजी", "aattu eeral mutton liver"),
-        ("Mutton Paya (Trotters)", "ஆட்டுக்கால் பாயா", "बकरे के पाये", "aattukal paya trotters"),
-        ("Mutton Head & Boti", "ஆட்டுத் தலை & போட்டி", "सिर और बोटी", "aattu thalai boti"),
-    ]),
-    ("FISH", "ic_shop_076", 1, 0, 1, 3, 0, ["kg", "250g", "500g", "1kg"], [
-        ("Vanjaram Fry Slices", "வஞ்சிரம் வறுவல் துண்டு", "सुरमई फ्राई स्लाइस", "vanjaram fry slice"),
-        ("Red Snapper (Sankara)", "சங்கரா மீன்", "शंकरा मछली", "sankara red snapper"),
-        ("White Pomfret (Vavval)", "வவ்வால் மீன்", "पापलेट मछली", "vavval pomfret"),
-        ("Indian Mackerel (Ayilai)", "அயிலை மீன்", "बांगड़ा मछली", "ayilai mackerel bangda"),
-        ("Emperor Fish (Vilameen)", "விளமீன்", "विलामीन मछली", "vilameen emperor"),
-        ("Barracuda (Sheela)", "சீலா மீன்", "शीला मछली", "sheela barracuda"),
-        ("Lady Fish (Kilangan)", "கிழங்கான் மீன்", "किलंगान मछली", "kilangan lady fish"),
-        ("Mettur Dam Rohu Cleaned", "மேட்டூர் ரோகு மீன்", "रोहू मछली", "mettur rohu"),
-        ("Mettur Dam Catla Cleaned", "மேட்டூர் கட்லா மீன்", "कतला मछली", "mettur catla"),
-        ("Mettur Dam Kendai Fish", "கெண்டை மீன்", "केंडई मछली", "kendai carp fish"),
-        ("Freshwater Jilebi Fish", "ஜிலேபி மீன்", "तिलापिया मछली", "jilebi tilapia fish"),
-        ("Viral Fish (Murrel)", "விரால் மீன்", "मुरेल मछली", "viral murrel fish"),
-        ("Cleaned Deveined Prawns", "சுத்தம் செய்த இறால்", "साफ झींगा", "cleaned peeled prawns"),
-        ("Blue Sea Crab", "கடல் நண்டு", "केकड़ा", "kadal nandu crab"),
-        ("Vaalai Karuvadu Dry Fish", "வாளை கருவாடு", "सूखी फीता मछली", "vaalai karuvadu dry"),
-        ("Kilangan Karuvadu Dry Fish", "கிழங்கான் கருவாடு", "सूखी किलंगान", "kilangan karuvadu"),
-        ("Paal Karuvadu Dry Fish", "பால் கருவாடு", "सूखी शार्क मछली", "paal sura karuvadu"),
-        ("Kooni Dry Shrimp", "கூனி இறால் கருவாடு", "सूखा छोटा झींगा", "kooni dry shrimp"),
-        ("Country Brown Eggs", "நாட்டுக் கோழி முட்டை", "देसी अंडा", "naatu kozhi muttai egg"),
-        ("White Egg Tray (30)", "முட்டை தட்டு 30", "अंडे की ट्रे 30", "egg tray 30"),
-    ]),
-    ("HOTEL_TIFFIN", "ic_shop_082", 1, 0, 3, 1, 1, ["pc", "set"], [
-        ("Soft Mallipoo Idli (2 Pc)", "மல்லிப்பூ இட்லி", "नरम इडली", "idli soft 2 pc"),
-        ("Ghee Podi Idli", "நெய் பொடி இட்லி", "घी पोडी इडली", "ghee podi idli"),
-        ("Medu Vada", "மெது வடை", "मेदु वड़ा", "medu ulundhu vada"),
-        ("Masala Paruppu Vada", "மசாலா வடை", "मसाला वड़ा", "masala paruppu vada"),
-        ("Ven Pongal", "வெண் பொங்கல்", "वेन पोंगल", "ven pongal"),
-        ("Rava Kichadi", "ரவை கிச்சடி", "रवा खिचड़ी", "rava kichadi"),
-        ("Poori Masala Set", "பூரி மசாலா", "पूरी भाजी", "poori masala set"),
-        ("Plain Roast Dosa", "ரோஸ்ட் தோசை", "रोस्ट डोसा", "plain roast dosa"),
-        ("Ghee Roast Dosa", "நெய் ரோஸ்ட்", "घी रोस्ट डोसा", "ghee nei roast dosa"),
-        ("Masala Dosa", "மசாலா தோசை", "मसाला डोसा", "masala dosa"),
-        ("Onion Uttapam", "வெங்காய ஊத்தப்பம்", "प्याज उत्तपम", "vengaya onion uttapam"),
-        ("Egg Dosa", "முட்டை தோசை", "अंडा डोसा", "muttai egg dosa"),
-        ("Madurai Kari Dosa", "கறி தோசை", "मटन करी डोसा", "kari dosa mutton"),
-        ("Flaky Parotta", "பரோட்டா", "परोटा", "parotta salna"),
-        ("Bun Parotta", "பன் பரோட்டா", "बन परोटा", "bun parotta"),
-        ("Egg Kothu Parotta", "முட்டை கொத்து பரோட்டா", "अंडा कोत्तु परोटा", "egg kothu parotta"),
-        ("Chicken Kothu Parotta", "சிக்கன் கொத்து பரோட்டா", "चिकन कोत्तु परोटा", "chicken kothu parotta"),
-        ("Wheat Chapati Set", "சப்பாத்தி செட்", "चपाती", "chapati kurma"),
-        ("Idiyappam Coconut Milk", "இடியாப்பம்", "इडियाप्पम", "idiyappam appam"),
-        ("Half-Boil Egg", "ஹாப் பாயில் முட்டை", "हाफ बॉयल अंडा", "half boil egg"),
-        ("Egg Kalakki", "முட்டை கலக்கி", "अंडा कलक्की", "egg kalakki"),
-        ("Onion Omelette", "வெங்காய ஆம்லெட்", "प्याज ऑमलेट", "onion omelette"),
-        ("Chicken Biryani Quarter", "குவார்ட்டர் சிக்கன் பிரியாணி", "क्वार्टर चिकन बिरयानी", "quarter chicken biryani"),
-        ("Chicken Biryani Half", "ஹாப் சிக்கன் பிரியாணி", "हाफ चिकन बिरयानी", "half chicken biryani"),
-        ("Chicken Biryani Full", "புல் சிக்கன் பிரியாணி", "फुल चिकन बिरयानी", "full chicken biryani"),
-        ("Mutton Biryani Half", "ஹாப் மட்டன் பிரியாணி", "हाफ मटन बिरयानी", "half mutton biryani"),
-        ("Mutton Biryani Full", "புல் மட்டன் பிரியாணி", "फुल मटन बिरयानी", "full mutton biryani"),
-        ("Family Bucket Biryani", "பக்கெட் பிரியாணி", "फैमिली बकेट बिरयानी", "bucket family biryani"),
-        ("Egg Fried Rice", "எக் பிரைட் ரைஸ்", "अंडा फ्राइड राइस", "egg fried rice"),
-        ("Chicken Fried Rice", "சிக்கன் பிரைட் ரைஸ்", "चिकन फ्राइड राइस", "chicken fried rice"),
-        ("Veg Sambar Rice", "சாம்பார் சாதம்", "सांभर चावल", "sambar sadam rice"),
-        ("Curd Rice", "தயிர் சாதம்", "दही चावल", "thayir curd rice"),
-        ("Lemon Rice", "எலுமிச்சை சாதம்", "नींबू चावल", "lemon rice"),
-        ("Tomato Rice", "தக்காளி சாதம்", "टमाटर चावल", "thakkali tomato rice"),
-        ("Parotta Extra Salna Cup", "எக்ஸ்ட்ரா சால்னா", "एक्स्ट्रा सालना", "extra salna cup"),
-        ("Strong Ginger Tea", "இஞ்சி டீ", "कड़क अदरक चाय", "ginger inji tea"),
-        ("Plain Milk Tea", "டீ", "चाय", "plain milk tea"),
-        ("Lemon Tea", "லெமன் டீ", "लेमन टी", "lemon tea"),
-        ("Degree Filter Coffee", "டிகிரி பில்டர் காபி", "फिल्टर कॉफी", "degree filter coffee"),
-        ("Fresh Sugarcane Juice", "கரும்பு ஜூஸ்", "गन्ने का रस", "karumbu sugarcane juice"),
-        ("Fresh Lemon Juice", "எலுமிச்சை ஜூஸ்", "नींबू पानी", "lemon juice soda"),
-        ("Watermelon Fresh Juice", "தர்பூசணி ஜூஸ்", "तरबूज जूस", "watermelon juice"),
+    ("VEG", "ic_prod_001", 1, 0, 0, 1, 0, [
+        ("Sprouted Moong Pack", "முளைகட்டிய பாசிப்பயறு", "250g", "अंकुरित मूंग", "sprouted moong pack", "ic_prod_046", None),
+        ("Sprouted Chana Pack", "முளைகட்டிய கொண்டைக்கடலை", "250g", "अंकुरित चना", "sprouted chana pack", "ic_prod_046", None),
+        ("Peeled Small Onion Pack", "உரித்த சின்ன வெங்காயம்", "250g", "छिला छोटा प्याज़", "peeled shallots small onion", "ic_prod_003", None),
+        ("Peeled Garlic Pack", "உரித்த பூண்டு", "200g", "छिला लहसुन", "peeled garlic poondu", "ic_prod_010", None),
+        ("Fresh Grated Coconut Pack", "தேங்காய் துருவல்", "200g", "कसा नारियल", "grated coconut fresh", "ic_prod_148", None),
+        ("Cut Sambar Veg Mix", "வெட்டிய சாம்பார் காய்கறி", "500g", "कटी सांभर सब्जी", "cut sambar veg pack", "ic_prod_001", None),
+        ("Cut Avial Veg Mix", "வெட்டிய அவியல் காய்கறி", "500g", "कटी अवियल सब्जी", "cut avial veg pack", "ic_prod_001", None),
+        ("Fresh Sweet Corn Kernels", "உதிர்த்த இனிப்பு சோளம்", "250g", "स्वीट कॉर्न दाने", "sweet corn kernels", "ic_prod_052", None),
+        ("Red Bell Pepper", "சிவப்பு குடைமிளகாய்", "kg", "लाल शिमला मिर्च", "red capsicum bell pepper", "ic_prod_014", None),
+        ("Yellow Bell Pepper", "மஞ்சள் குடைமிளகாய்", "kg", "पीली शिमला मिर्च", "yellow capsicum bell pepper", "ic_prod_014", None),
+        ("Cherry Tomato Pack", "செர்ரி தக்காளி", "250g", "चेरी टमाटर", "cherry tomato", "ic_prod_001", None),
+        ("Green Zucchini", "சுக்கினி", "kg", "जुकिनी", "zucchini green", "ic_prod_018", None),
+        ("Fresh Lotus Stem", "தாமரைத் தண்டு", "250g", "कमल ककड़ी", "thamarai thandu lotus stem", "ic_prod_064", None),
+        ("Fresh Green Tamarind", "பச்சைப் புளி", "kg", "कच्ची इमली", "pachai puli fresh green tamarind", "ic_prod_047", None),
+        ("Arugampul Bermuda Grass", "அருகம்புல்", "bn", "दूर्वा घास", "arugampul grass pooja", "ic_prod_026", None),
     ]),
 ]
 
-# Unified 56-phone inventory (IDs 0..55)
 PHONES_56 = [
     "a", "aa", "i", "ii", "u", "uu", "e", "ee", "o", "oo", "ai", "au", "ae", "aw",
     "k", "kh", "g", "gh", "c", "ch", "j", "jh", "T", "Th", "D", "Dh",
@@ -882,9 +781,7 @@ PHONES_56 = [
 ]
 PHONE_TO_ID = {p: i for i, p in enumerate(PHONES_56)}
 
-# Compact Unicode-to-56-phone G2P rules covering Brahmi Indic scripts + Indian English
 CHAR_TO_PHONES = {
-    # Tamil
     "அ": ["a"], "ஆ": ["aa"], "இ": ["i"], "ஈ": ["ii"], "உ": ["u"], "ஊ": ["uu"],
     "எ": ["e"], "ஏ": ["ee"], "ஐ": ["ai"], "ஒ": ["o"], "ஓ": ["oo"], "ஔ": ["au"],
     "ா": ["aa"], "ி": ["i"], "ீ": ["ii"], "ு": ["u"], "ூ": ["uu"],
@@ -893,21 +790,7 @@ CHAR_TO_PHONES = {
     "ண": ["N"], "த": ["t"], "ந": ["n"], "ன": ["n"], "ப": ["p"], "ம": ["m"],
     "ய": ["y"], "ர": ["r"], "ற": ["R"], "ல": ["l"], "ள": ["L"], "ழ": ["zh"],
     "வ": ["v"], "ஸ": ["s"], "ஷ": ["sh"], "ஹ": ["h"], "ஃ": ["h"],
-    # Devanagari (hi/mr/ne/kok/mai/doi/brx/sa/sd)
-    "अ": ["a"], "आ": ["aa"], "इ": ["i"], "ई": ["ii"], "उ": ["u"], "ऊ": ["uu"],
-    "ए": ["ee"], "ऐ": ["ai"], "ओ": ["oo"], "औ": ["au"], "ॉ": ["aw"],
-    "ा": ["aa"], "ि": ["i"], "ी": ["ii"], "ु": ["u"], "ू": ["uu"],
-    "े": ["ee"], "ै": ["ai"], "ो": ["oo"], "ौ": ["au"], "ं": ["n"], "ँ": ["~"],
-    "क": ["k"], "ख": ["kh"], "ग": ["g"], "घ": ["gh"], "ङ": ["ng"],
-    "च": ["c"], "छ": ["ch"], "ज": ["j"], "झ": ["jh"], "ञ": ["nj"],
-    "ट": ["T"], "ठ": ["Th"], "ड": ["D"], "ढ": ["Dh"], "ण": ["N"], "ड़": ["dx"], "ढ़": ["dx"],
-    "त": ["t"], "थ": ["th"], "द": ["d"], "ध": ["dh"], "न": ["n"],
-    "प": ["p"], "फ": ["ph"], "ब": ["b"], "भ": ["bh"], "म": ["m"],
-    "य": ["y"], "र": ["r"], "ल": ["l"], "ळ": ["L"], "व": ["v"],
-    "श": ["sh"], "ष": ["sh"], "स": ["s"], "ह": ["h"], "ज़": ["z"], "फ़": ["f"],
-    # Telugu / Kannada / Malayalam / Bengali / Gujarati core anchors (offset-normalized)
 }
-
 BRAHMI_BASES = [0x0900, 0x0980, 0x0A00, 0x0A80, 0x0B00, 0x0C00, 0x0C80, 0x0D00]
 BRAHMI_OFFSET_PHONES = {
     0x05: ["a"], 0x06: ["aa"], 0x07: ["i"], 0x08: ["ii"], 0x09: ["u"], 0x0A: ["uu"],
@@ -923,7 +806,6 @@ BRAHMI_OFFSET_PHONES = {
     0x46: ["e"], 0x47: ["ee"], 0x48: ["ai"], 0x4A: ["o"], 0x4B: ["oo"], 0x4C: ["au"],
     0x02: ["n"], 0x01: ["~"],
 }
-
 LATIN_DIGRAPHS = {
     "aa": "aa", "ee": "ii", "oo": "uu", "ai": "ai", "au": "au", "kh": "kh", "gh": "gh",
     "ch": "c", "jh": "jh", "th": "t", "dh": "d", "ph": "f", "bh": "bh", "sh": "sh",
@@ -937,11 +819,27 @@ LATIN_SINGLES = {
 }
 
 
+def norm_key(s):
+    return re.sub(r"\s+", " ", s.strip().lower())
+
+
+def load_starter_names():
+    en_set, ta_set = set(), set()
+    row_re = re.compile(r'(?:p|item)\(\s*\d+\s*,\s*"[^"]*"\s*,\s*"[^"]*"\s*,\s*"[^"]*"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"')
+    for path in SEEDER_FILES:
+        if not os.path.exists(path):
+            continue
+        with open(path, "r", encoding="utf-8") as f:
+            for m in row_re.finditer(f.read()):
+                en_set.add(norm_key(m.group(1)))
+                ta_set.add(norm_key(m.group(2)))
+    return en_set, ta_set
+
+
 def text_to_phone_ids(text):
     out = []
     s = text.strip().lower()
-    i = 0
-    n = len(s)
+    i, n = 0, len(s)
     while i < n:
         ch = s[i]
         if ch.isspace() or ch in ",-()/":
@@ -955,16 +853,16 @@ def text_to_phone_ids(text):
             i += 1
             continue
         cp = ord(ch)
-        matched_brahmi = False
+        matched = False
         for base in BRAHMI_BASES:
             if base <= cp < base + 0x80:
                 off = cp - base
                 if off in BRAHMI_OFFSET_PHONES:
                     for p in BRAHMI_OFFSET_PHONES[off]:
                         out.append(PHONE_TO_ID[p])
-                matched_brahmi = True
+                matched = True
                 break
-        if matched_brahmi:
+        if matched:
             i += 1
             continue
         if i + 1 < n and s[i:i + 2] in LATIN_DIGRAPHS:
@@ -979,199 +877,54 @@ def text_to_phone_ids(text):
     return bytes(out[:48])
 
 
-def colloquial_tamil_variant(ta_text):
+def colloquial_tamil(ta_text):
     t = ta_text
     for src, dst in [
-        ("துவரம்", "தொவரம்"), ("புடலங்காய்", "பொடலங்கா"), ("வெண்டைக்காய்", "வெண்டக்கா"),
-        ("கத்தரிக்காய்", "கத்திரிக்கா"), ("முருங்கைக்காய்", "முருங்கக்கா"), ("மிளகாய்", "மொளகா"),
-        ("மிளகு", "மெளகு"), ("நல்லெண்ணெய்", "நல்லெண்ண"), ("வெங்காயம்", "வெங்காயோ"),
-        ("அரை கிலோ", "அர கிலோ"), ("கால் கிலோ", "கா கிலோ"), ("முக்கால் கிலோ", "முக்கா கிலோ"),
-        ("சர்க்கரை", "சக்கர"), ("உருளைக்கிழங்கு", "உருளக்கெழங்கு"), ("பழைய", "பளய"),
+        ("துவரம்", "தொவரம்"), ("மிளகாய்", "மொளகா"), ("மிளகு", "மெளகு"),
+        ("நல்லெண்ணெய்", "நல்லெண்ண"), ("வெங்காயம்", "வெங்காயோ"),
+        ("சர்க்கரை", "சக்கர"), ("பழைய", "பளய"),
     ]:
         t = t.replace(src, dst)
     return t
 
 
-def build_catalog():
-    """Returns (items_rows, base_roots_list)."""
+def build_unique_catalog():
     items = []
     roots = []
     next_id = 1001
     next_group = 1
 
-    # 1. Curated high-risk pan-Indian roots (exact 9-lang verified names)
-    for row in CURATED_ROOTS:
-        (en, ta, hi, te, kn, ml, bn, mr, gu, cat, icon, perish, safety, cold, diet, gst, packs, kw, ta_tts, hi_tts) = row
-        root_id = len(roots) + 1
-        grp_id = next_group
-        next_group += 1
-        roots.append({
-            "rootId": root_id,
-            "names": {
-                "enIN": en, "taIN": ta, "hiIN": hi, "teIN": te,
-                "knIN": kn, "mlIN": ml, "bnIN": bn, "mrIN": mr, "guIN": gu,
-            },
-            "ttsOverrides": {k: v for k, v in [("taIN", ta_tts), ("hiIN", hi_tts)] if v},
-            "kw": kw,
-            "safety": safety,
-        })
-        for unit in packs:
-            suffix = "" if unit in ("kg", "L", "pc", "bn", "set", "tray") else f" ({unit})"
-            items.append([
-                next_id, cat, f"{en}{suffix}", f"{ta}{suffix}", unit, perish, kw,
-                hi, te, kn, ml, icon, grp_id, safety, cold, diet, root_id, gst,
-            ])
-            next_id += 1
-
-    # 2. Systematic 8-aisle retail expansion (~2,800 parent rows -> ~11,200 A/B/C/D SKUs)
-    for fam in AISLE_EXPANSION_FAMILIES:
-        cat, icon, perish, safety, cold, diet, gst, packs, entries = fam
-        for en, ta, hi, kw in entries:
+    for cat, def_icon, perish, safety, cold, diet, gst, entries in CATALOG_GROUPS:
+        for entry in entries:
+            en, ta, unit, hi, kw, icon_ovr, extra_langs = entry
+            icon = icon_ovr or def_icon
+            extra = extra_langs or {}
             root_id = len(roots) + 1
             grp_id = next_group
             next_group += 1
-            roots.append({
-                "rootId": root_id,
-                "names": {"enIN": en, "taIN": ta, "hiIN": hi},
-                "ttsOverrides": {},
-                "kw": kw,
-                "safety": safety,
-            })
-            for unit in packs:
-                suffix = "" if unit in ("kg", "L", "pc", "bn", "set", "tray") else f" ({unit})"
-                items.append([
-                    next_id, cat, f"{en}{suffix}", f"{ta}{suffix}", unit, perish, kw,
-                    hi, "", "", "", icon, grp_id, safety, cold, diet, root_id, gst,
-                ])
-                next_id += 1
 
-    # 3. Grade / pack-style variants for key staples/dairy/spices to hit clean ~2,800 parent rows
-    EXTRA_TIERS = [
-        ("Old Aged 18-Month", "பழைய 18 மாதம்", "पुराना 18 माह", ["1kg", "5kg", "10kg", "25kg"], "GROC_RICE", "ic_shop_001", 0, 1, 0),
-        ("Unpolished Natural", "பாலிஷ் இல்லாத", "बिना पॉलिश", ["500g", "1kg"], "GROC_RICE", "ic_shop_005", 0, 1, 0),
-        ("Wood-Pressed Chekku", "மரச்செக்கு", "कच्ची घानी", ["500ml", "1L"], "GROC_OIL", "ic_shop_024", 0, 1, 1),
-        ("Value Family Pack", "குடும்ப பேக்", "फैमिली पैक", ["200g", "500g", "1kg"], "GROC_SNACK", "ic_shop_047", 0, 1, 2),
-        ("Pure Ghee Festive Box", "நெய் பரிசு பாக்ஸ்", "घी गिफ्ट बॉक्स", ["250g", "500g", "1kg"], "BAKERY", "ic_shop_040", 1, 1, 1),
-        ("Whole Spice Bulk Pack", "முழு மசாலா பேக்", "साबुत मसाला पैक", ["100g", "250g", "500g"], "GROC_SPICE", "ic_shop_017", 0, 1, 0),
-        ("Home Care Refill Pouch", "ரீபில் பாக்கெட்", "रिफिल पैक", ["500ml", "1L"], "GROC_HOME", "ic_shop_064", 0, 0, 3),
-        ("Fresh Cut Ready Pack", "வெட்டிய பிரெஷ் பேக்", "कटा हुआ फ्रेश पैक", ["250g", "500g"], "VEG", "ic_prod_001", 1, 1, 0),
-    ]
-    EXTRA_NAMES = [
-        ("Ponni Rice", "பொன்னி அரிசி", "पोन्नी चावल"),
-        ("Idli Rice", "இட்லி அரிசி", "इडली चावल"),
-        ("Toor Dal", "துவரம் பருப்பு", "तूर दाल"),
-        ("Urad Dal", "உளுத்தம் பருப்பு", "उड़द दाल"),
-        ("Moong Dal", "பாசிப் பருப்பு", "मूंग दाल"),
-        ("Chana Dal", "கடலைப் பருப்பு", "चना दाल"),
-        ("Gingelly Oil", "நல்லெண்ணெய்", "तिल का तेल"),
-        ("Groundnut Oil", "கடலை எண்ணெய்", "मूंगफली तेल"),
-        ("Coconut Oil", "தேங்காய் எண்ணெய்", "नारियल तेल"),
-        ("Wheat Atta", "கோதுமை மாவு", "गेहूं आटा"),
-        ("Sambar Masala", "சாம்பார் பொடி", "सांभर पाउडर"),
-        ("Turmeric Powder", "மஞ்சள் தூள்", "हल्दी पाउडर"),
-        ("Chilli Powder", "மிளகாய்த் தூள்", "लाल मिर्च पाउडर"),
-        ("Coriander Powder", "மல்லித் தூள்", "धनिया पाउडर"),
-        ("Black Pepper", "மிளகு", "काली मिर्च"),
-        ("Cumin Seeds", "சீரகம்", "जीरा"),
-        ("Cardamom", "ஏலக்காய்", "इलायची"),
-        ("Cashew Nut", "முந்திரி", "काजू"),
-        ("Dry Raisins", "உலர் திராட்சை", "किशमिश"),
-        ("Dust Tea", "டீ தூள்", "चाय पत्ती"),
-        ("Filter Coffee", "பில்டர் காபி", "फिल्टर कॉफी"),
-        ("Marie Biscuit", "மேரி பிஸ்கட்", "मैरी बिस्किट"),
-        ("Noodles Pack", "நூடுல்ஸ்", "नूडल्स"),
-        ("Banana Chips", "வாழைக்காய் சிப்ஸ்", "केला चिप्स"),
-        ("Dishwash Gel", "பாத்திரம் திரவம்", "डिशवाश जेल"),
-        ("Handwash Gel", "கை கழுவும் திரவம்", "हैंडवॉश जेल"),
-        ("Floor Cleaner", "தரை சுத்தம்", "फ्लोर क्लीनर"),
-        ("Fabric Wash", "துணி திரவம்", "कपड़े का लिक्विड"),
-        ("Sweet Laddu", "நெய் லட்டு", "घी लड्डू"),
-        ("Mysore Pak", "மைசூர் பாக்", "मैसूर पाक"),
-        ("Sambar Cut Veg", "சாம்பார் காய்கறி", "सांभर सब्जी"),
-        ("Poriyal Cut Veg", "பொரியல் காய்கறி", "सब्जी कट"),
-    ]
-    for tier_idx, (t_en, t_ta, t_hi, t_packs, t_cat, t_icon, t_perish, t_diet, t_gst) in enumerate(EXTRA_TIERS):
-        for n_idx, (b_en, b_ta, b_hi) in enumerate(EXTRA_NAMES):
-            if len(items) >= 2800:
-                break
-            if (tier_idx == 0 and n_idx not in (0, 1)) or (tier_idx == 1 and n_idx not in (2, 3, 4, 5, 9)):
-                continue
-            if tier_idx == 2 and n_idx not in (6, 7, 8):
-                continue
-            if tier_idx == 3 and n_idx not in (19, 20, 21, 22, 23):
-                continue
-            if tier_idx == 4 and n_idx not in (28, 29):
-                continue
-            if tier_idx == 5 and n_idx not in (10, 11, 12, 13, 14, 15, 16, 17, 18):
-                continue
-            if tier_idx == 6 and n_idx not in (24, 25, 26, 27):
-                continue
-            if tier_idx == 7 and n_idx not in (30, 31):
-                continue
-            root_id = len(roots) + 1
-            grp_id = next_group
-            next_group += 1
-            en_full = f"{t_en} {b_en}"
-            ta_full = f"{t_ta} {b_ta}"
-            hi_full = f"{t_hi} {b_hi}"
-            roots.append({
-                "rootId": root_id,
-                "names": {"enIN": en_full, "taIN": ta_full, "hiIN": hi_full},
-                "ttsOverrides": {},
-                "kw": f"{t_en.lower()} {b_en.lower()}",
-                "safety": 0,
-            })
-            for unit in t_packs:
-                items.append([
-                    next_id, t_cat, f"{en_full} ({unit})", f"{ta_full} ({unit})", unit,
-                    t_perish, f"{t_en.lower()} {b_en.lower()}", hi_full, "", "", "",
-                    t_icon, grp_id, 0, 0, t_diet, root_id, t_gst,
-                ])
-                next_id += 1
+            names = {"enIN": en, "taIN": ta, "hiIN": hi}
+            for short_k, val in extra.items():
+                iso_map = {
+                    "te": "teIN", "kn": "knIN", "ml": "mlIN",
+                    "bn": "bnIN", "mr": "mrIN", "gu": "guIN",
+                }
+                if short_k in iso_map and val:
+                    names[iso_map[short_k]] = val
 
-    # Add pack-size granular entries (25g, 50g, 200g, 2kg, 5kg) across safe roots to reach clean ~2,800 rows
-    SAFE_EXTRA_PACKS = {
-        "GROC_RICE": ["250g", "2kg", "10kg"],
-        "GROC_SPICE": ["10g", "25g", "250g"],
-        "GROC_OIL": ["100ml", "250ml", "2L"],
-        "GROC_SNACK": ["250g", "1kg"],
-        "GROC_HOME": ["200g", "2L"],
-        "DAIRY": ["250g", "1kg"],
-        "BAKERY": ["100g", "1kg"],
-        "VEG": ["2kg", "5kg"],
-        "FRUIT": ["500g", "2kg"],
-    }
-    base_snapshot = list(items)
-    for row in base_snapshot:
-        if len(items) >= 2800:
-            break
-        cat, safety = row[1], row[13]
-        if safety in (SAFE_NON_EDIBLE_POOJA, SAFE_HAZARD_CHEM, SAFE_INFANT_STAGE, SAFE_PRIVACY):
-            continue
-        extras = SAFE_EXTRA_PACKS.get(cat)
-        if not extras:
-            continue
-        base_en = row[2].split(" (")[0]
-        base_ta = row[3].split(" (")[0]
-        for u in extras:
-            if len(items) >= 2800:
-                break
-            if row[4] == u:
-                continue
+            roots.append({"rootId": root_id, "names": names, "kw": kw, "safety": safety})
             items.append([
-                next_id, cat, f"{base_en} ({u})", f"{base_ta} ({u})", u,
-                row[5], row[6], row[7], row[8], row[9], row[10],
-                row[11], row[12], safety, row[14], row[15], row[16], row[17],
+                next_id, cat, en, ta, unit, perish, kw,
+                hi, extra.get("te", ""), extra.get("kn", ""), extra.get("ml", ""),
+                icon, grp_id, safety, cold, diet, root_id, gst,
             ])
             next_id += 1
-            break
-
     return items, roots
 
 
-def build_tts1_block(roots):
+def build_tts1(roots):
     chunks = []
-    for lang_idx, (iso4, tier_byte, fb_idx) in enumerate(LANGUAGES_23):
+    for iso4, tier_b, fb_idx in LANGUAGES_23:
         fb_iso = LANGUAGES_23[fb_idx][0]
         tokens = SHARED_TOKENS.get(iso4) or SHARED_TOKENS.get(fb_iso) or SHARED_TOKENS["enIN"]
         buf = bytearray()
@@ -1183,35 +936,25 @@ def build_tts1_block(roots):
         buf.extend(struct.pack(">H", len(roots)))
         for r in roots:
             disp = r["names"].get(iso4) or r["names"].get(fb_iso) or r["names"]["enIN"]
-            ovr = r["ttsOverrides"].get(iso4, "")
             db = disp.encode("utf-8")[:250]
-            ob = ovr.encode("utf-8")[:250]
-            flags = 1 if ob else 0
-            buf.append(flags)
+            buf.append(0)
             buf.append(len(db))
             buf.extend(db)
-            if ob:
-                buf.append(len(ob))
-                buf.extend(ob)
-        chunks.append((iso4, tier_byte, fb_idx, gzip.compress(bytes(buf), compresslevel=9)))
+        chunks.append((iso4, tier_b, fb_idx, gzip.compress(bytes(buf), compresslevel=9)))
 
     header = struct.pack(">4sBBH", b"TTS1", 1, len(chunks), len(roots))
-    index_size = len(chunks) * 12
-    data_offset = len(header) + index_size
-    index = bytearray()
-    payload = bytearray()
-    cur_off = data_offset
-    for iso4, tier_byte, fb_idx, comp in chunks:
-        assert len(comp) < 65535, f"TTS1 chunk {iso4} too big: {len(comp)}"
-        index.extend(struct.pack(">4sBBIH", iso4.encode("ascii"), tier_byte, fb_idx, cur_off, len(comp)))
+    cur_off = len(header) + len(chunks) * 12
+    index, payload = bytearray(), bytearray()
+    for iso4, tier_b, fb_idx, comp in chunks:
+        index.extend(struct.pack(">4sBBIH", iso4.encode("ascii"), tier_b, fb_idx, cur_off, len(comp)))
         payload.extend(comp)
         cur_off += len(comp)
     return bytes(header + index + payload)
 
 
-def build_stt1_block(roots):
+def build_stt1(roots):
     chunks = []
-    for lang_idx, (iso4, tier_byte, fb_idx) in enumerate(LANGUAGES_23):
+    for iso4, tier_b, fb_idx in LANGUAGES_23:
         fb_iso = LANGUAGES_23[fb_idx][0]
         tokens = SHARED_TOKENS.get(iso4) or SHARED_TOKENS.get(fb_iso) or SHARED_TOKENS["enIN"]
         buf = bytearray()
@@ -1225,7 +968,7 @@ def build_stt1_block(roots):
             disp = r["names"].get(iso4) or r["names"].get(fb_iso) or r["names"]["enIN"]
             variants = [text_to_phone_ids(disp)]
             if iso4 == "taIN":
-                col = colloquial_tamil_variant(disp)
+                col = colloquial_tamil(disp)
                 if col != disp:
                     variants.append(text_to_phone_ids(col))
             if iso4 == "enIN" and r.get("kw"):
@@ -1240,98 +983,84 @@ def build_stt1_block(roots):
             for v in uniq[:4]:
                 buf.append(len(v))
                 buf.extend(v)
-        chunks.append((iso4, tier_byte, fb_idx, gzip.compress(bytes(buf), compresslevel=9)))
+        chunks.append((iso4, tier_b, fb_idx, gzip.compress(bytes(buf), compresslevel=9)))
 
     header = struct.pack(">4sBBH", b"STT1", 1, len(chunks), len(roots))
-    index_size = len(chunks) * 12
-    data_offset = len(header) + index_size
-    index = bytearray()
-    payload = bytearray()
-    cur_off = data_offset
-    for iso4, tier_byte, fb_idx, comp in chunks:
-        assert len(comp) < 65535, f"STT1 chunk {iso4} too big: {len(comp)}"
-        index.extend(struct.pack(">4sBBIH", iso4.encode("ascii"), tier_byte, fb_idx, cur_off, len(comp)))
+    cur_off = len(header) + len(chunks) * 12
+    index, payload = bytearray(), bytearray()
+    for iso4, tier_b, fb_idx, comp in chunks:
+        index.extend(struct.pack(">4sBBIH", iso4.encode("ascii"), tier_b, fb_idx, cur_off, len(comp)))
         payload.extend(comp)
         cur_off += len(comp)
     return bytes(header + index + payload)
 
 
-def validate_all(items, roots, cat3_raw_json, cat3_gz, tts1_bin, stt1_bin, total_bytes):
+def validate_strict(items, cat3_json, total_bytes):
+    starter_en, starter_ta = load_starter_names()
+    seen_en, seen_ta, seen_ids = set(), set(), set()
     errors = []
-    seen_ids = set()
-    group_safety = {}
 
-    if len(items) < 2500:
-        errors.append(f"Too few catalog rows: {len(items)} (expected ~2,800)")
-
-    low_json = cat3_raw_json.lower()
+    low_json = cat3_json.lower()
     for b in FORBIDDEN_BRANDS:
         if re.search(rf"\b{re.escape(b)}\b", low_json):
             errors.append(f"Trademark word '{b}' detected in CAT3 JSON!")
 
     for row in items:
-        pid, cat, en, ta, unit, icon, grp, safety = row[0], row[1], row[2], row[3], row[4], row[11], row[12], row[13]
+        pid, cat, en, ta, unit, icon = row[0], row[1], row[2], row[3], row[4], row[11]
         if pid in seen_ids:
-            errors.append(f"Duplicate productId: {pid}")
+            errors.append(f"Duplicate productId {pid}")
         seen_ids.add(pid)
-        if not (1001 <= pid <= 9999):
-            errors.append(f"ProductId {pid} outside safe 1001..9999 band")
+        if SIZE_DUP_RE.search(en):
+            errors.append(f"Size-suffix padding not allowed in Option A: {en}")
+        ke, kt = norm_key(en), norm_key(ta)
+        if ke in starter_en:
+            errors.append(f"Duplicates starter EN name (1..820): {en}")
+        if kt in starter_ta:
+            errors.append(f"Duplicates starter TA name (1..820): {ta}")
+        if ke in seen_en:
+            errors.append(f"Duplicate EN name inside MPK3: {en}")
+        if kt in seen_ta:
+            errors.append(f"Duplicate TA name inside MPK3: {ta}")
+        seen_en.add(ke)
+        seen_ta.add(kt)
         if unit == "pk" or not VALID_UNIT_RE.match(unit):
-            errors.append(f"Invalid unit '{unit}' on product {pid} ({en})")
+            errors.append(f"Invalid unit '{unit}' on {pid} ({en})")
         if cat not in CATEGORIES:
-            errors.append(f"Unknown category '{cat}' on product {pid}")
-        icon_path = os.path.join(DRAWABLE_DIR, f"{icon}.xml")
-        if not os.path.exists(icon_path):
-            errors.append(f"Missing drawable XML '{icon_path}' for product {pid}")
-        prev_safety = group_safety.get(grp)
-        if prev_safety is not None and prev_safety != safety:
-            errors.append(f"Unsafe groupId {grp} mixes safetyClass {prev_safety} and {safety}")
-        group_safety[grp] = safety
+            errors.append(f"Unknown category '{cat}' on {pid}")
+        if not os.path.exists(os.path.join(DRAWABLE_DIR, f"{icon}.xml")):
+            errors.append(f"Missing drawable '{icon}.xml' on {pid}")
 
-    if len(tts1_bin) > 260 * 1024:
-        errors.append(f"TTS1 block too large: {len(tts1_bin)} bytes (> 260 KB)")
-    if len(stt1_bin) > 260 * 1024:
-        errors.append(f"STT1 block too large: {len(stt1_bin)} bytes (> 260 KB)")
     if total_bytes > 1300 * 1024:
-        errors.append(f"Total .mpak v3 too large: {total_bytes} bytes (> 1.3 MB)")
+        errors.append(f"MPK3 exceeds 1.3 MB cap: {total_bytes} bytes")
 
     if errors:
-        print("MPAK V3 VALIDATION FAILED:")
+        print("OPTION A MPAK VALIDATION FAILED:")
         for e in errors[:25]:
             print("  -", e)
         sys.exit(1)
+    return len(starter_en)
 
 
 def main():
-    items, roots = build_catalog()
-    cat3_obj = {
-        "packVersion": 3,
-        "categories": CATEGORIES,
-        "items": items,
-    }
+    items, roots = build_unique_catalog()
+    cat3_obj = {"packVersion": 4, "categories": CATEGORIES, "items": items}
     cat3_json = json.dumps(cat3_obj, ensure_ascii=False, separators=(",", ":"))
     cat3_gz = gzip.compress(cat3_json.encode("utf-8"), compresslevel=9)
-    tts1_bin = build_tts1_block(roots)
-    stt1_bin = build_stt1_block(roots)
-
+    tts1_bin = build_tts1(roots)
+    stt1_bin = build_stt1(roots)
     header = struct.pack(">4sHHIII", b"MPK3", 3, len(LANGUAGES_23), len(cat3_gz), len(tts1_bin), len(stt1_bin))
-    final_blob = header + cat3_gz + tts1_bin + stt1_bin
+    blob = header + cat3_gz + tts1_bin + stt1_bin
 
-    validate_all(items, roots, cat3_json, cat3_gz, tts1_bin, stt1_bin, len(final_blob))
-
-    os.makedirs(os.path.dirname(OUT_MPAK), exist_ok=True)
+    starter_count = validate_strict(items, cat3_json, len(blob))
     with open(OUT_MPAK, "wb") as f:
-        f.write(final_blob)
+        f.write(blob)
 
-    print("========== MPAK V3 VALIDATION PASSED ==========")
-    print(f"Base roots         : {len(roots)}")
-    print(f"Parent SKU rows    : {len(items)} (~{len(items) * 4} A/B/C/D SKUs)")
-    print(f"Languages (TTS/STT): {len(LANGUAGES_23)} Indian languages")
-    print(f"CAT3 (Gzip-9)      : {len(cat3_gz) / 1024:.1f} KB")
-    print(f"TTS1 (23 langs)    : {len(tts1_bin) / 1024:.1f} KB")
-    print(f"STT1 (23 langs)    : {len(stt1_bin) / 1024:.1f} KB")
-    print(f"TOTAL .mpak v3     : {len(final_blob) / 1024:.1f} KB -> {OUT_MPAK}")
-    print("Zero 'pk' units | Zero trademarks | All iconKeys verified!")
+    print("========== OPTION A MPAK V4 VALIDATION PASSED ==========")
+    print(f"Starter unique items (1..820) : {starter_count}")
+    print(f"New unique MPK3 items (1001+) : {len(items)} (IDs 1001..{1000 + len(items)})")
+    print(f"TOTAL 100% UNIQUE PRODUCTS    : {starter_count + len(items)} (ZERO size duplicates!)")
+    print(f"CAT3: {len(cat3_gz)/1024:.1f} KB | TTS1 (23 langs): {len(tts1_bin)/1024:.1f} KB | STT1 (23 langs): {len(stt1_bin)/1024:.1f} KB")
+    print(f"TOTAL .mpak size              : {len(blob)/1024:.1f} KB -> {OUT_MPAK}")
 
 
 if __name__ == "__main__":

@@ -86,6 +86,67 @@ interface CatalogDao {
     @Query("UPDATE master_products SET is_archived = :archived WHERE product_id = :productId")
     suspend fun setMasterProductArchived(productId: Int, archived: Boolean)
 
+    @Query(
+        """
+        UPDATE master_products
+        SET category_code = :categoryCode, category_en = :categoryEn, category_ta = :categoryTa,
+            name_en = :nameEn, name_ta = :nameTa, default_unit = :defaultUnit,
+            icon_res_name = :iconResName, search_keywords = :searchKeywords,
+            is_perishable = :isPerishable, def_bundle_milli = :defBundleMilli,
+            unit_step_mode = :unitStepMode, is_archived = 0,
+            group_id = :groupId, safety_class = :safetyClass, cold_chain_class = :coldChainClass,
+            diet_dot = :dietDot, base_root_id = :baseRootId, gst_bits = :gstBits
+        WHERE product_id = :productId AND product_id BETWEEN 1001 AND 9999
+        """
+    )
+    suspend fun updatePackProductRow(
+        productId: Int, categoryCode: String, categoryEn: String, categoryTa: String,
+        nameEn: String, nameTa: String, defaultUnit: String, iconResName: String,
+        searchKeywords: String, isPerishable: Boolean, defBundleMilli: Long,
+        unitStepMode: String, groupId: Int, safetyClass: Int, coldChainClass: Int,
+        dietDot: Int, baseRootId: Int, gstBits: Int
+    )
+
+    @Query("UPDATE master_products SET is_archived = 1 WHERE product_id > :maxValidPackId AND product_id <= 9999")
+    suspend fun archiveStalePackRows(maxValidPackId: Int)
+
+    @Query("DELETE FROM seller_shop_items WHERE product_id > :maxValidPackId AND product_id <= 9999 AND is_enabled = 0 AND price_paise = 0")
+    suspend fun deleteUnusedStaleSellerRows(maxValidPackId: Int)
+
+    @Query(
+        """
+        DELETE FROM master_products
+        WHERE product_id > :maxValidPackId AND product_id <= 9999
+          AND product_id NOT IN (SELECT product_id FROM seller_shop_items)
+          AND product_id NOT IN (SELECT product_id FROM seller_order_items)
+          AND product_id NOT IN (SELECT product_id FROM buyer_cart_items)
+          AND product_id NOT IN (SELECT product_id FROM buyer_shop_prices)
+          AND product_id NOT IN (SELECT product_id FROM buyer_hidden_products)
+          AND product_id NOT IN (SELECT product_id FROM seller_stock_ledger)
+          AND product_id NOT IN (SELECT product_id FROM seller_waste_log)
+          AND product_id NOT IN (SELECT product_id FROM pos_drafts)
+        """
+    )
+    suspend fun deleteUnreferencedStalePackRows(maxValidPackId: Int)
+
+    @Transaction
+    suspend fun upsertPackProductsSafely(items: List<MasterProductEntity>) {
+        if (items.isEmpty()) return
+        items.chunked(300).forEach { chunk -> insertMasterProducts(chunk) }
+        items.forEach { m ->
+            updatePackProductRow(
+                m.productId, m.categoryCode, m.categoryEn, m.categoryTa,
+                m.nameEn, m.nameTa, m.defaultUnit, m.iconResName,
+                m.searchKeywords, m.isPerishable, m.defBundleMilli,
+                m.unitStepMode, m.groupId, m.safetyClass, m.coldChainClass,
+                m.dietDot, m.baseRootId, m.gstBits
+            )
+        }
+        val maxId = items.maxOf { it.productId }
+        archiveStalePackRows(maxId)
+        deleteUnusedStaleSellerRows(maxId)
+    }
+
     @Query("SELECT * FROM master_products WHERE is_archived = 0 ORDER BY product_id ASC")
     suspend fun getAllMasterProducts(): List<MasterProductEntity>
 

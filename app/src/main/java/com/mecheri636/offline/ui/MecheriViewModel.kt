@@ -653,7 +653,9 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
                         (firstId != null && dao.getAllMasterProducts().none { it.productId == firstId })
                     )
                     if (needSeed) {
-                        pack.products.chunked(500).forEach { chunk -> dao.insertMasterProducts(chunk) }
+                        dao.upsertPackProductsSafely(pack.products)
+                        val maxPackId = pack.products.maxOfOrNull { it.productId } ?: 1000
+                        runCatching { dao.deleteUnreferencedStalePackRows(maxPackId) }
                         dao.initializeAllHiddenForSeller()
                         prefs.edit().putInt("catalog_pack_version", pack.packVersion).apply()
                     }
