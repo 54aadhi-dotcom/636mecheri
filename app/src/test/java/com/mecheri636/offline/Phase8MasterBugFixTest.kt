@@ -20,12 +20,12 @@ class Phase8MasterBugFixTest {
     @Test
     fun voiceParser_neverSplitsSealed100gPackIntoFractional0_05() {
         val vTagOnly100g = EmojiVisualCodec.encodeV2(
-            "",
-            listOf(
-                EmojiVisualCodec.SlotSpec("A", true, "100g", 3780L, 10_000L, 0L, "sakthi"),
-                EmojiVisualCodec.SlotSpec("B", true, "100g", 4700L, 10_000L, 0L, "eastern")
+            variety = "",
+            slots = listOf(
+                EmojiVisualCodec.SlotSpec(key = "A", isAvail = true, packUnit = "100g", directPaise = 3780L, signedBps = 0L, stockMilli = 10_000L, label = "sakthi"),
+                EmojiVisualCodec.SlotSpec(key = "B", isAvail = true, packUnit = "100g", directPaise = 4700L, signedBps = 0L, stockMilli = 10_000L, label = "eastern")
             ),
-            includeStock = true
+            tracked = true
         )
         val prod = CatalogDisplayItem(
             productId = 220,
@@ -47,7 +47,7 @@ class Phase8MasterBugFixTest {
             varietyTag = vTagOnly100g
         )
         // Speaking 50g when shop only sells 100g sealed packs MUST pick 1 whole 100g pack (₹37.80), NEVER 0.05 (₹1.89)
-        val res = OfflineVoicePosParser.parse("மஞ்ச பொடி 50g", listOf(prod))
+        val res = OfflineVoicePosParser.parse("மஞ்சள் தூள் 50g", listOf(prod))
         assertEquals(1, res.lines.size)
         assertEquals("100g", res.lines[0].unit)
         assertEquals(1000L, res.lines[0].qtyMilli)
@@ -61,19 +61,27 @@ class Phase8MasterBugFixTest {
     @Test
     fun tierStockSync_supportsAll10Slots_deductsExactlyOnce_andProtectsUntrackedStock() {
         val vTag8Slots = EmojiVisualCodec.encodeV2(
-            "",
-            listOf(
-                EmojiVisualCodec.SlotSpec("A", true, "100g", 3780L, 5000L, 0L, "sakthi"),
-                EmojiVisualCodec.SlotSpec("B", true, "100g", 4700L, 5000L, 0L, "eastern"),
-                EmojiVisualCodec.SlotSpec("E", true, "200g", 7200L, 4000L, 0L, "aachi"),
-                EmojiVisualCodec.SlotSpec("H", true, "50g", 2000L, 3000L, 0L, "local")
+            variety = "",
+            slots = listOf(
+                EmojiVisualCodec.SlotSpec(key = "A", isAvail = true, packUnit = "100g", directPaise = 3780L, signedBps = 0L, stockMilli = 5000L, label = "sakthi"),
+                EmojiVisualCodec.SlotSpec(key = "B", isAvail = true, packUnit = "100g", directPaise = 4700L, signedBps = 0L, stockMilli = 5000L, label = "eastern"),
+                EmojiVisualCodec.SlotSpec(key = "E", isAvail = true, packUnit = "200g", directPaise = 7200L, signedBps = 0L, stockMilli = 4000L, label = "aachi"),
+                EmojiVisualCodec.SlotSpec(key = "H", isAvail = true, packUnit = "50g", directPaise = 2000L, signedBps = 0L, stockMilli = 3000L, label = "local")
             ),
-            includeStock = true
+            tracked = true
         )
         val si = SellerShopItemEntity(
-            productId = 220, isEnabled = true, pricePaise = 3780L, costPricePaise = 3000L,
-            qualityGrade = "A", stockStatus = 1, stockQtyMilli = 17_000L, lowStockMilli = 1000L,
-            orderCount = 0, updatedAt = 0L, varietyTag = vTag8Slots
+            productId = 220,
+            isEnabled = true,
+            pricePaise = 3780L,
+            qualityGrade = "A",
+            stockStatus = 1,
+            stockQtyMilli = 17_000L,
+            lowStockMilli = 1000L,
+            costPricePaise = 3000L,
+            orderCount = 0,
+            updatedAt = 0L,
+            varietyTag = vTag8Slots
         )
 
         // Deduct 1 pack from Slot E (slot 5) -> ONLY Slot E drops 4 -> 3, total drops 17 -> 16!
@@ -92,9 +100,17 @@ class Phase8MasterBugFixTest {
 
         // Untracked stock (stockQtyMilli == 0, no tier stock) MUST stay stockStatus == 1 after sale!
         val untrackedSi = SellerShopItemEntity(
-            productId = 1, isEnabled = true, pricePaise = 4000L, costPricePaise = 0L,
-            qualityGrade = "A", stockStatus = 1, stockQtyMilli = 0L, lowStockMilli = 2000L,
-            orderCount = 0, updatedAt = 0L, varietyTag = ""
+            productId = 1,
+            isEnabled = true,
+            pricePaise = 4000L,
+            qualityGrade = "A",
+            stockStatus = 1,
+            stockQtyMilli = 0L,
+            lowStockMilli = 2000L,
+            costPricePaise = 0L,
+            orderCount = 0,
+            updatedAt = 0L,
+            varietyTag = ""
         )
         val untrackedAfter = TierStockSyncHelper.applyDelta(untrackedSi, "A", -1000L)
         assertEquals(1, untrackedAfter.stockStatus)
@@ -120,15 +136,37 @@ class Phase8MasterBugFixTest {
         assertEquals("J", decoded.items.first { it.productId == 221 }.grade)
 
         val vTag = EmojiVisualCodec.encodeV2(
-            "",
-            listOf(
-                EmojiVisualCodec.SlotSpec("A", true, "100g", 3780L, 0L, 0L, "sakthi"),
-                EmojiVisualCodec.SlotSpec("E", true, "200g", 7200L, 0L, 0L, "aachi")
+            variety = "",
+            slots = listOf(
+                EmojiVisualCodec.SlotSpec(key = "A", isAvail = true, packUnit = "100g", directPaise = 3780L, signedBps = 0L, stockMilli = 0L, label = "sakthi"),
+                EmojiVisualCodec.SlotSpec(key = "E", isAvail = true, packUnit = "200g", directPaise = 7200L, signedBps = 0L, stockMilli = 0L, label = "aachi")
             ),
-            includeStock = false
+            tracked = false
         )
-        val master = MasterProductEntity(220, "GROC_SPICE", "Spices", "மசாலா", "Turmeric Powder", "மஞ்சள் தூள்", "kg", "ic_shop_018", 1)
-        val shopItem = SellerShopItemEntity(220, true, 3780L, 0L, "A", 1, 0L, 2000L, 0, 0L, varietyTag = vTag)
+        val master = MasterProductEntity(
+            productId = 220,
+            categoryCode = "GROC_SPICE",
+            categoryEn = "Spices",
+            categoryTa = "மசாலா",
+            nameEn = "Turmeric Powder",
+            nameTa = "மஞ்சள் தூள்",
+            defaultUnit = "kg",
+            iconResName = "ic_shop_018",
+            catalogVersion = 1
+        )
+        val shopItem = SellerShopItemEntity(
+            productId = 220,
+            isEnabled = true,
+            pricePaise = 3780L,
+            qualityGrade = "A",
+            stockStatus = 1,
+            stockQtyMilli = 0L,
+            lowStockMilli = 2000L,
+            costPricePaise = 0L,
+            orderCount = 0,
+            updatedAt = 0L,
+            varietyTag = vTag
+        )
         val summary = SellerOperationsEngine.buildPackingChecklist(
             myShopId = "MCH1234",
             cart = decoded.copy(items = listOf(QrCodec.CartLine(220, 2000L, "E"))),

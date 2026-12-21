@@ -603,9 +603,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
     fun returnSingleOrderItem(orderId: Long, itemRowId: Long, productId: Int, returnDeltaMilli: Long, refundPaise: Long) = viewModelScope.launch {
         val now = System.currentTimeMillis()
-        val snap = dao.getOrderItems(orderId).firstOrNull { it.id == itemRowId }?.productNameSnapshot.orEmpty()
         dao.returnSingleOrderItemAtomically(orderId, itemRowId, productId, returnDeltaMilli, refundPaise, now)
-        syncTierStockAfterSaleOrRestore(productId, EmojiVisualCodec.extractTierKeyFromSnapshot(snap), returnDeltaMilli, now)
         refreshSuggestionScores()
         _statusMessage.value = "Returned item & restored stock (-${CatalogFilterEngine.formatRs(refundPaise)})"
     }
@@ -863,7 +861,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val collP = when (payMode) { "UDHAAR" -> 0L; "SPLIT" -> cashPaise + upiPaise; "CASH" -> effCashP; else -> totalP }
         val order = SellerOrderEntity(receiptCode = code, buyerAlias = if (customerId > 0L) "UDH#$customerId" else "WALKIN", totalPaise = totalP, cogsPaise = cogsP, itemCount = lineItems.size, createdAt = now, originalTotalPaise = totalP, collectedPaise = collP, cashPaise = effCashP, upiPaise = if (payMode == "UPI") totalP else upiPaise, variancePaise = (totalP - collP).coerceAtLeast(0L), varianceReason = if (payMode == "UDHAAR") "UDHAAR_DUE" else "EXACT", paymentStatus = if (payMode == "UDHAAR") "PENDING_PAYMENT" else "PAID", paymentMode = payMode, utrNote = buildString { if (utrLast4.isNotBlank()) append(utrLast4.trim()); if (eveApplied) append(" [Eve -${evePct}%]"); append(" [Staff: ${_activeCashier.value}]") }.trim(), cartNonce = "POS_${slotId}_${now}", orderStatus = "COMPLETED", utrLast4 = utrLast4, customerId = customerId)
         dao.commitSaleAtomically(order, lineItems, now)
-        lineItems.filter { it.productId > 0 }.forEach { li -> syncTierStockAfterSaleOrRestore(li.productId, EmojiVisualCodec.extractTierKeyFromSnapshot(li.productNameSnapshot), -li.qtyMilli, now) }
         dao.updateLastOrderSeq(nextSeq); dao.insertAuditLog(AuditLogEntity(actionType = "SALE", refId = code, summary = if (eveApplied) "POS/$payMode Eve-${evePct}%" else "POS/$payMode", deltaPaise = collP, createdAt = now)); refreshSuggestionScores()
         if (payMode == "UDHAAR" && customerId > 0L) customerUdhaar.value.firstOrNull { it.customerId == customerId }?.let { ex -> dao.upsertCustomerUdhaar(ex.copy(balancePaise = ex.balancePaise + totalP, updatedAt = now)) }
         dao.clearPosDraftSlot(slotId); PosSoundFeedback.beepPaid(); _statusMessage.value = "Bill $code saved (${CatalogFilterEngine.formatRs(totalP)})"
@@ -940,7 +937,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             val ord = SellerOrderEntity(receiptCode = code, buyerAlias = sum.buyerAlias, totalPaise = orig, cogsPaise = sum.totalCogsPaise, itemCount = lines.size, createdAt = now, originalTotalPaise = orig, collectedPaise = collP, cashPaise = cashP, upiPaise = upiP, variancePaise = varP, varianceReason = rsn, paymentStatus = pStat, paymentMode = payMode, utrNote = utr.trim().take(40), cartNonce = activeCartNonce, customerId = cid)
             val items = lines.map { SellerOrderItemEntity(0L, 0L, it.productId, it.qtyMilli, it.liveUnitPricePaise, it.lineTotalPaise, it.nameEn, sMap[it.productId]?.costPricePaise ?: 0L, it.isFreebie, 0L) }
             if (dao.commitSaleAtomically(ord, items, now) == -1L) { _statusMessage.value = "Duplicate Cart QR!"; return@launch }
-            lines.forEach { ln -> syncTierStockAfterSaleOrRestore(ln.productId, ln.tierKey, -ln.qtyMilli, now) }
             val dueAdded = if (rsn == "UDHAAR_DUE") varP.coerceAtLeast(0L) else 0L
             if (cid > 0L && dueAdded > 0L) dao.applySignedUdhaarDelta(cid, dueAdded, now)
             val postUdhaar = (sum.matchedUdhaarPaise + dueAdded).coerceAtLeast(0L)

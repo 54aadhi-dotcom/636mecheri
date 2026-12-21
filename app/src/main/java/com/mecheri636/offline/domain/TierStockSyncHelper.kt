@@ -13,7 +13,8 @@ data class SyncedTierStockResult(
 /**
  * Pure-JVM 10-slot (A..J) stock deduction & void-restoration helper.
  * - Never marks untracked items (stockQtyMilli == 0 & !hasTrackedTierStock) as Sold Out.
- * - In V2 multi-brand/multi-pack slots, deducts strictly from the sold slot key (never steals from other brands).
+ * - In V2 multi-brand/multi-pack slots, deducts strictly from the sold slot key when specified.
+ * - Preserves legacy D->C->B->A cascade when preferredTierKey is null (e.g. unattributed waste).
  * - Sums all active slots A..J cleanly without truncating E..J.
  */
 object TierStockSyncHelper {
@@ -27,7 +28,6 @@ object TierStockSyncHelper {
     ): SyncedTierStockResult {
         val pt = EmojiVisualCodec.decode(si.varietyTag, si.stockQtyMilli)
         if (!pt.hasTrackedTierStock) {
-            // Untracked / unlimited stock mode (seller did not enter a stock count): keep status available!
             if (si.stockQtyMilli <= 0L) {
                 return SyncedTierStockResult(
                     varietyTag = si.varietyTag,
@@ -50,22 +50,26 @@ object TierStockSyncHelper {
             )
         }
 
-        val cleanKey = preferredTierKey?.trim()?.uppercase()?.takeIf { it in VALID_TIERS }
-            ?: EmojiVisualCodec.firstAvailKey(pt)
+        val explicitKey = preferredTierKey?.trim()?.uppercase()?.takeIf { it in VALID_TIERS }
         var nextPt = pt
 
         if (signedDeltaMilli > 0L) {
-            nextPt = EmojiVisualCodec.addTierStock(nextPt, cleanKey, signedDeltaMilli)
+            val targetKey = explicitKey ?: EmojiVisualCodec.firstAvailKey(pt)
+            nextPt = EmojiVisualCodec.addTierStock(nextPt, targetKey, signedDeltaMilli)
         } else if (signedDeltaMilli < 0L) {
             val deductQty = -signedDeltaMilli
-            if (nextPt.isV2) {
-                // V2 slots represent distinct brands or pack sizes: deduct strictly from the sold slot
-                nextPt = EmojiVisualCodec.deductTierStock(nextPt, cleanKey, deductQty)
+            if (nextPt.isV2 && explicitKey != null) {
+                nextPt = EmojiVisualCodec.deductTierStock(nextPt, explicitKey, deductQty)
             } else {
                 var rem = deductQty
+                val cascade = if (nextPt.isV2) {
+                    EmojiVisualCodec.activeSlotKeys(nextPt).reversed()
+                } else {
+                    LEGACY_CASCADE_ORDER
+                }
                 val order = buildList {
-                    add(cleanKey)
-                    LEGACY_CASCADE_ORDER.forEach { k -> if (k !in this) add(k) }
+                    if (explicitKey != null) add(explicitKey)
+                    cascade.forEach { k -> if (k !in this) add(k) }
                 }
                 for (k in order) {
                     if (rem <= 0L) break
