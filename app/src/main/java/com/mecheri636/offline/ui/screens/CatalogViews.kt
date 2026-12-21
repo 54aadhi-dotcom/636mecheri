@@ -39,11 +39,10 @@ import kotlinx.coroutines.launch
                 }
             }
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val isTaBar = LocalIndiaLang.current.code == "ta"
-                if (role == UserRole.SELLER) { FilterChip(filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } }, { Text(if (isTaBar) "என் கடை" else "My Shop", fontSize = 12.sp) }); FilterChip(!filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } }, { Text("+160", fontSize = 12.sp) }) }
-                AssistChip({ val m = ViewMode.values(); onUpdateFilter { it.copy(viewMode = m[(it.viewMode.ordinal + 1) % m.size]) } }, { Text(if (isTaBar) filter.viewMode.labelTa else filter.viewMode.labelEn, fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.GridView, null, Modifier.size(15.dp)) })
-                AssistChip(onOpenSortSheet, { Text(if (isTaBar) "வரிசை" else "Sort", fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(15.dp)) })
-                AssistChip(onOpenFilterSheet, { Text(if (isTaBar) "வடிகட்டி" else "Filter", fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(15.dp)) })
+                if (role == UserRole.SELLER) { FilterChip(filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } }, { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 12.sp) }); FilterChip(!filter.sellerShowAddedOnly, { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } }, { Text(PanIndiaStrings.biText("All Items", "அனைத்தும்"), fontSize = 12.sp) }) }
+                AssistChip({ val m = ViewMode.values(); onUpdateFilter { it.copy(viewMode = m[(it.viewMode.ordinal + 1) % m.size]) } }, { Text(PanIndiaStrings.biText(filter.viewMode.labelEn, filter.viewMode.labelTa), fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.GridView, null, Modifier.size(15.dp)) })
+                AssistChip(onOpenSortSheet, { Text(PanIndiaStrings.biText("Sort", "வரிசை"), fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(15.dp)) })
+                AssistChip(onOpenFilterSheet, { Text(PanIndiaStrings.biText("Filter", "வடிகட்டி"), fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(15.dp)) })
                 AssistChip(onOpenCustomizeDialog, { Text(PanIndiaStrings.biText("UI", "தோற்றம்"), fontSize = 11.sp) }, leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(15.dp)) })
             }
         }
@@ -88,9 +87,9 @@ import kotlinx.coroutines.launch
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(azOpen || azLetter != null, { azOpen = !azOpen }, { Text(if (azLetter != null) "🔤 A-Z: $azLetter ${if (azOpen) "▴" else "▾"}" else if (azOpen) "🔤 A-Z ▴" else "🔤 A-Z ▾", fontSize = 10.sp) })
-                    if (azLetter != null) AssistChip({ azLetter = null }, { Text("✕ All", fontSize = 10.sp) })
+                    if (azLetter != null) AssistChip({ azLetter = null }, { Text(PanIndiaStrings.biText("✕ All", "✕ அனை"), fontSize = 10.sp) })
                 }
-                FilterChip(filter.viewMode == ViewMode.ACCORDION_HEADERS, { onUpdateViewMode(if (filter.viewMode == ViewMode.ACCORDION_HEADERS) ViewMode.ADAPTIVE_GRID else ViewMode.ACCORDION_HEADERS) }, { Text(PanIndiaStrings.biText("📁 Folders (${displayItems.size})", "📁 பிரிவுகள் (${displayItems.size})"), fontSize = 10.sp) })
+                FilterChip(filter.viewMode == ViewMode.ACCORDION_HEADERS, { onUpdateViewMode(if (filter.viewMode == ViewMode.ACCORDION_HEADERS) ViewMode.ADAPTIVE_GRID else ViewMode.ACCORDION_HEADERS) }, { Text("📁 ${PanIndiaStrings.biText("Items", "பொருட்கள்")} (${displayItems.size})", fontSize = 10.sp) })
             }
             if (azOpen && azLetters.isNotEmpty()) {
                 Box(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
@@ -98,7 +97,7 @@ import kotlinx.coroutines.launch
                 }
             }
         }
-        if (displayItems.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(if (role == UserRole.SELLER && filter.sellerShowAddedOnly && items.isEmpty()) PanIndiaStrings.biText("No items added yet.\nTap '+160' above!", "பொருட்கள் இல்லை.\nமேலே '+160' தட்டி சேர்க்கவும்.") else PanIndiaStrings.biText("No matching items found.", "பொருந்தும் பொருட்கள் இல்லை."), textAlign = TextAlign.Center) }
+        if (displayItems.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(if (role == UserRole.SELLER && filter.sellerShowAddedOnly && items.isEmpty()) PanIndiaStrings.biText("No items added yet.", "பொருட்கள் இல்லை.") else PanIndiaStrings.biText("No matching items found.", "பொருந்தும் பொருட்கள் இல்லை."), textAlign = TextAlign.Center) }
         else Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(hideKb).then(pinchMod)) {
             when (filter.viewMode) {
                 ViewMode.ACCORDION_HEADERS -> AccordionHeadersBrowser(CatalogFilterEngine.groupByCategory(displayItems), role, customization, expandedId, onTap, onSellerToggleEnable, onSellerBulkCategory, onSellerEditItem, onBuyerSetQty, onBuyerHideItem, filter.searchQuery.isNotBlank() || azLetter != null, "${role.name}|${filter.searchQuery.trim()}|${azLetter.orEmpty()}")
@@ -130,7 +129,7 @@ private fun AccordionHeadersBrowser(
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(PanIndiaStrings.biText("📁 Categories A–Z (${sortedSections.size})", "📁 பிரிவுகள் (${sortedSections.size})"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("📁 ${PanIndiaStrings.biText("Categories", "பிரிவுகள்")} (${sortedSections.size})", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton({ expandedHeaders = sortedSections.map { it.code }.toSet() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.defaultMinSize(minHeight = 30.dp)) { Text(PanIndiaStrings.biText("▼ Open", "▼ திற"), fontSize = 10.sp) }
                 TextButton({ expandedHeaders = emptySet() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.defaultMinSize(minHeight = 30.dp)) { Text(PanIndiaStrings.biText("▲ Fold", "▲ மடி"), fontSize = 10.sp) }
@@ -141,12 +140,7 @@ private fun AccordionHeadersBrowser(
                 val isOpen = sec.code in expandedHeaders
                 val azItems = sec.items.sortedBy { it.nameEn.lowercase() }
                 item(key = "hdr_${sec.code}") {
-                    val lcSec = LocalIndiaLang.current.code
-                    val title = when {
-                        lcSec == "ta" && customization.language == AppLanguage.TAMIL -> sec.titleTa
-                        lcSec == "ta" -> sec.titleTa
-                        else -> sec.titleEn
-                    }
+                    val title = PanIndiaStrings.categoryText(sec.code, sec.titleEn, sec.titleTa)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         CompactSubfolderHeader(
                             title = title,

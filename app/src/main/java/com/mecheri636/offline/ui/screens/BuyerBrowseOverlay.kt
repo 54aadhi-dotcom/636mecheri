@@ -26,7 +26,7 @@ import java.util.*
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 val shopBanner = if (activeShop == null) "Home Market List (160) — Scan QR" else { val st = (System.currentTimeMillis() - activeShop.lastSyncedAt) > SAVINGS_FRESHNESS_MAX_MS; "${activeShop.shopName} • ${fmt.format(Date(activeShop.lastSyncedAt))}${if (st) " (Old)" else ""}" }
                 Text(shopBanner, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
-                TextButton({ packsOpen = !packsOpen }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) { Text(if (activeLc == "ta") (if (packsOpen) "🍲 தொகுப்புகள் ▴" else "🍲 தொகுப்புகள் ▾") else (if (packsOpen) "🍲 Packs ▴" else "🍲 Packs ▾"), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                TextButton({ packsOpen = !packsOpen }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) { Text("${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🍲 Packs", "🍲 தொகுப்புகள்")} ${if (packsOpen) "▴" else "▾"}", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                 TextButton(onScanShopQr, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) { Text(L.scanShop, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
             }
         }

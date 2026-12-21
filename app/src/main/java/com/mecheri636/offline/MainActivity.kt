@@ -234,7 +234,7 @@ fun MecheriRootApp(
                     LaunchedEffect(priceUndoAction) {
                         val act = priceUndoAction ?: return@LaunchedEffect
                         val res = kotlinx.coroutines.withTimeoutOrNull(5000L) {
-                            snack.showSnackbar(act.first, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
+                            snack.showSnackbar(act.first, actionLabel = PanIndiaStrings.bi("Undo", "மீட்டெடு", indiaLangCode), duration = SnackbarDuration.Indefinite)
                         }
                         if (res == SnackbarResult.ActionPerformed) act.second()
                         else snack.currentSnackbarData?.dismiss()
@@ -314,7 +314,7 @@ fun MecheriRootApp(
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
                                                 val picked = opt.code in activeTypes
-                                                FilterChip(selected = picked, onClick = { val nextSet = if (picked && activeTypes.size > 1) activeTypes - opt.code else activeTypes + opt.code; vm.createOrUpdateShop(prof.shopName, prof.shopArea, prof.upiVpa, prof.upiPayeeName, com.mecheri636.offline.ui.catalog.ShopTypeRegistry.encodeCodes(nextSet)) }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(opt.labelEn, opt.labelTa)}", fontSize = 10.sp, maxLines = 1) })
+                                                FilterChip(selected = picked, onClick = { val nextSet = if (picked && activeTypes.size > 1) activeTypes - opt.code else activeTypes + opt.code; vm.createOrUpdateShop(prof.shopName, prof.shopArea, prof.upiVpa, prof.upiPayeeName, com.mecheri636.offline.ui.catalog.ShopTypeRegistry.encodeCodes(nextSet)) }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.shopTypeText(opt.code)}", fontSize = 10.sp, maxLines = 1) })
                                             }
                                             FilterChip(selected = false, onClick = { showAddCustom = true }, label = { Text("➕ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Add Item", "புதிய பொருள்"), fontSize = 10.sp, maxLines = 1) })
                                         }
@@ -361,13 +361,13 @@ fun MecheriRootApp(
                                         }
                                         val mtVer by BuyerMultiTierCartStore.version.collectAsState()
                                         val bTot = remember(buyerCart, buyerCatMap, mtVer) { buyerCart.sumOf { ci -> BuyerMultiTierCartStore.computeItemTotalPaise(appCtx, ci, buyerCatMap[ci.productId]) } }
-                                        val bLbl = if (buyerCart.isNotEmpty()) "Cart ${CatalogFilterEngine.formatRs(bTot)} (${buyerCart.size})" else null
+                                        val bLbl = if (buyerCart.isNotEmpty()) "${uiStr.cart} ${CatalogFilterEngine.formatRs(bTot)} (${buyerCart.size})" else null
                                         var buyerShopType by remember(selectedShopId) { mutableStateOf("ALL") }
                                         val shopFilteredBuyer = remember(rawBuyerItems, buyerShopType) { if (buyerShopType == "ALL") rawBuyerItems else rawBuyerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(buyerShopType, it.categoryCode, it.productId) } }
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             FilterChip(selected = buyerShopType == "ALL", onClick = { buyerShopType = "ALL" }, label = { Text("🏪 ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All", "அனைத்து")}", fontSize = 10.sp, maxLines = 1) })
                                             com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
-                                                FilterChip(selected = buyerShopType == opt.code, onClick = { buyerShopType = if (buyerShopType == opt.code) "ALL" else opt.code }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(opt.labelEn, opt.labelTa)}", fontSize = 10.sp, maxLines = 1) })
+                                                FilterChip(selected = buyerShopType == opt.code, onClick = { buyerShopType = if (buyerShopType == opt.code) "ALL" else opt.code }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.shopTypeText(opt.code)}", fontSize = 10.sp, maxLines = 1) })
                                             }
                                         }
                                         CatalogToolbar(UserRole.BUYER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredBuyer, buyerScores, indiaLangCode == "ta") { it -> if (it.isEnabledInShop) vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) }
@@ -384,7 +384,7 @@ fun MecheriRootApp(
                                         )
                                     }
                                     else -> SimpleBuyerCartScreen(
-                                        shopName = activeShop?.shopName ?: "Home List",
+                                        shopName = activeShop?.shopName ?: simStr.home,
                                         isHomeList = isHomeList,
                                         cartItems = buyerCart,
                                         catalogMap = buyerCatMap,
@@ -448,7 +448,7 @@ private fun RoleChoiceStartScreen(
                 title = { Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
                 actions = {
                     OutlinedButton(onClick = onOpenLang, modifier = Modifier.padding(end = 8.dp).height(34.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
-                        Text("🌐 Language", fontSize = 12.sp)
+                        Text("🌐 ${PanIndiaStrings.biText("Language", "மொழி")}", fontSize = 12.sp)
                     }
                 }
             )
@@ -460,7 +460,7 @@ private fun RoleChoiceStartScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                if (isTamil) "பெயர் • விலை • தரம் • அளவு" else "Name • Price • Quality • Quantity",
+                PanIndiaStrings.biText("Name • Price • Quality • Quantity", "பெயர் • விலை • தரம் • அளவு"),
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
                 color = MaterialTheme.colorScheme.primary
@@ -468,7 +468,7 @@ private fun RoleChoiceStartScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        if (isTamil) "கடை QR ஸ்கேன் → நேரடி விலை → கூடை QR" else "Scan Shop QR → Live Rates → Show Cart QR",
+                        PanIndiaStrings.biText("Scan Shop QR → Live Rates → Show Cart QR", "கடை QR ஸ்கேன் → நேரடி விலை → கூடை QR"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -480,7 +480,7 @@ private fun RoleChoiceStartScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        if (isTamil) "இன்றைய விலை → கடை QR → கூடை ஸ்கேன் & பேக்கிங்" else "Set Today's Rates → Shop QR → Scan & Pack",
+                        PanIndiaStrings.biText("Set Today's Rates → Shop QR → Scan & Pack", "இன்றைய விலை → கடை QR → கூடை ஸ்கேன் & பேக்கிங்"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

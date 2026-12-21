@@ -44,7 +44,7 @@ private fun stepMilliFor(item: CatalogDisplayItem): Long = TamilNaduUnitEngine.s
     if (prev != null) { Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary) { Text(prev!!, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }; return }
     if (qty <= 0L) {
         Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primaryContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary), modifier = Modifier.height(if (mini) 26.dp else 30.dp).touchHoldSlideScrub(presets, TamilNaduUnitEngine.defaultStartIndexFor(item.unit, item.categoryCode, item.unitStepMode), { onBuyerSetQty(item.productId, step, item.pricePaise) }, { prev = it }, { v -> onBuyerSetQty(item.productId, v, item.pricePaise) })) {
-            Box(Modifier.padding(horizontal = if (mini) 8.dp else 10.dp), contentAlignment = Alignment.Center) { Text(if (mini) "+" else "+ Add", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+            Box(Modifier.padding(horizontal = if (mini) 8.dp else 10.dp), contentAlignment = Alignment.Center) { Text(if (mini) "+" else PanIndiaStrings.biText("+ Add", "+ சேர்"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) }
         }
     } else {
         val ci = presets.indexOfFirst { it.second >= qty }.let { if (it < 0) presets.lastIndex else it }; val bw = if (mini) 20.dp else 28.dp
@@ -57,28 +57,29 @@ private fun stepMilliFor(item: CatalogDisplayItem): Long = TamilNaduUnitEngine.s
     Column(Modifier.fillMaxWidth().alpha(if (unavail) 0.45f else 1f).combinedClickable(onClick = onTap, onLongClick = { if (role == UserRole.SELLER) onSellerEditItem(item) else onTap() }).padding(horizontal = 10.dp, vertical = 5.dp)) {
         Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = (customization.iconDensity.rowDp - 10).dp), verticalAlignment = Alignment.CenterVertically) {
             ProductVectorIcon(item.productId, item.nameEn, customization.iconDensity.iconDp, item.categoryCode, item.nameTa, item.iconResName); Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) { Text(PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, lineHeight = 15.sp, overflow = TextOverflow.Ellipsis); if (LocalIndiaLang.current.code != "en" && customization.language == AppLanguage.BILINGUAL) Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis); val sub = when { unavail -> "Not in shop / கடையில் இல்லை"; role == UserRole.BUYER && item.pricePaise == 0L -> "Home List • ${item.unit}"; else -> buildString {
+            val rowDispName = PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa); val rowNotInShop = PanIndiaStrings.biText("Not in shop", "கடையில் இல்லை"); val rowHomeWord = PanIndiaStrings.simpleCurrent().home; Column(Modifier.weight(1f)) { Text(rowDispName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, lineHeight = 15.sp, overflow = TextOverflow.Ellipsis); if (PanIndiaProduceNames.shouldShowEnglishSubtitle(rowDispName, item.nameEn, LocalIndiaLang.current.code, customization.language == AppLanguage.BILINGUAL)) Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis); val sub = when { unavail -> rowNotInShop; role == UserRole.BUYER && item.pricePaise == 0L -> "$rowHomeWord • ${item.unit}"; else -> buildString {
                     val pt = EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli)
                     append("${ratePrev ?: priceStr}")
                     val live = EmojiVisualCodec.ALL_TIERS.filter { EmojiVisualCodec.isTierAvail(pt, it.key) }
                     if (live.isNotEmpty()) append(" • " + live.joinToString(" ") { tu -> val s = EmojiVisualCodec.tierStockMilli(pt, tu.key, item.stockQtyMilli); if (pt.hasTrackedTierStock) "${tu.icon}:${CatalogFilterEngine.formatQty(s, item.unit)}" else tu.icon })
                     if (item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) append(" • 📦${CatalogFilterEngine.formatQty(item.bulkMinQtyMilli, item.unit)}+")
                 } }; Text(sub, fontSize = 11.sp, color = if (ratePrev != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (ratePrev != null) FontWeight.Bold else FontWeight.Normal, maxLines = 1, modifier = if (role == UserRole.SELLER) Modifier.touchHoldSlideScrub(TouchPresets.RATE_DELTA, 2, true, { onSellerEditItem(item) }, { ratePrev = it }, { d -> if (d != 0L) onSellerQuickPriceDelta(item, d) }) else Modifier) }
-            if (role == UserRole.SELLER) FilledTonalButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text(if (item.isEnabledInShop) "Hide" else "+ Add") } else if (unavail) Text("N/A", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) else InPlaceBuyerStepper(item, false, onBuyerSetQty, onTap)
+            if (role == UserRole.SELLER) FilledTonalButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text(if (item.isEnabledInShop) PanIndiaStrings.biText("Hide", "மறை") else PanIndiaStrings.biText("+ Add", "+ சேர்")) } else if (unavail) Text("N/A", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) else InPlaceBuyerStepper(item, false, onBuyerSetQty, onTap)
         }
         AnimatedVisibility(isExpanded, enter = expandVertically(), exit = shrinkVertically()) { ExpandedProductDetailPanel(item, role, 96, onSellerToggleEnable, onSellerEditItem, onBuyerSetQty, onBuyerHideItem, null) }
     }
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable internal fun GridProductCard(item: CatalogDisplayItem, role: UserRole, customization: VisualCustomization, mini: Boolean, onTap: () -> Unit, onSellerToggleEnable: (Int, Boolean) -> Unit, onSellerEditItem: (CatalogDisplayItem) -> Unit = {}, onBuyerSetQty: (Int, Long, Long) -> Unit = { _, _, _ -> }, onSellerQuickPriceDelta: (CatalogDisplayItem, Long) -> Unit = { _, _ -> }) {
-    val unavail = role == UserRole.BUYER && !item.isEnabledInShop; var ratePrev by remember { mutableStateOf<String?>(null) }; val priceTxt = remember(item.pricePaise, item.unit, unavail, role) { when { unavail -> "N/A"; role == UserRole.BUYER && item.pricePaise == 0L -> "Home"; else -> "${CatalogFilterEngine.formatRs(item.pricePaise)}/${item.unit}" } }
+    val unavail = role == UserRole.BUYER && !item.isEnabledInShop; val gHomeWord = PanIndiaStrings.simpleCurrent().home; var ratePrev by remember { mutableStateOf<String?>(null) }; val priceTxt = remember(item.pricePaise, item.unit, unavail, role, gHomeWord) { when { unavail -> "—"; role == UserRole.BUYER && item.pricePaise == 0L -> gHomeWord; else -> "${CatalogFilterEngine.formatRs(item.pricePaise)}/${item.unit}" } }
     Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth().alpha(if (unavail) 0.45f else 1f).combinedClickable(onClick = onTap, onLongClick = { if (role == UserRole.SELLER) onSellerEditItem(item) else onTap() })) {
         Column(Modifier.fillMaxWidth().padding(if (mini) 5.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             ProductVectorIcon(item.productId, item.nameEn, if (mini) 32 else 44, item.categoryCode, item.nameTa, item.iconResName); Spacer(Modifier.height(3.dp))
-            Text(PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa), fontSize = if (mini) 11.sp else 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-            if (!mini && LocalIndiaLang.current.code != "en" && customization.language == AppLanguage.BILINGUAL) Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            val gDispName = PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)
+            Text(gDispName, fontSize = if (mini) 11.sp else 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            if (!mini && PanIndiaProduceNames.shouldShowEnglishSubtitle(gDispName, item.nameEn, LocalIndiaLang.current.code, customization.language == AppLanguage.BILINGUAL)) Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             Surface(shape = RoundedCornerShape(6.dp), color = if (ratePrev != null) MaterialTheme.colorScheme.primary else Color.Transparent, modifier = if (role == UserRole.SELLER && !mini) Modifier.touchHoldSlideScrub(TouchPresets.RATE_DELTA, 2, true, { onSellerEditItem(item) }, { ratePrev = it }, { d -> if (d != 0L) onSellerQuickPriceDelta(item, d) }) else Modifier) { Text(ratePrev ?: priceTxt, Modifier.padding(horizontal = 4.dp, vertical = 1.dp), fontSize = if (mini) 10.sp else 11.sp, color = if (ratePrev != null) Color.White else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1) }
-            Spacer(Modifier.height(3.dp)); if (!mini && role == UserRole.SELLER) FilledTonalButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(if (item.isEnabledInShop) "Hide" else "+ Add", fontSize = 11.sp) } else if (role == UserRole.BUYER && !unavail) InPlaceBuyerStepper(item, mini, onBuyerSetQty, onTap)
+            Spacer(Modifier.height(3.dp)); if (!mini && role == UserRole.SELLER) FilledTonalButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(if (item.isEnabledInShop) PanIndiaStrings.biText("Hide", "மறை") else PanIndiaStrings.biText("+ Add", "+ சேர்"), fontSize = 11.sp) } else if (role == UserRole.BUYER && !unavail) InPlaceBuyerStepper(item, mini, onBuyerSetQty, onTap)
         }
     }
 }
@@ -98,11 +99,12 @@ internal fun ExpandedProductDetailPanel(
     Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         ProductVectorIcon(item.productId, item.nameEn, if (role == UserRole.BUYER && !isHome && !unavail) minOf(largeIconDp, 64) else largeIconDp, item.categoryCode, item.nameTa, item.iconResName)
         Spacer(Modifier.height(4.dp))
-        Text("#${item.productId}  ${PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)}", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (LocalIndiaLang.current.code != "en") Text(item.nameEn, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val expDispName = PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)
+        Text("#${item.productId}  $expDispName", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (PanIndiaProduceNames.shouldShowEnglishSubtitle(expDispName, item.nameEn, LocalIndiaLang.current.code, true)) Text(item.nameEn, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             if (unavail) com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Not sold in this shop", "இந்த கடையில் இல்லை")
-            else if (role == UserRole.BUYER && isHome) "Pre-Shop Home List (/${item.unit})"
+            else if (role == UserRole.BUYER && isHome) "${PanIndiaStrings.simpleCurrent().home} (/${item.unit})"
             else "${CatalogFilterEngine.formatRs(item.pricePaise)} / ${item.unit}",
             color = if (unavail) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold, fontSize = 13.sp
@@ -125,7 +127,7 @@ internal fun ExpandedProductDetailPanel(
                             if (bridge.onApplyMultiTier != null) bridge.onApplyMultiTier.invoke(item.productId, emptyMap(), 0L)
                             else onBuyerSetQty(item.productId, 0L, 0L)
                             onClose?.invoke()
-                        }, { Text("🗑️ Remove", color = MaterialTheme.colorScheme.error) })
+                        }, { Text("🗑️ ${PanIndiaStrings.biText("Remove", "நீக்கு")}", color = MaterialTheme.colorScheme.error) })
                     }
                 }
             } else {
@@ -219,8 +221,8 @@ internal fun ExpandedProductDetailPanel(
             TextButton({ onBuyerHideItem(item.productId) }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Hide from my view", "பார்வையில் மறை"), fontSize = 12.sp) }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ onSellerEditItem(item) }) { Text("Edit ₹ / Grade / Stock") }
-                OutlinedButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }) { Text(if (item.isEnabledInShop) "Hide" else "+ Add") }
+                Button({ onSellerEditItem(item) }) { Text(PanIndiaStrings.biText("Edit ₹ / Grade / Stock", "விலை / தரம் / இருப்பு")) }
+                OutlinedButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }) { Text(if (item.isEnabledInShop) PanIndiaStrings.biText("Hide", "மறை") else PanIndiaStrings.biText("+ Add", "+ சேர்")) }
             }
         }
         onClose?.let { TextButton(it) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Close", "மூடு")) } }

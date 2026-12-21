@@ -22,7 +22,7 @@ import com.mecheri636.offline.domain.SmartSuggestionEngine
         ranked.forEach { it ->
             val out = !it.isEnabledInShop || it.stockStatus == 0
             val pTxt = if (it.pricePaise > 0L) " • ${CatalogFilterEngine.formatRs(it.pricePaise)}" else ""
-            val lbl = "${if (isTamil) it.nameTa else it.nameEn}$pTxt${if (out) " • Out" else ""}"
+            val lbl = "${PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa)}$pTxt${if (out) " • —" else ""}"
             Surface(shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, if (out) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline), color = if (out) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface, modifier = Modifier.clickable { onPick(it) }) {
                 Text(lbl, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -34,7 +34,7 @@ import com.mecheri636.offline.domain.SmartSuggestionEngine
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos {}; runCatching { fr.requestFocus() } }
     Column(Modifier.fillMaxWidth()) {
-        OutlinedTextField(value = query, onValueChange = onQueryChange, singleLine = true, placeholder = { Text(if (isTamil) "தேடு தமிழ் / Tanglish / #ID..." else "Search Tamil / Tanglish / #ID...", fontSize = 13.sp) }, leadingIcon = { Icon(Icons.Default.Search, "Search", Modifier.size(18.dp)) }, trailingIcon = { IconButton({ if (query.isNotEmpty()) onQueryChange("") else onClose() }) { Icon(Icons.Default.Close, "Clear/Close", Modifier.size(18.dp)) } }, modifier = Modifier.fillMaxWidth().focusRequester(fr))
+        OutlinedTextField(value = query, onValueChange = onQueryChange, singleLine = true, placeholder = { Text(PanIndiaStrings.biText("Search...", "தேடு..."), fontSize = 13.sp) }, leadingIcon = { Icon(Icons.Default.Search, "Search", Modifier.size(18.dp)) }, trailingIcon = { IconButton({ if (query.isNotEmpty()) onQueryChange("") else onClose() }) { Icon(Icons.Default.Close, "Clear/Close", Modifier.size(18.dp)) } }, modifier = Modifier.fillMaxWidth().focusRequester(fr))
         InlineSuggestionStrip(items, scores, query, isTamil, onPickSuggestion)
     }
 }
@@ -46,7 +46,7 @@ import com.mecheri636.offline.domain.SmartSuggestionEngine
             Surface(shape = RoundedCornerShape(12.dp), color = if (q.isNotBlank()) Color(0xFF1B5E20) else MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.height(36.dp).clickable { open = !open }) {
                 Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Search, "Search", tint = if (q.isNotBlank()) Color.White else MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(16.dp)); if (q.isNotBlank()) { Spacer(Modifier.width(4.dp)); Text("\"${q.take(8)}\"", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) } }
             }
-            Text(if (isTamil) "பொருள் தேர்வு (${matched.size})" else "Pick Item (${matched.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("${PanIndiaStrings.biText("Pick Item", "பொருள் தேர்வு")} (${matched.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         }
         if (open) CollapsibleSearchInput(q, { q = it }, { open = false }, items, scores, isTamil) { onPickItem(it); open = false }
         MozhiMuthalWheelPanel(items, isTamil, showShapeToggle, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it.nameTa }, { it.nameEn }, { it.categoryCode }, { it.shapeCode }, { wItems = it })

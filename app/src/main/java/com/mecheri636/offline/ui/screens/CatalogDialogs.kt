@@ -22,7 +22,7 @@ fun SortDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Sort Products", "வரிசைப்படுத்து")) },
+        title = { Text(PanIndiaStrings.biText("Sort Products", "வரிசைப்படுத்து")) },
         text = {
             LazyColumn {
                 items(SortOption.values().toList()) { opt ->
@@ -35,12 +35,12 @@ fun SortDialog(
                     ) {
                         RadioButton(selected = opt == current, onClick = { onSelect(opt); onDismiss() })
                         Spacer(Modifier.width(8.dp))
-                        Text("${opt.labelEn} / ${opt.labelTa}")
+                        Text(PanIndiaStrings.biText(opt.labelEn, opt.labelTa))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(PanIndiaStrings.biText("Close", "மூடு")) } }
     )
 }
 
@@ -51,40 +51,54 @@ fun FilterDialog(
     onDismiss: () -> Unit
 ) {
     var draft by remember(filter) { mutableStateOf(filter) }
+    val gradeWord = PanIndiaStrings.biText("Grade", "தரம்")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Filters", "வடிகட்டிகள்")) },
+        title = { Text(PanIndiaStrings.biText("Filters", "வடிகட்டிகள்")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Category:", "பிரிவு:"), fontWeight = FontWeight.Bold)
+                Text(PanIndiaStrings.biText("Category:", "பிரிவு:"), fontWeight = FontWeight.Bold)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("VEG" to "Veg", "BEAN" to "Beans", "TUBER" to "Tubers", "GREEN" to "Keerai", "FRUIT" to "Fruits").forEach { (code, lbl) ->
+                    listOf(
+                        "VEG" to "Veg",
+                        "BEAN" to "Beans",
+                        "TUBER" to "Tubers",
+                        "GREEN" to "Keerai",
+                        "FRUIT" to "Fruits",
+                        "GROC_RICE" to "Rice & Dal",
+                        "GROC_SPICE" to "Spices",
+                        "GROC_OIL" to "Oils",
+                        "GROC_SNACK" to "Snacks",
+                        "GROC_HOME" to "Home",
+                        "DAIRY" to "Dairy",
+                        "BAKERY" to "Bakery"
+                    ).forEach { (code, lbl) ->
                         val sel = code in draft.selectedCategories
                         FilterChip(
                             selected = sel,
                             onClick = { draft = draft.copy(selectedCategories = if (sel) draft.selectedCategories - code else draft.selectedCategories + code) },
-                            label = { Text(lbl) }
+                            label = { Text(PanIndiaStrings.categoryText(code, lbl, lbl)) }
                         )
                     }
                 }
-                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Grade:", "தரம்:"), fontWeight = FontWeight.Bold)
+                Text(PanIndiaStrings.biText("Grade:", "தரம்:"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("A", "B", "C").forEach { g ->
                         val sel = g in draft.selectedGrades
                         FilterChip(
                             selected = sel,
                             onClick = { draft = draft.copy(selectedGrades = if (sel) draft.selectedGrades - g else draft.selectedGrades + g) },
-                            label = { Text("Grade $g") }
+                            label = { Text("$gradeWord $g") }
                         )
                     }
                 }
-                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Price Range:", "விலை:"), fontWeight = FontWeight.Bold)
+                Text(PanIndiaStrings.biText("Price Range:", "விலை:"), fontWeight = FontWeight.Bold)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PriceBracket.values().forEach { br ->
                         FilterChip(selected = draft.priceBracket == br, onClick = { draft = draft.copy(priceBracket = br) }, label = { Text(br.label) })
                     }
                 }
-                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Unit:", "அளவு:"), fontWeight = FontWeight.Bold)
+                Text(PanIndiaStrings.biText("Unit:", "அளவு:"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("kg", "L", "pc", "bn").forEach { u ->
                         val sel = u in draft.selectedUnits
@@ -101,9 +115,9 @@ fun FilterDialog(
             TextButton(onClick = {
                 onApply(CatalogFilterState(sellerShowAddedOnly = filter.sellerShowAddedOnly, viewMode = filter.viewMode))
                 onDismiss()
-            }) { Text("Reset") }
+            }) { Text(PanIndiaStrings.current().reset) }
         },
-        confirmButton = { Button(onClick = { onApply(draft); onDismiss() }) { Text("Apply") } }
+        confirmButton = { Button(onClick = { onApply(draft); onDismiss() }) { Text(PanIndiaStrings.biText("Apply", "பயன்படுத்து")) } }
     )
 }
 
@@ -115,26 +129,26 @@ fun VisualCustomizationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("UI Customization", "காட்சி அமைப்பு")) },
+        title = { Text(PanIndiaStrings.biText("UI Customization", "காட்சி அமைப்பு")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Theme:", "தீம்:"), fontWeight = FontWeight.Bold)
+                Text(PanIndiaStrings.biText("Theme:", "தீம்:"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = current.themeMode == AppThemeMode.SUNLIGHT_LIGHT, onClick = { onUpdate { it.copy(themeMode = AppThemeMode.SUNLIGHT_LIGHT) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Light", "வெளிச்சம்")) })
-                    FilterChip(selected = current.themeMode == AppThemeMode.OLED_DARK, onClick = { onUpdate { it.copy(themeMode = AppThemeMode.OLED_DARK) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Dark", "இருள்")) })
+                    FilterChip(selected = current.themeMode == AppThemeMode.SUNLIGHT_LIGHT, onClick = { onUpdate { it.copy(themeMode = AppThemeMode.SUNLIGHT_LIGHT) } }, label = { Text(PanIndiaStrings.biText("Light", "வெளிச்சம்")) })
+                    FilterChip(selected = current.themeMode == AppThemeMode.OLED_DARK, onClick = { onUpdate { it.copy(themeMode = AppThemeMode.OLED_DARK) } }, label = { Text(PanIndiaStrings.biText("Dark", "இருள்")) })
                 }
-                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Icon Size:", "ஐகான் அளவு:"), fontWeight = FontWeight.Bold)
+                Text(PanIndiaStrings.biText("Icon Size:", "ஐகான் அளவு:"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = current.iconDensity == IconDensity.SMALL, onClick = { onUpdate { it.copy(iconDensity = IconDensity.SMALL) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Small", "சிறியது")) })
-                    FilterChip(selected = current.iconDensity == IconDensity.MEDIUM, onClick = { onUpdate { it.copy(iconDensity = IconDensity.MEDIUM) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Medium", "பெரியது")) })
+                    FilterChip(selected = current.iconDensity == IconDensity.SMALL, onClick = { onUpdate { it.copy(iconDensity = IconDensity.SMALL) } }, label = { Text(PanIndiaStrings.biText("Small", "சிறியது")) })
+                    FilterChip(selected = current.iconDensity == IconDensity.MEDIUM, onClick = { onUpdate { it.copy(iconDensity = IconDensity.MEDIUM) } }, label = { Text(PanIndiaStrings.biText("Medium", "பெரியது")) })
                 }
-                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Card Style:", "அட்டை அமைப்பு:"), fontWeight = FontWeight.Bold)
+                Text(PanIndiaStrings.biText("Card Style:", "அட்டை அமைப்பு:"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = current.expandStyle == ExpandStyle.INLINE_EXPAND, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.INLINE_EXPAND) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Inline", "உள்ளேயே")) })
-                    FilterChip(selected = current.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.ZOOM_PREVIEW_CARD) } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Zoom Card", "பெரிய அட்டை")) })
+                    FilterChip(selected = current.expandStyle == ExpandStyle.INLINE_EXPAND, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.INLINE_EXPAND) } }, label = { Text(PanIndiaStrings.biText("Inline", "உள்ளேயே")) })
+                    FilterChip(selected = current.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.ZOOM_PREVIEW_CARD) } }, label = { Text(PanIndiaStrings.biText("Zoom Card", "பெரிய அட்டை")) })
                 }
             }
         },
-        confirmButton = { Button(onClick = onDismiss) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Done", "முடிந்தது")) } }
+        confirmButton = { Button(onClick = onDismiss) { Text(PanIndiaStrings.biText("Done", "முடிந்தது")) } }
     )
 }

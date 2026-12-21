@@ -39,7 +39,7 @@ fun SellerShopSetupCard(existing: SellerProfileEntity?, onSave: (String, String,
                     FilterChip(
                         selected = picked,
                         onClick = { selectedTypes = if (picked && selectedTypes.size > 1) selectedTypes - opt.code else selectedTypes + opt.code },
-                        label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(opt.labelEn, opt.labelTa)}", fontSize = 11.sp) }
+                        label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.shopTypeText(opt.code)}", fontSize = 11.sp) }
                     )
                 }
             }

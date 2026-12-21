@@ -87,7 +87,6 @@ object PanIndiaStrings {
         )
     }
 
-    // Complete 23-language coverage for Simple Mode buttons (zero English fallback)
     val SIMPLE_MAP: Map<String, SimpleUiLabels> = mapOf(
         "en" to sp("Simple|Pro|Rates|Pack & Pay|Hold|Resume|Swap|Delete|Add|Clear|Total|Home|Receipts|Skip -> Next Bill|Edit|Walk-In Bill"),
         "ta" to sp("எளியது|Pro|விலை|பேக் & பில்|வை|மீள்|மாற்று|நீக்கு|சேர்|காலி|மொத்தம்|வீடு|ரசீதுகள்|தவிர் -> அடுத்த பில்|திருத்து|நேரடி பில்"),
@@ -148,7 +147,7 @@ object PanIndiaStrings {
     @Composable
     fun core6Current(): Core6FieldLabels = core6ForCode(LocalIndiaLang.current.code)
 
-    private fun resolveBaseLang(code: String?): String = when (code?.lowercase()) {
+    fun resolveBaseLang(code: String?): String = when (code?.lowercase()) {
         "mai", "doi", "ne", "sa", "brx", "sat" -> "hi"
         "kok" -> "mr"
         "as", "mni" -> "bn"
@@ -157,37 +156,140 @@ object PanIndiaStrings {
         else -> code.lowercase()
     }
 
-    // Translates the 72 real biText(en, ta) labels across all 23 Indian languages instead of English fallback.
+    // 1. Keyed strictly by ShopTypeOption.code (eliminates "Veg & Fruit" vs "Veg & Fruits" bugs forever!)
+    private val SHOP_TYPE_MAP: Map<String, Map<String, String>> = mapOf(
+        "PRODUCE" to mapOf("en" to "Veg & Fruit", "ta" to "காய்கறி & பழம்", "hi" to "सब्जी और फल", "te" to "కూరగాయలు & పండ్లు", "kn" to "ತರಕಾರಿ & ಹಣ್ಣು", "ml" to "പച്ചക്കറി & പഴം", "bn" to "সবজি ও ফল", "mr" to "भाजीपाला व फळे", "gu" to "શાકભાજી અને ફળ", "pa" to "ਸਬਜ਼ੀਆਂ ਅਤੇ ਫਲ", "or" to "ପରିବା ଓ ଫଳ", "ur" to "سبزی اور پھل"),
+        "GROCERY" to mapOf("en" to "Grocery", "ta" to "மளிகை", "hi" to "किराना", "te" to "కిరాణా", "kn" to "ಕಿರಾಣಿ", "ml" to "പലചരക്ക്", "bn" to "মুদিখানা", "mr" to "किराणा", "gu" to "કરિયાણું", "pa" to "ਕਰਿਆਨਾ", "or" to "କିରାଣା", "ur" to "کریانہ"),
+        "HOTEL" to mapOf("en" to "Hotel & Tea", "ta" to "ஹோட்டல் & டீ", "hi" to "होटल और चाय", "te" to "హోటల్ & టీ", "kn" to "ಹೋಟೆಲ್ & ಚಹಾ", "ml" to "ഹോട്ടൽ & ചായ", "bn" to "হোটেল ও চা", "mr" to "हॉटेल व चहा", "gu" to "હોટેલ અને ચા", "pa" to "ਹੋਟਲ ਅਤੇ ਚਾਹ", "or" to "ହୋଟେଲ ଓ ଚା", "ur" to "ہوٹل اور چائے"),
+        "MEAT_FISH" to mapOf("en" to "Meat & Fish", "ta" to "மீன் & இறைச்சி", "hi" to "मीट और मछली", "te" to "మాంసం & చేప", "kn" to "ಮಾಂಸ & ಮೀನು", "ml" to "മാംസം & മീൻ", "bn" to "মাংস ও মাছ", "mr" to "मटण व मासे", "gu" to "મટન અને માછલી", "pa" to "ਮੀਟ ਅਤੇ ਮੱਛੀ", "or" to "ମାଂସ ଓ ମାଛ", "ur" to "گوشت اور مچھلی"),
+        "DAIRY_BAKERY" to mapOf("en" to "Dairy & Bakery", "ta" to "பால் & பேக்கரி", "hi" to "दूध और बेकरी", "te" to "పాలు & బేకరీ", "kn" to "ಹಾಲು & ಬೇಕರಿ", "ml" to "പാൽ & ബേക്കറി", "bn" to "দুধ ও বেকারি", "mr" to "दूध व बेकरी", "gu" to "દૂધ અને બેકરી", "pa" to "ਦੁੱਧ ਅਤੇ ਬੇਕਰੀ", "or" to "ଦୁଧ ଓ ବେକେରୀ", "ur" to "دودھ اور بیکری")
+    )
+
+    fun shopTypeLabel(shopTypeCode: String, langCode: String?): String {
+        val base = resolveBaseLang(langCode)
+        val entry = SHOP_TYPE_MAP[shopTypeCode.uppercase()]
+        return entry?.get(base) ?: entry?.get("en") ?: shopTypeCode
+    }
+
+    @Composable
+    fun shopTypeText(shopTypeCode: String): String = shopTypeLabel(shopTypeCode, LocalIndiaLang.current.code)
+
+    // 2. All 18 Category Headers + CUSTOM across all 23 Indian languages (fixes "Rice, Dal & Flour" English leak!)
+    private val CATEGORY_MAP: Map<String, Map<String, String>> = mapOf(
+        "VEG" to mapOf("en" to "Vegetables & Gourds", "ta" to "காய்கறிகள் & கொடிக்காய்கள்", "hi" to "सब्जियां और लौकी", "te" to "కూరగాయలు", "kn" to "ತರಕಾರಿಗಳು", "ml" to "പച്ചക്കറികൾ", "bn" to "সবজি ও লাউ", "mr" to "भाजीपाला", "gu" to "શાકભાજી", "pa" to "ਸਬਜ਼ੀਆਂ", "or" to "ପନିପରିବା", "ur" to "سبزیاں"),
+        "GREEN" to mapOf("en" to "Fresh Greens (Keerai)", "ta" to "கீரை வகைகள்", "hi" to "हरी पत्तेदार साग", "te" to "ఆకుకూరలు", "kn" to "ಸೊಪ್ಪುಗಳು", "ml" to "ഇലക്കറികൾ", "bn" to "তাজা শাক", "mr" to "पालेभाज्या", "gu" to "લીલા પાંદડાવાળી ભાજી", "pa" to "ਹਰਾ ਸਾਗ", "or" to "ଶାଗ", "ur" to "ہری سبزیاں"),
+        "BEAN" to mapOf("en" to "Beans, Pods & Mushrooms", "ta" to "அவரை, பயறு & காளான்", "hi" to "फली और मशरूम", "te" to "చిక్కుళ్ళు & పుట్టగొడుగులు", "kn" to "ಬೀನ್ಸ್ & ಅಣಬೆ", "ml" to "പയർ & കൂൺ", "bn" to "শিম ও মাশরুম", "mr" to "शेंगा व अळंबी", "gu" to "ફળી અને મશરૂમ", "pa" to "ਫਲੀਆਂ ਅਤੇ ਮਸ਼ਰੂਮ", "or" to "ଶିମ୍ବ ଓ ଛତୁ", "ur" to "پھلیاں اور مشروم"),
+        "TUBER" to mapOf("en" to "Roots & Tubers", "ta" to "கிழங்கு வகைகள்", "hi" to "जड़ें और कंद", "te" to "దుంపలు", "kn" to "ಗೆಡ್ಡೆಗಳು", "ml" to "കിഴങ്ങുകൾ", "bn" to "মূল ও আলু", "mr" to "कंदमुळे", "gu" to "કંદમૂળ", "pa" to "ਕੰਦਮੂਲ", "or" to "ଆଳୁ ଓ କନ୍ଦ", "ur" to "آلو اور جڑیں"),
+        "FRUIT" to mapOf("en" to "Fruits & Flowers", "ta" to "பழங்கள் & பூக்கள்", "hi" to "फल और फूल", "te" to "పండ్లు & పూలు", "kn" to "ಹಣ್ಣು & ಹೂವು", "ml" to "പഴങ്ങൾ & പൂക്കൾ", "bn" to "ফল ও ফুল", "mr" to "फळे व फुले", "gu" to "ફળ અને ફૂલ", "pa" to "ਫਲ ਅਤੇ ਫੁੱਲ", "or" to "ଫଳ ଓ ଫୁଲ", "ur" to "پھل اور پھول"),
+        "GROC_RICE" to mapOf("en" to "Rice, Dal & Flour", "ta" to "அரிசி, பருப்பு & மாவு", "hi" to "चावल, दाल और आटा", "te" to "బియ్యం, పప్పు & పిండి", "kn" to "ಅಕ್ಕಿ, ಬೇಳೆ & ಹಿಟ್ಟು", "ml" to "അരി, പരിപ്പ് & പൊടി", "bn" to "চাল, ডাল ও আটা", "mr" to "तांदूळ, डाळ व पीठ", "gu" to "ચોખા, દાળ અને લોટ", "pa" to "ਚੌਲ, ਦਾਲ ਅਤੇ ਆਟਾ", "or" to "ଚାଉଳ, ଡାଲି ଓ ଅଟା", "ur" to "چاول، دال اور آٹا"),
+        "GROC_SPICE" to mapOf("en" to "Spices, Masala & Dry Fruits", "ta" to "மசாலா, பொடி & உலர் பழம்", "hi" to "मसाले और मेवे", "te" to "మసాలాలు & డ్రై ఫ్రూట్స్", "kn" to "ಮಸಾಲೆ & ಒಣ ಹಣ್ಣು", "ml" to "മസാല & ഉണക്കപ്പഴം", "bn" to "মশলা ও ড্রাই ফ্রুট", "mr" to "मसाले व सुका मेवा", "gu" to "મસાલા અને સૂકો મેવો", "pa" to "ਮਸਾਲੇ ਅਤੇ ਮੇਵੇ", "or" to "ମସଲା ଓ ଶୁଖିଲା ଫଳ", "ur" to "مصالحے اور میوے"),
+        "GROC_OIL" to mapOf("en" to "Cooking Oils & Ghee", "ta" to "சமையல் எண்ணெய் & நெய்", "hi" to "खाना पकाने का तेल और घी", "te" to "వంట నూనెలు & నెయ్యి", "kn" to "ಅಡುಗೆ ಎಣ್ಣೆ & ತುಪ್ಪ", "ml" to "പാചക എണ്ണ & നെയ്യ്", "bn" to "রান্নার তেল ও ঘি", "mr" to "स्वयंपाक तेल व तूप", "gu" to "રસોઈ તેલ અને ઘી", "pa" to "ਤੇਲ ਅਤੇ ਘਿਓ", "or" to "ରୋଷେଇ ତେଲ ଓ ଘିଅ", "ur" to "کوکنگ آئل اور گھی"),
+        "GROC_SNACK" to mapOf("en" to "Tea, Drinks & Snacks", "ta" to "டீ, பானம் & தின்பண்டம்", "hi" to "चाय, पेय और स्नैक्स", "te" to "టీ, పానీయాలు & స్నాక్స్", "kn" to "ಚಹಾ, ಪಾನೀಯ & ತಿಂಡಿ", "ml" to "ചായ, പാനീയം & പലഹാരം", "bn" to "চা, পানীয় ও স্ন্যাকস", "mr" to "चहा, पेय व खाऊ", "gu" to "ચા, પીણાં અને નાસ્તો", "pa" to "ਚਾਹ, ਪੀਣ ਵਾਲੇ ਅਤੇ ਸਨੈਕਸ", "or" to "ଚା, ପାନୀୟ ଓ ଜଳଖିଆ", "ur" to "چائے، مشروبات اور اسنیکس"),
+        "GROC_HOME" to mapOf("en" to "Home, Bath & Pooja", "ta" to "சுத்தம், பராமரிப்பு & பூஜை", "hi" to "घर, सफाई और पूजा", "te" to "ఇంటి, శుభ్రత & పూజ", "kn" to "ಮನೆ, ಸ್ವಚ್ಛತೆ & ಪೂಜೆ", "ml" to "വീട്, ശുചിത്വം & പൂജ", "bn" to "ঘর, পরিষ্কার ও পুজো", "mr" to "घरगुती, स्वच्छता व पूजा", "gu" to "ઘર, સફાઈ અને પૂજા", "pa" to "ਘਰ, ਸਫਾਈ ਅਤੇ ਪੂਜਾ", "or" to "ଘର, ସଫା ଓ ପୂଜା", "ur" to "گھر، صفائی اور پوجا"),
+        "DAIRY" to mapOf("en" to "Milk, Curd & Dairy", "ta" to "பால், தயிர் & பனீர்", "hi" to "दूध, दही और पनीर", "te" to "పాలు, పెరుగు & పనీర్", "kn" to "ಹಾಲು, ಮೊಸರು & ಪನೀರ್", "ml" to "പാൽ, തൈര് & പനീർ", "bn" to "দুধ, দই ও পনির", "mr" to "दूध, दही व पनीर", "gu" to "દૂધ, દહીં અને પનીર", "pa" to "ਦੁੱਧ, ਦਹੀਂ ਅਤੇ ਪਨੀਰ", "or" to "ଦୁଧ, ଦହି ଓ ପନିର୍", "ur" to "دودھ، دہی اور پنیر"),
+        "BAKERY" to mapOf("en" to "Bakery, Sweets & Ice Cream", "ta" to "பேக்கரி & இனிப்பு", "hi" to "बेकरी और मिठाई", "te" to "బేకరీ & స్వీట్స్", "kn" to "ಬೇಕರಿ & ಸಿಹಿತಿಂಡಿ", "ml" to "ബേക്കറി & പലഹാരം", "bn" to "বেকারি ও মিষ্টি", "mr" to "बेकरी व मिठाई", "gu" to "બેકરી અને મીઠાઈ", "pa" to "ਬੇਕਰੀ ਅਤੇ ਮਿਠਾਈ", "or" to "ବେକେରୀ ଓ ମିଠା", "ur" to "بیکری اور مٹھائی"),
+        "MEAT" to mapOf("en" to "Chicken & Mutton", "ta" to "கோழி & ஆட்டுக்கறி", "hi" to "चिकन और मटन", "te" to "చికెన్ & మటన్", "kn" to "ಚಿಕನ್ & ಮಟನ್", "ml" to "ചിക്കൻ & മട്ടൺ", "bn" to "মুরগি ও খাসি", "mr" to "चिकन व मटण", "gu" to "ચિકન અને મટન", "pa" to "ਚਿਕਨ ਅਤੇ ਮਟਨ", "or" to "ଚିକେନ୍ ଓ ମଟନ୍", "ur" to "چکن اور مٹن"),
+        "FISH" to mapOf("en" to "Fish, Seafood & Dry Fish", "ta" to "மீன் & கருவாடு", "hi" to "मछली और सीफूड", "te" to "చేపలు & ఎండు చేప", "kn" to "ಮೀನು & ಒಣ ಮೀನು", "ml" to "മീൻ & ഉണക്കമീൻ", "bn" to "মাছ ও শুঁটকি", "mr" to "मासे व सुकी मासळी", "gu" to "માછલી અને સીફૂડ", "pa" to "ਮੱਛੀ ਅਤੇ ਸੀਫੂਡ", "or" to "ମାଛ ଓ ଶୁଖୁଆ", "ur" to "مچھلی اور سی فوڈ"),
+        "EGG" to mapOf("en" to "Eggs", "ta" to "முட்டை வகைகள்", "hi" to "अंडे", "te" to "గుడ్లు", "kn" to "ಮೊಟ್ಟೆಗಳು", "ml" to "മുട്ടകൾ", "bn" to "ডিম", "mr" to "अंडी", "gu" to "ઈંડા", "pa" to "ਆਂਡੇ", "or" to "ଅଣ୍ଡା", "ur" to "انڈے"),
+        "HOTEL_TIFFIN" to mapOf("en" to "Tiffin, Dosa & Parotta", "ta" to "டிபன், தோசை & பரோட்டா", "hi" to "टिफिन, डोसा और परोटा", "te" to "టిఫిన్, దోస & పరోటా", "kn" to "ಟಿಫಿನ್, ದೋಸೆ & ಪರೋಟ", "ml" to "ടിഫിൻ, ദോശ & പൊറോട്ട", "bn" to "টিফিন, ধোসা ও পরোটা", "mr" to "टिफिन, डोसा व परोटा", "gu" to "ટિફિન, ઢોસા અને પરોઠા", "pa" to "ਟਿਫਿਨ, ਡੋਸਾ ਅਤੇ ਪਰੌਂਠਾ", "or" to "ଟିଫିନ୍, ଦୋସା ଓ ପରଟା", "ur" to "ٹفن، ڈوسہ اور پراٹھا"),
+        "HOTEL_MEAL" to mapOf("en" to "Meals & Biryani", "ta" to "சாப்பாடு & பிரியாணி", "hi" to "थाली और बिरयानी", "te" to "భోజనం & బిర్యానీ", "kn" to "ಊಟ & ಬಿರಿಯಾನಿ", "ml" to "ഊണ് & ബിരിയാണി", "bn" to "ভাত ও বিরিয়ানি", "mr" to "जेवण व बिर्याणी", "gu" to "થાળી અને બિરયાની", "pa" to "ਭੋਜਨ ਅਤੇ ਬਿਰਯਾਨੀ", "or" to "ଭୋଜନ ଓ ବିରିୟାନୀ", "ur" to "کھانا اور بریانی"),
+        "HOTEL_DRINK" to mapOf("en" to "Tea, Coffee & Juices", "ta" to "டீ, காபி & ஜூஸ்", "hi" to "चाय, कॉफी और जूस", "te" to "టీ, కాఫీ & జ్యూస్", "kn" to "ಚಹಾ, ಕಾಫಿ & ಜ್ಯೂಸ್", "ml" to "ചായ, കാപ്പി & ജ്യൂസ്", "bn" to "চা, কফি ও জুস", "mr" to "चहा, कॉफी व ज्यूस", "gu" to "ચા, કોફી અને જ્યુસ", "pa" to "ਚਾਹ, ਕਾਫੀ ਅਤੇ ਜੂਸ", "or" to "ଚା, କଫି ଓ ଜୁସ୍", "ur" to "چائے، کافی اور جوس"),
+        "CUSTOM" to mapOf("en" to "Custom Shop Items", "ta" to "கடை பொருட்கள்", "hi" to "कस्टम दुकान सामान", "te" to "షాప్ ప్రత్యేక వస్తువులు", "kn" to "ಅಂಗಡಿ ವಿಶೇಷ ವಸ್ತು", "ml" to "കടയിലെ പ്രത്യേക ഇനങ്ങൾ", "bn" to "দোকানের নিজস্ব পণ্য", "mr" to "दुकानातील खास वस्तू", "gu" to "દુકાનની ખાસ વસ્તુઓ", "pa" to "ਦੁਕਾਨ ਦਾ ਖਾਸ ਸਮਾਨ", "or" to "ଦୋକାନର ବିଶେଷ ସାମଗ୍ରୀ", "ur" to "دکان کی خاص اشیاء")
+    )
+
+    fun categoryLabel(categoryCode: String, fallbackEn: String, fallbackTa: String, langCode: String?): String {
+        val raw = langCode?.lowercase().orEmpty()
+        if (raw == "ta") return CATEGORY_MAP[categoryCode.uppercase()]?.get("ta") ?: fallbackTa.ifBlank { fallbackEn }
+        if (raw == "en") return CATEGORY_MAP[categoryCode.uppercase()]?.get("en") ?: fallbackEn.ifBlank { fallbackTa }
+        val base = resolveBaseLang(raw)
+        return CATEGORY_MAP[categoryCode.uppercase()]?.get(base) ?: fallbackEn.ifBlank { fallbackTa }
+    }
+
+    @Composable
+    fun categoryText(categoryCode: String, fallbackEn: String, fallbackTa: String): String =
+        categoryLabel(categoryCode, fallbackEn, fallbackTa, LocalIndiaLang.current.code)
+
+    // 3. Comprehensive phrase map covering ALL Toolbar, Filter, Dialog, Card & Role-Choice labels across 23 languages
     private val PHRASE_MAP: Map<String, Map<String, String>> = mapOf(
         "All" to mapOf("hi" to "सभी", "te" to "అన్నీ", "kn" to "ಎಲ್ಲಾ", "ml" to "എല്ലാം", "bn" to "সব", "mr" to "सर्व", "gu" to "બધું", "pa" to "ਸਭ", "or" to "ସବୁ", "ur" to "سب"),
+        "All Items" to mapOf("hi" to "सभी सामान", "te" to "అన్ని వస్తువులు", "kn" to "ಎಲ್ಲಾ ವಸ್ತು", "ml" to "എല്ലാ ഇനവും", "bn" to "সব পণ্য", "mr" to "सर्व वस्तू", "gu" to "બધી વસ્તુઓ", "pa" to "ਸਭ ਸਮਾਨ", "or" to "ସବୁ ସାମଗ୍ରୀ", "ur" to "تمام اشیاء"),
+        "Items" to mapOf("hi" to "सामान", "te" to "వస్తువులు", "kn" to "ವಸ್ತುಗಳು", "ml" to "ഇനങ്ങൾ", "bn" to "পণ্য", "mr" to "वस्तू", "gu" to "વસ્તુઓ", "pa" to "ਸਮਾਨ", "or" to "ସାମଗ୍ରୀ", "ur" to "اشیاء"),
+        "Categories" to mapOf("hi" to "श्रेणियां", "te" to "విభాగాలు", "kn" to "ವಿಭಾಗಗಳು", "ml" to "വിഭാഗങ്ങൾ", "bn" to "বিভাগ", "mr" to "विभाग", "gu" to "વિભાગો", "pa" to "ਸ਼੍ਰੇਣੀਆਂ", "or" to "ବିଭାଗ", "ur" to "اقسام"),
+        "My Shop" to mapOf("hi" to "मेरी दुकान", "te" to "నా షాప్", "kn" to "ನನ್ನ ಅಂಗಡಿ", "ml" to "എന്റെ കട", "bn" to "আমার দোকান", "mr" to "माझे दुकान", "gu" to "મારી દુકાન", "pa" to "ਮੇਰੀ ਦੁਕਾਨ", "or" to "ମୋ ଦୋକାନ", "ur" to "میری دکان"),
         "Add Item" to mapOf("hi" to "नया सामान", "te" to "కొత్త వస్తువు", "kn" to "ಹೊಸ ವಸ್ತು", "ml" to "പുതിയ ഇനം", "bn" to "নতুন পণ্য", "mr" to "नवीन वस्तू", "gu" to "નવી વસ્તુ", "pa" to "ਨਵਾਂ ਸਮਾਨ", "or" to "ନୂଆ ସାମଗ୍ରୀ", "ur" to "نئی چیز"),
+        "+ Add" to mapOf("hi" to "+ जोड़ें", "te" to "+ చేర్చు", "kn" to "+ ಸೇರಿಸಿ", "ml" to "+ ചേർക്കുക", "bn" to "+ যোগ", "mr" to "+ जोडा", "gu" to "+ ઉમેરો", "pa" to "+ ਜੋੜੋ", "or" to "+ ଯୋଗ", "ur" to "+ شامل"),
+        "Hide" to mapOf("hi" to "छुपाएं", "te" to "దాచు", "kn" to "ಮರೆಮಾಡಿ", "ml" to "മറയ്ക്കുക", "bn" to "লুকান", "mr" to "लपवा", "gu" to "છુપાવો", "pa" to "ਲੁਕਾਓ", "or" to "ଲୁଚାନ୍ତୁ", "ur" to "چھپائیں"),
+        "+All" to mapOf("hi" to "+सभी", "te" to "+అన్నీ", "kn" to "+ಎಲ್ಲಾ", "ml" to "+എല്ലാം", "bn" to "+সব", "mr" to "+सर्व", "gu" to "+બધું", "pa" to "+ਸਭ", "or" to "+ସବୁ", "ur" to "+سب"),
+        "✕ All" to mapOf("hi" to "✕ सभी", "te" to "✕ అన్నీ", "kn" to "✕ ಎಲ್ಲಾ", "ml" to "✕ എല്ലാം", "bn" to "✕ সব", "mr" to "✕ सर्व", "gu" to "✕ બધું", "pa" to "✕ ਸਭ", "or" to "✕ ସବୁ", "ur" to "✕ سب"),
+        "Sort" to mapOf("hi" to "क्रम", "te" to "క్రమం", "kn" to "ಕ್ರಮ", "ml" to "ക്രമം", "bn" to "সাজান", "mr" to "क्रम", "gu" to "ક્રમ", "pa" to "ਕ੍ਰਮ", "or" to "କ୍ରମ", "ur" to "ترتیب"),
+        "Filter" to mapOf("hi" to "फ़िल्टर", "te" to "ఫిల్టర్", "kn" to "ಫಿಲ್ಟರ್", "ml" to "ഫിൽട്ടർ", "bn" to "ফিল্টার", "mr" to "फिल्टर", "gu" to "ફિલ્ટર", "pa" to "ਫਿਲਟਰ", "or" to "ଫିଲ୍ଟର୍", "ur" to "فلٹر"),
+        "Filters" to mapOf("hi" to "फ़िल्टर", "te" to "ఫిల్టర్లు", "kn" to "ಫಿಲ್ಟರ್‌ಗಳು", "ml" to "ഫിൽട്ടറുകൾ", "bn" to "ফিল্টার", "mr" to "फिल्टर", "gu" to "ફિલ્ટર્સ", "pa" to "ਫਿਲਟਰ", "or" to "ଫିଲ୍ଟର୍", "ur" to "فلٹرز"),
+        "UI" to mapOf("hi" to "डिस्प्ले", "te" to "రూపం", "kn" to "ನೋಟ", "ml" to "കാഴ്ച", "bn" to "দৃশ্য", "mr" to "दृश्य", "gu" to "દેખાવ", "pa" to "ਦਿੱਖ", "or" to "ଦୃଶ୍ୟ", "ur" to "ڈسپلے"),
+        "▼ Wheel" to mapOf("hi" to "▼ चक्र", "te" to "▼ చక్రం", "kn" to "▼ ಚಕ್ರ", "ml" to "▼ ചക്രം", "bn" to "▼ চাকা", "mr" to "▼ चाक", "gu" to "▼ ચક્ર", "pa" to "▼ ਚੱਕਰ", "or" to "▼ ଚକ୍ର", "ur" to "▼ پہیہ"),
+        "▲ Hide" to mapOf("hi" to "▲ छुपाएं", "te" to "▲ దాచు", "kn" to "▲ ಮರೆಮಾಡಿ", "ml" to "▲ മറയ്ക്കുക", "bn" to "▲ লুকান", "mr" to "▲ लपवा", "gu" to "▲ છુપાવો", "pa" to "▲ ਲੁਕਾਓ", "or" to "▲ ଲୁଚାନ୍ତୁ", "ur" to "▲ چھپائیں"),
+        "Shape" to mapOf("hi" to "आकार", "te" to "ఆకారం", "kn" to "ಆಕಾರ", "ml" to "ആകൃതി", "bn" to "আকার", "mr" to "आकार", "gu" to "આકાર", "pa" to "ਆਕਾਰ", "or" to "ଆକାର", "ur" to "شکل"),
+        "Vol" to mapOf("hi" to "वॉल्यूम", "te" to "వాల్యూమ్", "kn" to "ವಾಲ್ಯೂಮ್", "ml" to "വോളിയം", "bn" to "ভলিউম", "mr" to "व्हॉल्यूम", "gu" to "વોલ્યુમ", "pa" to "ਵਾਲੀਅਮ", "or" to "ଭଲ୍ୟୁମ୍", "ur" to "آواز"),
+        "Vol ON" to mapOf("hi" to "वॉल्यूम चालू", "te" to "వాల్యూమ్ ఆన్", "kn" to "ವಾಲ್ಯೂಮ್ ಆನ್", "ml" to "വോളിയം ഓൺ", "bn" to "ভলিউম চালু", "mr" to "व्हॉल्यूम चालू", "gu" to "વોલ્યુમ ચાલુ", "pa" to "ਵਾਲੀਅਮ ਚਾਲੂ", "or" to "ଭଲ୍ୟୁମ୍ ଅନ୍", "ur" to "آواز آن"),
+        "Group" to mapOf("hi" to "समूह", "te" to "గుంపు", "kn" to "ಗುಂಪು", "ml" to "ഗ്രൂപ്പ്", "bn" to "দল", "mr" to "गट", "gu" to "જૂથ", "pa" to "ਸਮੂਹ", "or" to "ଦଳ", "ur" to "گروپ"),
+        "Letter" to mapOf("hi" to "अक्षर", "te" to "అక్షరం", "kn" to "ಅಕ್ಷರ", "ml" to "അക്ഷരം", "bn" to "অক্ষর", "mr" to "अक्षर", "gu" to "અક્ષર", "pa" to "ਅੱਖਰ", "or" to "ଅକ୍ଷର", "ur" to "حرف"),
+        "▼ Open" to mapOf("hi" to "▼ खोलें", "te" to "▼ తెరువు", "kn" to "▼ ತೆರೆಯಿರಿ", "ml" to "▼ തുറക്കുക", "bn" to "▼ খুলুন", "mr" to "▼ उघडा", "gu" to "▼ ખોલો", "pa" to "▼ ਖੋਲ੍ਹੋ", "or" to "▼ ଖୋଲନ୍ତୁ", "ur" to "▼ کھولیں"),
+        "▲ Fold" to mapOf("hi" to "▲ बंद", "te" to "▲ మూయి", "kn" to "▲ ಮುಚ್ಚಿ", "ml" to "▲ മടക്കുക", "bn" to "▲ বন্ধ", "mr" to "▲ बंद", "gu" to "▲ બંધ", "pa" to "▲ ਬੰਦ", "or" to "▲ ବନ୍ଦ", "ur" to "▲ بند"),
+        "Search..." to mapOf("hi" to "खोजें...", "te" to "వెతకండి...", "kn" to "ಹುಡುಕಿ...", "ml" to "തിരയുക...", "bn" to "খুঁজুন...", "mr" to "शोधा...", "gu" to "શોધો...", "pa" to "ਖੋਜੋ...", "or" to "ଖୋଜନ୍ତୁ...", "ur" to "تلاش کریں..."),
+        "Pick Item" to mapOf("hi" to "सामान चुनें", "te" to "వస్తువు ఎంచుకోండి", "kn" to "ವಸ್ತು ಆರಿಸಿ", "ml" to "ഇനം തിരഞ്ഞെടുക്കുക", "bn" to "পণ্য বাছুন", "mr" to "वस्तू निवडा", "gu" to "વસ્તુ પસંદ કરો", "pa" to "ਸਮਾਨ ਚੁਣੋ", "or" to "ସାମଗ୍ରୀ ବାଛନ୍ତୁ", "ur" to "چیز منتخب کریں"),
+        "🍲 Packs" to mapOf("hi" to "🍲 पैक", "te" to "🍲 ప్యాక్స్", "kn" to "🍲 ಪ್ಯಾಕ್", "ml" to "🍲 പാക്കുകൾ", "bn" to "🍲 প্যাক", "mr" to "🍲 पॅक", "gu" to "🍲 પેક", "pa" to "🍲 ਪੈਕ", "or" to "🍲 ପ୍ୟାକ୍", "ur" to "🍲 پیکس"),
+        "Set ₹" to mapOf("hi" to "₹ भाव रखें", "te" to "₹ ధర పెట్టు", "kn" to "₹ ದರ ಇಡಿ", "ml" to "₹ വില ഇടുക", "bn" to "₹ দাম দিন", "mr" to "₹ दर ठेवा", "gu" to "₹ ભાવ મૂકો", "pa" to "₹ ਰੇਟ ਰੱਖੋ", "or" to "₹ ଦର ଦିଅନ୍ତୁ", "ur" to "₹ قیمت رکھیں"),
+        "Remove" to mapOf("hi" to "हटाएं", "te" to "తొలగించు", "kn" to "ತೆಗೆ", "ml" to "നീക്കുക", "bn" to "মুছুন", "mr" to "काढा", "gu" to "કાઢો", "pa" to "ਹਟਾਓ", "or" to "ହଟାନ୍ତୁ", "ur" to "ہٹائیں"),
         "Undo" to mapOf("hi" to "वापस लें", "te" to "వెనక్కి", "kn" to "ರದ್ದು", "ml" to "തിരികെ", "bn" to "আগের মতো", "mr" to "मागे घ्या", "gu" to "પાછું", "pa" to "ਵਾਪਸ", "or" to "ଫେରାନ୍ତୁ", "ur" to "واپس"),
         "Back" to mapOf("hi" to "वापस", "te" to "వెనక్కి", "kn" to "ಹಿಂದೆ", "ml" to "തിരികെ", "bn" to "ফিরে যান", "mr" to "मागे", "gu" to "પાછા", "pa" to "ਪਿੱਛੇ", "or" to "ପଛକୁ", "ur" to "واپس"),
         "Close" to mapOf("hi" to "बंद करें", "te" to "మూసివేయి", "kn" to "ಮುಚ್ಚಿ", "ml" to "അടയ്ക്കുക", "bn" to "বন্ধ করুন", "mr" to "बंद करा", "gu" to "બંધ કરો", "pa" to "ਬੰਦ ਕਰੋ", "or" to "ବନ୍ଦ କରନ୍ତୁ", "ur" to "بند کریں"),
+        "Done" to mapOf("hi" to "पूरा", "te" to "పూర్తి", "kn" to "ಮುಗಿಯಿತು", "ml" to "പൂർത്തി", "bn" to "সম্পন্ন", "mr" to "पूर्ण", "gu" to "પૂર્ણ", "pa" to "ਪੂਰਾ", "or" to "ସମ୍ପୂର୍ଣ୍ଣ", "ur" to "مکمل"),
+        "Apply" to mapOf("hi" to "लागू करें", "te" to "వర్తించు", "kn" to "ಅನ್ವಯಿಸು", "ml" to "പ്രയോഗിക്കുക", "bn" to "প্রয়োগ করুন", "mr" to "लागू करा", "gu" to "લાગુ કરો", "pa" to "ਲਾਗੂ ਕਰੋ", "or" to "ଲାଗୁ କରନ୍ତୁ", "ur" to "لاگو کریں"),
+        "Reset" to mapOf("hi" to "रीसेट", "te" to "రీసెట్", "kn" to "ರೀಸೆಟ್", "ml" to "റീസെറ്റ്", "bn" to "রিসেট", "mr" to "रीसेट", "gu" to "રીસેટ", "pa" to "ਰੀਸੈੱਟ", "or" to "ରିସେଟ୍", "ur" to "ری سیٹ"),
+        "Language" to mapOf("hi" to "भाषा", "te" to "భాష", "kn" to "ಭಾಷೆ", "ml" to "ഭാഷ", "bn" to "ভাষা", "mr" to "भाषा", "gu" to "ભાષા", "pa" to "ਭਾਸ਼ਾ", "or" to "ଭାଷା", "ur" to "زبان"),
+        "Sort Products" to mapOf("hi" to "सामान क्रम", "te" to "వస్తువుల క్రమం", "kn" to "ವಸ್ತುಗಳ ಕ್ರಮ", "ml" to "ക്രമീകരിക്കുക", "bn" to "পণ্য সাজান", "mr" to "वस्तू क्रम", "gu" to "વસ્તુઓનો ક્રમ", "pa" to "ਸਮਾਨ ਕ੍ਰਮ", "or" to "ସାମଗ୍ରୀ କ୍ରମ", "ur" to "اشیاء کی ترتیب"),
+        "Category:" to mapOf("hi" to "श्रेणी:", "te" to "విభాగం:", "kn" to "ವಿಭಾಗ:", "ml" to "വിഭാഗം:", "bn" to "বিভাগ:", "mr" to "विभाग:", "gu" to "વિભાગ:", "pa" to "ਸ਼੍ਰੇਣੀ:", "or" to "ବିଭାଗ:", "ur" to "قسم:"),
+        "Grade:" to mapOf("hi" to "ग्रेड:", "te" to "గ్రేడ్:", "kn" to "ದರ್ಜೆ:", "ml" to "ഗ്രേഡ്:", "bn" to "গ্রেড:", "mr" to "दर्जा:", "gu" to "ગ્રેડ:", "pa" to "ਗ੍ਰੇਡ:", "or" to "ଗ୍ରେଡ୍:", "ur" to "گریڈ:"),
+        "Grade" to mapOf("hi" to "ग्रेड", "te" to "గ్రేడ్", "kn" to "ದರ್ಜೆ", "ml" to "ഗ്രേഡ്", "bn" to "গ্রেড", "mr" to "दर्जा", "gu" to "ગ્રેડ", "pa" to "ਗ੍ਰੇਡ", "or" to "ଗ୍ରେଡ୍", "ur" to "گریڈ"),
+        "Price Range:" to mapOf("hi" to "कीमत:", "te" to "ధర:", "kn" to "ಬೆಲೆ:", "ml" to "വില:", "bn" to "দাম:", "mr" to "किंमत:", "gu" to "કિંમત:", "pa" to "ਕੀਮਤ:", "or" to "ଦାମ୍:", "ur" to "قیمت:"),
         "Unit:" to mapOf("hi" to "इकाई:", "te" to "యూనిట్:", "kn" to "ಘಟಕ:", "ml" to "യൂണിറ്റ്:", "bn" to "একক:", "mr" to "एकक:", "gu" to "એકમ:", "pa" to "ਇਕਾਈ:", "or" to "ଏକକ:", "ur" to "اکائی:"),
+        "UI Customization" to mapOf("hi" to "डिस्प्ले सेटिंग", "te" to "స్క్రీన్ సెట్టింగ్", "kn" to "ಪರದೆ ಸೆಟ್ಟಿಂಗ್", "ml" to "സ്ക്രീൻ ക്രമീകരണം", "bn" to "ডিসপ্লে সেটিং", "mr" to "डिस्प्ले सेटिंग", "gu" to "ડિસ્પ્લે સેટિંગ", "pa" to "ਡਿਸਪਲੇ ਸੈਟਿੰਗ", "or" to "ଡିସପ୍ଲେ ସେଟିଂ", "ur" to "ڈسپلے سیٹنگ"),
+        "Theme:" to mapOf("hi" to "थीम:", "te" to "థీమ్:", "kn" to "ಥೀಮ್:", "ml" to "തീം:", "bn" to "থিম:", "mr" to "थीम:", "gu" to "થીમ:", "pa" to "ਥੀਮ:", "or" to "ଥିମ୍:", "ur" to "تھیم:"),
+        "Light" to mapOf("hi" to "लाइट", "te" to "లైట్", "kn" to "ಬೆಳಕು", "ml" to "ലൈറ്റ്", "bn" to "আলো", "mr" to "लाईट", "gu" to "લાઇટ", "pa" to "ਲਾਈਟ", "or" to "ଲାଇଟ୍", "ur" to "روشن"),
+        "Dark" to mapOf("hi" to "डार्क", "te" to "డార్క్", "kn" to "ಕತ್ತಲೆ", "ml" to "ഡാർക്ക്", "bn" to "অন্ধকার", "mr" to "डार्क", "gu" to "ડાર્ક", "pa" to "ਡਾਰਕ", "or" to "ଡାର୍କ", "ur" to "تاریک"),
+        "Icon Size:" to mapOf("hi" to "आइकन आकार:", "te" to "ఐకాన్ సైజ్:", "kn" to "ಐಕಾನ್ ಗಾತ್ರ:", "ml" to "ഐക്കൺ വലുപ്പം:", "bn" to "আইকন সাইজ:", "mr" to "आयकॉन आकार:", "gu" to "આઇકન સાઇઝ:", "pa" to "ਆਈਕਨ ਆਕਾਰ:", "or" to "ଆଇକନ୍ ଆକାର:", "ur" to "آئیکن سائز:"),
+        "Small" to mapOf("hi" to "छोटा", "te" to "చిన్నది", "kn" to "ಸಣ್ಣದು", "ml" to "ചെറുത്", "bn" to "ছোট", "mr" to "लहान", "gu" to "નાનું", "pa" to "ਛੋਟਾ", "or" to "ଛୋଟ", "ur" to "چھوٹا"),
+        "Medium" to mapOf("hi" to "मध्यम", "te" to "మధ్యస్థం", "kn" to "ಮಧ್ಯಮ", "ml" to "ഇടത്തരം", "bn" to "মাঝারি", "mr" to "मध्यम", "gu" to "મધ્યમ", "pa" to "ਮੱਧਮ", "or" to "ମଧ୍ୟମ", "ur" to "درمیانہ"),
+        "Card Style:" to mapOf("hi" to "कार्ड स्टाइल:", "te" to "కార్డ్ శైలి:", "kn" to "ಕಾರ್ಡ್ ಶೈಲಿ:", "ml" to "കാർഡ് ശൈലി:", "bn" to "কার্ড স্টাইল:", "mr" to "कार्ड शैली:", "gu" to "કાર્ડ સ્ટાઇલ:", "pa" to "ਕਾਰਡ ਸਟਾਈਲ:", "or" to "କାର୍ଡ ଶୈଳୀ:", "ur" to "کارڈ اسٹائل:"),
+        "Inline" to mapOf("hi" to "लाइन में", "te" to "వరుసలో", "kn" to "ಸಾಲಿನಲ್ಲಿ", "ml" to "വരിയിൽ", "bn" to "সারিতে", "mr" to "ओळीत", "gu" to "લાઇનમાં", "pa" to "ਕਤਾਰ ਵਿੱਚ", "or" to "ଧାଡ଼ିରେ", "ur" to "قطار میں"),
+        "Zoom Card" to mapOf("hi" to "बड़ा कार्ड", "te" to "పెద్ద కార్డ్", "kn" to "ದೊಡ್ಡ ಕಾರ್ಡ್", "ml" to "വലിയ കാർഡ്", "bn" to "বড় কার্ড", "mr" to "मोठे कार्ड", "gu" to "મોટું કાર્ડ", "pa" to "ਵੱਡਾ ਕਾਰਡ", "or" to "ବଡ଼ କାର୍ଡ", "ur" to "بڑا کارڈ"),
+        "Edit ₹ / Grade / Stock" to mapOf("hi" to "₹ भाव / ग्रेड / स्टॉक बदलें", "te" to "₹ ధర / గ్రేడ్ / స్టాక్ మార్చు", "kn" to "₹ ದರ / ದರ್ಜೆ / ಸ್ಟಾಕ್ ತಿದ್ದು", "ml" to "₹ വില / ഗ്രേഡ് / സ്റ്റോക്ക്", "bn" to "₹ দাম / গ্রেড / স্টক", "mr" to "₹ दर / दर्जा / साठा", "gu" to "₹ ભાવ / ગ્રેડ / સ્ટોક", "pa" to "₹ ਰੇਟ / ਗ੍ਰੇਡ / ਸਟਾਕ", "or" to "₹ ଦର / ଗ୍ରେଡ୍ / ଷ୍ଟକ୍", "ur" to "₹ قیمت / گریڈ / اسٹاک"),
+        "Not in shop" to mapOf("hi" to "दुकान में नहीं", "te" to "షాపులో లేదు", "kn" to "ಅಂಗಡಿಯಲ್ಲಿ ಇಲ್ಲ", "ml" to "കടയിൽ ഇല്ല", "bn" to "দোকানে নেই", "mr" to "दुकानात नाही", "gu" to "દુકાનમાં નથી", "pa" to "ਦੁਕਾਨ ਵਿੱਚ ਨਹੀਂ", "or" to "ଦୋକାନରେ ନାହିଁ", "ur" to "دکان میں نہیں"),
+        "Not sold in this shop" to mapOf("hi" to "इस दुकान में उपलब्ध नहीं", "te" to "ఈ షాపులో లేదు", "kn" to "ಈ ಅಂಗಡಿಯಲ್ಲಿ ಇಲ್ಲ", "ml" to "ഈ കടയിൽ ലഭ്യമല്ല", "bn" to "এই দোকানে নেই", "mr" to "या दुकानात नाही", "gu" to "આ દુકાનમાં નથી", "pa" to "ਇਸ ਦੁਕਾਨ ਵਿੱਚ ਨਹੀਂ", "or" to "ଏହି ଦୋକାନରେ ନାହିଁ", "ur" to "اس دکان میں دستیاب نہیں"),
+        "No items added yet." to mapOf("hi" to "अभी कोई सामान नहीं जोड़ा गया।", "te" to "ఇంకా వస్తువులు చేర్చలేదు.", "kn" to "ಇನ್ನೂ ವಸ್ತುಗಳನ್ನು ಸೇರಿಸಿಲ್ಲ.", "ml" to "ഇതുവരെ ഇനങ്ങൾ ചേർത്തിട്ടില്ല.", "bn" to "এখনো কোনো পণ্য যোগ হয়নি।", "mr" to "अजून कोणतीही वस्तू जोडली नाही.", "gu" to "હજુ કોઈ વસ્તુ ઉમેરી નથી.", "pa" to "ਹਜੇ ਕੋਈ ਸਮਾਨ ਨਹੀਂ ਜੋੜਿਆ।", "or" to "ଏପର୍ଯ୍ୟନ୍ତ ସାମଗ୍ରୀ ଯୋଡ଼ାଯାଇନାହିଁ।", "ur" to "ابھی کوئی چیز شامل نہیں کی گئی۔"),
+        "No matching items found." to mapOf("hi" to "कोई सामान नहीं मिला।", "te" to "వస్తువులు కనబడలేదు.", "kn" to "ಯಾವುದೇ ವಸ್ತು ಸಿಗಲಿಲ್ಲ.", "ml" to "ഇനങ്ങൾ കണ്ടെത്തിയില്ല.", "bn" to "কোনো পণ্য পাওয়া যায়নি।", "mr" to "कोणतीही वस्तू सापडली नाही.", "gu" to "કોઈ વસ્તુ મળી નથી.", "pa" to "ਕੋਈ ਸਮਾਨ ਨਹੀਂ ਮਿਲਿਆ।", "or" to "କୌଣସି ସାମଗ୍ରୀ ମିଳିଲା ନାହିଁ।", "ur" to "کوئی چیز نہیں ملی۔"),
+        "Name • Price • Quality • Quantity" to mapOf("hi" to "नाम • भाव • क्वालिटी • मात्रा", "te" to "పేరు • ధర • నాణ్యత • పరిమాణం", "kn" to "ಹೆಸರು • ದರ • ಗುಣಮಟ್ಟ • ಪ್ರಮಾಣ", "ml" to "പേര് • വില • ഗുണനിലവാരം • അളവ്", "bn" to "নাম • দাম • মান • পরিমাণ", "mr" to "नाव • दर • दर्जा • प्रमाण", "gu" to "નામ • ભાવ • ગુણવત્તા • જથ્થો", "pa" to "ਨਾਮ • ਰੇਟ • ਗੁਣਵੱਤਾ • ਮਾਤਰਾ", "or" to "ନାମ • ଦର • ମାନ • ପରିମାଣ", "ur" to "نام • قیمت • معیار • مقدار"),
+        "Scan Shop QR → Live Rates → Show Cart QR" to mapOf("hi" to "दुकान QR स्कैन → ताज़ा भाव → थैला QR दिखाएं", "te" to "షాప్ QR స్కాన్ → తాజా ధరలు → బ్యాగ్ QR చూపండి", "kn" to "ಅಂಗಡಿ QR ಸ್ಕ್ಯಾನ್ → ದರ ನೋಡಿ → ಚೀಲ QR ತೋರಿಸಿ", "ml" to "കട QR സ്കാൻ → വില കാണുക → ബാഗ് QR കാണിക്കുക", "bn" to "দোকান QR স্ক্যান → দর দেখুন → ব্যাগ QR দেখান", "mr" to "दुकान QR स्कॅन → दर पहा → पिशवी QR दाखवा", "gu" to "દુકાન QR સ્કેન → ભાવ જુઓ → થેલી QR બતાવો", "pa" to "ਦੁਕਾਨ QR ਸਕੈਨ → ਰੇਟ ਵੇਖੋ → ਥੈਲਾ QR ਵਿਖਾਓ", "or" to "ଦୋକାନ QR ସ୍କାନ୍ → ଦର ଦେଖନ୍ତୁ → ବ୍ୟାଗ୍ QR ଦେଖାନ୍ତୁ", "ur" to "دکان QR اسکین → تازہ نرخ → تھیلا QR دکھائیں"),
+        "Set Today's Rates → Shop QR → Scan & Pack" to mapOf("hi" to "आज के भाव → दुकान QR → स्कैन और पैकिंग", "te" to "నేటి ధరలు → షాప్ QR → స్కాన్ & ప్యాకింగ్", "kn" to "ಇಂದಿನ ದರ → ಅಂಗಡಿ QR → ಸ್ಕ್ಯಾನ್ & ಪ್ಯಾಕಿಂಗ್", "ml" to "ഇന്നത്തെ വില → കട QR → സ്കാൻ & പാക്കിംഗ്", "bn" to "আজকের দর → দোকান QR → স্ক্যান ও প্যাকিং", "mr" to "आजचे दर → दुकान QR → स्कॅन व पॅकिंग", "gu" to "આજના ભાવ → દુકાન QR → સ્કેન અને પેકિંગ", "pa" to "ਅੱਜ ਦੇ ਰੇਟ → ਦੁਕਾਨ QR → ਸਕੈਨ ਅਤੇ ਪੈਕਿੰਗ", "or" to "ଆଜିର ଦର → ଦୋକାନ QR → ସ୍କାନ୍ ଓ ପ୍ୟାକିଂ", "ur" to "آج کے نرخ → دکان QR → اسکین اور پیکنگ"),
         "Shop Name" to mapOf("hi" to "दुकान का नाम", "te" to "షాప్ పేరు", "kn" to "ಅಂಗಡಿ ಹೆಸರು", "ml" to "കടയുടെ പേര്", "bn" to "দোকানের নাম", "mr" to "दुकानाचे नाव", "gu" to "દુકાનનું નામ", "pa" to "ਦੁਕਾਨ ਦਾ ਨਾਮ", "or" to "ଦୋକାନ ନାମ", "ur" to "دکان کا نام"),
         "Area" to mapOf("hi" to "इलाका", "te" to "ప్రాంతం", "kn" to "ಪ್ರದೇಶ", "ml" to "സ്ഥലം", "bn" to "এলাকা", "mr" to "परिसर", "gu" to "વિસ્તાર", "pa" to "ਇਲਾਕਾ", "or" to "ଅଞ୍ଚଳ", "ur" to "علاقہ"),
         "Note" to mapOf("hi" to "नोट", "te" to "గమనిక", "kn" to "ಟಿಪ್ಪಣಿ", "ml" to "കുറിപ്പ്", "bn" to "নোট", "mr" to "टीप", "gu" to "નોંધ", "pa" to "ਨੋਟ", "or" to "ଟିପ୍ପଣୀ", "ur" to "نوٹ"),
-        "UI" to mapOf("hi" to "डिस्प्ले", "te" to "రూపం", "kn" to "ನೋಟ", "ml" to "കാഴ്ച", "bn" to "দৃশ্য", "mr" to "दृश्य", "gu" to "દેખાવ", "pa" to "ਦਿੱਖ", "or" to "ଦୃଶ୍ୟ", "ur" to "ڈسپلے"),
-        "Hide" to mapOf("hi" to "छुपाएं", "te" to "దాచు", "kn" to "ಮರೆಮಾಡಿ", "ml" to "മറയ്ക്കുക", "bn" to "লুকান", "mr" to "लपवा", "gu" to "છુપાવો", "pa" to "ਲੁਕਾਓ", "or" to "ଲୁଚାନ୍ତୁ", "ur" to "چھپائیں"),
-        "+All" to mapOf("hi" to "+सभी", "te" to "+అన్నీ", "kn" to "+ಎಲ್ಲಾ", "ml" to "+എല്ലാം", "bn" to "+সব", "mr" to "+सर्व", "gu" to "+બધું", "pa" to "+ਸਭ", "or" to "+ସବୁ", "ur" to "+سب"),
-        "▼ Open" to mapOf("hi" to "▼ खोलें", "te" to "▼ తెరువు", "kn" to "▼ ತೆರೆಯಿರಿ", "ml" to "▼ തുറക്കുക", "bn" to "▼ খুলুন", "mr" to "▼ उघडा", "gu" to "▼ ખોલો", "pa" to "▼ ਖੋਲ੍ਹੋ", "or" to "▼ ଖୋଲନ୍ତୁ", "ur" to "▼ کھولیں"),
-        "▲ Fold" to mapOf("hi" to "▲ बंद", "te" to "▲ మూయి", "kn" to "▲ ಮುಚ್ಚಿ", "ml" to "▲ മടക്കുക", "bn" to "▲ বন্ধ", "mr" to "▲ बंद", "gu" to "▲ બંધ", "pa" to "▲ ਬੰਦ", "or" to "▲ ବନ୍ଦ", "ur" to "▲ بند"),
-        "Hide from my view" to mapOf("hi" to "मेरी सूची से छुपाएं", "te" to "నా జాబితా నుండి దాచు", "kn" to "ನನ್ನ ಪಟ್ಟಿಯಿಂದ ಮರೆಮಾಡಿ", "ml" to "എന്റെ പട്ടികയിൽ നിന്ന് മറയ്ക്കുക", "bn" to "আমার তালিকা থেকে লুকান", "mr" to "माझ्या यादीतून लपवा", "gu" to "મારી યાદીમાંથી છુપાવો", "pa" to "ਮੇਰੀ ਸੂਚੀ ਤੋਂ ਲੁਕਾਓ", "or" to "ମୋ ତାଲିକାରୁ ଲୁଚାନ୍ତୁ", "ur" to "میری فہرست سے چھپائیں"),
-        "Not sold in this shop" to mapOf("hi" to "इस दुकान में उपलब्ध नहीं", "te" to "ఈ షాపులో లేదు", "kn" to "ಈ ಅಂಗಡಿಯಲ್ಲಿ ಇಲ್ಲ", "ml" to "ഈ കടയിൽ ലഭ്യമല്ല", "bn" to "এই দোকানে নেই", "mr" to "या दुकानात नाही", "gu" to "આ દુકાનમાં નથી", "pa" to "ਇਸ ਦੁਕਾਨ ਵਿੱਚ ਨਹੀਂ", "or" to "ଏହି ଦୋକାନରେ ନାହିଁ", "ur" to "اس دکان میں دستیاب نہیں"),
-        "No matching items found." to mapOf("hi" to "कोई सामान नहीं मिला।", "te" to "వస్తువులు కనబడలేదు.", "kn" to "ಯಾವುದೇ ವಸ್ತು ಸಿಗಲಿಲ್ಲ.", "ml" to "ഇനങ്ങൾ കണ്ടെത്തിയില്ല.", "bn" to "কোনো পণ্য পাওয়া যায়নি।", "mr" to "कोणतीही वस्तू सापडली नाही.", "gu" to "કોઈ વસ્તુ મળી નથી.", "pa" to "ਕੋਈ ਸਮਾਨ ਨਹੀਂ ਮਿਲਿਆ।", "or" to "କୌଣସି ସାମଗ୍ରୀ ମିଳିଲା ନାହିଁ।", "ur" to "کوئی چیز نہیں ملی۔"),
         "1-Tap Payment" to mapOf("hi" to "1-टैप पेमेंट", "te" to "1-ట్యాప్ చెల్లింపు", "kn" to "1-ಟ್ಯಾಪ್ ಪಾವತಿ", "ml" to "1-ടാപ്പ് പേയ്മെന്റ്", "bn" to "১-ট্যাপ পেমেন্ট", "mr" to "१-टॅप पेमेंट", "gu" to "1-ટેપ પેમેન્ટ", "pa" to "1-ਟੈਪ ਭੁਗਤਾਨ", "or" to "1-ଟ୍ୟାପ୍ ପେମେଣ୍ଟ", "ur" to "1-ٹیپ ادائیگی"),
         "Shop UPI ID" to mapOf("hi" to "दुकान UPI ID", "te" to "షాప్ UPI ID", "kn" to "ಅಂಗಡಿ UPI ID", "ml" to "കട UPI ID", "bn" to "দোকান UPI ID", "mr" to "दुकान UPI ID", "gu" to "દુકાન UPI ID", "pa" to "ਦੁਕਾਨ UPI ID", "or" to "ଦୋକାନ UPI ID", "ur" to "دکان UPI ID"),
         "Create Your Offline Shop" to mapOf("hi" to "अपनी ऑफलाइन दुकान बनाएं", "te" to "మీ ఆఫ్లైన్ షాప్ సృష్టించండి", "kn" to "ನಿಮ್ಮ ಆಫ್‌ಲೈನ್ ಅಂಗಡಿ ರಚಿಸಿ", "ml" to "നിങ്ങളുടെ ഓഫ്‌ലൈൻ കട തുടങ്ങുക", "bn" to "আপনার অফলাইন দোকান তৈরি করুন", "mr" to "तुमचे ऑफलाइन दुकान तयार करा", "gu" to "તમારી ઓફલાઇન દુકાન બનાવો", "pa" to "ਆਪਣੀ ਆਫਲਾਈਨ ਦੁਕਾਨ ਬਣਾਓ", "or" to "ଆପଣଙ୍କ ଅଫଲାଇନ୍ ଦୋକାନ ତିଆରି କରନ୍ତୁ", "ur" to "اپنی آف لائن دکان بنائیں"),
         "Save Shop (100% Offline)" to mapOf("hi" to "दुकान सेव करें (100% ऑफलाइन)", "te" to "షాప్ సేవ్ చేయండి (100% ఆఫ్లైన్)", "kn" to "ಅಂಗಡಿ ಉಳಿಸಿ (100% ಆಫ್‌ಲೈನ್)", "ml" to "കട സേവ് ചെയ്യുക (100% ഓഫ്‌ലൈൻ)", "bn" to "দোকান সেভ করুন (১০০% অফলাইন)", "mr" to "दुकान जतन करा (१००% ऑफलाइन)", "gu" to "દુકાન સેવ કરો (100% ઓફલાઇન)", "pa" to "ਦੁਕਾਨ ਸੇਵ ਕਰੋ (100% ਆਫਲਾਈਨ)", "or" to "ଦୋକାନ ସେଭ୍ କରନ୍ତୁ (100% ଅଫଲାଇନ୍)", "ur" to "دکان محفوظ کریں (100% آف لائن)"),
         "📷 Scan Seller Receipt QR" to mapOf("hi" to "📷 दुकान रसीद QR स्कैन करें", "te" to "📷 షాప్ రసీదు QR స్కాన్", "kn" to "📷 ಅಂಗಡಿ ರಸೀದಿ QR ಸ್ಕ್ಯಾನ್", "ml" to "📷 കട രസീത് QR സ്കാൻ", "bn" to "📷 দোকান রসিদ QR স্ক্যান", "mr" to "📷 दुकान पावती QR स्कॅन", "gu" to "📷 દુકાન રસીદ QR સ્કેન", "pa" to "📷 ਦੁਕਾਨ ਰਸੀਦ QR ਸਕੈਨ", "or" to "📷 ଦୋକାନ ରସିଦ୍ QR ସ୍କାନ୍", "ur" to "📷 دکان رسید QR اسکین"),
         "Re-Run Audit" to mapOf("hi" to "फिर से जांचें", "te" to "మళ్ళీ తనిఖీ", "kn" to "ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ", "ml" to "വീണ്ടും പരിശോധിക്കുക", "bn" to "আবার পরীক্ষা করুন", "mr" to "पुन्हा तपासा", "gu" to "ફરી તપાસો", "pa" to "ਦੁਬਾਰਾ ਜਾਂਚੋ", "or" to "ପୁଣି ଯାଞ୍ଚ କରନ୍ତୁ", "ur" to "دوبارہ جانچیں"),
+        "Veg & Fruit" to mapOf("hi" to "सब्जी और फल", "te" to "కూరగాయలు & పండ్లు", "kn" to "ತರಕಾರಿ & ಹಣ್ಣು", "ml" to "പച്ചക്കറി & പഴം", "bn" to "সবজি ও ফল", "mr" to "भाजीपाला व फळे", "gu" to "શાકભાજી અને ફળ", "pa" to "ਸਬਜ਼ੀਆਂ ਅਤੇ ਫਲ", "or" to "ପରିବା ଓ ଫଳ", "ur" to "سبزی اور پھل"),
         "Veg & Fruits" to mapOf("hi" to "सब्जी और फल", "te" to "కూరగాయలు & పండ్లు", "kn" to "ತರಕಾರಿ & ಹಣ್ಣು", "ml" to "പച്ചക്കറി & പഴം", "bn" to "সবজি ও ফল", "mr" to "भाजीपाला व फळे", "gu" to "શાકભાજી અને ફળ", "pa" to "ਸਬਜ਼ੀਆਂ ਅਤੇ ਫਲ", "or" to "ପରିବା ଓ ଫଳ", "ur" to "سبزی اور پھل"),
         "Produce" to mapOf("hi" to "सब्जी-फल", "te" to "కూరగాయలు", "kn" to "ತರಕಾರಿ", "ml" to "പച്ചക്കറി", "bn" to "সবজি-ফল", "mr" to "भाजीपाला", "gu" to "શાકભાજી", "pa" to "ਸਬਜ਼ੀਆਂ", "or" to "ପରିବା", "ur" to "سبزیاں"),
         "Grocery" to mapOf("hi" to "किराना", "te" to "కిరాణా", "kn" to "ಕಿರಾಣಿ", "ml" to "പലചരക്ക്", "bn" to "মুদিখানা", "mr" to "किराणा", "gu" to "કરિયાણું", "pa" to "ਕਰਿਆਨਾ", "or" to "କିରାଣା", "ur" to "کریانہ"),
         "Hotel & Tea" to mapOf("hi" to "होटल और चाय", "te" to "హోటల్ & టీ", "kn" to "ಹೋಟೆಲ್ & ಚಹಾ", "ml" to "ഹോട്ടൽ & ചായ", "bn" to "হোটেল ও চা", "mr" to "हॉटेल व चहा", "gu" to "હોટેલ અને ચા", "pa" to "ਹੋਟਲ ਅਤੇ ਚਾਹ", "or" to "ହୋଟେଲ ଓ ଚା", "ur" to "ہوٹل اور چائے"),
         "Meat & Fish" to mapOf("hi" to "मीट और मछली", "te" to "మాంసం & చేప", "kn" to "ಮಾಂಸ & ಮೀನು", "ml" to "മാംസം & മീൻ", "bn" to "মাংস ও মাছ", "mr" to "मटण व मासे", "gu" to "મટન અને માછલી", "pa" to "ਮੀਟ ਅਤੇ ਮੱਛੀ", "or" to "ମାଂସ ଓ ମାଛ", "ur" to "گوشت اور مچھلی"),
-        "Dairy & Bakery" to mapOf("hi" to "दूध और बेकरी", "te" to "పాలు & బేకరీ", "kn" to "ಹಾಲು & ಬೇಕರಿ", "ml" to "പാൽ & ബേക്കറി", "bn" to "দুধ ও বেকারি", "mr" to "दूध व बेकरी", "gu" to "દૂધ અને બેકરી", "pa" to "ਦੁੱਧ ਅਤੇ ਬੇਕਰੀ", "or" to "ଦୁଧ ଓ ବେକେରୀ", "ur" to "دودھ اور بیکری")
+        "Dairy & Bakery" to mapOf("hi" to "दूध और बेकरी", "te" to "పాలు & బేకరీ", "kn" to "ಹಾಲು & ಬೇಕರಿ", "ml" to "പാൽ & ബേക്കറി", "bn" to "দুধ ও বেকারি", "mr" to "दूध व बेकरी", "gu" to "દૂધ અને બેકરી", "pa" to "ਦੁੱਧ ਅਤੇ ਬੇਕਰੀ", "or" to "ଦୁଧ ଓ ବେକେରୀ", "ur" to "دودھ اور بیکری"),
+        "Headers (▲/▼)" to mapOf("hi" to "श्रेणियां (▲/▼)", "te" to "విభాగాలు (▲/▼)", "kn" to "ವಿಭಾಗಗಳು (▲/▼)", "ml" to "വിഭാഗങ്ങൾ (▲/▼)", "bn" to "বিভাগ (▲/▼)", "mr" to "विभाग (▲/▼)", "gu" to "વિભાગો (▲/▼)", "pa" to "ਸ਼੍ਰੇਣੀਆਂ (▲/▼)", "or" to "ବିଭାଗ (▲/▼)", "ur" to "اقسام (▲/▼)"),
+        "Compact List" to mapOf("hi" to "सूची", "te" to "జాబితా", "kn" to "ಪಟ್ಟಿ", "ml" to "പട്ടിക", "bn" to "তালিকা", "mr" to "यादी", "gu" to "યાદી", "pa" to "ਸੂਚੀ", "or" to "ତାଲିକା", "ur" to "فہرست"),
+        "List" to mapOf("hi" to "सूची", "te" to "జాబితా", "kn" to "ಪಟ್ಟಿ", "ml" to "പട്ടിക", "bn" to "তালিকা", "mr" to "यादी", "gu" to "યાદી", "pa" to "ਸੂਚੀ", "or" to "ତାଲିକା", "ur" to "فہرست"),
+        "Grid" to mapOf("hi" to "ग्रिड", "te" to "గ్రిడ్", "kn" to "ಗ್ರಿಡ್", "ml" to "ഗ്രിഡ്", "bn" to "গ্রিড", "mr" to "ग्रिड", "gu" to "ગ્રિડ", "pa" to "ਗ੍ਰਿਡ", "or" to "ଗ୍ରିଡ୍", "ur" to "گرڈ")
     )
 
     fun bi(en: String, ta: String, code: String?): String {
@@ -196,13 +298,26 @@ object PanIndiaStrings {
         if (rawCode == "en" || rawCode.isBlank()) return en
         val base = resolveBaseLang(rawCode)
         PHRASE_MAP[en]?.get(base)?.let { return it }
-        if (en.startsWith("📁 Folders (")) {
-            val count = en.substringAfter("(")
-            return "${MAP[rawCode]?.catalog ?: en} ($count"
+        if (en.startsWith("Headers")) {
+            val catWord = PHRASE_MAP["Categories"]?.get(base) ?: en
+            val suf = en.removePrefix("Headers")
+            return "$catWord$suf"
         }
-        if (en.startsWith("📁 Categories A–Z (")) {
-            val count = en.substringAfter("(")
-            return "${MAP[rawCode]?.catalog ?: en} ($count"
+        if (en.startsWith("Grid") || en.contains("Grid")) {
+            val gWord = PHRASE_MAP["Grid"]?.get(base) ?: en
+            return en.replace("Grid", gWord)
+        }
+        if (en.startsWith("List") || en.contains("List")) {
+            val lWord = PHRASE_MAP["List"]?.get(base) ?: en
+            return en.replace("List", lWord)
+        }
+        if (en.startsWith("📁 Folders (")) {
+            val itemsW = PHRASE_MAP["Items"]?.get(base) ?: MAP[rawCode]?.catalog ?: en
+            return "📁 $itemsW (${en.substringAfter("(")}"
+        }
+        if (en.startsWith("📁 Categories")) {
+            val catW = PHRASE_MAP["Categories"]?.get(base) ?: MAP[rawCode]?.catalog ?: en
+            return "📁 $catW (${en.substringAfter("(")}"
         }
         return en
     }
