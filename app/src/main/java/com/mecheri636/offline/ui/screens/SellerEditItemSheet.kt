@@ -2,21 +2,51 @@ package com.mecheri636.offline.ui.screens
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import com.mecheri636.offline.data.db.CatalogDisplayItem
+import com.mecheri636.offline.domain.UniversalConverterEngine
 import com.mecheri636.offline.ui.catalog.*
 import kotlin.math.roundToLong
 
+@Composable
+private fun SlotNumberBadge(slotKey: String, soldOut: Boolean = false, sizeDp: Dp = 22.dp) {
+    val idx = EmojiVisualCodec.slotIndexOf(slotKey) + 1
+    val baseColor = if (soldOut) MaterialTheme.colorScheme.outline else EmojiVisualCodec.uiFor(slotKey).color
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(sizeDp)
+            .clip(CircleShape)
+            .background(baseColor)
+    ) {
+        Text(
+            text = "$idx",
+            color = Color.White,
+            fontSize = if (idx >= 10) 9.sp else 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * Pure Selling ₹ 10-Slot Bidirectional Seller Editor (Zero MRP / Zero Cost / Zero Profit Clutter).
+ * Keeps exact backward-compatible signature for all callers.
+ */
 @Composable
 fun SellerEditItemDialog(
     item: CatalogDisplayItem,
@@ -28,209 +58,600 @@ fun SellerEditItemDialog(
 ) {
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
-    val isKg = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFractionalUnit(item.unit); val subU = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.subUnitLabel(item.unit)
-    val isBrandPack = com.mecheri636.offline.ui.catalog.SmartHybridIconEngine.usesBrandPackMode(item.categoryCode)
+    val C = ConverterStrings.current()
     val initPt = remember(item.productId) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
-    var inGrams by remember(item.productId) { mutableStateOf(false) }
-    fun toDisp(kgV: Double): String = if (kgV <= 0.0) "" else if (isKg && inGrams) "${(kgV * 1000.0).roundToLong()}" else PillSliderMath.formatCleanDecimal(kgV)
-    fun toKg(s: String): Double { val v = s.toDoubleOrNull() ?: 0.0; return (if (isKg && inGrams) v / 1000.0 else v).coerceAtLeast(0.0) }
-    fun toMilli(s: String): Long = (toKg(s) * 1000.0).roundToLong().coerceAtLeast(0L)
+    val canonicalBase = remember(item.unit) { TamilNaduUnitEngine.canonicalBaseUnit(item.unit) }
+    val isWeightOrLiquid = canonicalBase == "kg" || canonicalBase == "L"
+    val packChoices = remember(item.unit) { SellerSlotEditorMath.packChoicesFor(item.unit) }
+    val recentLabels = remember(item.categoryCode) { LocalSlotLabelStore.getRecentForCategory(ctx, item.categoryCode) }
 
-    var pr by remember(item.productId) { mutableStateOf(if (item.pricePaise > 0) PillSliderMath.formatCleanDecimal(item.pricePaise / 100.0) else "") }
-    var co by remember(item.productId) { mutableStateOf(if (item.costPricePaise > 0) PillSliderMath.formatCleanDecimal(item.costPricePaise / 100.0) else "") }
-    var bMin by remember(item.productId) { mutableStateOf(if (item.bulkMinQtyMilli > 0) PillSliderMath.formatCleanDecimal(item.bulkMinQtyMilli / 1000.0) else "") }
-    var bPr by remember(item.productId) { mutableStateOf(if (item.bulkPricePaise > 0) PillSliderMath.formatCleanDecimal(item.bulkPricePaise / 100.0) else "") }
-    var variety by remember(item.productId) { mutableStateOf(initPt.variety) }
-    var aOn by remember(item.productId) { mutableStateOf(initPt.aAvail) }
-    var bOn by remember(item.productId) { mutableStateOf(initPt.b.isAvail) }
-    var cOn by remember(item.productId) { mutableStateOf(initPt.c.isAvail) }
-    var dOn by remember(item.productId) { mutableStateOf(initPt.d.isAvail) }
-    var bPct by remember(item.productId) { mutableStateOf(if (initPt.b.pct > 0) "${initPt.b.pct}" else "") }
-    var cPct by remember(item.productId) { mutableStateOf(if (initPt.c.pct > 0) "${initPt.c.pct}" else "") }
-    var dPct by remember(item.productId) { mutableStateOf(if (initPt.d.pct > 0) "${initPt.d.pct}" else "") }
-    var stkA by remember(item.productId) { mutableLongStateOf(if (initPt.hasTrackedTierStock) initPt.aStockMilli else item.stockQtyMilli.coerceAtLeast(0L)) }
-    var stkB by remember(item.productId) { mutableLongStateOf(initPt.b.stockMilli) }
-    var stkC by remember(item.productId) { mutableLongStateOf(initPt.c.stockMilli) }
-    var stkD by remember(item.productId) { mutableLongStateOf(initPt.d.stockMilli) }
-    var s2Min by remember(item.productId) { mutableStateOf(if (initPt.bulk2MinKg > 0.0) PillSliderMath.formatCleanDecimal(initPt.bulk2MinKg) else "") }
-    var s2Pct by remember(item.productId) { mutableStateOf(if (initPt.bulk2Pct > 0) "${initPt.bulk2Pct}" else "") }
-    var st by remember(item.productId) { mutableIntStateOf(item.stockStatus) }
-    var userPickedOut by remember(item.productId) { mutableStateOf(false) }
-    var pendingWaste by remember(item.productId) { mutableStateOf<List<Pair<String, Long>>>(emptyList()) }
-    var bagStr by remember { mutableStateOf("") }
-    var openMod by remember(item.productId) { mutableStateOf<String?>(null) }
+    var slots by remember(item.productId) {
+        mutableStateOf(
+            SellerSlotEditorMath.initialSlotsFor(
+                defaultUnit = item.unit,
+                pricePaise = item.pricePaise,
+                stockQtyMilli = item.stockQtyMilli,
+                varietyTag = item.varietyTag
+            )
+        )
+    }
+    var selectedKey by remember(item.productId) { mutableStateOf(slots.firstOrNull()?.key ?: "A") }
+    var b1MinStr by remember(item.productId) { mutableStateOf(if (item.bulkMinQtyMilli > 0L) PillSliderMath.formatCleanDecimal(item.bulkMinQtyMilli / 1000.0) else "") }
+    var b1PrStr by remember(item.productId) { mutableStateOf(if (item.bulkPricePaise > 0L) SellerSlotEditorMath.formatPaiseCompact(item.bulkPricePaise) else "") }
+    var b1PctStr by remember(item.productId) {
+        val pct = if (item.pricePaise > 0L && item.bulkPricePaise in 1L until item.pricePaise) {
+            UniversalConverterEngine.priceToSignedBps(item.pricePaise, item.bulkPricePaise)
+        } else 0L
+        mutableStateOf(if (pct != 0L) SellerSlotEditorMath.formatBpsInput(pct) else "")
+    }
+    var s2MinStr by remember(item.productId) { mutableStateOf(if (initPt.bulk2MinKg > 0.0) PillSliderMath.formatCleanDecimal(initPt.bulk2MinKg) else "") }
+    var s2PctStr by remember(item.productId) { mutableStateOf(if (initPt.bulk2Pct > 0) "${initPt.bulk2Pct}" else "") }
+    var outToday by remember(item.productId) { mutableStateOf(item.stockStatus == 0) }
+    var openTab by remember(item.productId) { mutableStateOf("PRICE") } // PRICE | STOCK | BULK
+    var checkModeByRs by remember(item.productId) { mutableStateOf(true) }
     var hyd by remember(item.productId) { mutableStateOf(false) }
 
+    val selectedSlot = slots.firstOrNull { it.key == selectedKey } ?: slots.first()
+    val refSlot = slots.firstOrNull { it.key == "A" } ?: slots.first()
+    val isRefSlot = selectedSlot.key == refSlot.key
+
+    var priceInput by remember(item.productId, selectedKey) {
+        mutableStateOf(if (selectedSlot.directPaise > 0L) SellerSlotEditorMath.formatPaiseCompact(selectedSlot.directPaise) else "")
+    }
+    var pctInput by remember(item.productId, selectedKey) {
+        mutableStateOf(if (!isRefSlot && selectedSlot.signedBps != 0L) SellerSlotEditorMath.formatBpsInput(selectedSlot.signedBps) else "")
+    }
+    var labelInput by remember(item.productId, selectedKey) { mutableStateOf(selectedSlot.label) }
+    var stockInput by remember(item.productId, selectedKey) {
+        mutableStateOf(if (selectedSlot.stockMilli > 0L) EmojiVisualCodec.fmtKgCompact(selectedSlot.stockMilli) else "")
+    }
+
+    fun updateSlot(key: String, transform: (EmojiVisualCodec.SlotSpec) -> EmojiVisualCodec.SlotSpec) {
+        slots = slots.map { if (it.key == key) transform(it) else it }
+    }
+
+    fun selectSlot(key: String) {
+        val tgt = slots.firstOrNull { it.key == key } ?: return
+        selectedKey = tgt.key
+        priceInput = if (tgt.directPaise > 0L) SellerSlotEditorMath.formatPaiseCompact(tgt.directPaise) else ""
+        pctInput = if (tgt.key != refSlot.key && tgt.signedBps != 0L) SellerSlotEditorMath.formatBpsInput(tgt.signedBps) else ""
+        labelInput = tgt.label
+        stockInput = if (tgt.stockMilli > 0L) EmojiVisualCodec.fmtKgCompact(tgt.stockMilli) else ""
+    }
+
+    // Restore unsaved V2 draft on process death if present
     LaunchedEffect(initialDraft) {
-        val d = if (!hyd) initialDraft?.split("~") else null
-        if (d != null && d.size >= 10) {
-            hyd = true; pr = d[0]; co = d[1]; bMin = d[2]; bPr = d[3]; variety = d[4]
-            stkA = d[5].toLongOrNull() ?: stkA; stkB = d[6].toLongOrNull() ?: stkB
-            stkC = d[7].toLongOrNull() ?: stkC; stkD = d[8].toLongOrNull() ?: stkD; st = d[9].toIntOrNull() ?: st
+        if (!hyd && !initialDraft.isNullOrBlank() && initialDraft.startsWith("V2D~")) {
+            hyd = true
+            val p = initialDraft.split("~")
+            if (p.size >= 4) {
+                val restored = EmojiVisualCodec.decode(p[1])
+                if (restored.isV2 && restored.slots.isNotEmpty()) {
+                    slots = EmojiVisualCodec.SLOT_KEYS.mapNotNull { restored.slots[it] }
+                    selectSlot(slots.first().key)
+                }
+                b1MinStr = p[2]
+                b1PrStr = p[3]
+            }
         }
     }
-    LaunchedEffect(pr, co, bMin, bPr, variety, stkA, stkB, stkC, stkD, st) {
-        onDraftChanged(listOf(pr, co, bMin, bPr, variety.replace("~", ""), "$stkA", "$stkB", "$stkC", "$stkD", "$st").joinToString("~"))
+    LaunchedEffect(slots, b1MinStr, b1PrStr) {
+        val enc = EmojiVisualCodec.encodeV2("", slots, s2MinStr.toDoubleOrNull() ?: 0.0, s2PctStr.toIntOrNull() ?: 0, slots.any { it.stockMilli > 0L })
+        onDraftChanged("V2D~${enc.replace("~", "")}~$b1MinStr~$b1PrStr")
     }
 
-    val kb = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
-    val prD = pr.toDoubleOrNull() ?: 0.0; val coD = co.toDoubleOrNull() ?: 0.0
-    val bPrD = bPr.toDoubleOrNull() ?: 0.0; val uLbl = if (isKg && inGrams) subU else item.unit
-    val totalMilli = (stkA + stkB + stkC + stkD).coerceAtLeast(0L)
-    val liveTotalMilli = ((if (aOn) stkA else 0L) + (if (bOn) stkB else 0L) + (if (cOn) stkC else 0L) + (if (dOn) stkD else 0L)).coerceAtLeast(0L)
-    val bagLeftMilli = (toMilli(bagStr) - totalMilli).coerceAtLeast(0L)
-
-    fun stockOf(k: String): Long = when (k) { "A" -> stkA; "B" -> stkB; "C" -> stkC; else -> stkD }
-    fun setStockOf(k: String, v: Long) {
-        val c = v.coerceAtLeast(0L)
-        when (k) { "A" -> { stkA = c; aOn = c > 0L }; "B" -> { stkB = c; bOn = c > 0L }; "C" -> { stkC = c; cOn = c > 0L }; else -> { stkD = c; dOn = c > 0L } }
-    }
-    fun isLive(k: String): Boolean = when (k) { "A" -> aOn; "B" -> bOn; "C" -> cOn; else -> dOn }
-    fun setLive(k: String, v: Boolean) { when (k) { "A" -> aOn = v; "B" -> bOn = v; "C" -> cOn = v; else -> dOn = v } }
-    fun discStrOf(k: String): String = when (k) { "B" -> bPct; "C" -> cPct; "D" -> dPct; else -> "" }
-    fun setDiscStrOf(k: String, s: String) { when (k) { "B" -> bPct = s; "C" -> cPct = s; "D" -> dPct = s } }
+    val decKb = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
+    val signedKb = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done)
+    val activeUnit = selectedSlot.packUnit.ifBlank { item.unit }
+    val effBaseRateP = SellerSlotEditorMath.effectiveBaseRatePerKgOrL(selectedSlot.directPaise, activeUnit, item.unit)
+    val linearEquivP = if (!isRefSlot) SellerSlotEditorMath.linearEquivalentPaise(refSlot, activeUnit, item.unit) else 0L
+    val savingsP = if (!isRefSlot) SellerSlotEditorMath.savingsVsRefPaise(refSlot, activeUnit, selectedSlot.directPaise, item.unit) else 0L
+    val canAddMore = SellerSlotEditorMath.nextFreeSlotKey(slots) != null
 
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth(0.95f).imePadding().heightIn(max = 660.dp)) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            tonalElevation = 6.dp,
+            modifier = Modifier.fillMaxWidth(0.96f).imePadding().heightIn(max = 690.dp)
+        ) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Header: Product Name + Active Selling ₹ Summary + Voice Toggle
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa), fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
-                        val sum = buildString {
-                            if (prD > 0.0) append("₹${PillSliderMath.formatCleanDecimal(prD)}/${item.unit}")
-                            if (liveTotalMilli > 0L) { if (isNotEmpty()) append(" • "); append(CatalogFilterEngine.formatQty(liveTotalMilli, item.unit)) }
-                            val wTot = pendingWaste.sumOf { it.second }
-                            if (wTot > 0L) { if (isNotEmpty()) append(" • "); append("🥀${CatalogFilterEngine.formatQty(wTot, item.unit)}") }
-                        }
-                        if (sum.isNotEmpty()) Text(sum, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(
+                            PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val liveCount = slots.count { it.isAvail }
+                        val headPrice = if (selectedSlot.directPaise > 0L) {
+                            "₹${SellerSlotEditorMath.formatPaiseCompact(selectedSlot.directPaise)}/$activeUnit"
+                        } else C.sellingRs
+                        Text(
+                            "$headPrice • $liveCount/${slots.size}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-                    IconButton({ OfflineVoiceHelper.enabled = !OfflineVoiceHelper.enabled }, Modifier.size(30.dp)) { Text(if (OfflineVoiceHelper.enabled) "🔊" else "🔇", fontSize = 14.sp) }
-                    if (isKg) FilterChip(inGrams, {
-                        val m1K = toKg(bMin); val m2K = toKg(s2Min); val bK = toKg(bagStr); inGrams = !inGrams
-                        bMin = toDisp(m1K); s2Min = toDisp(m2K); bagStr = toDisp(bK)
-                    }, { Text(if (inGrams) subU else item.unit, fontSize = 11.sp) })
+                    IconButton({ OfflineVoiceHelper.enabled = !OfflineVoiceHelper.enabled }, Modifier.size(32.dp)) {
+                        Text(if (OfflineVoiceHelper.enabled) "🔊" else "🔇", fontSize = 15.sp)
+                    }
+                    IconButton(onDismiss, Modifier.size(30.dp)) {
+                        Text("✕", fontSize = 14.sp)
+                    }
                 }
 
-                // Icon-First Row 1: 4 Tier Pills (Pop-on-Touch)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    EmojiVisualCodec.ALL_TIERS.forEach { tu ->
-                        val curM = stockOf(tu.key); val live = isLive(tu.key) && (totalMilli == 0L || curM > 0L)
-                        val sel = openMod == tu.key
+                // 10-Slot Variation Strip (A..J) + 1-Tap Add
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    slots.forEach { slot ->
+                        val isSel = slot.key == selectedKey
+                        val sUnit = slot.packUnit.ifBlank { item.unit }
+                        val sPrice = if (slot.directPaise > 0L) "₹${SellerSlotEditorMath.formatPaiseCompact(slot.directPaise)}" else "₹—"
                         Surface(
-                            color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            color = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                             shape = RoundedCornerShape(12.dp),
-                            border = if (sel) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                            modifier = Modifier.weight(1f).clickable { openMod = if (sel) null else tu.key }
+                            border = if (isSel) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                            modifier = Modifier.widthIn(min = 78.dp).clickable { selectSlot(slot.key) }
                         ) {
-                            Column(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                TierCanvasBadge(tu.key, soldOut = !live, sizeDp = 22.dp)
-                                if (isBrandPack) Text(when (tu.key) { "A" -> "Std"; "B" -> "P2"; "C" -> "P3"; else -> "Offer" }, fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                                Text(if (curM > 0L) CatalogFilterEngine.formatQty(curM, item.unit) else "—", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Column(
+                                Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    SlotNumberBadge(slot.key, soldOut = !slot.isAvail, sizeDp = 18.dp)
+                                    Text(
+                                        slot.label.ifBlank { sUnit },
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Text("$sPrice/$sUnit", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                                if (slot.key != refSlot.key && slot.signedBps != 0L) {
+                                    Text(
+                                        UniversalConverterEngine.formatBpsAsPct(slot.signedBps),
+                                        fontSize = 9.sp,
+                                        color = if (slot.signedBps < 0L) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
-                }
-
-                // Icon-First Row 2: 4 Collapsed Module Icons
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf("RATE" to (if (prD > 0.0) "🏷️₹${PillSliderMath.formatCleanDecimal(prD)}" else "🏷️ ₹"), "BAG" to (if (isBrandPack) "📦 Stock" else "🚚 Bag"), "BULK" to "📦 Bulk", "INFO" to (if (isBrandPack) "🏷️ Brand" else "🌱 Info")).forEach { (id, lbl) ->
-                        FilterChip(openMod == id, { openMod = if (openMod == id) null else id }, { Text(lbl, fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
+                    if (canAddMore) {
+                        OutlinedButton(
+                            onClick = {
+                                val nextK = SellerSlotEditorMath.nextFreeSlotKey(slots) ?: return@OutlinedButton
+                                val fresh = EmojiVisualCodec.SlotSpec(
+                                    key = nextK,
+                                    isAvail = true,
+                                    packUnit = item.unit,
+                                    directPaise = 0L,
+                                    signedBps = 0L,
+                                    stockMilli = 0L,
+                                    label = ""
+                                )
+                                slots = slots + fresh
+                                selectSlot(nextK)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.height(54.dp)
+                        ) {
+                            Text("+ ${C.addOption}", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
 
-                // Pop-on-Touch Active Panel (1 module at a time)
-                Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    when (openMod) {
-                        "A", "B", "C", "D" -> {
-                            val k = openMod!!
-                            SellerTierPopPanel(
-                                tierKey = k, unit = item.unit, isKg = isKg, inGrams = inGrams,
-                                curMilli = stockOf(k), isLive = isLive(k) && (totalMilli == 0L || stockOf(k) > 0L),
-                                discPctStr = discStrOf(k), baseRateD = prD, costRateD = coD, bagLeftMilli = bagLeftMilli,
-                                onSwitchTier = { openMod = it },
-                                onToggleLive = { setLive(k, !isLive(k)) },
-                                onSetStock = { setStockOf(k, it) },
-                                onMoveTo = { tgt, mv -> setStockOf(k, stockOf(k) - mv); if (tgt == "WASTE") pendingWaste = pendingWaste + (k to mv) else setStockOf(tgt, stockOf(tgt) + mv) },
-                                onDiscChange = { setDiscStrOf(k, it) },
-                                onClose = { openMod = null }
-                            )
-                        }
-                        "RATE" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                // Compact Module Tabs: Selling ₹ (Default) | Stock | Bulk ₹ ↔ %
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(openTab == "PRICE", { openTab = "PRICE" }, { Text("🏷️ ${C.sellingRs}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
+                    FilterChip(openTab == "STOCK", { openTab = "STOCK" }, { Text("📦 ${C.stockQty}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
+                    FilterChip(openTab == "BULK", { openTab = "BULK" }, { Text("📦 ${C.bulkOffer}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
+                }
+
+                // Active Panel
+                Column(
+                    Modifier.weight(1f, false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when (openTab) {
+                        "PRICE" -> Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SmartSuggestTextField(pr, { pr = cleanBlankDec(it) }, "🏷️ Sell ₹/${item.unit}", modifier = Modifier.weight(1f), suggestions = remember(coD) { AutoSuggestCatalog.sellPriceFromCostChips(coD) }, keyboardOptions = kb, forceShowControls = true, sliderSlot = {
-                                        if (coD > 0.0) TenStopCapsuleSlider("📈%", (((prD - coD) / coD) * 100.0).coerceIn(0.0, 100.0), 0.0, 100.0, 5.0, 0.0, "%", { m -> pr = PillSliderMath.formatCleanDecimal(coD * (1.0 + m / 100.0)) })
-                                        else TenStopCapsuleSlider("🏷️₹", prD.coerceIn(0.0, maxOf(200.0, prD)), 0.0, maxOf(200.0, prD), 5.0, 0.0, "₹", { v -> pr = if (v <= 0.0) "" else PillSliderMath.formatCleanDecimal(v) })
-                                    })
-                                    SmartSuggestTextField(co, { co = cleanBlankDec(it) }, "🚜 Cost ₹/${item.unit}", modifier = Modifier.weight(1f), suggestions = remember(prD) { AutoSuggestCatalog.costFromSellChips(prD) }, keyboardOptions = kb, forceShowControls = true)
+                                // Slot Toolbar: Badge + Live Switch + 1-Tap Copy + Remove Slot
+                                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        SlotNumberBadge(selectedSlot.key, soldOut = !selectedSlot.isAvail, sizeDp = 22.dp)
+                                        Text("${C.optionPrefix} ${EmojiVisualCodec.slotIndexOf(selectedSlot.key) + 1}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        if (canAddMore) {
+                                            FilledTonalButton(
+                                                onClick = {
+                                                    val nextK = SellerSlotEditorMath.nextFreeSlotKey(slots) ?: return@FilledTonalButton
+                                                    val copied = selectedSlot.copy(key = nextK)
+                                                    slots = slots + copied
+                                                    selectSlot(nextK)
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier.height(30.dp)
+                                            ) {
+                                                Text("📄 ${C.copySlot}", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                        FilterChip(
+                                            selected = selectedSlot.isAvail,
+                                            onClick = { updateSlot(selectedSlot.key) { it.copy(isAvail = !it.isAvail) } },
+                                            label = { Text(if (selectedSlot.isAvail) "✅" else "⛔", fontSize = 11.sp) }
+                                        )
+                                        if (slots.size > 1 && selectedSlot.key != "A") {
+                                            IconButton(
+                                                onClick = {
+                                                    val rem = slots.filterNot { it.key == selectedSlot.key }
+                                                    slots = rem
+                                                    selectSlot(rem.first().key)
+                                                },
+                                                modifier = Modifier.size(28.dp)
+                                            ) { Text("🗑️", fontSize = 12.sp) }
+                                        }
+                                    }
                                 }
+
+                                // Optional Seller-Typed Label (Zero Hardcoded Brands — Uses Only Seller's Local Memory)
+                                OutlinedTextField(
+                                    value = labelInput,
+                                    onValueChange = { raw ->
+                                        val clean = LocalSlotLabelStore.normalizeLabel(raw)
+                                        labelInput = clean
+                                        updateSlot(selectedSlot.key) { it.copy(label = clean) }
+                                    },
+                                    label = { Text(C.labelHint) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                val labelSuggestions = (recentLabels + listOf(C.loose)).distinct().take(6)
+                                if (labelSuggestions.isNotEmpty()) {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        labelSuggestions.forEach { sug ->
+                                            AssistChip(
+                                                onClick = {
+                                                    val clean = LocalSlotLabelStore.normalizeLabel(sug)
+                                                    labelInput = clean
+                                                    updateSlot(selectedSlot.key) { it.copy(label = clean) }
+                                                },
+                                                label = { Text(sug, fontSize = 10.sp) }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Pack / Unit Selector Pills
+                                Text(C.packUnit, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    packChoices.forEach { u ->
+                                        val selU = activeUnit.equals(u, ignoreCase = true)
+                                        val dispU = if (u == "kg" || u == "L") "$u (${C.loose})" else u
+                                        FilterChip(
+                                            selected = selU,
+                                            onClick = {
+                                                val newBps = if (!isRefSlot && selectedSlot.directPaise > 0L) {
+                                                    SellerSlotEditorMath.priceToSlotBps(refSlot, u, selectedSlot.directPaise, item.unit)
+                                                } else selectedSlot.signedBps
+                                                updateSlot(selectedSlot.key) { it.copy(packUnit = u, signedBps = newBps) }
+                                                if (!isRefSlot) pctInput = SellerSlotEditorMath.formatBpsInput(newBps)
+                                            },
+                                            label = { Text(dispU, fontSize = 11.sp) }
+                                        )
+                                    }
+                                }
+
+                                // Non-Linear Cross-Size Copy Helper (e.g., 100g ₹17 -> 1kg shows "10× = ₹170", tap -₹10 -> ₹160!)
+                                if (!isRefSlot && linearEquivP > 0L && !activeUnit.equals(refSlot.packUnit.ifBlank { item.unit }, ignoreCase = true)) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            val refU = refSlot.packUnit.ifBlank { item.unit }
+                                            val saveTxt = if (savingsP > 0L) " • ${C.saveAmt} ₹${SellerSlotEditorMath.formatPaiseCompact(savingsP)}" else ""
+                                            Text(
+                                                "#1 ($refU ₹${SellerSlotEditorMath.formatPaiseCompact(refSlot.directPaise)}) → $activeUnit = ₹${SellerSlotEditorMath.formatPaiseCompact(linearEquivP)}$saveTxt",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            )
+                                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                listOf(0L to "₹${SellerSlotEditorMath.formatPaiseCompact(linearEquivP)}", -500L to "-₹5", -1000L to "-₹10", -2000L to "-₹20").forEach { (delta, lbl) ->
+                                                    val targetP = (linearEquivP + delta).coerceAtLeast(100L)
+                                                    AssistChip(
+                                                        onClick = {
+                                                            val newBps = SellerSlotEditorMath.priceToSlotBps(refSlot, activeUnit, targetP, item.unit)
+                                                            priceInput = SellerSlotEditorMath.formatPaiseCompact(targetP)
+                                                            pctInput = SellerSlotEditorMath.formatBpsInput(newBps)
+                                                            updateSlot(selectedSlot.key) { it.copy(directPaise = targetP, signedBps = newBps) }
+                                                        },
+                                                        label = { Text(lbl, fontSize = 10.sp) }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Bidirectional Selling ₹  <--->  ±% (vs Slot #1)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilledTonalButton({ val n = (prD - 5.0).coerceAtLeast(0.0); pr = if (n <= 0.0) "" else PillSliderMath.formatCleanDecimal(n) }, Modifier.weight(1f)) { Text("↓ -₹5") }
-                                    FilledTonalButton({ pr = PillSliderMath.formatCleanDecimal(prD + 5.0) }, Modifier.weight(1f)) { Text("↑ +₹5") }
+                                    OutlinedTextField(
+                                        value = priceInput,
+                                        onValueChange = { raw ->
+                                            val cl = cleanBlankDec(raw)
+                                            priceInput = cl
+                                            val newP = SellerSlotEditorMath.parseRsToPaise(cl)
+                                            val newBps = if (!isRefSlot) SellerSlotEditorMath.priceToSlotBps(refSlot, activeUnit, newP, item.unit) else 0L
+                                            if (!isRefSlot) pctInput = SellerSlotEditorMath.formatBpsInput(newBps)
+                                            updateSlot(selectedSlot.key) { it.copy(directPaise = newP, signedBps = newBps) }
+                                        },
+                                        label = { Text("${C.sellingRs} / $activeUnit") },
+                                        keyboardOptions = decKb,
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1.25f)
+                                    )
+                                    if (!isRefSlot && refSlot.directPaise > 0L) {
+                                        OutlinedTextField(
+                                            value = pctInput,
+                                            onValueChange = { raw ->
+                                                val cl = SellerSlotEditorMath.cleanSignedDecimal(raw)
+                                                pctInput = cl
+                                                val newBps = SellerSlotEditorMath.parsePctToBps(cl)
+                                                val newP = SellerSlotEditorMath.bpsToSlotPricePaise(refSlot, activeUnit, newBps, item.unit)
+                                                priceInput = if (newP > 0L) SellerSlotEditorMath.formatPaiseCompact(newP) else ""
+                                                updateSlot(selectedSlot.key) { it.copy(directPaise = newP, signedBps = newBps) }
+                                            },
+                                            label = { Text("±% (#1)") },
+                                            keyboardOptions = signedKb,
+                                            singleLine = true,
+                                            modifier = Modifier.weight(0.9f)
+                                        )
+                                    }
                                 }
-                            }
-                        }
-                        "BAG" -> Surface(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(bagStr, { bagStr = cleanBlankDec(it) }, label = { Text(if (isBrandPack) "Arrived Stock ($uLbl)" else "Arrived Sack ($uLbl)") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
-                                    if (bagLeftMilli > 0L) Text("Left: ${CatalogFilterEngine.formatQty(bagLeftMilli, item.unit)}", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+
+                                // Quick Selling ₹ Step Chips or Quick ±% Chips
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    if (!isRefSlot && refSlot.directPaise > 0L) {
+                                        SellerSlotEditorMath.QUICK_PCT_CHIPS.forEach { bps ->
+                                            AssistChip(
+                                                onClick = {
+                                                    val newP = SellerSlotEditorMath.bpsToSlotPricePaise(refSlot, activeUnit, bps, item.unit)
+                                                    priceInput = SellerSlotEditorMath.formatPaiseCompact(newP)
+                                                    pctInput = SellerSlotEditorMath.formatBpsInput(bps)
+                                                    updateSlot(selectedSlot.key) { it.copy(directPaise = newP, signedBps = bps) }
+                                                },
+                                                label = { Text(UniversalConverterEngine.formatBpsAsPct(bps), fontSize = 10.sp) }
+                                            )
+                                        }
+                                    } else {
+                                        listOf(-10, -5, 5, 10, 20, 50).forEach { d ->
+                                            AssistChip(
+                                                onClick = {
+                                                    val nxt = (selectedSlot.directPaise + d * 100L).coerceAtLeast(0L)
+                                                    priceInput = if (nxt > 0L) SellerSlotEditorMath.formatPaiseCompact(nxt) else ""
+                                                    updateSlot(selectedSlot.key) { it.copy(directPaise = nxt) }
+                                                },
+                                                label = { Text(if (d > 0) "+₹$d" else "-₹${-d}", fontSize = 10.sp) }
+                                            )
+                                        }
+                                    }
                                 }
-                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    listOf("10", "20", "25", "50", "100").forEach { sz -> AssistChip({ bagStr = if (isKg && inGrams) "${sz.toLong() * 1000L}" else sz }, { Text("$sz${item.unit}", fontSize = 10.sp) }) }
-                                }
-                                if (bagLeftMilli > 0L) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    EmojiVisualCodec.ALL_TIERS.forEach { tu ->
-                                        FilledTonalButton({ setStockOf(tu.key, stockOf(tu.key) + bagLeftMilli) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.weight(1f).height(34.dp)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) { Text("+", fontSize = 11.sp); TierCanvasBadge(tu.key, sizeDp = 16.dp) }
+
+                                // Live Pack <-> Base Rate Bridge & ₹ <-> Qty Quick Check Strip
+                                if (isWeightOrLiquid && effBaseRateP > 0L) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surface,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                                                Text(
+                                                    "${C.quickCheck}: ₹${SellerSlotEditorMath.formatPaiseCompact(effBaseRateP)}/$canonicalBase",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    FilterChip(checkModeByRs, { checkModeByRs = true }, { Text(C.byRupees, fontSize = 9.sp) })
+                                                    FilterChip(!checkModeByRs, { checkModeByRs = false }, { Text(C.byQty, fontSize = 9.sp) })
+                                                }
+                                            }
+                                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                if (checkModeByRs) {
+                                                    TamilNaduUnitEngine.coinPresetsFor(canonicalBase, item.categoryCode, item.unitStepMode).take(5).forEach { rs ->
+                                                        val qM = UniversalConverterEngine.rupeesToQtyMilli(rs * 100L, effBaseRateP)
+                                                        Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), shape = RoundedCornerShape(8.dp)) {
+                                                            Text(
+                                                                "₹$rs → ${TamilNaduUnitEngine.formatQty(qM, canonicalBase)}",
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                } else {
+                                                    TamilNaduUnitEngine.presetsFor(canonicalBase, item.categoryCode, item.unitStepMode).take(6).forEach { (qLbl, qM) ->
+                                                        val pP = UniversalConverterEngine.qtyMilliToRupeesPaise(qM, effBaseRateP)
+                                                        Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), shape = RoundedCornerShape(8.dp)) {
+                                                            Text(
+                                                                "$qLbl → ₹${SellerSlotEditorMath.formatPaiseCompact(pP)}",
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                        "BULK" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+
+                        "STOCK" -> Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    OutlinedTextField(bMin, { bMin = cleanBlankDec(it) }, label = { Text("B1 Min ($uLbl)") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
-                                    OutlinedTextField(bPr, { bPr = cleanBlankDec(it) }, label = { Text("B1 ₹/${item.unit}") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
+                                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                                    Text(if (outToday) "⛔ ${C.outToday}" else "✅ ${C.inStock}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Switch(checked = !outToday, onCheckedChange = { inStk -> outToday = !inStk })
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    OutlinedTextField(s2Min, { s2Min = cleanBlankDec(it) }, label = { Text("B2 Min ($uLbl)") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
-                                    OutlinedTextField(s2Pct, { s2Pct = cleanBlankDec(it).substringBefore(".") }, label = { Text("B2 -%") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.weight(1f))
+                                OutlinedTextField(
+                                    value = stockInput,
+                                    onValueChange = { raw ->
+                                        val cl = cleanBlankDec(raw)
+                                        stockInput = cl
+                                        val m = ((cl.toDoubleOrNull() ?: 0.0) * 1000.0).roundToLong().coerceAtLeast(0L)
+                                        updateSlot(selectedSlot.key) { it.copy(stockMilli = m, isAvail = if (m > 0L) true else it.isAvail) }
+                                    },
+                                    label = { Text("${C.optionPrefix} ${EmojiVisualCodec.slotIndexOf(selectedSlot.key) + 1} ${C.stockQty} ($activeUnit)") },
+                                    keyboardOptions = decKb,
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    listOf(1, 5, 10, 25, 50).forEach { q ->
+                                        AssistChip(
+                                            onClick = {
+                                                stockInput = "$q"
+                                                updateSlot(selectedSlot.key) { it.copy(stockMilli = q * 1000L, isAvail = true) }
+                                            },
+                                            label = { Text("$q $activeUnit", fontSize = 10.sp) }
+                                        )
+                                    }
                                 }
                             }
                         }
-                        "INFO" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+
+                        "BULK" -> Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(variety, { variety = it }, label = { Text("🌱 Variety") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf(1 to "In", 2 to "Low", 0 to "Out").forEach { (k, l) -> FilterChip(st == k, { st = k; userPickedOut = (k == 0) }, { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { StockBatteryCanvas(k, 16.dp); Text(l, fontSize = 11.sp) } }) }
+                                val baseRefP = refSlot.directPaise
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedTextField(
+                                        value = b1MinStr,
+                                        onValueChange = { b1MinStr = cleanBlankDec(it) },
+                                        label = { Text("B1 Min (${refSlot.packUnit.ifBlank { item.unit }})") },
+                                        keyboardOptions = decKb,
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedTextField(
+                                        value = b1PrStr,
+                                        onValueChange = { raw ->
+                                            val cl = cleanBlankDec(raw)
+                                            b1PrStr = cl
+                                            val bp = SellerSlotEditorMath.parseRsToPaise(cl)
+                                            b1PctStr = if (baseRefP > 0L && bp > 0L) SellerSlotEditorMath.formatBpsInput(UniversalConverterEngine.priceToSignedBps(baseRefP, bp)) else ""
+                                        },
+                                        label = { Text("B1 ${C.sellingRs}") },
+                                        keyboardOptions = decKb,
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (baseRefP > 0L) {
+                                        OutlinedTextField(
+                                            value = b1PctStr,
+                                            onValueChange = { raw ->
+                                                val cl = SellerSlotEditorMath.cleanSignedDecimal(raw)
+                                                b1PctStr = cl
+                                                val bps = SellerSlotEditorMath.parsePctToBps(cl)
+                                                val bp = UniversalConverterEngine.signedBpsToPricePaise(baseRefP, bps)
+                                                b1PrStr = if (bp > 0L) SellerSlotEditorMath.formatPaiseCompact(bp) else ""
+                                            },
+                                            label = { Text("B1 %") },
+                                            keyboardOptions = signedKb,
+                                            singleLine = true,
+                                            modifier = Modifier.weight(0.85f)
+                                        )
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedTextField(
+                                        value = s2MinStr,
+                                        onValueChange = { s2MinStr = cleanBlankDec(it) },
+                                        label = { Text("B2 Min (${refSlot.packUnit.ifBlank { item.unit }})") },
+                                        keyboardOptions = decKb,
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedTextField(
+                                        value = s2PctStr,
+                                        onValueChange = { s2PctStr = cleanBlankDec(it).substringBefore(".") },
+                                        label = { Text("B2 -%") },
+                                        keyboardOptions = decKb,
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
                     }
                 }
 
+                // Bottom Action Row
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    TextButton(onDismiss) { Text("✕") }
-                    Button({
-                        val bPi = (bPct.toIntOrNull() ?: 0).coerceIn(0, 100)
-                        val cPi = (cPct.toIntOrNull() ?: 0).coerceIn(0, 100)
-                        val dPi = (dPct.toIntOrNull() ?: 0).coerceIn(0, 100)
-                        val tracked = totalMilli > 0L || initPt.hasTrackedTierStock || pendingWaste.isNotEmpty()
-                        val anyLive = (aOn && (!tracked || stkA > 0L)) || (bOn && (!tracked || stkB > 0L)) || (cOn && (!tracked || stkC > 0L)) || (dOn && (!tracked || stkD > 0L))
-                        val finalSt = when {
-                            !anyLive || userPickedOut -> 0
-                            tracked && liveTotalMilli <= 0L -> 0
-                            tracked && liveTotalMilli <= 2000L -> 2
-                            else -> 1
+                    TextButton(onDismiss) { Text(L.cancel) }
+                    Button(
+                        onClick = {
+                            val tracked = slots.any { it.stockMilli > 0L } || initPt.hasTrackedTierStock
+                            val liveTotMilli = slots.filter { it.isAvail }.sumOf { it.stockMilli.coerceAtLeast(0L) }
+                            val encoded = EmojiVisualCodec.encodeV2(
+                                variety = slots.firstOrNull { it.key == "A" }?.label.orEmpty(),
+                                slots = slots,
+                                s2MinKg = s2MinStr.toDoubleOrNull() ?: 0.0,
+                                s2Pct = (s2PctStr.toIntOrNull() ?: 0).coerceIn(0, 100),
+                                tracked = tracked
+                            )
+                            slots.forEach { s ->
+                                if (s.label.isNotBlank()) LocalSlotLabelStore.rememberForCategory(ctx, item.categoryCode, s.label)
+                            }
+                            val primary = slots.firstOrNull { it.isAvail && it.directPaise > 0L }
+                                ?: slots.firstOrNull { it.directPaise > 0L }
+                                ?: slots.first()
+                            val finalSellRs = primary.directPaise / 100.0
+                            val preservedCostRs = item.costPricePaise / 100.0
+                            val finalSt = when {
+                                outToday || slots.none { it.isAvail } -> 0
+                                tracked && liveTotMilli <= 0L -> 0
+                                tracked && liveTotMilli <= 2000L -> 2
+                                else -> 1
+                            }
+                            val b1MinD = b1MinStr.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                            val b1PrD = b1PrStr.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                            if (onSaveWithWaste != null) {
+                                onSaveWithWaste(finalSellRs, preservedCostRs, primary.key, finalSt, liveTotMilli / 1000.0, b1MinD, b1PrD, encoded, emptyList())
+                            } else {
+                                onSave(finalSellRs, preservedCostRs, primary.key, finalSt, liveTotMilli / 1000.0, b1MinD, b1PrD, encoded)
+                            }
+                            onDismiss()
                         }
-                        val firstGr = when { aOn && (!tracked || stkA > 0L) -> "A"; bOn && (!tracked || stkB > 0L) -> "B"; cOn && (!tracked || stkC > 0L) -> "C"; dOn && (!tracked || stkD > 0L) -> "D"; else -> "A" }
-                        val encoded = EmojiVisualCodec.encodeWithStock(variety, aOn, stkA, EmojiVisualCodec.TierState(bPi, bOn, stkB), EmojiVisualCodec.TierState(cPi, cOn, stkC), EmojiVisualCodec.TierState(dPi, dOn, stkD), toKg(s2Min), (s2Pct.toIntOrNull() ?: 0).coerceIn(0, 100), tracked)
-                        if (onSaveWithWaste != null) onSaveWithWaste(prD, coD, firstGr, finalSt, liveTotalMilli / 1000.0, toKg(bMin), bPrD, encoded, pendingWaste)
-                        else onSave(prD, coD, firstGr, finalSt, liveTotalMilli / 1000.0, toKg(bMin), bPrD, encoded)
-                        onDismiss()
-                    }) { Text("✅ ${L.save}") }
+                    ) { Text("✅ ${L.save}") }
                 }
             }
         }

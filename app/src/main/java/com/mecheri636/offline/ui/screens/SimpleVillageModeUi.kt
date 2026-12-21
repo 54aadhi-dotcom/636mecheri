@@ -206,13 +206,26 @@ fun SimpleBuyerCartScreen(
 fun SimpleSellerRateDialog(
     item: CatalogDisplayItem,
     onSave: (sellRs: Double, outToday: Boolean) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenAdvanced: (() -> Unit)? = null
 ) {
     val L = PanIndiaStrings.current()
-    var sellStr by remember(item.productId) { mutableStateOf(if (item.pricePaise > 0L) "${item.pricePaise / 100.0}" else "") }
+    val C = com.mecheri636.offline.ui.catalog.ConverterStrings.current()
+    val isFrac = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFractionalUnit(item.unit)
+    val packBridge = remember(item.unit) { com.mecheri636.offline.ui.catalog.SellerSlotEditorMath.packBridgeChoicesFor(item.unit) }
+    var entryUnit by remember(item.productId) { mutableStateOf(item.unit) }
+    var sellStr by remember(item.productId) {
+        mutableStateOf(
+            if (item.pricePaise > 0L) com.mecheri636.offline.ui.catalog.SellerSlotEditorMath.formatPaiseCompact(item.pricePaise) else ""
+        )
+    }
     var outToday by remember(item.productId) { mutableStateOf(item.stockStatus == 0) }
     val decKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     val curVal = AccountingMath.safeParseDecimal(sellStr) ?: 0.0
+    val entryPaise = kotlin.math.round(curVal * 100.0).toLong().coerceAtLeast(0L)
+    val baseRatePaise = if (isFrac && entryPaise > 0L) {
+        com.mecheri636.offline.ui.catalog.SellerSlotEditorMath.effectiveBaseRatePerKgOrL(entryPaise, entryUnit, item.unit)
+    } else entryPaise
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -223,15 +236,42 @@ fun SimpleSellerRateDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isFrac && packBridge.size > 1) {
+                    Text(C.enterPackPrice, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        packBridge.forEach { u ->
+                            FilterChip(
+                                selected = entryUnit == u,
+                                onClick = {
+                                    if (baseRatePaise > 0L) {
+                                        val uMilli = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.packUnitToMilli(u)
+                                        val convP = com.mecheri636.offline.domain.UniversalConverterEngine.baseRateToPackPricePaise(baseRatePaise, uMilli)
+                                        sellStr = com.mecheri636.offline.ui.catalog.SellerSlotEditorMath.formatPaiseCompact(convP)
+                                    }
+                                    entryUnit = u
+                                },
+                                label = { Text(u, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = sellStr,
                     onValueChange = { sellStr = it },
-                    label = { Text("₹ / ${item.unit}") },
+                    label = { Text("${C.sellingRs} / $entryUnit") },
                     keyboardOptions = decKb,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (isFrac && entryUnit != item.unit && baseRatePaise > 0L) {
+                    Text(
+                        "= ₹${com.mecheri636.offline.ui.catalog.SellerSlotEditorMath.formatPaiseCompact(baseRatePaise)} / ${item.unit}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(-10, -5, 5, 10, 20).forEach { d ->
                         AssistChip({
@@ -240,16 +280,32 @@ fun SimpleSellerRateDialog(
                         }, { Text(if (d > 0) "+₹$d" else "-₹${-d}", fontSize = 11.sp) })
                     }
                 }
+                if (isFrac && baseRatePaise > 0L) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.coinPresetsFor(item.unit, item.categoryCode, item.unitStepMode).take(4).forEach { rs ->
+                            val qM = com.mecheri636.offline.domain.UniversalConverterEngine.rupeesToQtyMilli(rs * 100L, baseRatePaise)
+                            AssistChip(
+                                onClick = {},
+                                label = { Text("₹$rs→${com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(qM, item.unit)}", fontSize = 10.sp) }
+                            )
+                        }
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text(if (outToday) "⛔ Out Today" else "✅ In Stock", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(if (outToday) "⛔ ${C.outToday}" else "✅ ${C.inStock}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     Switch(checked = !outToday, onCheckedChange = { inStk -> outToday = !inStk })
+                }
+                if (onOpenAdvanced != null) {
+                    TextButton({ onDismiss(); onOpenAdvanced() }, Modifier.fillMaxWidth()) {
+                        Text("⚙️ ${C.addOption} (1–10)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         },
         dismissButton = { TextButton(onDismiss) { Text(L.cancel) } },
         confirmButton = {
             Button({
-                onSave(AccountingMath.safeParseDecimal(sellStr) ?: 0.0, outToday)
+                onSave(baseRatePaise / 100.0, outToday)
                 onDismiss()
             }) { Text("✅ ${L.save}") }
         }
