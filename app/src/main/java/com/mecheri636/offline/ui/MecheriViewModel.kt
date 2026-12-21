@@ -558,7 +558,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private suspend fun syncTierStockAfterSaleOrRestore(productId: Int, tierKey: String, signedDeltaMilli: Long, now: Long) {
         if (productId <= 0 || signedDeltaMilli == 0L) return
         val si = dao.getSellerItemById(productId) ?: return
-        val pt = EmojiVisualCodec.decode(si.varietyTag)
+        val pt = EmojiVisualCodec.decode(si.varietyTag, si.stockQtyMilli)
         if (!pt.hasTrackedTierStock) return
         val next = if (signedDeltaMilli < 0L) EmojiVisualCodec.deductTierStock(pt, tierKey, -signedDeltaMilli) else EmojiVisualCodec.addTierStock(pt, tierKey, signedDeltaMilli)
         val tot = EmojiVisualCodec.totalTierStockMilli(next)
@@ -707,8 +707,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val now = System.currentTimeMillis()
         var anyCapped = false
         lines.forEach { ln ->
-            val cleanTier = if (ln.tierKey in setOf("A", "B", "C", "D")) ln.tierKey else "A"
-            val tag = if (cleanTier in setOf("B", "C", "D")) "@T:$cleanTier" else ""
+            val cleanTier = if (ln.tierKey in EmojiVisualCodec.SLOT_KEYS) ln.tierKey else "A"
+            val tag = if (cleanTier != "A") "@T:$cleanTier" else ""
             val existing = dao.findPosDraftRow(slotId, productId, tag)
             val desiredQty = ln.qtyMilli.coerceAtLeast(0L)
             if (desiredQty <= 0L) {
@@ -751,8 +751,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun addOrUpdatePosItem(slotId: String, productId: Int, qtyMilli: Long, overrideLineTotalPaise: Long?, tierKey: String = "A", mergeAdd: Boolean = false) = viewModelScope.launch {
         if (qtyMilli <= 0L && overrideLineTotalPaise == null && !mergeAdd) return@launch
         val prod = rawSellerCatalog.value.firstOrNull { it.productId == productId } ?: return@launch
-        val cleanTier = if (tierKey in setOf("A", "B", "C", "D")) tierKey else "A"
-        val tag = if (cleanTier in setOf("B", "C", "D")) "@T:$cleanTier" else ""
+        val cleanTier = if (tierKey in EmojiVisualCodec.SLOT_KEYS) tierKey else "A"
+        val tag = if (cleanTier != "A") "@T:$cleanTier" else ""
         val existing = dao.findPosDraftRow(slotId, productId, tag)
         val desiredQty = if (mergeAdd && existing != null) existing.qtyMilli + qtyMilli else qtyMilli
         if (desiredQty <= 0L) {
@@ -886,7 +886,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             stockQtyMilli = AccountingMath.safeQtyToMilli(qty),
             bulkMinQtyMilli = AccountingMath.safeQtyToMilli(bMin),
             bulkPricePaise = AccountingMath.safeRsToPaise(bPr),
-            varietyTag = vTag.trim().take(256),
+            varietyTag = vTag.trim().take(640),
             wasteMoves = wasteMoves,
             now = now
         )
@@ -921,7 +921,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         }
         val now = System.currentTimeMillis()
         activeLines.forEach { ln ->
-            val tag = if (ln.tierKey in setOf("B", "C", "D")) "@T:${ln.tierKey}" else ""
+            val tag = if (ln.tierKey in EmojiVisualCodec.SLOT_KEYS && ln.tierKey != "A") "@T:${ln.tierKey}" else ""
             dao.upsertPosDraft(PosDraftEntity(slotId = slot, productId = ln.productId, customLabel = tag, qtyMilli = ln.qtyMilli, unitPricePaise = ln.liveUnitPricePaise, overrideLineTotalPaise = ln.lineTotalPaise, updatedAt = now))
         }
         _activePosSlot.value = slot; clearPackingSession()
@@ -955,7 +955,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun recordExpense(type: String, amtRs: Double, note: String, isCash: Boolean = true) = viewModelScope.launch { val p = AccountingMath.safeRsToPaise(amtRs); if (p <= 0L) return@launch; val now = System.currentTimeMillis(); dao.insertExpense(SellerExpenseEntity(expenseType = type, amountPaise = p, note = note, createdAt = now)); dao.insertShopExpense(ShopExpenseEntity(epochMs = now, category = type, note = note, amountPaise = p, isCash = isCash)); dao.insertAuditLog(AuditLogEntity(actionType = "EXPENSE", refId = type, summary = note.ifBlank { type }, deltaPaise = -p, createdAt = now)); _statusMessage.value = "Expense saved: ${CatalogFilterEngine.formatRs(p)}" }
     fun recordWaste(id: Int, qty: Double, lossRs: Double, reason: String) = viewModelScope.launch { val now = System.currentTimeMillis(); val m = AccountingMath.safeQtyToMilli(qty); val p = AccountingMath.safeRsToPaise(lossRs); if (m <= 0L && p <= 0L) return@launch; val actualLoss = dao.batchWasteLogAtomically(listOf(WasteLogInput(id, m, p, reason.ifBlank { "Spoiled" })), now); dao.insertAuditLog(AuditLogEntity(actionType = "WASTE", refId = "#$id", summary = reason.ifBlank { "Spoiled" }, deltaPaise = -actualLoss, createdAt = now)); _statusMessage.value = if (actualLoss > 0L) "Waste logged (−${CatalogFilterEngine.formatRs(actualLoss)})" else "Waste qty logged (set Cost ₹ for ₹ loss)" }
     fun upsertUdhaarCustomer(alias: String, area: String, deltaRs: Double, risk: String = "NORMAL", ex: CustomerUdhaarEntity? = null) { val clean = alias.trim(); if (clean.isBlank()) return; viewModelScope.launch { val now = System.currentTimeMillis(); val dP = (deltaRs * 100).roundToLong(); val bal = ((ex?.balancePaise ?: 0L) + dP).coerceAtLeast(0L); dao.upsertCustomerUdhaar(CustomerUdhaarEntity(ex?.customerId ?: 0L, clean, area.trim(), bal, risk, now, ex?.isArchived ?: false)); dao.insertAuditLog(AuditLogEntity(actionType = "UDHAAR", refId = clean, summary = "Bal ${CatalogFilterEngine.formatRs(bal)}", deltaPaise = dP, createdAt = now)); _statusMessage.value = "Udhaar: $clean (${CatalogFilterEngine.formatRs(bal)})" } }
-    fun voidSellerOrder(orderId: Long) = viewModelScope.launch { val now = System.currentTimeMillis(); val origLines = dao.getOrderItems(orderId); val voided = dao.voidOrderAtomically(orderId, now); if (voided != null) { origLines.filter { it.productId > 0 && it.qtyMilli > 0L }.forEach { li -> syncTierStockAfterSaleOrRestore(li.productId, EmojiVisualCodec.extractTierKeyFromSnapshot(li.productNameSnapshot), li.qtyMilli, now) }; PosSoundFeedback.beepError(); refreshSuggestionScores(); _statusMessage.value = "Order ${voided.receiptCode} VOIDED (stock & Udhaar reversed)." } else _statusMessage.value = "Order already voided or not found." }
+    fun voidSellerOrder(orderId: Long) = viewModelScope.launch { val now = System.currentTimeMillis(); val voided = dao.voidOrderAtomically(orderId, now); if (voided != null) { PosSoundFeedback.beepError(); refreshSuggestionScores(); _statusMessage.value = "Order ${voided.receiptCode} VOIDED (stock & Udhaar reversed)." } else _statusMessage.value = "Order already voided or not found." }
     fun updateMorningRate(productId: Int, sellRs: Double, costRs: Double, outToday: Boolean) = viewModelScope.launch { val now = System.currentTimeMillis(); dao.updateMorningRate(productId, (sellRs * 100.0).roundToLong().coerceAtLeast(0L), (costRs * 100.0).roundToLong().coerceAtLeast(0L), if (outToday) 0 else 1, now); dao.insertAuditLog(AuditLogEntity(actionType = "MORNING_RATE", refId = "#$productId", summary = "Rate ₹$sellRs/₹$costRs", createdAt = now)); _statusMessage.value = "Rate updated (#$productId)" }
     fun recordCashZReportIst(openRs: Double, countedRs: Double, note: String = "") = viewModelScope.launch {
         val now = System.currentTimeMillis(); val (startMs, endMs) = AccountingMath.istDayBoundsMs(now)
@@ -1002,7 +1002,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
                 val tot = tierMap.values.filter { it > 0L }.sum()
                 if (tot > 0L) cappedMap["A"] = tot
             } else {
-                listOf("A", "B", "C", "D").forEach { k ->
+                EmojiVisualCodec.SLOT_KEYS.forEach { k ->
                     val req = (tierMap[k] ?: 0L).coerceAtLeast(0L)
                     if (req > 0L) {
                         val cap = BuyerMultiTierCartStore.capTierQty(prod, k, req, false)
@@ -1141,7 +1141,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val updated = _savedTemplates.value.filterNot { it.name == name }; _savedTemplates.value = updated
         dao.saveDraft(DraftStateEntity("buyer_templates_v2", BuyerRecipeAndTemplates.encodeTemplates(updated), System.currentTimeMillis()))
     }
-    fun toggleBuyerHiddenProduct(id: Int, hide: Boolean) = viewModelScope.launch { if (hide) dao.hideProductForBuyer(BuyerHiddenProductEntity(id, System.currentTimeMillis())) else dao.unhideProductForBuyer(id) }
+    fun toggleBuyerHiddenProduct(id: Int, hide: Boolean) = viewModelScope.launch { if (hide) { dao.hideProductForBuyer(BuyerHiddenProductEntity(id, System.currentTimeMillis())); _statusMessage.value = "Hidden • Tap 👁️ Hidden to restore anytime" } else { dao.unhideProductForBuyer(id); _statusMessage.value = "Product restored to view" } }
     fun buildBuyerCartQr(): String? {
         val sid = _selectedBuyerShopId.value?.takeIf { it.isNotBlank() && it != HOME_MARKET_SHOP_ID } ?: return null
         val c = activeBuyerCart.value; if (c.isEmpty()) return null

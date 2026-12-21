@@ -467,12 +467,7 @@ internal fun ExpandedProductDetailPanel(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Text(
-                                    if (qM > 0L) TamilNaduUnitEngine.formatQty(qM, slot.unit)
-                                    else "₹${SellerSlotEditorMath.formatPaiseCompact(slot.pricePaise)}/${slot.unit}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (qM > 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                Text("₹${SellerSlotEditorMath.formatPaiseCompact(slot.pricePaise)}/${slot.unit}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1); if (qM > 0L) Text("✓ ${TamilNaduUnitEngine.formatQty(qM, slot.unit)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1
                                 )
                                 when {

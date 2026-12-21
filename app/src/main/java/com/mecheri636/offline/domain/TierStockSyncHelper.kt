@@ -10,9 +10,15 @@ data class SyncedTierStockResult(
     val qualityGrade: String
 )
 
+/**
+ * Pure-JVM 10-slot (A..J) stock deduction & void-restoration helper.
+ * - Never marks untracked items (stockQtyMilli == 0 & !hasTrackedTierStock) as Sold Out.
+ * - In V2 multi-brand/multi-pack slots, deducts strictly from the sold slot key (never steals from other brands).
+ * - Sums all active slots A..J cleanly without truncating E..J.
+ */
 object TierStockSyncHelper {
-    private val VALID_TIERS = setOf("A", "B", "C", "D")
-    private val CASCADE_ORDER = listOf("D", "C", "B", "A")
+    private val VALID_TIERS: Set<String> = EmojiVisualCodec.SLOT_KEYS.toSet()
+    private val LEGACY_CASCADE_ORDER: List<String> = listOf("D", "C", "B", "A")
 
     fun applyDelta(
         si: SellerShopItemEntity,
@@ -21,6 +27,15 @@ object TierStockSyncHelper {
     ): SyncedTierStockResult {
         val pt = EmojiVisualCodec.decode(si.varietyTag, si.stockQtyMilli)
         if (!pt.hasTrackedTierStock) {
+            // Untracked / unlimited stock mode (seller did not enter a stock count): keep status available!
+            if (si.stockQtyMilli <= 0L) {
+                return SyncedTierStockResult(
+                    varietyTag = si.varietyTag,
+                    stockQtyMilli = 0L,
+                    stockStatus = if (si.stockStatus == 0) 0 else 1,
+                    qualityGrade = si.qualityGrade.ifBlank { "A" }
+                )
+            }
             val nextQty = (si.stockQtyMilli + signedDeltaMilli).coerceAtLeast(0L)
             val nextStatus = when {
                 nextQty <= 0L -> 0
@@ -34,28 +49,39 @@ object TierStockSyncHelper {
                 qualityGrade = si.qualityGrade.ifBlank { "A" }
             )
         }
+
+        val cleanKey = preferredTierKey?.trim()?.uppercase()?.takeIf { it in VALID_TIERS }
+            ?: EmojiVisualCodec.firstAvailKey(pt)
         var nextPt = pt
+
         if (signedDeltaMilli > 0L) {
-            val targetKey = preferredTierKey?.takeIf { it in VALID_TIERS } ?: "A"
-            nextPt = EmojiVisualCodec.addTierStock(nextPt, targetKey, signedDeltaMilli)
+            nextPt = EmojiVisualCodec.addTierStock(nextPt, cleanKey, signedDeltaMilli)
         } else if (signedDeltaMilli < 0L) {
-            var rem = -signedDeltaMilli
-            val order = buildList {
-                if (preferredTierKey in VALID_TIERS) add(preferredTierKey!!)
-                CASCADE_ORDER.forEach { k -> if (k !in this) add(k) }
-            }
-            for (k in order) {
-                if (rem <= 0L) break
-                val avail = EmojiVisualCodec.tierStockMilli(nextPt, k, 0L)
-                if (avail > 0L) {
-                    val take = minOf(avail, rem)
-                    nextPt = EmojiVisualCodec.deductTierStock(nextPt, k, take)
-                    rem -= take
+            val deductQty = -signedDeltaMilli
+            if (nextPt.isV2) {
+                // V2 slots represent distinct brands or pack sizes: deduct strictly from the sold slot
+                nextPt = EmojiVisualCodec.deductTierStock(nextPt, cleanKey, deductQty)
+            } else {
+                var rem = deductQty
+                val order = buildList {
+                    add(cleanKey)
+                    LEGACY_CASCADE_ORDER.forEach { k -> if (k !in this) add(k) }
+                }
+                for (k in order) {
+                    if (rem <= 0L) break
+                    val avail = EmojiVisualCodec.tierStockMilli(nextPt, k, 0L)
+                    if (avail > 0L) {
+                        val take = minOf(avail, rem)
+                        nextPt = EmojiVisualCodec.deductTierStock(nextPt, k, take)
+                        rem -= take
+                    }
                 }
             }
         }
+
+        val activeKeys = EmojiVisualCodec.activeSlotKeys(nextPt)
         var liveTot = 0L
-        for (k in listOf("A", "B", "C", "D")) {
+        for (k in activeKeys) {
             if (EmojiVisualCodec.isTierAvail(nextPt, k)) {
                 liveTot += EmojiVisualCodec.tierStockMilli(nextPt, k, 0L)
             }
@@ -80,6 +106,7 @@ object TierStockSyncHelper {
             val ch = snapshot[idx + 3].uppercaseChar().toString()
             if (ch in VALID_TIERS) return ch
         }
-        return EmojiVisualCodec.extractTierKeyFromSnapshot(snapshot)
+        val fallback = EmojiVisualCodec.extractTierKeyFromSnapshot(snapshot).uppercase()
+        return if (fallback in VALID_TIERS) fallback else "A"
     }
 }

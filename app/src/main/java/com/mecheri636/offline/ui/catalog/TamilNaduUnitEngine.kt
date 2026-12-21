@@ -200,11 +200,11 @@ object TamilNaduUnitEngine {
                 else "${String.format(Locale.US, "%.3f", safe / 1000.0).trimEnd('0').trimEnd('.')} L"
             }
             isFixedPackUnit(u) -> {
-                val cnt = String.format(Locale.US, "%.1f", safe / 1000.0).trimEnd('0').trimEnd('.')
+                val cnt = String.format(Locale.US, "%.3f", safe / 1000.0).trimEnd('0').trimEnd('.')
                 "${cnt}×$u"
             }
             else -> {
-                val cnt = String.format(Locale.US, "%.1f", safe / 1000.0).trimEnd('0').trimEnd('.')
+                val cnt = String.format(Locale.US, "%.3f", safe / 1000.0).trimEnd('0').trimEnd('.')
                 "$cnt $u"
             }
         }

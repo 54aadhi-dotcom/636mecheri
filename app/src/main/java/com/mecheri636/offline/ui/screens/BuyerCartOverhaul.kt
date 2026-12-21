@@ -234,23 +234,23 @@ internal fun BuyerCartInteractiveRow(
             }
 
             val S = PanIndiaStrings.simpleCurrent()
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!isHomeList && !unavail && addableKeys.isNotEmpty()) {
-                    OutlinedButton({ showAddTier = !showAddTier }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minHeight = 32.dp)) {
-                        Text(if (showAddTier) "✕" else "+ ${C.optionPrefix}", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                    OutlinedButton({ showAddTier = !showAddTier }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 30.dp)) {
+                        Text(if (showAddTier) "✕" else "+ ${C.optionPrefix}", fontSize = 10.sp, maxLines = 1, softWrap = false)
                     }
                 }
-                OutlinedButton(onClick = onRequestEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minHeight = 32.dp)) {
-                    Text("✎ ${S.edit}", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                OutlinedButton(onClick = onRequestEdit, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 30.dp)) {
+                    Text("✎ ${S.edit}", fontSize = 10.sp, maxLines = 1, softWrap = false)
                 }
-                TextButton({ onToggleHold(ci.productId) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minHeight = 32.dp)) {
-                    Text(if (uiMode == UiExperienceMode.BASIC) (if (isHeld) "▶ ${S.resume}" else "⏸ ${S.hold}") else (if (isHeld) "▶" else "⏸"), fontSize = 11.sp, maxLines = 1, softWrap = false)
+                TextButton({ onToggleHold(ci.productId) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 30.dp)) {
+                    Text(if (isHeld) "▶" else "⏸", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
-                TextButton(onClick = onRequestSwap, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minHeight = 32.dp)) {
-                    Text(if (uiMode == UiExperienceMode.BASIC) "🔄 ${S.swap}" else "🔄", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                TextButton(onClick = onRequestSwap, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 30.dp)) {
+                    Text("🔄", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
-                TextButton({ BuyerMultiTierCartStore.clearProduct(ctx, ci.shopId, ci.productId); onRemove(ci.productId) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minHeight = 32.dp)) {
-                    Text(if (uiMode == UiExperienceMode.BASIC) "🗑️ ${S.delete}" else "🗑️", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, maxLines = 1, softWrap = false)
+                TextButton({ BuyerMultiTierCartStore.clearProduct(ctx, ci.shopId, ci.productId); onRemove(ci.productId) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp), modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 30.dp)) {
+                    Text("🗑️ ${S.delete}", color = MaterialTheme.colorScheme.error, fontSize = 10.sp, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -412,12 +412,20 @@ internal fun BuyerCartEditDialog(
                                         Text(slot.label.ifBlank { slot.unit }, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     Text(
-                                        if (qM > 0L) TamilNaduUnitEngine.formatQty(qM, slot.unit)
-                                        else "₹${SellerSlotEditorMath.formatPaiseCompact(slot.pricePaise)}/${slot.unit}",
+                                        "₹${SellerSlotEditorMath.formatPaiseCompact(slot.pricePaise)}/${slot.unit}",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1
                                     )
+                                    if (qM > 0L) {
+                                        Text(
+                                            "✓ ${TamilNaduUnitEngine.formatQty(qM, slot.unit)}",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1
+                                        )
+                                    }
                                     when {
                                         !slot.isAvail -> Text("⛔", fontSize = 9.sp)
                                         slot.savingsVsRefPaise >= 100L -> Text("${C.saveAmt} ₹${SellerSlotEditorMath.formatPaiseCompact(slot.savingsVsRefPaise)}", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32), maxLines = 1)

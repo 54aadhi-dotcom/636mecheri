@@ -278,7 +278,7 @@ fun MecheriRootApp(
                                     NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingBag, null) }, label = { Text(simStr.packAndPay, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                                 } else {
                                     NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text(simStr.rates, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                                    NavigationBarItem(false, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { Icon(Icons.Default.QrCodeScanner, null) }, label = { Text(uiStr.scanShop, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                                    NavigationBarItem(false, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { Icon(Icons.Default.QrCodeScanner, null) }, label = { Text(PanIndiaStrings.biText("Scan QR", "QR ஸ்கேன்"), maxLines = 1, overflow = TextOverflow.Ellipsis) })
                                     NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { MarketBagCanvasIcon(22.dp) }, label = { Text("${uiStr.cart} (${buyerCart.size})", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                                 }
                             }
@@ -374,6 +374,8 @@ fun MecheriRootApp(
                                         var buyerShopType by remember(selectedShopId) { mutableStateOf("ALL") }
                                         var buyerToolsOpen by remember { mutableStateOf(false) }
                                         var showBuyerVoiceSheet by remember { mutableStateOf(false) }
+                                        var showHiddenDialog by remember { mutableStateOf(false) }
+                                        val buyerHiddenIds by vm.buyerHiddenIds.collectAsStateWithLifecycle()
                                         val buyerSttCorpus = remember(appCtx) { com.mecheri636.offline.domain.TamilTanglishCorpusLoader.loadFromAssets(appCtx) }
                                         val shopFilteredBuyer = remember(rawBuyerItems, buyerShopType) { if (buyerShopType == "ALL") rawBuyerItems else rawBuyerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(buyerShopType, it.categoryCode, it.productId) } }
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -396,6 +398,12 @@ fun MecheriRootApp(
                                                     onClick = { vm.selectBuyerShop(HOME_MARKET_SHOP_ID) },
                                                     label = { Text("🏠 ${simStr.home}", fontSize = 11.sp, maxLines = 1) }
                                                 )
+                                                if (buyerHiddenIds.isNotEmpty()) {
+                                                    AssistChip(
+                                                        onClick = { showHiddenDialog = true },
+                                                        label = { Text("👁️ ${PanIndiaStrings.biText("Hidden", "மறைத்தவை")} (${buyerHiddenIds.size})", fontSize = 11.sp, maxLines = 1) }
+                                                    )
+                                                }
                                                 savedShops.forEach { sh ->
                                                     FilterChip(
                                                         selected = sh.shopId == selectedShopId,
@@ -405,6 +413,39 @@ fun MecheriRootApp(
                                                 }
                                             }
                                         ) { it -> if (it.isEnabledInShop) vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) }
+                                        if (showHiddenDialog) {
+                                            val allSellerById = remember(rawSellerItems) { rawSellerItems.associateBy { it.productId } }
+                                            AlertDialog(
+                                                onDismissRequest = { showHiddenDialog = false },
+                                                title = { Text("👁️ ${PanIndiaStrings.biText("Hidden Items", "மறைத்த பொருட்கள்")} (${buyerHiddenIds.size})", fontSize = 15.sp, fontWeight = FontWeight.Bold) },
+                                                text = {
+                                                    Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        if (buyerHiddenIds.isEmpty()) {
+                                                            Text(PanIndiaStrings.biText("No hidden items.", "மறைத்த பொருட்கள் இல்லை."), fontSize = 12.sp)
+                                                        } else {
+                                                            buyerHiddenIds.sorted().forEach { hid ->
+                                                                val p = allSellerById[hid]
+                                                                val nm = p?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#$hid"
+                                                                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                                                                    Text(nm, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                                                    TextButton({ vm.toggleBuyerHiddenProduct(hid, false) }) {
+                                                                        Text(PanIndiaStrings.biText("Restore", "காட்டு"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                dismissButton = {
+                                                    if (buyerHiddenIds.isNotEmpty()) {
+                                                        TextButton({ buyerHiddenIds.forEach { vm.toggleBuyerHiddenProduct(it, false) }; showHiddenDialog = false }) {
+                                                            Text(PanIndiaStrings.biText("Restore All", "அனைத்தும் காட்டு"))
+                                                        }
+                                                    }
+                                                },
+                                                confirmButton = { TextButton({ showHiddenDialog = false }) { Text(uiStr.done) } }
+                                            )
+                                        }
                                         if (showBuyerVoiceSheet) {
                                             VoiceDisambiguationSheet(
                                                 initialQuery = filter.searchQuery,

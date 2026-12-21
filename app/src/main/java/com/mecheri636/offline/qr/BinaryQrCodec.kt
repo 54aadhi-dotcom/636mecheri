@@ -93,7 +93,7 @@ object BinaryQrCodec {
             writeVarInt(out, (item.productId - prevPid).toLong())
             prevPid = item.productId
             writeQuantized10g(out, item.qtyMilli)
-            out.write(when (item.grade) { "B" -> 1; "C" -> 2; "D" -> 3; else -> 0 })
+            out.write(com.mecheri636.offline.ui.catalog.EmojiVisualCodec.slotIndexOf(item.grade).coerceIn(0, 9))
         }
         return frameBinary("B1", out.toByteArray())
     }
@@ -117,7 +117,7 @@ object BinaryQrCodec {
             pid += r.readVarInt().toInt()
             val qty = r.readQuantized10g()
             require(pid > 0 && qty > 0L) { "Invalid B1 cart line bounds" }
-            val g = if ((flags and 4) != 0) when (r.readU8()) { 1 -> "B"; 2 -> "C"; 3 -> "D"; else -> "A" } else "A"
+            val g = if ((flags and 4) != 0) com.mecheri636.offline.ui.catalog.EmojiVisualCodec.SLOT_KEYS.getOrElse(r.readU8()) { "A" } else "A"
             items.add(QrCodec.CartLine(pid, qty, g))
         }
         return QrCodec.BuyerCartPayload(shopId, alias, epoch, items, nonce, mobile, area, lang)
@@ -146,7 +146,7 @@ object BinaryQrCodec {
                 "A" -> 0; "B" -> 1; "C" -> 2; else -> 3
             }
             val stockBits = q.stockStatus.coerceIn(0, 3)
-            val cleanTag = q.varietyTag.replace("~", " ").replace(";", " ").replace(",", " ").replace("\n", " ").replace("\r", " ").filter { it >= ' ' && it != '\u007F' }.trim().take(512)
+            val cleanTag = q.varietyTag.replace("~", " ").replace(";", " ").replace(",", " ").replace("\n", " ").replace("\r", " ").filter { it >= ' ' && it != '\u007F' }.trim().take(640)
             var f = 0
             if (q.stockQtyMilli > 0L) f = f or 1
             if (q.bulkMinQtyMilli > 0L || q.bulkPricePaise > 0L) f = f or 2

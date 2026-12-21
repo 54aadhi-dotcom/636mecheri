@@ -80,7 +80,9 @@ class Phase8VoicePluginAndIndexTest {
         val elapsedMs = (System.nanoTime() - t0) / 1_000_000L
         assertEquals(1, r1.lines.size)
         assertEquals(220, r1.lines[0].productId)
-        assertEquals(50L, r1.lines[0].qtyMilli)
+        assertEquals("50g", r1.lines[0].unit)
+        assertEquals(1000L, r1.lines[0].qtyMilli)
+        assertEquals(2000L, r1.lines[0].estimatedPaise)
         assertTrue("10,000+ indexed parse took ${elapsedMs}ms (expected < 400ms on CI JVM)", elapsedMs < 400L)
 
         // 2. Brand-new future product #10999 works with ZERO AI retraining!

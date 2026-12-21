@@ -152,7 +152,7 @@ object OfflineVoicePosParser {
         isNonEdible: Boolean = false
     ): VoicePosLine {
         val uKind = UnitKind.entries.firstOrNull { it.name == unitKindName } ?: UnitKind.DEFAULT
-        val slotKey = pickPreferredSlotKey(prod, preferLoose)
+        val slotKey = pickPreferredSlotKey(prod, preferLoose, amount, uKind)
         return buildLine(prod, slotKey, amount.coerceAtLeast(0.01), uKind, 100, isNonEdible, true)
     }
 
@@ -423,7 +423,7 @@ object OfflineVoicePosParser {
             if (tier == VoiceConfidenceTier.HIGH && best != null) {
                 val prod = catMap[best.productId]
                 if (prod != null) {
-                    val slotKey = pickPreferredSlotKey(prod, ci.preferLoose)
+                    val slotKey = pickPreferredSlotKey(prod, ci.preferLoose, ci.qty.amount, ci.qty.unit)
                     outLines.add(
                         buildLine(
                             prod = prod,
@@ -443,16 +443,50 @@ object OfflineVoicePosParser {
         return Triple(outLines, misses, outSuggestions)
     }
 
-    private fun pickPreferredSlotKey(prod: CatalogDisplayItem, preferLoose: Boolean): String {
+    private fun requestedBaseMilli(amount: Double, unitKind: UnitKind): Long = when (unitKind) {
+        UnitKind.KG, UnitKind.L -> (amount * 1000.0).roundToLong()
+        UnitKind.G, UnitKind.ML -> amount.roundToLong()
+        else -> 0L
+    }
+
+    private fun pickPreferredSlotKey(
+        prod: CatalogDisplayItem,
+        preferLoose: Boolean,
+        amount: Double = 0.0,
+        unitKind: UnitKind = UnitKind.DEFAULT
+    ): String {
         val pt = EmojiVisualCodec.decode(prod.varietyTag, prod.stockQtyMilli)
-        if (preferLoose && pt.isV2) {
-            val looseKey = EmojiVisualCodec.activeSlotKeys(pt).firstOrNull { k ->
-                EmojiVisualCodec.isTierAvail(pt, k) &&
-                    EmojiVisualCodec.slotUnitFor(pt, k, prod.unit).let { it == "kg" || it == "L" }
-            }
-            if (looseKey != null) return looseKey
+        if (!pt.isV2) return EmojiVisualCodec.firstAvailKey(pt)
+        val avail = EmojiVisualCodec.activeSlotKeys(pt).filter { EmojiVisualCodec.isTierAvail(pt, it) }
+        if (avail.isEmpty()) return EmojiVisualCodec.firstAvailKey(pt)
+        val looseKey = avail.firstOrNull { k ->
+            val u = EmojiVisualCodec.slotUnitFor(pt, k, prod.unit)
+            com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFractionalUnit(u)
         }
-        return EmojiVisualCodec.firstAvailKey(pt)
+        if (preferLoose && looseKey != null) return looseKey
+        if (unitKind == UnitKind.RS && looseKey != null) return looseKey
+        val reqBase = requestedBaseMilli(amount, unitKind)
+        if (reqBase > 0L) {
+            val isVolReq = unitKind == UnitKind.L || unitKind == UnitKind.ML
+            // 1. Exact matching sealed pack (e.g. 50g spoken -> 50g pack slot)
+            val exactPack = avail.firstOrNull { k ->
+                val u = EmojiVisualCodec.slotUnitFor(pt, k, prod.unit)
+                com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFixedPackUnit(u) &&
+                    (com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isVolumePackUnit(u) == isVolReq) &&
+                    com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.packUnitToMilli(u) == reqBase
+            }
+            if (exactPack != null) return exactPack
+            // 2. Loose kg/L slot handles arbitrary grams/ml cleanly
+            if (looseKey != null) return looseKey
+            // 3. Exact divisor pack (e.g. 200g -> 2x100g)
+            val divPack = avail.firstOrNull { k ->
+                val u = EmojiVisualCodec.slotUnitFor(pt, k, prod.unit)
+                val pm = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.packUnitToMilli(u)
+                com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFixedPackUnit(u) && pm > 0L && reqBase % pm == 0L
+            }
+            if (divPack != null) return divPack
+        }
+        return avail.first()
     }
 
     private fun hasExplicitNonEdibleIntent(phrase: String): Boolean {
@@ -594,23 +628,45 @@ object OfflineVoicePosParser {
         val disp = prod.nameTa.ifBlank { prod.nameEn }
         val slotUnit = EmojiVisualCodec.slotUnitFor(pt, tierKey, prod.unit)
         val slotBaseP = EmojiVisualCodec.slotBasePricePaise(prod.pricePaise, pt, tierKey)
+        val isFixedPack = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFixedPackUnit(slotUnit)
+        val packBaseMilli = if (isFixedPack) com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.packUnitToMilli(slotUnit) else 0L
         if (unitKind == UnitKind.RS) {
             val targetP = (amount * 100.0).roundToLong().coerceAtLeast(1L)
             val rateP = EmojiVisualCodec.unitPriceWithBulkPaise(prod.pricePaise, pt, tierKey, 1000L, prod.bulkMinQtyMilli, prod.bulkPricePaise).first
                 .coerceAtLeast(slotBaseP.coerceAtLeast(100L))
+            if (isFixedPack) {
+                val packs = (targetP / rateP).coerceAtLeast(1L)
+                val billedP = packs * rateP
+                return VoicePosLine(prod.productId, disp, slotUnit, tierKey, packs * 1000L, null, billedP, confidence, isNonEdible, matchedViaPersonalMemory)
+            }
             val qtyM = UniversalConverterEngine.rupeesToQtyMilli(targetP, rateP).coerceAtLeast(1L)
             return VoicePosLine(prod.productId, disp, slotUnit, tierKey, qtyM, targetP, targetP, confidence, isNonEdible, matchedViaPersonalMemory)
         }
-        val qtyMilli = when (unitKind) {
-            UnitKind.KG, UnitKind.L -> (amount * 1000.0).roundToLong()
-            UnitKind.G, UnitKind.ML -> amount.roundToLong()
-            UnitKind.DOZEN -> (amount * 12_000.0).roundToLong()
-            UnitKind.PC, UnitKind.BN, UnitKind.PACK -> (amount * 1000.0).roundToLong()
-            UnitKind.DEFAULT -> when {
-                (slotUnit == "kg" || slotUnit == "L") && amount >= 50.0 -> amount.roundToLong()
-                else -> (amount * 1000.0).roundToLong()
+        val qtyMilli = if (isFixedPack && packBaseMilli > 0L) {
+            when (unitKind) {
+                UnitKind.KG, UnitKind.L -> {
+                    val reqM = (amount * 1000.0).roundToLong().coerceAtLeast(1L)
+                    ((reqM + packBaseMilli - 1L) / packBaseMilli).coerceAtLeast(1L) * 1000L
+                }
+                UnitKind.G, UnitKind.ML -> {
+                    val reqM = amount.roundToLong().coerceAtLeast(1L)
+                    ((reqM + packBaseMilli - 1L) / packBaseMilli).coerceAtLeast(1L) * 1000L
+                }
+                UnitKind.DOZEN -> (amount * 12.0).roundToLong().coerceAtLeast(1L) * 1000L
+                else -> amount.roundToLong().coerceAtLeast(1L) * 1000L
             }
-            UnitKind.RS -> 1000L
+        } else {
+            when (unitKind) {
+                UnitKind.KG, UnitKind.L -> (amount * 1000.0).roundToLong()
+                UnitKind.G, UnitKind.ML -> amount.roundToLong()
+                UnitKind.DOZEN -> (amount * 12_000.0).roundToLong()
+                UnitKind.PC, UnitKind.BN, UnitKind.PACK -> (amount * 1000.0).roundToLong()
+                UnitKind.DEFAULT -> when {
+                    (slotUnit == "kg" || slotUnit == "L") && amount >= 50.0 -> amount.roundToLong()
+                    else -> (amount * 1000.0).roundToLong()
+                }
+                UnitKind.RS -> 1000L
+            }
         }.coerceAtLeast(1L)
         val effUnitP = EmojiVisualCodec.unitPriceWithBulkPaise(prod.pricePaise, pt, tierKey, qtyMilli, prod.bulkMinQtyMilli, prod.bulkPricePaise).first
         val estP = UniversalConverterEngine.qtyMilliToRupeesPaise(qtyMilli, effUnitP)

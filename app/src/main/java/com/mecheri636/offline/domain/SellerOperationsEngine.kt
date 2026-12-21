@@ -133,13 +133,16 @@ object SellerOperationsEngine {
             val pt = EmojiVisualCodec.decode(shopItem?.varietyTag.orEmpty(), shopItem?.stockQtyMilli ?: 0L)
             val g = cartLine.grade.ifBlank { "A" }
             val enabled = shopItem != null && shopItem.isEnabled && shopItem.stockStatus > 0 && EmojiVisualCodec.isTierAvail(pt, g)
+            val isTracked = pt.hasTrackedTierStock || (shopItem?.stockQtyMilli ?: 0L) > 0L
             val rawCap = if (shopItem == null) 0L else EmojiVisualCodec.tierStockMilli(pt, g, shopItem.stockQtyMilli)
             val posRes = reservedByProductTier[cartLine.productId to g] ?: 0L
-            val stockCap = (rawCap - posRes).coerceAtLeast(0L)
+            val stockCap = if (!isTracked) cartLine.qtyMilli else (rawCap - posRes).coerceAtLeast(0L)
             val gDisc = EmojiVisualCodec.tierDiscPct(pt, g)
             val gTag = if (g != "A") " [T:$g${if (gDisc > 0) " -$gDisc%" else ""}]" else ""
+            val slotUnit = EmojiVisualCodec.slotUnitFor(pt, g, master.defaultUnit)
             val clampedQty = when {
                 !enabled -> 0L
+                !isTracked -> cartLine.qtyMilli
                 stockCap <= 0L -> 0L
                 cartLine.qtyMilli > stockCap -> stockCap
                 else -> cartLine.qtyMilli
@@ -159,7 +162,7 @@ object SellerOperationsEngine {
             } else 0L
             CounterPackingLine(
                 productId = master.productId, nameEn = master.nameEn + gTag, nameTa = master.nameTa + gTag,
-                unit = master.defaultUnit, qtyMilli = clampedQty, liveUnitPricePaise = unitPrice,
+                unit = slotUnit, qtyMilli = clampedQty, liveUnitPricePaise = unitPrice,
                 lineTotalPaise = lineTotal, lineCogsPaise = lineCogs, status = status,
                 requestedQtyMilli = cartLine.qtyMilli, availableStockMilli = stockCap,
                 bulkApplied = bulkApplied,
