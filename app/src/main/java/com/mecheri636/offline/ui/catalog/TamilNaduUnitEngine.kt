@@ -1,6 +1,7 @@
 package com.mecheri636.offline.ui.catalog
 
 import com.mecheri636.offline.data.db.CatalogMetadataV3
+import com.mecheri636.offline.domain.UniversalConverterEngine
 import java.util.Locale
 
 enum class TnUnitKind {
@@ -23,6 +24,23 @@ object TamilNaduUnitEngine {
         "250g" to 250L,
         "500g" to 500L,
         "1kg" to 1000L
+    )
+
+    val EXTENDED_WEIGHT_PRESETS: List<Pair<String, Long>> = listOf(
+        "5g" to 5L,
+        "10g" to 10L,
+        "25g" to 25L,
+        "50g" to 50L,
+        "100g" to 100L,
+        "200g" to 200L,
+        "250g" to 250L,
+        "500g" to 500L,
+        "1kg" to 1000L,
+        "2kg" to 2000L,
+        "5kg" to 5000L,
+        "25kg" to 25000L,
+        "26kg" to 26000L,
+        "50kg" to 50000L
     )
 
     val STD_KG_PRESETS: List<Pair<String, Long>> = listOf(
@@ -60,6 +78,10 @@ object TamilNaduUnitEngine {
         "3" to 3000L
     )
 
+    val COIN_PRESETS_FINE_RS: List<Int> = listOf(2, 5, 10, 20, 30, 50, 100)
+    val COIN_PRESETS_STD_RS: List<Int> = listOf(10, 20, 30, 50, 100, 200, 500)
+    val COIN_PRESETS_LIQUID_RS: List<Int> = listOf(5, 10, 20, 50, 100, 200)
+
     val CUSTOM_UNIT_OPTIONS: List<Pair<String, String>> = listOf(
         "kg" to "kg (எடை)",
         "L" to "L (லிட்டர்)",
@@ -67,22 +89,44 @@ object TamilNaduUnitEngine {
         "bn" to "bn (கட்டு)",
         "set" to "set (செட்)",
         "tray" to "tray (தட்டு)",
+        "5g" to "5g Pack",
+        "25g" to "25g Pack",
         "50g" to "50g Pack",
         "100g" to "100g Pack",
+        "200g" to "200g Pack",
         "250g" to "250g Pack",
         "500g" to "500g Pack",
+        "1kg" to "1kg Pack",
+        "200ml" to "200ml Pack",
         "500ml" to "500ml Pack",
         "1L" to "1L Pack"
     )
 
     private val FIXED_PACK_REGEX = Regex("^\\d+(g|kg|ml|L)$")
+    private val WEIGHT_PACK_REGEX = Regex("^\\d+(g|kg)$")
+    private val VOLUME_PACK_REGEX = Regex("^\\d+(ml|L)$")
 
     fun isFixedPackUnit(unit: String): Boolean = FIXED_PACK_REGEX.matches(unit.trim())
+
+    fun isWeightPackUnit(unit: String): Boolean = WEIGHT_PACK_REGEX.matches(unit.trim())
+
+    fun isVolumePackUnit(unit: String): Boolean = VOLUME_PACK_REGEX.matches(unit.trim())
 
     fun isFractionalUnit(unit: String): Boolean {
         val u = unit.trim()
         return u == "kg" || u == "L"
     }
+
+    fun canonicalBaseUnit(unit: String): String {
+        val u = unit.trim()
+        return when {
+            u == "kg" || isWeightPackUnit(u) -> "kg"
+            u == "L" || isVolumePackUnit(u) -> "L"
+            else -> u.ifBlank { "pc" }
+        }
+    }
+
+    fun packUnitToMilli(unit: String): Long = UniversalConverterEngine.packUnitToMilli(unit)
 
     fun subUnitLabel(unit: String): String = when (unit.trim()) {
         "kg" -> "g"
@@ -108,6 +152,13 @@ object TamilNaduUnitEngine {
             else -> TnUnitKind.COUNT_WHOLE
         }
     }
+
+    fun coinPresetsFor(unit: String, categoryCode: String = "", unitStepMode: String = ""): List<Int> =
+        when (kindFor(unit, categoryCode, unitStepMode)) {
+            TnUnitKind.WEIGHT_FINE -> COIN_PRESETS_FINE_RS
+            TnUnitKind.LIQUID_ML -> COIN_PRESETS_LIQUID_RS
+            else -> COIN_PRESETS_STD_RS
+        }
 
     fun stepMilliFor(unit: String, categoryCode: String = "", unitStepMode: String = ""): Long =
         when (kindFor(unit, categoryCode, unitStepMode)) {

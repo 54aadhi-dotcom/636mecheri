@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Option A MPK3 Compiler (packVersion = 5):
+Option A MPK3 Compiler (packVersion = 6):
 - 100% UNIQUE Tamil Nadu retail products ONLY (1 row = 1 distinct product).
 - ZERO size-suffix repetition ((10kg)/(1kg)/(250g)).
 - ZERO overlap with MasterCatalogSeeder (1..160) or MultiShopStarterCatalog (201..820).
@@ -969,6 +969,22 @@ def colloquial_tamil(ta_text):
     return t
 
 
+
+FLEX_WEIGHT_CATS = {"GROC_SPICE", "GROC_RICE", "GROC_SNACK", "VEG", "BEAN", "TUBER", "FRUIT", "DAIRY", "BAKERY", "MEAT", "FISH"}
+FLEX_WEIGHT_UNITS = {"50g", "100g", "200g", "250g", "500g", "1kg"}
+FLEX_LIQUID_UNITS = {"100ml", "200ml", "250ml", "500ml", "1L"}
+
+def normalize_flexible_unit(cat, unit):
+    u = unit.strip()
+    if u in FLEX_LIQUID_UNITS:
+        return "L"
+    if cat in FLEX_WEIGHT_CATS and u in FLEX_WEIGHT_UNITS:
+        return "kg"
+    if cat == "GROC_HOME" and u in {"500g", "1kg"}:
+        return "kg"
+    return u
+
+
 def build_unique_catalog(starter_en, starter_ta):
     items = []
     roots = []
@@ -980,6 +996,7 @@ def build_unique_catalog(starter_en, starter_ta):
     for cat, def_icon, perish, safety, cold, diet, gst, entries in CATALOG_GROUPS:
         for entry in entries:
             en, ta, unit, hi, kw, icon_ovr, extra_langs = entry
+            unit = normalize_flexible_unit(cat, unit)
             ke, kt = norm_key(en), norm_key(ta)
             if ke in starter_en or kt in starter_ta or ke in seen_en or kt in seen_ta:
                 skipped.append(f"{en} / {ta}")
@@ -1147,7 +1164,7 @@ def validate_strict(items, starter_en, starter_ta, cat3_json, total_bytes):
 def main():
     starter_en, starter_ta = load_starter_names()
     items, roots, skipped = build_unique_catalog(starter_en, starter_ta)
-    cat3_obj = {"packVersion": 5, "categories": CATEGORIES, "items": items}
+    cat3_obj = {"packVersion": 6, "categories": CATEGORIES, "items": items}
     cat3_json = json.dumps(cat3_obj, ensure_ascii=False, separators=(",", ":"))
     cat3_gz = gzip.compress(cat3_json.encode("utf-8"), compresslevel=9)
     tts1_bin = build_tts1(roots)

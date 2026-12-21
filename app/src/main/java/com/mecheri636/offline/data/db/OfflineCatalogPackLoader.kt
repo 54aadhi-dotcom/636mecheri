@@ -182,7 +182,7 @@ object OfflineCatalogPackLoader {
                 val catPair = catsObj.optJSONArray(catCode)
                 val catEn = catPair?.optString(0, catCode)?.ifBlank { catCode } ?: catCode
                 val catTa = catPair?.optString(1, catEn)?.ifBlank { catEn } ?: catEn
-                val m = CatalogMetadataV3.metaFor(id, unit)
+                val m = CatalogMetadataV3.metaFor(id, unit, catCode)
                 val iconKey = row.optString(11, "").trim().ifBlank { "ic_shop_085" }
                 val grpId = if (row.length() >= 18) row.optInt(12, 0) else 0
                 val safeCls = if (row.length() >= 18) row.optInt(13, 0) else 0

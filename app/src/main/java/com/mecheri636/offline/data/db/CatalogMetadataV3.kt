@@ -21,9 +21,12 @@ object CatalogMetadataV3 {
     // TN half-piece items specified in V2_MASTER_SPEC Section 3A
     private val HALF_ALLOWED_IDS = setOf(16, 17, 26, 27, 73, 122, 125)
 
-    fun resolveStepMode(productId: Int, defaultUnit: String): String = when {
+    private val FINE_GRAM_CATS = setOf("GROC_SPICE", "GROC_SNACK", "BAKERY", "KARUVADU")
+
+    fun resolveStepMode(productId: Int, defaultUnit: String, categoryCode: String = ""): String = when {
         productId in HALF_ALLOWED_IDS -> STEP_HALF_ALLOWED_PC
         defaultUnit == "L" -> STEP_LIQUID_ML
+        defaultUnit == "kg" && categoryCode.uppercase() in FINE_GRAM_CATS -> STEP_FINE_GRAMS
         defaultUnit == "kg" -> STEP_WEIGHT_GRAMS
         else -> STEP_WHOLE_ONLY
     }
@@ -201,9 +204,9 @@ object CatalogMetadataV3 {
         160 to RawMeta("BUNCH", "GREEN", 3, 3, "karumbu sugarcane", false, 1000L)
     )
 
-    fun metaFor(productId: Int, defaultUnit: String): ProductMetaV3 {
+    fun metaFor(productId: Int, defaultUnit: String, categoryCode: String = ""): ProductMetaV3 {
         val raw = BY_ID[productId]
-        val stepMode = resolveStepMode(productId, defaultUnit)
+        val stepMode = resolveStepMode(productId, defaultUnit, categoryCode)
         return if (raw != null) {
             ProductMetaV3(
                 shapeCode = raw.shape,
@@ -223,7 +226,12 @@ object CatalogMetadataV3 {
                 weightRank = 2,
                 searchKeywords = "",
                 isPerishable = false,
-                defBundleMilli = if (defaultUnit == "kg") 250L else 1000L,
+                defBundleMilli = when {
+                    stepMode == STEP_FINE_GRAMS -> 50L
+                    defaultUnit == "kg" -> 250L
+                    defaultUnit == "L" -> 500L
+                    else -> 1000L
+                },
                 unitStepMode = stepMode
             )
         }
