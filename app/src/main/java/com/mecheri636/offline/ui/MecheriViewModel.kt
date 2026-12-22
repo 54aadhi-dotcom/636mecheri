@@ -1432,4 +1432,206 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val sum = _packingSummary.value ?: return
         _packingSummary.value = recalcPacking(sum, sum.lines.filterNot { it.productId == productId && it.tierKey == tierKey })
     }
+
+    // ========== VARIANT MATRIX V3 (SELLER VIEWMODEL WIRING - V5.2) ==========
+
+    val allSellerVariants = dao.observeAllSellerVariants()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val sellerVariantsByProduct = allSellerVariants
+        .map { list -> list.groupBy { it.productId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    fun observeSellerVariantsForProduct(productId: Int) =
+        dao.observeSellerVariantsForProduct(productId)
+
+    fun nextAvailableVariantCode(productId: Int): Int {
+        val existing = allSellerVariants.value
+            .filter { it.productId == productId }
+            .map { it.variantCode }
+            .toSet()
+        var candidate = (existing.maxOrNull() ?: 0) + 1
+        while (ProductVariantEngine.isValidVariantCode(candidate) && candidate in existing) {
+            candidate++
+        }
+        return if (ProductVariantEngine.isValidVariantCode(candidate)) candidate else 1
+    }
+
+    fun saveSellerVariant(
+        productId: Int,
+        variantCode: Int,
+        subTypeCode: Int,
+        brandName: String,
+        variantStyle: String,
+        packModeCode: Int,
+        measureCode: Int,
+        unitNetMilli: Long,
+        packCount: Int,
+        sellingPricePaise: Long,
+        costPricePaise: Long = 0L,
+        stockTracked: Boolean = false,
+        stockQtyMilli: Long = 0L,
+        isAvailable: Boolean = true,
+        sortOrder: Int = 0
+    ) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        val vCode = if (ProductVariantEngine.isValidVariantCode(variantCode)) {
+            variantCode
+        } else {
+            nextAvailableVariantCode(productId)
+        }
+        val existing = dao.getSellerVariant(productId, vCode)
+        val draft = SellerProductVariantEntity(
+            variantId = existing?.variantId ?: 0L,
+            productId = productId,
+            variantCode = vCode,
+            subTypeCode = subTypeCode,
+            brandName = brandName.trim().take(28),
+            variantStyle = variantStyle.trim().take(28),
+            packModeCode = packModeCode,
+            measureCode = measureCode,
+            unitNetMilli = unitNetMilli.coerceAtLeast(1L),
+            packCount = packCount.coerceAtLeast(1),
+            displayLabel = "",
+            sellingPricePaise = sellingPricePaise.coerceAtLeast(0L),
+            costPricePaise = costPricePaise.coerceAtLeast(0L),
+            stockTracked = stockTracked,
+            stockQtyMilli = stockQtyMilli.coerceAtLeast(0L),
+            isAvailable = isAvailable,
+            sortOrder = if (sortOrder > 0) sortOrder else vCode,
+            updatedAt = now
+        )
+        val label = ProductVariantEngine.formatPackSpecLabel(VariantMigrationAndStockHelper.toSpec(draft))
+        dao.upsertSellerVariant(draft.copy(displayLabel = label))
+        dao.syncParentSummaryFromVariants(productId, now)
+        dao.setSellerItemEnabled(productId, true, now)
+        _statusMessage.value = "Saved variant #V$vCode ($label)"
+    }
+
+    fun replaceSellerVariantsForProduct(
+        productId: Int,
+        variants: List<SellerProductVariantEntity>
+    ) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        val normalized = variants.mapIndexed { idx, v ->
+            val vCode = if (ProductVariantEngine.isValidVariantCode(v.variantCode)) v.variantCode else (idx + 1)
+            val clean = v.copy(
+                productId = productId,
+                variantCode = vCode,
+                brandName = v.brandName.trim().take(28),
+                variantStyle = v.variantStyle.trim().take(28),
+                unitNetMilli = v.unitNetMilli.coerceAtLeast(1L),
+                packCount = v.packCount.coerceAtLeast(1),
+                sellingPricePaise = v.sellingPricePaise.coerceAtLeast(0L),
+                costPricePaise = v.costPricePaise.coerceAtLeast(0L),
+                stockQtyMilli = v.stockQtyMilli.coerceAtLeast(0L),
+                sortOrder = if (v.sortOrder > 0) v.sortOrder else (idx + 1),
+                updatedAt = now
+            )
+            val label = clean.displayLabel.ifBlank {
+                ProductVariantEngine.formatPackSpecLabel(VariantMigrationAndStockHelper.toSpec(clean))
+            }
+            clean.copy(displayLabel = label)
+        }
+        dao.replaceSellerVariantsForProductAtomically(productId, normalized, now)
+        if (normalized.isNotEmpty()) {
+            dao.setSellerItemEnabled(productId, true, now)
+        }
+        _statusMessage.value = "Saved ${normalized.size} variation(s)"
+    }
+
+    fun deleteSellerVariant(productId: Int, variantCode: Int) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        dao.deleteSellerVariant(productId, variantCode)
+        dao.syncParentSummaryFromVariants(productId, now)
+        _statusMessage.value = "Removed variant #V$variantCode"
+    }
+
+    fun breakSellerBaleToPacks(
+        productId: Int,
+        baleVariantCode: Int,
+        targetSingleVariantCode: Int,
+        balesToBreak: Int = 1
+    ) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        val ok = dao.breakSellerBaleToPacksAtomically(
+            productId,
+            baleVariantCode,
+            targetSingleVariantCode,
+            balesToBreak.coerceAtLeast(1),
+            now
+        )
+        _statusMessage.value = if (ok) {
+            "Bale broken cleanly -> single packs stock updated"
+        } else {
+            "Cannot break bale: check bale stock and matching single-pack variant"
+        }
+    }
+
+    fun buildSellerVariantBoardS2Frames(useFountainForLarge: Boolean = true): List<String> {
+        val p = sellerProfile.value ?: return emptyList()
+        val entities = allSellerVariants.value
+        if (entities.isEmpty()) return emptyList()
+        val specs = entities.map { VariantMigrationAndStockHelper.toSpec(it) }
+        val board = VariantMatrixQrCodec.ShopBoardS2Payload(
+            catalogVersion = MasterCatalogSeeder.CURRENT_CATALOG_VERSION,
+            shopId = p.shopId,
+            shopName = p.shopName,
+            epochMinutes = System.currentTimeMillis() / 60000L,
+            variants = specs,
+            boardValidUntil = 0L,
+            upiVpa = p.upiVpa,
+            shopMobile = _sellerMobile.value,
+            shopArea = p.shopArea,
+            langCode = activeLangCode()
+        )
+        val s2Frames = VariantMatrixQrCodec.encodeShopS2(board)
+        return if (useFountainForLarge && s2Frames.size > 3) {
+            VariantMatrixQrCodec.encodeShopS2Fountain(board)
+        } else {
+            s2Frames
+        }
+    }
+
+    fun buildCategorySplitVariantBoardsS2(): Map<String, List<String>> {
+        val p = sellerProfile.value ?: return emptyMap()
+        val entities = allSellerVariants.value
+        if (entities.isEmpty()) return emptyMap()
+        val specs = entities.map { VariantMigrationAndStockHelper.toSpec(it) }
+        val board = VariantMatrixQrCodec.ShopBoardS2Payload(
+            catalogVersion = MasterCatalogSeeder.CURRENT_CATALOG_VERSION,
+            shopId = p.shopId,
+            shopName = p.shopName,
+            epochMinutes = System.currentTimeMillis() / 60000L,
+            variants = specs,
+            boardValidUntil = 0L,
+            upiVpa = p.upiVpa,
+            shopMobile = _sellerMobile.value,
+            shopArea = p.shopArea,
+            langCode = activeLangCode()
+        )
+        val catMap = rawSellerCatalog.value.associate { it.productId to it.categoryCode }
+        return VariantMatrixQrCodec.encodeCategorySplitBoardsS2(board, catMap)
+    }
+
+    fun buildDailyDeltaS2DFrames(
+        baseCatalogVersion: Int,
+        overrides: List<VariantMatrixQrCodec.DailyDeltaOverride>
+    ): List<String> {
+        val p = sellerProfile.value ?: return emptyList()
+        val sorted = allSellerVariants.value.sortedWith { a, b ->
+            val c = a.productId.compareTo(b.productId)
+            if (c != 0) c else a.variantCode.compareTo(b.variantCode)
+        }
+        val bits = BooleanArray(sorted.size) { i -> sorted[i].isAvailable }
+        val delta = VariantMatrixQrCodec.ShopDailyDeltaS2DPayload(
+            shopId = p.shopId,
+            baseCatalogVersion = baseCatalogVersion,
+            newCatalogVersion = MasterCatalogSeeder.CURRENT_CATALOG_VERSION,
+            epochMinutes = System.currentTimeMillis() / 60000L,
+            availabilityBits = bits,
+            overrides = overrides
+        )
+        return VariantMatrixQrCodec.encodeDailyDeltaS2D(delta)
+    }
 }
