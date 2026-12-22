@@ -894,14 +894,36 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         }
     }
     @OptIn(kotlinx.coroutines.FlowPreview::class)
-    val sellerShopBoardQrFrames = combine(sellerProfile, rawSellerCatalog, _sellerMobile, _indiaLangCode) { p, _, _, _ -> p }.debounce(150L).map { buildSellerShopBoardQrFrames() }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), emptyList())
-    fun buildSellerShopBoardQrFrames(): List<String> {
+    val sellerShopBoardQrFrames = combine(sellerProfile, rawSellerCatalog, dao.observeAllSellerVariants(), _sellerMobile, _indiaLangCode) { p, _, vars, _, _ -> p to vars }.debounce(150L).map { (_, vars) -> buildSellerShopBoardQrFrames(vars) }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), emptyList())
+    fun buildSellerShopBoardQrFrames(overrideVariants: List<SellerProductVariantEntity>? = null): List<String> {
         val p = sellerProfile.value ?: return emptyList()
+        val vars = overrideVariants ?: allSellerVariants.value
+        if (vars.isNotEmpty()) {
+            val specs = vars.map { VariantMigrationAndStockHelper.toSpec(it) }
+            val board = VariantMatrixQrCodec.ShopBoardS2Payload(
+                catalogVersion = MasterCatalogSeeder.CURRENT_CATALOG_VERSION,
+                shopId = p.shopId,
+                shopName = p.shopName,
+                epochMinutes = System.currentTimeMillis() / 60000L,
+                variants = specs,
+                boardValidUntil = 0L,
+                upiVpa = p.upiVpa,
+                shopMobile = _sellerMobile.value,
+                shopArea = p.shopArea,
+                langCode = activeLangCode()
+            )
+            val s2Frames = VariantMatrixQrCodec.encodeShopS2(board)
+            return if (s2Frames.size > 3) VariantMatrixQrCodec.encodeShopS2Fountain(board) else s2Frames
+        }
         val quotes = rawSellerCatalog.value.filter { it.isEnabledInShop && it.pricePaise > 0L }.map { QrCodec.SellerItemQuote(it.productId, it.pricePaise, it.qualityGrade, it.stockStatus.coerceIn(0, 2), it.stockQtyMilli, it.bulkMinQtyMilli, it.bulkPricePaise, it.minOrderMilli, it.stepQtyMilli, it.varietyTag) }
         return QrCodec.encodeSellerBoardBinary(QrCodec.SellerBoardPayload(MasterCatalogSeeder.CURRENT_CATALOG_VERSION, p.shopId, p.shopName, System.currentTimeMillis() / 60000L, quotes, 0L, p.upiVpa, _sellerMobile.value, p.shopArea, activeLangCode()))
     }
     fun buildDynamicUpiQrForOrder(amtP: Long, note: String): String? { val p = sellerProfile.value ?: return null; if (p.upiVpa.isBlank() || amtP <= 0L) return null; return runCatching { QrFirewall.buildDynamicUpiQr(p.upiVpa, p.upiPayeeName.ifBlank { p.shopName }, amtP, note) }.getOrNull() }
     fun handleScannedBuyerCartQr(qrText: String) = viewModelScope.launch {
+        if (qrText.startsWith(VariantMatrixQrCodec.PREFIX_B2)) {
+            handleScannedBuyerCartB2Qr(qrText)
+            return@launch
+        }
         try { val p = sellerProfile.value ?: run { _statusMessage.value = "Create Shop Name first."; return@launch }; val cart = QrCodec.decodeBuyerCart(qrText); activeCartNonce = cart.cartNonce; val base = SellerOperationsEngine.buildPackingChecklist(p.shopId, cart, dao.getAllMasterProducts().associateBy { it.productId }, dao.getAllSellerItems().associateBy { it.productId }, posReservedByProductTier.value); val matched = SellerOperationsEngine.matchUdhaarByMobile(cart.buyerMobile, customerUdhaar.value); _packingSummary.value = if (matched != null) base.copy(matchedCustomerId = matched.customerId, matchedUdhaarPaise = matched.balancePaise, matchedCustomerAlias = matched.alias) else base; _lastReceiptQr.value = null; if (matched != null && matched.balancePaise > 0L) _statusMessage.value = "Matched ${matched.alias} • Udhaar Due: ${CatalogFilterEngine.formatRs(matched.balancePaise)}" } catch (e: Exception) { _statusMessage.value = "Invalid Cart QR: ${e.message}" }
     }
     fun clearPackingSession() { _packingSummary.value = null; _lastReceiptQr.value = null; _lastReceiptQrFrames.value = emptyList(); activeCartNonce = "" }
@@ -969,6 +991,14 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private fun clearBundleUndoSnapshot() { bundleUndoJob?.cancel(); bundleUndoJob = null; bundleUndoSnapshot = null; _bundleUndoLabel.value = null }
     fun selectBuyerShop(shopId: String?) { clearBundleUndoSnapshot(); _selectedBuyerShopId.value = shopId; if (shopId.isNullOrBlank()) prefs.edit().remove("last_shop_id").apply() else prefs.edit().putString("last_shop_id", shopId).apply() }
     fun handleScannedShopBoardQr(qrText: String) = viewModelScope.launch {
+        if (qrText.startsWith(VariantMatrixQrCodec.PREFIX_S2D)) {
+            handleScannedShopDailyDeltaS2D(qrText)
+            return@launch
+        }
+        if (qrText.startsWith(VariantMatrixQrCodec.PREFIX_S2)) {
+            handleScannedShopBoardS2(qrText)
+            return@launch
+        }
         try {
             val b = QrCodec.decodeSellerBoard(qrText); val now = System.currentTimeMillis()
             val prevShop = savedShops.value.firstOrNull { it.shopId == b.shopId }
@@ -1068,6 +1098,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val sid = activeBuyerShopKey()
         val visible = activeBuyerCart.value
         viewModelScope.launch {
+            dao.clearBuyerCartVariantsForShop(sid)
             val prior = dao.getCartForShopOnce(sid).ifEmpty { visible }
             val tierSnap = BuyerMultiTierCartStore.snapshotShopTiers(getApplication(), sid)
             val keys = (prior.map { it.shopId } + sid + if (sid == HOME_MARKET_SHOP_ID) "" else sid).distinct()
@@ -1151,6 +1182,10 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     }
     fun buildBuyerCartQrFrames(): List<String> {
         val sid = _selectedBuyerShopId.value?.takeIf { it.isNotBlank() && it != HOME_MARKET_SHOP_ID } ?: return emptyList()
+        val varCart = activeBuyerCartVariants.value.filter { it.qtyMilli > 0L && it.productId !in heldCartIds.value }
+        if (varCart.isNotEmpty()) {
+            return buildBuyerCartB2FramesFor(sid, varCart)
+        }
         val c = activeBuyerCart.value; if (c.isEmpty()) return emptyList()
         val catMap = rawBuyerCatalog.value.associateBy { it.productId }; val held = heldCartIds.value
         val avail = c.filter { it.productId !in held && catMap[it.productId]?.isEnabledInShop != false }
@@ -1633,5 +1668,334 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             overrides = overrides
         )
         return VariantMatrixQrCodec.encodeDailyDeltaS2D(delta)
+    }
+
+    // ========== VARIANT MATRIX V3 (BUYER & HANDSHAKE WIRING - V6.2C) ==========
+
+    val activeBuyerShopVariants = _selectedBuyerShopId
+        .flatMapLatest { s -> dao.observeBuyerVariantsForShop(s?.ifBlank { HOME_MARKET_SHOP_ID } ?: HOME_MARKET_SHOP_ID) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeBuyerVariantsByProduct = activeBuyerShopVariants
+        .map { list -> list.groupBy { it.productId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val activeBuyerCartVariants = _selectedBuyerShopId
+        .flatMapLatest { s -> dao.observeBuyerCartVariants(s?.ifBlank { HOME_MARKET_SHOP_ID } ?: HOME_MARKET_SHOP_ID) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeBuyerCartVariantsByProduct = activeBuyerCartVariants
+        .map { list -> list.groupBy { it.productId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    fun setBuyerVariantCartQty(
+        productId: Int,
+        variantCode: Int,
+        rawQtyMilli: Long,
+        sellingPricePaise: Long,
+        packModeCode: Int,
+        lockMode: VariantBillingLock = VariantBillingLock.LOCK_QTY,
+        targetRupeesPaise: Long = 0L
+    ) {
+        clearBundleUndoSnapshot()
+        val sid = activeBuyerShopKey()
+        val mode = VariantPackMode.fromCode(packModeCode)
+        val safeQty = if (rawQtyMilli <= 0L) 0L else ProductVariantEngine.sanitizeQtyMilli(rawQtyMilli, mode)
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            if (safeQty <= 0L) {
+                dao.deleteBuyerCartVariant(sid, productId, variantCode)
+            } else {
+                dao.upsertBuyerCartVariant(
+                    BuyerCartVariantEntity(
+                        shopId = sid,
+                        productId = productId,
+                        variantCode = variantCode,
+                        qtyMilli = safeQty,
+                        snapshotPricePaise = sellingPricePaise.coerceAtLeast(0L),
+                        billingLockMode = lockMode.name,
+                        targetRupeesPaise = if (lockMode == VariantBillingLock.LOCK_RUPEE) targetRupeesPaise.coerceAtLeast(0L) else 0L,
+                        addedAt = now
+                    )
+                )
+            }
+            val prodLines = dao.getBuyerCartVariantsOnce(sid).filter { it.productId == productId && it.qtyMilli > 0L }
+            val parentTotalQty = prodLines.sumOf { it.qtyMilli }
+            val parentPrice = prodLines.firstOrNull { it.snapshotPricePaise > 0L }?.snapshotPricePaise ?: sellingPricePaise
+            setBuyerCartQuantity(productId, parentTotalQty, parentPrice)
+        }
+    }
+
+    private fun buildBuyerCartB2FramesFor(shopId: String, items: List<BuyerCartVariantEntity>): List<String> {
+        val alias = buyerProfile.value?.buyerAlias?.ifBlank { "B636" } ?: "B636"
+        val m = System.currentTimeMillis() / 60000L
+        val h = items.sumOf { it.productId * 31 + it.variantCode * 17 + it.qtyMilli.toInt() } and 0xFFFF
+        val lines = items.map { e ->
+            val lock = runCatching { VariantBillingLock.valueOf(e.billingLockMode) }
+                .getOrDefault(VariantBillingLock.LOCK_QTY)
+            VariantMatrixQrCodec.CartLineB2(
+                productId = e.productId,
+                variantCode = e.variantCode,
+                qtyMilli = e.qtyMilli,
+                lockMode = lock,
+                targetRupeesPaise = e.targetRupeesPaise
+            )
+        }
+        val payload = VariantMatrixQrCodec.BuyerCartB2Payload(
+            shopId = shopId,
+            buyerAlias = alias,
+            epochMinutes = m,
+            items = lines,
+            cartNonce = "${m}_$h",
+            buyerMobile = _buyerMobile.value,
+            buyerArea = _buyerArea.value,
+            langCode = activeLangCode()
+        )
+        return VariantMatrixQrCodec.encodeCartB2(payload, _includeIdentityInCartQr.value)
+    }
+
+    private fun buildRollupShopPrices(shopId: String, specs: List<ProductVariantSpec>): List<BuyerShopPriceEntity> {
+        return specs.groupBy { it.productId }.map { (pid, list) ->
+            val minPrice = list.filter { it.isAvailable && it.sellingPricePaise > 0L }
+                .minOfOrNull { it.sellingPricePaise }
+                ?: list.filter { it.sellingPricePaise > 0L }.minOfOrNull { it.sellingPricePaise }
+                ?: 0L
+            val anyAvail = list.any { it.isAvailable }
+            val tracked = list.filter { it.stockTracked }
+            val totalTrackedStock = tracked.sumOf { it.stockQtyMilli.coerceAtLeast(0L) }
+            val stockStatus = when {
+                !anyAvail -> 0
+                tracked.isNotEmpty() && list.all { it.stockTracked } && totalTrackedStock <= 0L -> 0
+                else -> 1
+            }
+            BuyerShopPriceEntity(shopId, pid, minPrice, "A", stockStatus, totalTrackedStock, 0L, 0L, 100L, 100L, "")
+        }
+    }
+
+    private suspend fun handleScannedShopBoardS2(qrText: String) {
+        try {
+            val b = VariantMatrixQrCodec.decodeShopS2(qrText)
+            val now = System.currentTimeMillis()
+            val prevShop = savedShops.value.firstOrNull { it.shopId == b.shopId }
+            val lm = listOf(b.shopArea, b.shopMobile)
+                .filter { it.isNotBlank() }
+                .joinToString(" • ")
+                .ifBlank { prevShop?.shopLandmark.orEmpty() }
+            val shopEntity = BuyerSavedShopEntity(
+                b.shopId,
+                b.shopName,
+                b.catalogVersion,
+                now,
+                lm,
+                prevShop?.isFavorite ?: false,
+                b.boardValidUntil,
+                b.upiVpa
+            )
+            val buyerVariants = b.variants.map { spec ->
+                VariantMigrationAndStockHelper.toBuyerEntity(b.shopId, spec, now)
+            }
+            val rollupPrices = buildRollupShopPrices(b.shopId, b.variants)
+            dao.replaceShopVariantsSnapshot(shopEntity, rollupPrices, buyerVariants)
+            val homeCart = dao.getCartForShopOnce(HOME_MARKET_SHOP_ID)
+            if (homeCart.isNotEmpty()) {
+                val pMap = rollupPrices.associate { it.productId to it.pricePaise }
+                BuyerMultiTierCartStore.migrateShopTiers(getApplication(), HOME_MARKET_SHOP_ID, b.shopId, homeCart.map { it.productId })
+                homeCart.forEach { hc ->
+                    dao.upsertCartItem(BuyerCartItemEntity(b.shopId, hc.productId, hc.qtyMilli, pMap[hc.productId] ?: 0L, now))
+                }
+                dao.clearShopCart(HOME_MARKET_SHOP_ID)
+            }
+            selectBuyerShop(b.shopId)
+            _statusMessage.value = "Synced '${b.shopName}' (${b.variants.size} variants across ${rollupPrices.size} items)"
+        } catch (e: Exception) {
+            _statusMessage.value = "Invalid S2 Shop QR: ${e.message}"
+        }
+    }
+
+    private suspend fun handleScannedShopDailyDeltaS2D(qrText: String) {
+        try {
+            val delta = VariantMatrixQrCodec.decodeDailyDeltaS2D(qrText)
+            val existingEntities = dao.getBuyerVariantsForShop(delta.shopId)
+            if (existingEntities.isEmpty()) {
+                _statusMessage.value = "Scan this shop's full S2 QR first before applying Daily Update QR."
+                return
+            }
+            val now = System.currentTimeMillis()
+            val prevShop = savedShops.value.firstOrNull { it.shopId == delta.shopId }
+            val baseSpecs = existingEntities.map { VariantMigrationAndStockHelper.toSpec(it) }
+            val updatedSpecs = VariantMatrixQrCodec.applyDailyDelta(baseSpecs, delta)
+            val updatedEntities = updatedSpecs.map { spec ->
+                VariantMigrationAndStockHelper.toBuyerEntity(delta.shopId, spec, now)
+            }
+            val rollupPrices = buildRollupShopPrices(delta.shopId, updatedSpecs)
+            val shopEntity = BuyerSavedShopEntity(
+                delta.shopId,
+                prevShop?.shopName ?: delta.shopId,
+                delta.newCatalogVersion,
+                now,
+                prevShop?.shopLandmark.orEmpty(),
+                prevShop?.isFavorite ?: false,
+                prevShop?.boardValidUntil ?: 0L,
+                prevShop?.upiVpa.orEmpty()
+            )
+            dao.replaceShopVariantsSnapshot(shopEntity, rollupPrices, updatedEntities)
+            selectBuyerShop(delta.shopId)
+            _statusMessage.value = "1-Sec Daily Sync: '${shopEntity.shopName}' (${updatedSpecs.size} variants updated)"
+        } catch (e: Exception) {
+            _statusMessage.value = "Invalid Daily Delta QR: ${e.message}"
+        }
+    }
+
+    private suspend fun handleScannedBuyerCartB2Qr(qrText: String) {
+        try {
+            val p = sellerProfile.value ?: run {
+                _statusMessage.value = "Create Shop Name first."
+                return
+            }
+            val cart = VariantMatrixQrCodec.decodeCartB2(qrText)
+            activeCartNonce = cart.cartNonce
+            if (cart.shopId != p.shopId) {
+                _packingSummary.value = CounterPackingSummary(
+                    isWrongShop = true,
+                    buyerAlias = cart.buyerAlias,
+                    lines = emptyList(),
+                    activeBillPaise = 0L,
+                    totalCogsPaise = 0L,
+                    unavailableCount = 0,
+                    buyerMobile = cart.buyerMobile,
+                    buyerArea = cart.buyerArea,
+                    buyerLangCode = cart.langCode
+                )
+                _lastReceiptQr.value = null
+                return
+            }
+            val masterMap = dao.getAllMasterProducts().associateBy { it.productId }
+            val variantMap = dao.getAllSellerVariants().associateBy { it.productId to it.variantCode }
+            val lines = ArrayList<CounterPackingLine>(cart.items.size)
+            var activeTotal = 0L
+            var totalCogs = 0L
+            var unavail = 0
+            var clamped = 0
+
+            for (ln in cart.items) {
+                val mp = masterMap[ln.productId]
+                val baseEn = mp?.nameEn ?: "Item #${ln.productId}"
+                val baseTa = mp?.nameTa ?: baseEn
+                val baseUnit = mp?.unit ?: "pc"
+                val sv = variantMap[ln.productId to ln.variantCode]
+                val tKey = "V${ln.variantCode}"
+                if (sv == null || !sv.isAvailable || sv.sellingPricePaise <= 0L) {
+                    unavail++
+                    val tag = VariantMigrationAndStockHelper.formatSnapshotVariantTag(ln.variantCode)
+                    lines.add(
+                        CounterPackingLine(
+                            productId = ln.productId,
+                            nameEn = baseEn + tag,
+                            nameTa = baseTa + tag,
+                            unit = baseUnit,
+                            qtyMilli = 0L,
+                            liveUnitPricePaise = sv?.sellingPricePaise ?: 0L,
+                            lineTotalPaise = 0L,
+                            lineCogsPaise = 0L,
+                            status = LineStatus.SOLD_OUT_OR_HIDDEN,
+                            requestedQtyMilli = ln.qtyMilli,
+                            availableStockMilli = 0L,
+                            tierKey = tKey
+                        )
+                    )
+                    continue
+                }
+                val spec = VariantMigrationAndStockHelper.toSpec(sv)
+                val safeQty = ProductVariantEngine.sanitizeQtyMilli(ln.qtyMilli, spec.packMode)
+                val avail = if (sv.stockTracked) sv.stockQtyMilli.coerceAtLeast(0L) else Long.MAX_VALUE
+                val finalQty = if (sv.stockTracked) safeQty.coerceAtMost(avail) else safeQty
+                val lbl = sv.displayLabel.ifBlank { ProductVariantEngine.formatPackSpecLabel(spec) }
+                val desc = listOf(sv.brandName, lbl).filter { it.isNotBlank() }.joinToString(" ")
+                val tag = VariantMigrationAndStockHelper.formatSnapshotVariantTag(sv.variantCode)
+                val fullEn = if (desc.isNotBlank()) "$baseEn • $desc$tag" else "$baseEn$tag"
+                val fullTa = if (desc.isNotBlank()) "$baseTa • $desc$tag" else "$baseTa$tag"
+                val lineUnit = if (spec.packMode.isPackagedFixed) "pc" else spec.measure.baseUnit
+
+                if (sv.stockTracked && finalQty <= 0L) {
+                    unavail++
+                    lines.add(
+                        CounterPackingLine(
+                            productId = ln.productId,
+                            nameEn = fullEn,
+                            nameTa = fullTa,
+                            unit = lineUnit,
+                            qtyMilli = 0L,
+                            liveUnitPricePaise = sv.sellingPricePaise,
+                            lineTotalPaise = 0L,
+                            lineCogsPaise = 0L,
+                            status = LineStatus.SOLD_OUT_OR_HIDDEN,
+                            requestedQtyMilli = safeQty,
+                            availableStockMilli = 0L,
+                            tierKey = tKey
+                        )
+                    )
+                    continue
+                }
+                val isClamped = sv.stockTracked && finalQty < safeQty
+                if (isClamped) clamped++
+                val isRupeeLock = ln.lockMode == VariantBillingLock.LOCK_RUPEE &&
+                    ln.targetRupeesPaise > 0L &&
+                    !spec.packMode.isPackagedFixed &&
+                    !isClamped
+                val lineTotal = if (isRupeeLock) {
+                    ln.targetRupeesPaise
+                } else {
+                    SellerOperationsEngine.computeLinePaise(finalQty, sv.sellingPricePaise)
+                }
+                val lineCogs = SellerOperationsEngine.computeLinePaise(finalQty, sv.costPricePaise)
+                activeTotal += lineTotal
+                totalCogs += lineCogs
+                lines.add(
+                    CounterPackingLine(
+                        productId = ln.productId,
+                        nameEn = fullEn,
+                        nameTa = fullTa,
+                        unit = lineUnit,
+                        qtyMilli = finalQty,
+                        liveUnitPricePaise = sv.sellingPricePaise,
+                        lineTotalPaise = lineTotal,
+                        lineCogsPaise = lineCogs,
+                        status = if (isClamped) LineStatus.PARTIAL_CLAMPED else LineStatus.OK,
+                        requestedQtyMilli = safeQty,
+                        availableStockMilli = if (sv.stockTracked) avail else finalQty,
+                        tierKey = tKey
+                    )
+                )
+            }
+
+            val base = CounterPackingSummary(
+                isWrongShop = false,
+                buyerAlias = cart.buyerAlias,
+                lines = lines,
+                activeBillPaise = activeTotal,
+                totalCogsPaise = totalCogs,
+                unavailableCount = unavail,
+                clampedCount = clamped,
+                buyerMobile = cart.buyerMobile,
+                buyerArea = cart.buyerArea,
+                buyerLangCode = cart.langCode
+            )
+            val matched = SellerOperationsEngine.matchUdhaarByMobile(cart.buyerMobile, customerUdhaar.value)
+            _packingSummary.value = if (matched != null) {
+                base.copy(
+                    matchedCustomerId = matched.customerId,
+                    matchedUdhaarPaise = matched.balancePaise,
+                    matchedCustomerAlias = matched.alias
+                )
+            } else {
+                base
+            }
+            _lastReceiptQr.value = null
+            if (matched != null && matched.balancePaise > 0L) {
+                _statusMessage.value = "Matched ${matched.alias} • Udhaar Due: ${CatalogFilterEngine.formatRs(matched.balancePaise)}"
+            }
+        } catch (e: Exception) {
+            _statusMessage.value = "Invalid B2 Cart QR: ${e.message}"
+        }
     }
 }
