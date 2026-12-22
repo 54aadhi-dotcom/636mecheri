@@ -120,6 +120,7 @@ fun MecheriRootApp(
     val buyerMobile by vm.buyerMobile.collectAsStateWithLifecycle()
     val buyerArea by vm.buyerArea.collectAsStateWithLifecycle()
     val includeIdentityInCartQr by vm.includeIdentityInCartQr.collectAsStateWithLifecycle()
+    val sellerVariantsByProduct by vm.sellerVariantsByProduct.collectAsStateWithLifecycle()
 
     var roleChosen by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable(role) { mutableStateOf(0) }
@@ -129,6 +130,7 @@ fun MecheriRootApp(
     var showFilter by remember { mutableStateOf(false) }
     var showCustom by remember { mutableStateOf(false) }
     var simpleRateItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
+    var variantMatrixItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
     var scrollToTopTick by remember { mutableStateOf(0) }
     val qrGate = remember { QrPreFilterGate() }
 
@@ -513,7 +515,42 @@ fun MecheriRootApp(
                             item = it,
                             onSave = { pr, co, gr, st, qty, bMin, bPr, vTag -> vm.updateSellerItemFull(it.productId, pr, co, gr, st, qty, bMin, bPr, vTag); simpleRateItem = null },
                             onDismiss = { simpleRateItem = null },
-                            onSaveWithWaste = { pr, co, gr, st, qty, bMin, bPr, vTag, wMoves -> vm.updateSellerItemFull(it.productId, pr, co, gr, st, qty, bMin, bPr, vTag, wMoves); simpleRateItem = null }
+                            onSaveWithWaste = { pr, co, gr, st, qty, bMin, bPr, vTag, wMoves -> vm.updateSellerItemFull(it.productId, pr, co, gr, st, qty, bMin, bPr, vTag, wMoves); simpleRateItem = null },
+                            variantCount = sellerVariantsByProduct[it.productId]?.size ?: 0,
+                            onOpenVariantMatrix = { variantMatrixItem = it; simpleRateItem = null }
+                        )
+                    }
+                    variantMatrixItem?.let { matItem ->
+                        SellerVariantMatrixDialog(
+                            item = matItem,
+                            variants = sellerVariantsByProduct[matItem.productId].orEmpty(),
+                            onSaveVariant = { vCode, subCode, brand, style, modeCode, mCode, netM, pCnt, sellP, tracked, sQty, avail ->
+                                vm.saveSellerVariant(
+                                    productId = matItem.productId,
+                                    variantCode = vCode,
+                                    subTypeCode = subCode,
+                                    brandName = brand,
+                                    variantStyle = style,
+                                    packModeCode = modeCode,
+                                    measureCode = mCode,
+                                    unitNetMilli = netM,
+                                    packCount = pCnt,
+                                    sellingPricePaise = sellP,
+                                    stockTracked = tracked,
+                                    stockQtyMilli = sQty,
+                                    isAvailable = avail
+                                )
+                            },
+                            onReplaceVariants = { updatedList ->
+                                vm.replaceSellerVariantsForProduct(matItem.productId, updatedList)
+                            },
+                            onDeleteVariant = { vCode ->
+                                vm.deleteSellerVariant(matItem.productId, vCode)
+                            },
+                            onBreakBale = { baleCode, singleCode, bales ->
+                                vm.breakSellerBaleToPacks(matItem.productId, baleCode, singleCode, bales)
+                            },
+                            onDismiss = { variantMatrixItem = null }
                         )
                     }
                     if (showSort) SortDialog(filter.sortOption, { o -> vm.updateFilter { it.copy(sortOption = o) } }, { showSort = false })
