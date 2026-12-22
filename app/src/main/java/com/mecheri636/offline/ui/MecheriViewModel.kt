@@ -1881,7 +1881,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
                 val mp = masterMap[ln.productId]
                 val baseEn = mp?.nameEn ?: "Item #${ln.productId}"
                 val baseTa = mp?.nameTa ?: baseEn
-                val baseUnit = mp?.unit ?: "pc"
+                val baseUnit = "pc"
                 val sv = variantMap[ln.productId to ln.variantCode]
                 val tKey = "V${ln.variantCode}"
                 if (sv == null || !sv.isAvailable || sv.sellingPricePaise <= 0L) {
