@@ -121,6 +121,8 @@ fun MecheriRootApp(
     val buyerArea by vm.buyerArea.collectAsStateWithLifecycle()
     val includeIdentityInCartQr by vm.includeIdentityInCartQr.collectAsStateWithLifecycle()
     val sellerVariantsByProduct by vm.sellerVariantsByProduct.collectAsStateWithLifecycle()
+    val buyerVariantsByProduct by vm.activeBuyerVariantsByProduct.collectAsStateWithLifecycle()
+    val buyerCartVariantsByProduct by vm.activeBuyerCartVariantsByProduct.collectAsStateWithLifecycle()
 
     var roleChosen by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable(role) { mutableStateOf(0) }
@@ -131,6 +133,7 @@ fun MecheriRootApp(
     var showCustom by remember { mutableStateOf(false) }
     var simpleRateItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
     var variantMatrixItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
+    var buyerVariantPickerItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
     var scrollToTopTick by remember { mutableStateOf(0) }
     val qrGate = remember { QrPreFilterGate() }
 
@@ -415,7 +418,7 @@ fun MecheriRootApp(
                                                     )
                                                 }
                                             }
-                                        ) { it -> if (it.isEnabledInShop) vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) }
+                                        ) { it -> if (buyerVariantsByProduct[it.productId].orEmpty().isNotEmpty()) { buyerVariantPickerItem = it } else if (it.isEnabledInShop) { vm.setBuyerCartQuantity(it.productId, it.buyerCartQtyMilli + if (it.unit == "kg") 250L else 1000L, it.pricePaise) } }
                                         if (showHiddenDialog) {
                                             val allSellerById = remember(rawSellerItems) { rawSellerItems.associateBy { it.productId } }
                                             AlertDialog(
@@ -477,7 +480,15 @@ fun MecheriRootApp(
                                             { _, _ -> }, { m -> vm.updateFilter { it.copy(viewMode = m) } },
                                             vm::showStatus, scrollToTopTick, bLbl, false, { selectedTab = 1 },
                                             cartUndoLabel, if (cartUndoLabel != null) ({ vm.undoLastCartAction() }) else null,
-                                            showAdvancedControls = buyerToolsOpen
+                                            showAdvancedControls = buyerToolsOpen,
+                                            onBuyerOpenVariants = { item ->
+                                                if (buyerVariantsByProduct[item.productId].orEmpty().isNotEmpty()) {
+                                                    buyerVariantPickerItem = item
+                                                    true
+                                                } else {
+                                                    false
+                                                }
+                                            }
                                         )
                                     }
                                     else -> SimpleBuyerCartScreen(
@@ -551,6 +562,25 @@ fun MecheriRootApp(
                                 vm.breakSellerBaleToPacks(matItem.productId, baleCode, singleCode, bales)
                             },
                             onDismiss = { variantMatrixItem = null }
+                        )
+                    }
+                    buyerVariantPickerItem?.let { bItem ->
+                        BuyerVariantPickerDialog(
+                            item = bItem,
+                            variants = buyerVariantsByProduct[bItem.productId].orEmpty(),
+                            cartLines = buyerCartVariantsByProduct[bItem.productId].orEmpty(),
+                            onSetVariantQty = { vCode, rawQty, sellP, modeCode, lockMode, targetRs ->
+                                vm.setBuyerVariantCartQty(
+                                    productId = bItem.productId,
+                                    variantCode = vCode,
+                                    rawQtyMilli = rawQty,
+                                    sellingPricePaise = sellP,
+                                    packModeCode = modeCode,
+                                    lockMode = lockMode,
+                                    targetRupeesPaise = targetRs
+                                )
+                            },
+                            onDismiss = { buyerVariantPickerItem = null }
                         )
                     }
                     if (showSort) SortDialog(filter.sortOption, { o -> vm.updateFilter { it.copy(sortOption = o) } }, { showSort = false })

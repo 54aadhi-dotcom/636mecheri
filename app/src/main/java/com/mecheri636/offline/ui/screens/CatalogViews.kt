@@ -218,7 +218,8 @@ fun MultiViewCatalogBrowser(
     onOpenCart: (() -> Unit)? = null,
     undoLabel: String? = null,
     onUndo: (() -> Unit)? = null,
-    showAdvancedControls: Boolean = false
+    showAdvancedControls: Boolean = false,
+    onBuyerOpenVariants: ((CatalogDisplayItem) -> Boolean)? = null
 ) {
     var expandedId by remember { mutableStateOf<Int?>(null) }
     var zoomedItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
@@ -307,7 +308,9 @@ fun MultiViewCatalogBrowser(
         { onUndo?.invoke() }
     )
     val onTap: (CatalogDisplayItem) -> Unit = { item ->
-        if (customization.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD ||
+        if (role == UserRole.BUYER && onBuyerOpenVariants?.invoke(item) == true) {
+            // Opened adaptive BuyerVariantPickerDialog
+        } else if (customization.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD ||
             (filter.viewMode != ViewMode.ACCORDION_HEADERS && filter.viewMode != ViewMode.COMPACT_LIST)
         ) {
             zoomedItem = item
