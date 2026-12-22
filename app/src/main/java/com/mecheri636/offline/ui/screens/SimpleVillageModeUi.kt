@@ -17,8 +17,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mecheri636.offline.data.db.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.alpha
 import com.mecheri636.offline.domain.AZIndexHelper
 import com.mecheri636.offline.domain.AccountingMath
+import com.mecheri636.offline.domain.ProductVariantEngine
+import com.mecheri636.offline.domain.SellerOperationsEngine
+import com.mecheri636.offline.domain.VariantBillingLock
+import com.mecheri636.offline.domain.VariantMigrationAndStockHelper
+import com.mecheri636.offline.domain.VariantSubType
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.mecheri636.offline.security.OfflineAuditReport
 import com.mecheri636.offline.ui.catalog.*
 
@@ -41,7 +52,12 @@ fun SimpleBuyerCartScreen(
     onSwapCartItem: (Int, Int, Long, Long) -> Unit = { _, _, _, _ -> },
     onClearCart: () -> Unit,
     onScanShopQr: () -> Unit,
-    onScanReceiptQr: () -> Unit = {}
+    onScanReceiptQr: () -> Unit = {},
+    shopVariantsByProduct: Map<Int, List<BuyerShopVariantEntity>> = emptyMap(),
+    cartVariantsByProduct: Map<Int, List<BuyerCartVariantEntity>> = emptyMap(),
+    lastSyncedAtMs: Long = 0L,
+    onSetVariantCartQty: ((Int, Int, Long, Long, Int, VariantBillingLock, Long) -> Unit)? = null,
+    onOpenVariantPicker: ((CatalogDisplayItem) -> Unit)? = null
 ) {
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
@@ -51,11 +67,41 @@ fun SimpleBuyerCartScreen(
     LaunchedEffect(storeVer) { if (storeVer > 0) gradeTick++ }
 
     val activeCart = remember(cartItems, heldCartIds) { cartItems.filter { it.productId !in heldCartIds } }
-    val estTotal = remember(activeCart, catalogMap, gradeTick) {
-        activeCart.sumOf { ci -> BuyerMultiTierCartStore.computeItemTotalPaise(ctx, ci, catalogMap[ci.productId]) }
+    val activeLineCount = remember(activeCart, cartVariantsByProduct, isHomeList) {
+        activeCart.sumOf { ci ->
+            val vc = if (isHomeList) 0 else cartVariantsByProduct[ci.productId].orEmpty().count { it.qtyMilli > 0L }
+            if (vc > 0) vc else 1
+        }
     }
-    val mismatchItems = remember(activeCart, catalogMap, isHomeList, gradeTick) {
-        if (isHomeList) emptyList() else activeCart.filter { ci -> BuyerMultiTierCartStore.hasMismatch(ctx, ci, catalogMap[ci.productId]) }
+    val estTotal = remember(activeCart, catalogMap, shopVariantsByProduct, cartVariantsByProduct, isHomeList, gradeTick) {
+        activeCart.sumOf { ci ->
+            val vLines = if (isHomeList) emptyList() else cartVariantsByProduct[ci.productId].orEmpty().filter { it.qtyMilli > 0L }
+            val shopVars = shopVariantsByProduct[ci.productId].orEmpty()
+            if (vLines.isNotEmpty() && shopVars.isNotEmpty()) {
+                vLines.sumOf { vl ->
+                    val sv = shopVars.firstOrNull { it.variantCode == vl.variantCode }
+                    if (sv == null || !sv.isAvailable) 0L
+                    else if (vl.billingLockMode == VariantBillingLock.LOCK_RUPEE.name && vl.targetRupeesPaise > 0L) vl.targetRupeesPaise
+                    else SellerOperationsEngine.computeLinePaise(vl.qtyMilli, sv.sellingPricePaise.takeIf { it > 0L } ?: vl.snapshotPricePaise)
+                }
+            } else {
+                BuyerMultiTierCartStore.computeItemTotalPaise(ctx, ci, catalogMap[ci.productId])
+            }
+        }
+    }
+    val mismatchItems = remember(activeCart, catalogMap, shopVariantsByProduct, cartVariantsByProduct, isHomeList, gradeTick) {
+        if (isHomeList) emptyList() else activeCart.filter { ci ->
+            val vLines = cartVariantsByProduct[ci.productId].orEmpty().filter { it.qtyMilli > 0L }
+            val shopVars = shopVariantsByProduct[ci.productId].orEmpty()
+            if (vLines.isNotEmpty() && shopVars.isNotEmpty()) {
+                vLines.any { vl ->
+                    val sv = shopVars.firstOrNull { it.variantCode == vl.variantCode }
+                    sv == null || !sv.isAvailable || (sv.stockTracked && vl.qtyMilli > sv.stockQtyMilli)
+                }
+            } else {
+                BuyerMultiTierCartStore.hasMismatch(ctx, ci, catalogMap[ci.productId])
+            }
+        }
     }
     val qrFrames = remember(cartQrFrames, cartQrPayload) { if (cartQrFrames.isNotEmpty()) cartQrFrames else listOfNotNull(cartQrPayload) }
     var showAddPicker by remember { mutableStateOf(false) }
@@ -85,8 +131,22 @@ fun SimpleBuyerCartScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (!isHomeList && lastSyncedAtMs > 0L) {
+                                val ageMs = (System.currentTimeMillis() - lastSyncedAtMs).coerceAtLeast(0L)
+                                val isStale = ageMs > 24L * 3600L * 1000L
+                                val syncLabel = remember(lastSyncedAtMs) {
+                                    SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(lastSyncedAtMs))
+                                }
+                                Text(
+                                    PanIndiaStrings.biText("Scanned: $syncLabel", "ஸ்கேன்: $syncLabel"),
+                                    fontSize = 11.sp,
+                                    color = if (isStale) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Text(
-                                if (isHomeList) "${activeCart.size}" else "${S.total}: ${CatalogFilterEngine.formatRs(estTotal)} (${activeCart.size})",
+                                if (isHomeList) "$activeLineCount" else "${S.total}: ${CatalogFilterEngine.formatRs(estTotal)} ($activeLineCount)",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 18.sp,
                                 color = MaterialTheme.colorScheme.primary
@@ -139,9 +199,27 @@ fun SimpleBuyerCartScreen(
                             Text("⚠ ${mismatchItems.size} item(s) out of stock or exceed shop limit.", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer, fontSize = 12.sp)
                             Button({
                                 mismatchItems.forEach { ci ->
-                                    val fixed = BuyerMultiTierCartStore.autoFixItem(ctx, ci, catalogMap[ci.productId])
-                                    if (fixed == null) onToggleHoldItem(ci.productId)
-                                    else onSetCartQty(ci.productId, fixed.first, fixed.second)
+                                    val vLines = cartVariantsByProduct[ci.productId].orEmpty().filter { it.qtyMilli > 0L }
+                                    val shopVars = shopVariantsByProduct[ci.productId].orEmpty()
+                                    if (vLines.isNotEmpty() && shopVars.isNotEmpty() && onSetVariantCartQty != null) {
+                                        var anyKept = false
+                                        vLines.forEach { vl ->
+                                            val sv = shopVars.firstOrNull { it.variantCode == vl.variantCode }
+                                            if (sv == null || !sv.isAvailable || (sv.stockTracked && sv.stockQtyMilli <= 0L)) {
+                                                onSetVariantCartQty(ci.productId, vl.variantCode, 0L, vl.snapshotPricePaise, sv?.packModeCode ?: 0, VariantBillingLock.LOCK_QTY, 0L)
+                                            } else {
+                                                val maxQ = if (sv.stockTracked) vl.qtyMilli.coerceAtMost(sv.stockQtyMilli) else vl.qtyMilli
+                                                val lk = runCatching { VariantBillingLock.valueOf(vl.billingLockMode) }.getOrDefault(VariantBillingLock.LOCK_QTY)
+                                                onSetVariantCartQty(ci.productId, sv.variantCode, maxQ, sv.sellingPricePaise, sv.packModeCode, lk, vl.targetRupeesPaise)
+                                                if (maxQ > 0L) anyKept = true
+                                            }
+                                        }
+                                        if (!anyKept) onRemoveCartItem(ci.productId)
+                                    } else {
+                                        val fixed = BuyerMultiTierCartStore.autoFixItem(ctx, ci, catalogMap[ci.productId])
+                                        if (fixed == null) onToggleHoldItem(ci.productId)
+                                        else onSetCartQty(ci.productId, fixed.first, fixed.second)
+                                    }
                                 }
                                 gradeTick++
                             }, Modifier.fillMaxWidth()) { Text("✅ Auto-Fix & QR") }
@@ -150,7 +228,7 @@ fun SimpleBuyerCartScreen(
                 }
             } else if (!isHomeList && qrFrames.isNotEmpty()) {
                 item {
-                    CompactSubfolderHeader("📲 ${L.cart} QR", "${activeCart.size}", CatalogFilterEngine.formatRs(estTotal), showQrBox, { showQrBox = !showQrBox })
+                    CompactSubfolderHeader("📲 ${L.cart} QR", "$activeLineCount", CatalogFilterEngine.formatRs(estTotal), showQrBox, { showQrBox = !showQrBox })
                     if (showQrBox) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "Cart QR", 210.dp, { "" }, { c, t -> "$c/$t" }, 512, 6.dp)
@@ -164,11 +242,30 @@ fun SimpleBuyerCartScreen(
             }
             items(sortedCart, key = { "${it.shopId}_${it.productId}" }) { ci ->
                 val prod = catalogMap[ci.productId]
-                BuyerCartInteractiveRow(
-                    ci, prod, isHomeList, ci.productId in heldCartIds,
-                    onSetCartQty, onRemoveCartItem, onToggleHoldItem,
-                    { swapTarget = ci }, { editTarget = ci }, emptyList()
-                ) { gradeTick++ }
+                val vLines = if (isHomeList) emptyList() else cartVariantsByProduct[ci.productId].orEmpty().filter { it.qtyMilli > 0L }
+                val shopVars = shopVariantsByProduct[ci.productId].orEmpty()
+                if (vLines.isNotEmpty() && shopVars.isNotEmpty() && onSetVariantCartQty != null) {
+                    BuyerVariantCartCard(
+                        ci = ci,
+                        prod = prod,
+                        shopVariants = shopVars,
+                        cartVariants = vLines,
+                        isHeld = ci.productId in heldCartIds,
+                        onSetVariantQty = onSetVariantCartQty,
+                        onRemoveProduct = { onRemoveCartItem(ci.productId) },
+                        onToggleHold = { onToggleHoldItem(ci.productId) },
+                        onEditProduct = {
+                            if (prod != null && onOpenVariantPicker != null) onOpenVariantPicker(prod)
+                            else editTarget = ci
+                        }
+                    )
+                } else {
+                    BuyerCartInteractiveRow(
+                        ci, prod, isHomeList, ci.productId in heldCartIds,
+                        onSetCartQty, onRemoveCartItem, onToggleHoldItem,
+                        { swapTarget = ci }, { editTarget = ci }, emptyList()
+                    ) { gradeTick++ }
+                }
             }
         }
     }
@@ -177,7 +274,15 @@ fun SimpleBuyerCartScreen(
         BuyerCartPickerDialog(
             "+ ${S.add}",
             allBuyerItems, buyerScores, isTamil,
-            { it -> val st = if (it.unit == "kg") 250L else 1000L; onSetCartQty(it.productId, it.buyerCartQtyMilli + st, it.pricePaise) },
+            { it ->
+                if (!isHomeList && shopVariantsByProduct[it.productId].orEmpty().isNotEmpty() && onOpenVariantPicker != null) {
+                    showAddPicker = false
+                    onOpenVariantPicker(it)
+                } else {
+                    val st = if (it.unit == "kg") 250L else 1000L
+                    onSetCartQty(it.productId, it.buyerCartQtyMilli + st, it.pricePaise)
+                }
+            },
             { showAddPicker = false }
         )
     }
@@ -368,4 +473,138 @@ fun SimpleTrustInfoDialog(
         dismissButton = { TextButton(onReRun) { Text("Re-Check") } },
         confirmButton = { Button(onDismiss) { Text("OK") } }
     )
+}
+
+@Composable
+private fun BuyerVariantCartCard(
+    ci: BuyerCartItemEntity,
+    prod: CatalogDisplayItem?,
+    shopVariants: List<BuyerShopVariantEntity>,
+    cartVariants: List<BuyerCartVariantEntity>,
+    isHeld: Boolean,
+    onSetVariantQty: (Int, Int, Long, Long, Int, VariantBillingLock, Long) -> Unit,
+    onRemoveProduct: () -> Unit,
+    onToggleHold: () -> Unit,
+    onEditProduct: () -> Unit
+) {
+    val name = prod?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#${ci.productId}"
+    val varByCode = remember(shopVariants) { shopVariants.associateBy { it.variantCode } }
+    val itemTotalP = remember(cartVariants, varByCode) {
+        cartVariants.sumOf { vl ->
+            val sv = varByCode[vl.variantCode]
+            if (sv == null || !sv.isAvailable) 0L
+            else if (vl.billingLockMode == VariantBillingLock.LOCK_RUPEE.name && vl.targetRupeesPaise > 0L) vl.targetRupeesPaise
+            else SellerOperationsEngine.computeLinePaise(vl.qtyMilli, sv.sellingPricePaise.takeIf { it > 0L } ?: vl.snapshotPricePaise)
+        }
+    }
+
+    Card(Modifier.fillMaxWidth().alpha(if (isHeld) 0.58f else 1f)) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable(enabled = !isHeld, onClick = onEditProduct),
+                Arrangement.SpaceBetween,
+                Alignment.CenterVertically
+            ) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
+                    if (isHeld) {
+                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(6.dp)) {
+                            Text("⏸️", fontSize = 10.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                        }
+                    }
+                }
+                Text(CatalogFilterEngine.formatRs(itemTotalP), fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+            }
+
+            cartVariants.forEach { vl ->
+                val sv = varByCode[vl.variantCode]
+                if (sv != null) {
+                    val spec = VariantMigrationAndStockHelper.toSpec(sv)
+                    val packLbl = ProductVariantEngine.formatPackSpecLabel(spec)
+                    val brandPackTitle = listOf(spec.brandName, packLbl).filter { it.isNotBlank() }.joinToString(" • ")
+                    val isNonEdible = spec.subType == VariantSubType.POOJA_NON_EDIBLE || spec.subType == VariantSubType.COSMETIC_BATH
+                    val isRupeeLock = vl.billingLockMode == VariantBillingLock.LOCK_RUPEE.name && vl.targetRupeesPaise > 0L
+                    val qtyText = if (isRupeeLock) {
+                        "₹${ProductVariantEngine.formatPaiseCompact(vl.targetRupeesPaise)} (${ProductVariantEngine.formatOrderQty(vl.qtyMilli, spec)})"
+                    } else {
+                        ProductVariantEngine.formatOrderQty(vl.qtyMilli, spec)
+                    }
+                    val rateUnit = if (spec.packMode.isPackagedFixed) packLbl else spec.measure.baseUnit
+                    val rateText = "₹${ProductVariantEngine.formatPaiseCompact(spec.sellingPricePaise)} / $rateUnit"
+                    val lineP = if (!sv.isAvailable) 0L else if (isRupeeLock) vl.targetRupeesPaise else SellerOperationsEngine.computeLinePaise(vl.qtyMilli, spec.sellingPricePaise)
+                    val stepMilli = if (spec.packMode.isPackagedFixed) 1000L else 250L
+                    val maxAvail = if (spec.stockTracked) spec.stockQtyMilli.coerceAtLeast(0L) else Long.MAX_VALUE
+
+                    Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (isNonEdible) {
+                                Text(
+                                    PanIndiaStrings.biText("⚠ NON-EDIBLE (${spec.subType.labelEn})", "⚠ சாப்பிடக் கூடாது (${spec.subType.labelTa})"),
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                )
+                            } else if (spec.subType != VariantSubType.STANDARD) {
+                                Text(
+                                    PanIndiaStrings.biText(spec.subType.labelEn, spec.subType.labelTa),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(brandPackTitle, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("$qtyText  •  $rateText", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val nextQ = (vl.qtyMilli - stepMilli).coerceAtLeast(0L)
+                                            onSetVariantQty(ci.productId, sv.variantCode, nextQ, sv.sellingPricePaise, sv.packModeCode, VariantBillingLock.LOCK_QTY, 0L)
+                                        },
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier.size(28.dp)
+                                    ) { Text("−", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val nextQ = (vl.qtyMilli + stepMilli).coerceAtMost(maxAvail)
+                                            onSetVariantQty(ci.productId, sv.variantCode, nextQ, sv.sellingPricePaise, sv.packModeCode, VariantBillingLock.LOCK_QTY, 0L)
+                                        },
+                                        enabled = sv.isAvailable && (!spec.stockTracked || vl.qtyMilli < maxAvail),
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier.size(28.dp)
+                                    ) { Text("+", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                                    Text(
+                                        CatalogFilterEngine.formatRs(lineP),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = if (sv.isAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = onEditProduct,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.height(30.dp)
+                ) { Text("✎ " + PanIndiaStrings.biText("Edit", "திருத்து"), fontSize = 11.sp) }
+                OutlinedButton(
+                    onClick = onToggleHold,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.height(30.dp)
+                ) { Text(if (isHeld) "▶ " + PanIndiaStrings.biText("Resume", "தொடர்") else "⏸ " + PanIndiaStrings.biText("Hold", "நிறுத்து"), fontSize = 11.sp) }
+                TextButton(
+                    onClick = onRemoveProduct,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.height(30.dp)
+                ) { Text("🗑 " + PanIndiaStrings.biText("Delete", "நீக்கு"), color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+            }
+        }
+    }
 }

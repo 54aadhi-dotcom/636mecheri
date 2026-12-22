@@ -374,9 +374,30 @@ fun MecheriRootApp(
                                 when (selectedTab) {
                                     0 -> Column(Modifier.fillMaxSize()) {
                                         val mtVer by BuyerMultiTierCartStore.version.collectAsState()
-                                        val bTot = remember(buyerCart, buyerCatMap, mtVer) { buyerCart.sumOf { ci -> BuyerMultiTierCartStore.computeItemTotalPaise(appCtx, ci, buyerCatMap[ci.productId]) } }
+                                        val bTot = remember(buyerCart, buyerCatMap, buyerVariantsByProduct, buyerCartVariantsByProduct, isHomeList, mtVer) {
+                                            buyerCart.sumOf { ci ->
+                                                val vLines = if (isHomeList) emptyList() else buyerCartVariantsByProduct[ci.productId].orEmpty().filter { it.qtyMilli > 0L }
+                                                val shopVars = buyerVariantsByProduct[ci.productId].orEmpty()
+                                                if (vLines.isNotEmpty() && shopVars.isNotEmpty()) {
+                                                    vLines.sumOf { vl ->
+                                                        val sv = shopVars.firstOrNull { it.variantCode == vl.variantCode }
+                                                        if (sv == null || !sv.isAvailable) 0L
+                                                        else if (vl.billingLockMode == com.mecheri636.offline.domain.VariantBillingLock.LOCK_RUPEE.name && vl.targetRupeesPaise > 0L) vl.targetRupeesPaise
+                                                        else com.mecheri636.offline.domain.SellerOperationsEngine.computeLinePaise(vl.qtyMilli, sv.sellingPricePaise.takeIf { it > 0L } ?: vl.snapshotPricePaise)
+                                                    }
+                                                } else {
+                                                    BuyerMultiTierCartStore.computeItemTotalPaise(appCtx, ci, buyerCatMap[ci.productId])
+                                                }
+                                            }
+                                        }
                                         LaunchedEffect(bTot) { com.mecheri636.offline.ui.catalog.BuyerCashBudgetStore.updateCartTotalPaise(bTot) }
-                                        val bLbl = if (buyerCart.isNotEmpty()) "${uiStr.cart} ${CatalogFilterEngine.formatRs(bTot)} (${buyerCart.size})" else null
+                                        val bCnt = remember(buyerCart, buyerCartVariantsByProduct, isHomeList) {
+                                            buyerCart.sumOf { ci ->
+                                                val vc = if (isHomeList) 0 else buyerCartVariantsByProduct[ci.productId].orEmpty().count { it.qtyMilli > 0L }
+                                                if (vc > 0) vc else 1
+                                            }
+                                        }
+                                        val bLbl = if (buyerCart.isNotEmpty()) "${uiStr.cart} ${CatalogFilterEngine.formatRs(bTot)} ($bCnt)" else null
                                         var buyerShopType by remember(selectedShopId) { mutableStateOf("ALL") }
                                         var buyerToolsOpen by remember { mutableStateOf(false) }
                                         var showBuyerVoiceSheet by remember { mutableStateOf(false) }
@@ -497,7 +518,7 @@ fun MecheriRootApp(
                                         cartItems = buyerCart,
                                         catalogMap = buyerCatMap,
                                         cartQrPayload = remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds) { vm.buildBuyerCartQr() },
-                                        cartQrFrames = remember(buyerCart, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds, buyerMobile, buyerArea, includeIdentityInCartQr, indiaLangCode) { vm.buildBuyerCartQrFrames() },
+                                        cartQrFrames = remember(buyerCart, buyerCartVariantsByProduct, buyerVariantsByProduct, selectedShopId, rawBuyerItems, buyerProfile, heldCartIds, buyerMobile, buyerArea, includeIdentityInCartQr, indiaLangCode) { vm.buildBuyerCartQrFrames() },
                                         heldCartIds = heldCartIds,
                                         allBuyerItems = rawBuyerItems,
                                         buyerScores = buyerScores,
@@ -508,7 +529,14 @@ fun MecheriRootApp(
                                         onToggleHoldItem = vm::toggleHoldCartItem,
                                         onSwapCartItem = { o, n, q, p -> vm.swapBuyerCartItem(o, n, q, p) },
                                         onClearCart = { vm.clearActiveBuyerCart() },
-                                        onScanShopQr = { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }
+                                        onScanShopQr = { activeScanner = ActiveScanner.BUYER_SCAN_SHOP },
+                                        shopVariantsByProduct = buyerVariantsByProduct,
+                                        cartVariantsByProduct = buyerCartVariantsByProduct,
+                                        lastSyncedAtMs = activeShop?.lastSyncedAt ?: 0L,
+                                        onSetVariantCartQty = { pid, vCode, q, priceP, packMode, lock, targetRs ->
+                                            vm.setBuyerVariantCartQty(pid, vCode, q, priceP, packMode, lock, targetRs)
+                                        },
+                                        onOpenVariantPicker = { prod -> buyerVariantPickerItem = prod }
                                     )
                                 }
                             }
