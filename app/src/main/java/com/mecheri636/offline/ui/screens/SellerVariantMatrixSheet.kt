@@ -221,8 +221,8 @@ fun SellerVariantMatrixDialog(
                         )
                         Text(
                             text = PanIndiaStrings.biText(
-                                "Variant Matrix (${variants.size}) • Honest Direct Data",
-                                "வகைப் பட்டியல் (${variants.size}) • நேரடி உண்மைத் தரவு"
+                                "Brands & Sizes (${variants.size})",
+                                "பிராண்ட் & எடை (${variants.size})"
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -253,7 +253,7 @@ fun SellerVariantMatrixDialog(
                         },
                         label = {
                             Text(
-                                if (editCode > 0) PanIndiaStrings.biText("Edit #V$editCode", "திருத்து #V$editCode")
+                                if (editCode > 0) PanIndiaStrings.biText("Edit Option", "வகையைத் திருத்து")
                                 else PanIndiaStrings.biText("+ Add One", "+ சேர்"),
                                 fontSize = 11.sp
                             )
@@ -262,7 +262,7 @@ fun SellerVariantMatrixDialog(
                     FilterChip(
                         selected = activeTab == 2,
                         onClick = { activeTab = 2 },
-                        label = { Text(PanIndiaStrings.biText("Quick Matrix", "விரைவு Matrix"), fontSize = 11.sp) }
+                        label = { Text(PanIndiaStrings.biText("Add Sizes Fast", "விரைவாகச் சேர்"), fontSize = 11.sp) }
                     )
                 }
 
@@ -291,10 +291,10 @@ fun SellerVariantMatrixDialog(
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(onClick = { resetFormForNew(); activeTab = 1 }) {
-                                            Text(PanIndiaStrings.biText("+ Add Variant", "+ வகை சேர்"), fontSize = 12.sp)
+                                            Text(PanIndiaStrings.biText("+ Add Option", "+ வகை சேர்"), fontSize = 12.sp)
                                         }
                                         FilledTonalButton(onClick = { activeTab = 2 }) {
-                                            Text(PanIndiaStrings.biText("Quick Matrix", "விரைவு Matrix"), fontSize = 12.sp)
+                                            Text(PanIndiaStrings.biText("Add Sizes Fast", "விரைவாகச் சேர்"), fontSize = 12.sp)
                                         }
                                     }
                                 }
@@ -349,14 +349,14 @@ fun SellerVariantMatrixDialog(
                                                         .filter { it.isNotBlank() }
                                                         .joinToString(" • ")
                                                     Text(
-                                                        text = "#V${v.variantCode}  $head",
+                                                        text = head.ifBlank { PanIndiaStrings.biText("Option ${v.variantCode}", "வகை ${v.variantCode}") },
                                                         fontWeight = FontWeight.Bold,
                                                         fontSize = 13.sp,
                                                         maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     val stockTxt = if (!v.stockTracked) {
-                                                        PanIndiaStrings.biText("Stock: Open (Untracked)", "ஸ்டாக்: திறந்த நிலை")
+                                                        PanIndiaStrings.biText("Always Available", "எப்போதும் இருக்கு")
                                                     } else {
                                                         val qtyFmt = ProductVariantEngine.formatNetMeasure(v.stockQtyMilli, spec.measure)
                                                         PanIndiaStrings.biText("Stock: $qtyFmt", "ஸ்டாக்: $qtyFmt")
@@ -377,7 +377,7 @@ fun SellerVariantMatrixDialog(
                                                 }
                                                 Column(horizontalAlignment = Alignment.End) {
                                                     Text(
-                                                        text = ProductVariantEngine.formatPaiseCompact(v.sellingPricePaise),
+                                                        text = "₹${ProductVariantEngine.formatPaiseCompact(v.sellingPricePaise)}",
                                                         fontWeight = FontWeight.ExtraBold,
                                                         fontSize = 14.sp,
                                                         color = MaterialTheme.colorScheme.primary
@@ -406,8 +406,8 @@ fun SellerVariantMatrixDialog(
                                                 ) {
                                                     Text(
                                                         text = PanIndiaStrings.biText(
-                                                            "Break 1 Bale → +${v.packCount} Single Packs (#V${matchingSingle.variantCode})",
-                                                            "1 மூட்டை பிரி → +${v.packCount} பாக்கெட்டுகள் (#V${matchingSingle.variantCode})"
+                                                            "Open 1 Bale → +${v.packCount} Packs",
+                                                            "1 மூட்டை பிரி → +${v.packCount} பாக்கெட்டுகள்"
                                                         ),
                                                         fontSize = 11.sp
                                                     )
@@ -430,7 +430,7 @@ fun SellerVariantMatrixDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = PanIndiaStrings.biText("1. Sub-Type", "1. வகை"),
+                                text = PanIndiaStrings.biText("1. Quality / Type", "1. தரம் / வகை"),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -456,7 +456,7 @@ fun SellerVariantMatrixDialog(
                             }
 
                             Text(
-                                text = PanIndiaStrings.biText("2. Pack Mode", "2. பாக்கெட் முறை"),
+                                text = PanIndiaStrings.biText("2. Pack Type", "2. பாக்கெட் வகை"),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -540,7 +540,7 @@ fun SellerVariantMatrixDialog(
                                         netInputStr = c
                                         c.toLongOrNull()?.takeIf { v -> v > 0L }?.let { v -> netMilli = v }
                                     },
-                                    label = { Text(PanIndiaStrings.biText("Net (milli/g/ml)", "அளவு (g/ml)")) },
+                                    label = { Text(PanIndiaStrings.biText("Size in g / ml (e.g. 100, 500)", "அளவு g / ml (எ.கா. 100, 500)")) },
                                     keyboardOptions = intKb,
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
@@ -667,7 +667,7 @@ fun SellerVariantMatrixDialog(
                             OutlinedTextField(
                                 value = matrixBrand,
                                 onValueChange = { matrixBrand = it.take(28) },
-                                label = { Text(PanIndiaStrings.biText("Brand Name (e.g. Sakthi)", "பிராண்ட் பெயர்")) },
+                                label = { Text(PanIndiaStrings.biText("Brand Name (Optional)", "பிராண்ட் பெயர் (விருப்பம்)")) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )

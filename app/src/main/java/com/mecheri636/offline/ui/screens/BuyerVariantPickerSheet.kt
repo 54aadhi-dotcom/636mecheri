@@ -367,7 +367,7 @@ fun BuyerVariantPickerDialog(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = titleText.ifBlank { "#V${spec.variantCode}" },
+                                                text = titleText.ifBlank { PanIndiaStrings.biText("Option ${spec.variantCode}", "வகை ${spec.variantCode}") },
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
                                                 maxLines = 2,
@@ -376,14 +376,14 @@ fun BuyerVariantPickerDialog(
                                             val metaParts = mutableListOf<String>()
                                             if (comp != null && comp.normalizedPerBasePaise > 0L) {
                                                 metaParts.add(
-                                                    "${ProductVariantEngine.formatPaiseCompact(comp.normalizedPerBasePaise)}/${spec.measure.baseUnit}"
+                                                    "₹${ProductVariantEngine.formatPaiseCompact(comp.normalizedPerBasePaise)}/${spec.measure.baseUnit}"
                                                 )
                                             }
                                             if (comp != null && comp.isBestValueInGroup) {
                                                 metaParts.add(PanIndiaStrings.biText("Best Value", "சிறந்த விலை"))
                                             } else if (comp != null && comp.savingsVsRefPaise >= 100L) {
                                                 val sv = ProductVariantEngine.formatPaiseCompact(comp.savingsVsRefPaise)
-                                                metaParts.add(PanIndiaStrings.biText("Save $sv", "$sv மிச்சம்"))
+                                                metaParts.add(PanIndiaStrings.biText("Save ₹$sv", "₹$sv மிச்சம்"))
                                             }
                                             if (spec.stockTracked && !isSoldOut) {
                                                 val stFmt = ProductVariantEngine.formatOrderQty(spec.stockQtyMilli, spec)
@@ -400,7 +400,7 @@ fun BuyerVariantPickerDialog(
 
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text(
-                                                text = ProductVariantEngine.formatPaiseCompact(spec.sellingPricePaise),
+                                                text = "₹${ProductVariantEngine.formatPaiseCompact(spec.sellingPricePaise)}",
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 15.sp,
                                                 color = if (isSoldOut) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
@@ -475,7 +475,7 @@ fun BuyerVariantPickerDialog(
                                                     ) { Text("−", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
 
                                                     val qtyText = if (isLockRs && cartLine != null) {
-                                                        "${ProductVariantEngine.formatPaiseCompact(cartLine.targetRupeesPaise)} (${ProductVariantEngine.formatOrderQty(curQty, spec)})"
+                                                        "₹${ProductVariantEngine.formatPaiseCompact(cartLine.targetRupeesPaise)} (${ProductVariantEngine.formatOrderQty(curQty, spec)})"
                                                     } else {
                                                         ProductVariantEngine.formatOrderQty(curQty, spec)
                                                     }
@@ -511,7 +511,7 @@ fun BuyerVariantPickerDialog(
                                                     SellerOperationsEngine.computeLinePaise(curQty, spec.sellingPricePaise)
                                                 }
                                                 Text(
-                                                    text = ProductVariantEngine.formatPaiseCompact(lineRs),
+                                                    text = "₹${ProductVariantEngine.formatPaiseCompact(lineRs)}",
                                                     fontWeight = FontWeight.ExtraBold,
                                                     fontSize = 13.sp,
                                                     color = MaterialTheme.colorScheme.primary
@@ -593,8 +593,8 @@ fun BuyerVariantPickerDialog(
                             PanIndiaStrings.biText("Nothing selected yet", "இன்னும் தேர்வு செய்யவில்லை")
                         } else {
                             PanIndiaStrings.biText(
-                                "${activeLines.size} picked • ${ProductVariantEngine.formatPaiseCompact(totalSelectedPaise)}",
-                                "${activeLines.size} தேர்வு • ${ProductVariantEngine.formatPaiseCompact(totalSelectedPaise)}"
+                                "${activeLines.size} picked • ₹${ProductVariantEngine.formatPaiseCompact(totalSelectedPaise)}",
+                                "${activeLines.size} தேர்வு • ₹${ProductVariantEngine.formatPaiseCompact(totalSelectedPaise)}"
                             )
                         },
                         fontWeight = FontWeight.Bold,
