@@ -54,7 +54,9 @@ fun SellerEditItemDialog(
     onDismiss: () -> Unit,
     initialDraft: String? = null,
     onDraftChanged: (String) -> Unit = {},
-    onSaveWithWaste: ((Double, Double, String, Int, Double, Double, Double, String, List<Pair<String, Long>>) -> Unit)? = null
+    onSaveWithWaste: ((Double, Double, String, Int, Double, Double, Double, String, List<Pair<String, Long>>) -> Unit)? = null,
+    variantCount: Int = 0,
+    onOpenVariantMatrix: (() -> Unit)? = null
 ) {
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
@@ -611,6 +613,21 @@ fun SellerEditItemDialog(
                                 }
                             }
                         }
+                    }
+                }
+
+                if (onOpenVariantMatrix != null) {
+                    FilledTonalButton(
+                        onClick = onOpenVariantMatrix,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = PanIndiaStrings.biText(
+                                "Variant Matrix ($variantCount) • Brands / Sizes / Bales",
+                                "வகைப் பட்டியல் ($variantCount) • பிராண்ட் / எடை / மூட்டை"
+                            ),
+                            fontSize = 12.sp
+                        )
                     }
                 }
 
