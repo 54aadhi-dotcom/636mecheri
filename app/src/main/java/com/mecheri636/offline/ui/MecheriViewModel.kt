@@ -893,19 +893,100 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             else "Saved • Waste ${CatalogFilterEngine.formatQty(totWM, "kg")} logged (set Cost ₹ for ₹ loss)"
         }
     }
+    private fun legacyCatalogItemToVariantSpecs(item: CatalogDisplayItem): List<ProductVariantSpec> {
+        val pt = EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli)
+        val sub = com.mecheri636.offline.domain.VariantSubType.STANDARD
+        if (pt.isV2) {
+            val activeKeys = EmojiVisualCodec.activeSlotKeys(pt)
+            return activeKeys.mapIndexedNotNull { idx, k ->
+                val price = EmojiVisualCodec.slotBasePricePaise(item.pricePaise, pt, k)
+                if (price <= 0L) return@mapIndexedNotNull null
+                val u = EmojiVisualCodec.slotUnitFor(pt, k, item.unit)
+                val (mode, measure, netMilli) = VariantMigrationAndStockHelper.inferPackModeAndMeasure(u)
+                val lbl = EmojiVisualCodec.slotLabelFor(pt, k).trim()
+                val stk = if (pt.hasTrackedTierStock) EmojiVisualCodec.tierStockMilli(pt, k, 0L) else 0L
+                val tracked = pt.hasTrackedTierStock || stk > 0L
+                val avail = EmojiVisualCodec.isTierAvail(pt, k) && item.stockStatus > 0
+                ProductVariantSpec(
+                    variantCode = idx + 1,
+                    productId = item.productId,
+                    subType = sub,
+                    brandName = lbl.ifBlank { pt.variety.trim() },
+                    variantStyle = if (lbl.isNotBlank() && pt.variety.isNotBlank() && !lbl.equals(pt.variety, true)) pt.variety.trim() else "",
+                    packMode = mode,
+                    measure = measure,
+                    unitNetMilli = netMilli,
+                    packCount = 1,
+                    sellingPricePaise = price,
+                    costPricePaise = item.costPricePaise.coerceAtLeast(0L),
+                    stockTracked = tracked,
+                    stockQtyMilli = if (tracked) stk.coerceAtLeast(0L) else 0L,
+                    isAvailable = avail,
+                    sortOrder = idx + 1
+                )
+            }
+        }
+        if (item.pricePaise <= 0L) return emptyList()
+        val (mode, measure, netMilli) = VariantMigrationAndStockHelper.inferPackModeAndMeasure(item.unit)
+        val tracked = pt.hasTrackedTierStock || item.stockQtyMilli > 0L
+        val avail = item.stockStatus > 0 && (!tracked || item.stockQtyMilli > 0L)
+        return listOf(
+            ProductVariantSpec(
+                variantCode = 1,
+                productId = item.productId,
+                subType = sub,
+                brandName = pt.variety.trim(),
+                variantStyle = "",
+                packMode = mode,
+                measure = measure,
+                unitNetMilli = netMilli,
+                packCount = 1,
+                sellingPricePaise = item.pricePaise.coerceAtLeast(0L),
+                costPricePaise = item.costPricePaise.coerceAtLeast(0L),
+                stockTracked = tracked,
+                stockQtyMilli = if (tracked) item.stockQtyMilli.coerceAtLeast(0L) else 0L,
+                isAvailable = avail,
+                sortOrder = 1
+            )
+        )
+    }
+
+    private fun buildUnifiedActiveSellerSpecs(
+        overrideVariants: List<SellerProductVariantEntity>? = null,
+        overrideCatalog: List<CatalogDisplayItem>? = null
+    ): Pair<Boolean, List<ProductVariantSpec>> {
+        val cat = overrideCatalog ?: rawSellerCatalog.value
+        val enabledCat = cat.filter { it.isEnabledInShop }
+        val enabledIds = enabledCat.map { it.productId }.toSet()
+        val rawVars = overrideVariants ?: allSellerVariants.value
+        val activeVars = if (cat.isNotEmpty()) rawVars.filter { it.productId in enabledIds } else rawVars
+        val explicitSpecs = activeVars.map { VariantMigrationAndStockHelper.toSpec(it) }
+        val explicitPids = explicitSpecs.map { it.productId }.toSet()
+        val fallbackSpecs = enabledCat
+            .filter { it.productId !in explicitPids && it.pricePaise > 0L }
+            .flatMap { legacyCatalogItemToVariantSpecs(it) }
+        val combined = (explicitSpecs + fallbackSpecs).sortedWith { a, b ->
+            val c = a.productId.compareTo(b.productId)
+            if (c != 0) c else a.variantCode.compareTo(b.variantCode)
+        }
+        return (explicitSpecs.isNotEmpty()) to combined
+    }
+
     @OptIn(kotlinx.coroutines.FlowPreview::class)
-    val sellerShopBoardQrFrames = combine(sellerProfile, rawSellerCatalog, dao.observeAllSellerVariants(), _sellerMobile, _indiaLangCode) { p, _, vars, _, _ -> p to vars }.debounce(150L).map { (_, vars) -> buildSellerShopBoardQrFrames(vars) }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), emptyList())
-    fun buildSellerShopBoardQrFrames(overrideVariants: List<SellerProductVariantEntity>? = null): List<String> {
+    val sellerShopBoardQrFrames = combine(sellerProfile, rawSellerCatalog, dao.observeAllSellerVariants(), _sellerMobile, _indiaLangCode) { p, cat, vars, _, _ -> Triple(p, cat, vars) }.debounce(150L).map { (_, cat, vars) -> buildSellerShopBoardQrFrames(vars, cat) }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), emptyList())
+    fun buildSellerShopBoardQrFrames(
+        overrideVariants: List<SellerProductVariantEntity>? = null,
+        overrideCatalog: List<CatalogDisplayItem>? = null
+    ): List<String> {
         val p = sellerProfile.value ?: return emptyList()
-        val vars = overrideVariants ?: allSellerVariants.value
-        if (vars.isNotEmpty()) {
-            val specs = vars.map { VariantMigrationAndStockHelper.toSpec(it) }
+        val (hasExplicitVariants, unifiedSpecs) = buildUnifiedActiveSellerSpecs(overrideVariants, overrideCatalog)
+        if (hasExplicitVariants && unifiedSpecs.isNotEmpty()) {
             val board = VariantMatrixQrCodec.ShopBoardS2Payload(
                 catalogVersion = MasterCatalogSeeder.CURRENT_CATALOG_VERSION,
                 shopId = p.shopId,
                 shopName = p.shopName,
                 epochMinutes = System.currentTimeMillis() / 60000L,
-                variants = specs,
+                variants = unifiedSpecs,
                 boardValidUntil = 0L,
                 upiVpa = p.upiVpa,
                 shopMobile = _sellerMobile.value,
@@ -915,7 +996,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             val s2Frames = VariantMatrixQrCodec.encodeShopS2(board)
             return if (s2Frames.size > 3) VariantMatrixQrCodec.encodeShopS2Fountain(board) else s2Frames
         }
-        val quotes = rawSellerCatalog.value.filter { it.isEnabledInShop && it.pricePaise > 0L }.map { QrCodec.SellerItemQuote(it.productId, it.pricePaise, it.qualityGrade, it.stockStatus.coerceIn(0, 2), it.stockQtyMilli, it.bulkMinQtyMilli, it.bulkPricePaise, it.minOrderMilli, it.stepQtyMilli, it.varietyTag) }
+        val cat = overrideCatalog ?: rawSellerCatalog.value
+        val quotes = cat.filter { it.isEnabledInShop && it.pricePaise > 0L }.map { QrCodec.SellerItemQuote(it.productId, it.pricePaise, it.qualityGrade, it.stockStatus.coerceIn(0, 2), it.stockQtyMilli, it.bulkMinQtyMilli, it.bulkPricePaise, it.minOrderMilli, it.stepQtyMilli, it.varietyTag) }
         return QrCodec.encodeSellerBoardBinary(QrCodec.SellerBoardPayload(MasterCatalogSeeder.CURRENT_CATALOG_VERSION, p.shopId, p.shopName, System.currentTimeMillis() / 60000L, quotes, 0L, p.upiVpa, _sellerMobile.value, p.shopArea, activeLangCode()))
     }
     fun buildDynamicUpiQrForOrder(amtP: Long, note: String): String? { val p = sellerProfile.value ?: return null; if (p.upiVpa.isBlank() || amtP <= 0L) return null; return runCatching { QrFirewall.buildDynamicUpiQr(p.upiVpa, p.upiPayeeName.ifBlank { p.shopName }, amtP, note) }.getOrNull() }
@@ -1654,10 +1736,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         overrides: List<VariantMatrixQrCodec.DailyDeltaOverride>
     ): List<String> {
         val p = sellerProfile.value ?: return emptyList()
-        val sorted = allSellerVariants.value.sortedWith { a, b ->
-            val c = a.productId.compareTo(b.productId)
-            if (c != 0) c else a.variantCode.compareTo(b.variantCode)
-        }
+        val sorted = buildUnifiedActiveSellerSpecs().second
         val bits = BooleanArray(sorted.size) { i -> sorted[i].isAvailable }
         val delta = VariantMatrixQrCodec.ShopDailyDeltaS2DPayload(
             shopId = p.shopId,
@@ -1795,7 +1874,11 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
                 VariantMigrationAndStockHelper.toBuyerEntity(b.shopId, spec, now)
             }
             val rollupPrices = buildRollupShopPrices(b.shopId, b.variants)
-            dao.replaceShopVariantsSnapshot(shopEntity, rollupPrices, buyerVariants)
+            if (b.categoryScope.isNotBlank()) {
+                dao.mergeShopVariantsSnapshot(shopEntity, b.categoryScope, rollupPrices, buyerVariants)
+            } else {
+                dao.replaceShopVariantsSnapshot(shopEntity, rollupPrices, buyerVariants)
+            }
             val homeCart = dao.getCartForShopOnce(HOME_MARKET_SHOP_ID)
             if (homeCart.isNotEmpty()) {
                 val pMap = rollupPrices.associate { it.productId to it.pricePaise }
@@ -1818,6 +1901,10 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             val existingEntities = dao.getBuyerVariantsForShop(delta.shopId)
             if (existingEntities.isEmpty()) {
                 _statusMessage.value = "Scan this shop's full S2 QR first before applying Daily Update QR."
+                return
+            }
+            if (delta.availabilityBits.isNotEmpty() && delta.availabilityBits.size != existingEntities.size) {
+                _statusMessage.value = "Shop list changed (${existingEntities.size} vs ${delta.availabilityBits.size}) — scan full Shop QR."
                 return
             }
             val now = System.currentTimeMillis()
@@ -1870,7 +1957,23 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
                 return
             }
             val masterMap = dao.getAllMasterProducts().associateBy { it.productId }
-            val variantMap = dao.getAllSellerVariants().associateBy { it.productId to it.variantCode }
+            val nowMs = System.currentTimeMillis()
+            val catAll = rawSellerCatalog.value
+            val enabledCat = catAll.filter { it.isEnabledInShop }
+            val enabledIds = enabledCat.map { it.productId }.toSet()
+            val variantMap = mutableMapOf<Pair<Int, Int>, SellerProductVariantEntity>()
+            dao.getAllSellerVariants()
+                .filter { catAll.isEmpty() || it.productId in enabledIds }
+                .forEach { variantMap[it.productId to it.variantCode] = it }
+            val explicitPids = variantMap.keys.map { it.first }.toSet()
+            enabledCat
+                .filter { it.productId !in explicitPids && it.pricePaise > 0L }
+                .forEach { item ->
+                    legacyCatalogItemToVariantSpecs(item).forEach { sp ->
+                        variantMap[sp.productId to sp.variantCode] =
+                            VariantMigrationAndStockHelper.toSellerEntity(sp, nowMs)
+                    }
+                }
             val lines = ArrayList<CounterPackingLine>(cart.items.size)
             var activeTotal = 0L
             var totalCogs = 0L

@@ -1354,6 +1354,9 @@ interface CatalogDao {
     @Query("DELETE FROM seller_product_variants WHERE product_id = :productId")
     suspend fun clearSellerVariantsForProduct(productId: Int)
 
+    @Query("UPDATE seller_shop_items SET price_paise = :pricePaise, stock_qty_milli = :stockQtyMilli, stock_status = :stockStatus, updated_at = :now WHERE product_id = :productId")
+    suspend fun updateSellerParentSummaryRollup(productId: Int, pricePaise: Long, stockQtyMilli: Long, stockStatus: Int, now: Long)
+
     @Transaction
     suspend fun syncParentSummaryFromVariants(productId: Int, now: Long) {
         val current = getSellerItemById(productId) ?: return
@@ -1363,12 +1366,12 @@ interface CatalogDao {
             variants,
             current.lowStockMilli
         )
-        updateSellerTierStock(
+        val nextPrice = if (rollup.minLivePricePaise > 0L) rollup.minLivePricePaise else current.pricePaise
+        updateSellerParentSummaryRollup(
             productId,
-            current.varietyTag,
+            nextPrice,
             rollup.totalTrackedStockMilli,
             rollup.stockStatus,
-            current.qualityGrade.ifBlank { "A" },
             now
         )
     }
@@ -1445,6 +1448,36 @@ interface CatalogDao {
         clearShopPrices(shop.shopId)
         insertShopPrices(prices)
         clearBuyerShopVariants(shop.shopId)
+        if (variants.isNotEmpty()) {
+            variants.chunked(300).forEach { chunk -> upsertBuyerShopVariants(chunk) }
+        }
+    }
+
+    @Query("DELETE FROM buyer_shop_variants WHERE shop_id = :shopId AND product_id IN (SELECT product_id FROM master_products WHERE category_code = :categoryCode)")
+    suspend fun deleteBuyerShopVariantsForCategory(shopId: String, categoryCode: String)
+
+    @Query("DELETE FROM buyer_shop_variants WHERE shop_id = :shopId AND product_id IN (:productIds)")
+    suspend fun deleteBuyerShopVariantsForProducts(shopId: String, productIds: List<Int>)
+
+    @Transaction
+    suspend fun mergeShopVariantsSnapshot(
+        shop: BuyerSavedShopEntity,
+        categoryScope: String,
+        prices: List<BuyerShopPriceEntity>,
+        variants: List<BuyerShopVariantEntity>
+    ) {
+        upsertBuyerSavedShop(shop)
+        val cleanScope = categoryScope.trim()
+        if (cleanScope.isNotEmpty()) {
+            deleteBuyerShopVariantsForCategory(shop.shopId, cleanScope)
+        }
+        val pids = (prices.map { it.productId } + variants.map { it.productId }).distinct()
+        if (pids.isNotEmpty()) {
+            pids.chunked(300).forEach { chunk -> deleteBuyerShopVariantsForProducts(shop.shopId, chunk) }
+        }
+        if (prices.isNotEmpty()) {
+            insertShopPrices(prices)
+        }
         if (variants.isNotEmpty()) {
             variants.chunked(300).forEach { chunk -> upsertBuyerShopVariants(chunk) }
         }
