@@ -58,6 +58,7 @@ import com.mecheri636.offline.ui.catalog.PanIndiaProduceNames
 import com.mecheri636.offline.ui.catalog.PanIndiaStrings
 import kotlin.math.roundToLong
 
+@Composable
 private fun subTypeTitle(subType: VariantSubType): String = when (subType) {
     VariantSubType.STANDARD -> PanIndiaStrings.biText("Standard", "சாதாரணம்")
     VariantSubType.CULINARY -> PanIndiaStrings.biText("Cooking", "சமையல்")
@@ -66,6 +67,7 @@ private fun subTypeTitle(subType: VariantSubType): String = when (subType) {
     VariantSubType.ORGANIC_SPECIALTY -> PanIndiaStrings.biText("Organic", "இயற்கை")
 }
 
+@Composable
 private fun packModeTitle(mode: VariantPackMode): String = when (mode) {
     VariantPackMode.LOOSE_WEIGHT -> PanIndiaStrings.biText("Loose", "உதிரி")
     VariantPackMode.SINGLE_PACK -> PanIndiaStrings.biText("Pack", "பாக்கெட்")
