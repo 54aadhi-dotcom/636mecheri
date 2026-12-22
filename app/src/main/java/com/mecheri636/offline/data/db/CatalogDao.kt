@@ -1487,3 +1487,14 @@ data class ItemwiseSalesRow(
 ) {
     val netProfitPaise: Long get() = grossSalesPaise - totalCogsPaise
 }
+
+data class ProductSuggestionScore(val productId: Int, val score: Int)
+
+data class OrderAggregateRow(
+    val completedOrders: Int, val totalSalesPaise: Long, val originalBilledPaise: Long, val totalCogsPaise: Long,
+    val cashPaise: Long, val upiPaise: Long, val roundOffPaise: Long, val shortFalsePayPaise: Long,
+    val shortFalsePayCount: Int, val udhaarPendingPaise: Long, val pendingPaymentCount: Int
+)
+
+data class CoOccurrencePairRow(val itemA: Int, val itemB: Int, val pairCount: Int)
+data class ProductOrderCountRow(val productId: Int, val orderCount: Int)
