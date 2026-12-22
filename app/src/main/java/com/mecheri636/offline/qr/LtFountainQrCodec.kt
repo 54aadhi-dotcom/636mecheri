@@ -121,10 +121,8 @@ object LtFountainQrCodec {
     internal fun indicesForDroplet(sessionId: Int, dropletIndex: Int, blockCount: Int): IntArray {
         if (blockCount <= 1) return intArrayOf(0)
         if (dropletIndex < blockCount) return intArrayOf(dropletIndex)
+
         val repairIdx = dropletIndex - blockCount
-        if (repairIdx % 4 == 0) {
-            return intArrayOf(((repairIdx / 4) + (sessionId and 0x7FFF)) % blockCount)
-        }
         var state = ((sessionId * 0x45D9F3B) xor ((dropletIndex + 1) * 0x27D4EB2D) xor 0x165667B1)
         if (state == 0) state = 0x6D2B79F5
         fun nextU31(): Int {
@@ -133,14 +131,24 @@ object LtFountainQrCodec {
             state = state xor (state shl 5)
             return state and 0x7FFFFFFF
         }
-        val bucket = nextU31() % 100
-        val targetDeg = when {
-            bucket < 55 -> 2
-            bucket < 85 -> 3
+
+        if (blockCount <= 256 && repairIdx % 3 != 0) {
+            val picked = ArrayList<Int>(blockCount / 2 + 2)
+            for (b in 0 until blockCount) {
+                if ((nextU31() and 1) == 1) picked.add(b)
+            }
+            if (picked.isEmpty()) picked.add(repairIdx % blockCount)
+            return picked.toIntArray()
+        }
+
+        val targetDeg = when (nextU31() % 100) {
+            in 0..54 -> 2
+            in 55..84 -> 3
             else -> 4
         }.coerceAtMost(blockCount)
 
         val picked = LinkedHashSet<Int>(targetDeg)
+        picked.add((repairIdx + (sessionId and 0x7FFF)) % blockCount)
         while (picked.size < targetDeg) {
             picked.add(nextU31() % blockCount)
         }
@@ -281,7 +289,7 @@ class LtFountainAssembler {
         }
         val m = unknowns.size
         if (m == 0) return true
-        if (m > 128 || pending.size < m) return false
+        if (m > 256 || pending.size < m) return false
 
         val colOf = IntArray(blockCount) { -1 }
         for (c in 0 until m) {
