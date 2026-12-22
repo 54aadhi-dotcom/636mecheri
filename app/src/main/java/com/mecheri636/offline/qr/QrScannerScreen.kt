@@ -92,6 +92,7 @@ fun OfflineQrScannerScreen(
     var showManual by remember { mutableStateOf(false) }
 
     val assembler = remember { MultiFrameQrAssembler() }
+    val ltfAssembler = remember { LtFountainAssembler() }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val isDisposed = remember { AtomicBoolean(false) }
     val lastActivityMs = remember { AtomicLong(System.currentTimeMillis()) }
@@ -129,6 +130,35 @@ fun OfflineQrScannerScreen(
             is QrFirewallVerdict.AllowedMecheri -> {
                 alertText = null
                 upiInfo = null
+                if (v.payload.startsWith(LtFountainQrCodec.PREFIX_LTF)) {
+                    assembler.reset()
+                    when (val ltfRes = ltfAssembler.feed(v.payload)) {
+                        is LtFountainAssembler.Result.Progress -> {
+                            frameProgress = MultiFrameQrAssembler.Result.Progress(
+                                received = ltfRes.solvedBlocks.coerceAtMost(ltfRes.totalBlocks),
+                                total = ltfRes.totalBlocks.coerceAtLeast(1)
+                            )
+                            statusMsg = "Fountain ${ltfRes.solvedBlocks}/${ltfRes.totalBlocks} (${ltfRes.receivedDroplets} scans) — hold steady"
+                        }
+                        is LtFountainAssembler.Result.Complete -> {
+                            frameProgress = null
+                            val rebuiltS2 = VariantMatrixQrCodec.PREFIX_S2 + QrCodec.encodeBase45(ltfRes.payload)
+                            val rej = preFilter?.invoke(rebuiltS2)
+                            if (rej != null) {
+                                alertText = rej; statusMsg = rej
+                            } else {
+                                ScannerCameraHelper.saveWorkingLensKey(context, activeLens.key)
+                                statusMsg = "Verified Fountain (${ltfRes.payload.size} B)"
+                                onQrComplete(rebuiltS2)
+                            }
+                        }
+                        else -> {
+                            statusMsg = "Reading fountain frames..."
+                        }
+                    }
+                    return
+                }
+                ltfAssembler.reset()
                 when (val assembled = assembler.feed(v.payload)) {
                     is MultiFrameQrAssembler.Result.Progress -> {
                         frameProgress = assembled
@@ -160,7 +190,7 @@ fun OfflineQrScannerScreen(
                 }
             }
             is QrFirewallVerdict.AllowedUpi -> {
-                alertText = null; frameProgress = null; assembler.reset()
+                alertText = null; frameProgress = null; assembler.reset(); ltfAssembler.reset()
                 upiInfo = v.upi; statusMsg = "UPI: ${v.upi.vpa}"
             }
             is QrFirewallVerdict.Blocked -> {
@@ -437,7 +467,7 @@ fun OfflineQrScannerScreen(
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Text("Frame ${fp.received} of ${fp.total} / பிரேம் ${fp.received}/${fp.total}", fontWeight = FontWeight.Bold)
-                        TextButton({ assembler.reset(); frameProgress = null; statusMsg = "Align QR in frame (100% offline)" }) { Text("Reset") }
+                        TextButton({ assembler.reset(); ltfAssembler.reset(); frameProgress = null; statusMsg = "Align QR in frame (100% offline)" }) { Text("Reset") }
                     }
                     LinearProgressIndicator(progress = { fp.received.toFloat() / fp.total.coerceAtLeast(1).toFloat() }, modifier = Modifier.fillMaxWidth())
                 }
