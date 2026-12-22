@@ -153,7 +153,7 @@ object VariantMatrixQrCodec {
             if (s.isNotEmpty()) freq[s] = (freq[s] ?: 0) + 1
         }
         val dictList = freq.entries
-            .sortedWith(compareByDescending> { it.value }.thenBy { it.key })
+            .sortedWith { a, b -> val c = b.value.compareTo(a.value); if (c != 0) c else a.key.compareTo(b.key) }
             .map { it.key }
         val dictIdx = HashMap<String, Int>(dictList.size * 2)
         dictList.forEachIndexed { idx, str -> dictIdx[str] = idx + 1 }
