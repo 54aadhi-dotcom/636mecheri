@@ -13,9 +13,54 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import com.mecheri636.offline.data.db.BuyerCartVariantEntity
+import com.mecheri636.offline.data.db.BuyerShopVariantEntity
 import com.mecheri636.offline.data.db.CatalogDisplayItem
+import com.mecheri636.offline.data.db.SellerProductVariantEntity
+import com.mecheri636.offline.domain.ProductVariantEngine
+import com.mecheri636.offline.domain.ProductVariantSpec
 import com.mecheri636.offline.domain.UniversalConverterEngine
+import com.mecheri636.offline.domain.VariantBillingLock
+import com.mecheri636.offline.domain.VariantMigrationAndStockHelper
+import com.mecheri636.offline.domain.VariantPackMode
 import com.mecheri636.offline.ui.catalog.*
+
+data class CatalogVariantDisplayMaps(
+    val sellerVariants: Map<Int, List<SellerProductVariantEntity>> = emptyMap(),
+    val buyerShopVariants: Map<Int, List<BuyerShopVariantEntity>> = emptyMap(),
+    val buyerCartVariants: Map<Int, List<BuyerCartVariantEntity>> = emptyMap()
+)
+
+val LocalCatalogVariantMaps = compositionLocalOf { CatalogVariantDisplayMaps() }
+
+private fun compactVariantUnitLabel(spec: ProductVariantSpec): String = when (spec.packMode) {
+    VariantPackMode.SINGLE_PACK, VariantPackMode.SACHET_PRICE_POINT ->
+        ProductVariantEngine.formatNetMeasure(spec.unitNetMilli, spec.measure)
+    VariantPackMode.MULTIPACK ->
+        "${ProductVariantEngine.formatNetMeasure(spec.unitNetMilli, spec.measure)}×${spec.packCount}"
+    VariantPackMode.WHOLESALE_BALE ->
+        "${ProductVariantEngine.formatNetMeasure(ProductVariantEngine.totalNetMilli(spec), spec.measure)} Bale"
+    else -> spec.measure.baseUnit
+}
+
+private fun formatCatalogCardVariantPrice(
+    productId: Int,
+    role: UserRole,
+    maps: CatalogVariantDisplayMaps
+): String? {
+    val specs = if (role == UserRole.SELLER) {
+        maps.sellerVariants[productId].orEmpty().map { VariantMigrationAndStockHelper.toSpec(it) }
+    } else {
+        maps.buyerShopVariants[productId].orEmpty().map { VariantMigrationAndStockHelper.toSpec(it) }
+    }
+    if (specs.isEmpty()) return null
+    val live = specs.filter { it.isAvailable && it.sellingPricePaise > 0L }
+        .ifEmpty { specs.filter { it.sellingPricePaise > 0L } }
+    val cheapest = live.minByOrNull { it.sellingPricePaise } ?: return null
+    val unitLbl = compactVariantUnitLabel(cheapest)
+    val baseTxt = "₹${ProductVariantEngine.formatPaiseCompact(cheapest.sellingPricePaise)}/$unitLbl"
+    return if (live.size == 1) baseTxt else "$baseTxt+ (${live.size})"
+}
 
 private fun stepMilliFor(item: CatalogDisplayItem): Long =
     TamilNaduUnitEngine.stepMilliFor(item.unit, item.categoryCode, item.unitStepMode)
@@ -72,13 +117,75 @@ internal fun InPlaceBuyerStepper(
     onBuyerSetQty: (Int, Long, Long) -> Unit,
     onOpenExact: () -> Unit
 ) {
-    val step = remember(item.unit, item.categoryCode, item.unitStepMode) { stepMilliFor(item) }
-    val qty = item.buyerCartQtyMilli
+    val variantMaps = LocalCatalogVariantMaps.current
+    val shopVars = variantMaps.buyerShopVariants[item.productId].orEmpty()
+    val cartVars = variantMaps.buyerCartVariants[item.productId].orEmpty().filter { it.qtyMilli > 0L }
+
+    if (shopVars.size > 1) {
+        if (cartVars.isEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                modifier = Modifier.height(if (mini) 26.dp else 30.dp).clickable { onOpenExact() }
+            ) {
+                Box(Modifier.padding(horizontal = if (mini) 8.dp else 10.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (mini) "+" else PanIndiaStrings.biText("+ Add", "+ சேர்"),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+        } else {
+            val badgeTxt = if (cartVars.size == 1) {
+                val vl = cartVars.first()
+                val sv = shopVars.firstOrNull { it.variantCode == vl.variantCode }
+                if (sv != null) {
+                    val spec = VariantMigrationAndStockHelper.toSpec(sv)
+                    if (vl.billingLockMode == VariantBillingLock.LOCK_RUPEE.name && vl.targetRupeesPaise > 0L) {
+                        "₹${ProductVariantEngine.formatPaiseCompact(vl.targetRupeesPaise)}"
+                    } else {
+                        ProductVariantEngine.formatOrderQty(vl.qtyMilli, spec)
+                    }
+                } else {
+                    PanIndiaStrings.biText("1 picked", "1 தேர்வு")
+                }
+            } else {
+                if (mini) "${cartVars.size}×" else PanIndiaStrings.biText("${cartVars.size} picked", "${cartVars.size} தேர்வு")
+            }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.height(if (mini) 26.dp else 30.dp).clickable { onOpenExact() }
+            ) {
+                Box(Modifier.padding(horizontal = if (mini) 6.dp else 10.dp), contentAlignment = Alignment.Center) {
+                    Text(badgeTxt, color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (mini) 9.sp else 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        return
+    }
+
+    val singleFixedSpec = remember(shopVars) {
+        if (shopVars.size == 1) {
+            val sp = VariantMigrationAndStockHelper.toSpec(shopVars.first())
+            if (sp.packMode.isPackagedFixed) sp else null
+        } else null
+    }
+    val step = remember(item.unit, item.categoryCode, item.unitStepMode, singleFixedSpec) {
+        if (singleFixedSpec != null) 1000L else stepMilliFor(item)
+    }
+    val qty = if (singleFixedSpec != null && cartVars.isNotEmpty()) cartVars.first().qtyMilli else item.buyerCartQtyMilli
     val presets = remember(item.unit, item.categoryCode, item.unitStepMode) {
         TamilNaduUnitEngine.presetsFor(item.unit, item.categoryCode, item.unitStepMode)
     }
     var prev by remember { mutableStateOf<String?>(null) }
-    val qtyTxt = remember(qty, item.unit) { CatalogFilterEngine.formatQty(qty, item.unit) }
+    val qtyTxt = remember(qty, item.unit, singleFixedSpec) {
+        if (singleFixedSpec != null) ProductVariantEngine.formatOrderQty(qty, singleFixedSpec)
+        else CatalogFilterEngine.formatQty(qty, item.unit)
+    }
     if (prev != null) {
         Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary) {
             Text(prev!!, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -155,9 +262,16 @@ internal fun CompactProductRow(
     val setPriceLbl = PanIndiaStrings.biText("Set ₹", "விலை வை")
     var ratePrev by remember { mutableStateOf<String?>(null) }
     val pt = remember(item.varietyTag, item.stockQtyMilli) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
-    val priceStr = remember(item.pricePaise, item.unit, item.varietyTag, role, setPriceLbl) {
-        if (role == UserRole.SELLER && item.pricePaise <= 0L) "$setPriceLbl / ${item.unit}"
-        else BuyerSlotPickerMath.cardPriceSummary(item, pt)
+    val variantMaps = LocalCatalogVariantMaps.current
+    val variantPriceStr = remember(item.productId, role, variantMaps) {
+        formatCatalogCardVariantPrice(item.productId, role, variantMaps)
+    }
+    val priceStr = remember(item.pricePaise, item.unit, item.varietyTag, role, setPriceLbl, variantPriceStr) {
+        when {
+            variantPriceStr != null -> variantPriceStr
+            role == UserRole.SELLER && item.pricePaise <= 0L -> "$setPriceLbl / ${item.unit}"
+            else -> BuyerSlotPickerMath.cardPriceSummary(item, pt)
+        }
     }
     Column(
         Modifier
@@ -271,9 +385,14 @@ internal fun GridProductCard(
     val gSetPrice = PanIndiaStrings.biText("Set ₹", "விலை வை")
     var ratePrev by remember { mutableStateOf<String?>(null) }
     val pt = remember(item.varietyTag, item.stockQtyMilli) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
-    val priceTxt = remember(item.pricePaise, item.unit, item.varietyTag, unavail, role, gHomeWord, gSetPrice) {
+    val variantMaps = LocalCatalogVariantMaps.current
+    val variantPriceStr = remember(item.productId, role, variantMaps) {
+        formatCatalogCardVariantPrice(item.productId, role, variantMaps)
+    }
+    val priceTxt = remember(item.pricePaise, item.unit, item.varietyTag, unavail, role, gHomeWord, gSetPrice, variantPriceStr) {
         when {
             unavail -> "—"
+            variantPriceStr != null -> variantPriceStr
             role == UserRole.BUYER && item.pricePaise == 0L -> gHomeWord
             role == UserRole.SELLER && item.pricePaise <= 0L -> gSetPrice
             else -> BuyerSlotPickerMath.cardPriceSummary(item, pt)

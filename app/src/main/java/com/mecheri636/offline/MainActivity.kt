@@ -183,6 +183,14 @@ fun MecheriRootApp(
         val sKey = if (isH) HOME_MARKET_SHOP_ID else selectedShopId!!
         BuyerCartBridge(sKey, isH) { pid, tMap, baseP -> vm.setBuyerCartMultiTier(pid, tMap, baseP) }
     }
+    val catalogVariantMaps = remember(sellerVariantsByProduct, buyerVariantsByProduct, buyerCartVariantsByProduct, selectedShopId) {
+        val isH = selectedShopId.isNullOrBlank() || selectedShopId == HOME_MARKET_SHOP_ID
+        CatalogVariantDisplayMaps(
+            sellerVariants = sellerVariantsByProduct,
+            buyerShopVariants = if (isH) emptyMap() else buyerVariantsByProduct,
+            buyerCartVariants = if (isH) emptyMap() else buyerCartVariantsByProduct
+        )
+    }
 
     fun selectRole(target: UserRole) {
         if (role != target) vm.toggleRole()
@@ -195,7 +203,8 @@ fun MecheriRootApp(
         androidx.compose.ui.platform.LocalLayoutDirection provides appDir,
         LocalUiExperienceMode provides uiMode,
         LocalIndiaLang provides activeLangSpec,
-        LocalBuyerCartBridge provides buyerCartBridge
+        LocalBuyerCartBridge provides buyerCartBridge,
+        LocalCatalogVariantMaps provides catalogVariantMaps
     ) {
         MaterialTheme(colorScheme = colors) {
             Box(Modifier.fillMaxSize()) {
