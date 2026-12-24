@@ -128,6 +128,7 @@ fun MecheriRootApp(
     var selectedTab by rememberSaveable(role) { mutableStateOf(0) }
     var activeScanner by rememberSaveable { mutableStateOf(ActiveScanner.NONE) }
     var showQuickLang by remember { mutableStateOf(false) }
+    var showBackupDialog by remember { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
     var showFilter by remember { mutableStateOf(false) }
     var showCustom by remember { mutableStateOf(false) }
@@ -272,6 +273,7 @@ fun MecheriRootApp(
                                     }
                                 },
                                 actions = {
+                                    if (role == UserRole.SELLER) { IconButton({ showBackupDialog = true }) { Text("🔐", fontSize = 16.sp) } }
                                     IconButton({ showQuickLang = true }) { Text("🌐", fontSize = 16.sp) }
                                     FilledTonalButton(
                                         onClick = { vm.toggleRole(); selectedTab = 0 },
@@ -373,7 +375,26 @@ fun MecheriRootApp(
                                             showAdvancedControls = sellerToolsOpen
                                         )
                                     }
-                                    1 -> SellerLiveBoardQrScreen(prof, vm.sellerShopBoardQrFrames.collectAsStateWithLifecycle().value, vm::updateShopUpi, { activeScanner = ActiveScanner.SELLER_SCAN_CART }, false, {})
+                                    1 -> {
+                                        val posterCtx = androidx.compose.ui.platform.LocalContext.current
+                                        SellerLiveBoardQrScreen(
+                                            prof,
+                                            vm.sellerShopBoardQrFrames.collectAsStateWithLifecycle().value,
+                                            vm::updateShopUpi,
+                                            { activeScanner = ActiveScanner.SELLER_SCAN_CART },
+                                            false,
+                                            {},
+                                            onExportWallPosterPdf = {
+                                                val pdfBytes = vm.buildShopQrPosterPdfBytes(ExportPaperSize.A4)
+                                                if (pdfBytes != null) {
+                                                    OfflineExportEngine.printPdfLocally(posterCtx, "636mecheri_Wall_Poster", pdfBytes)
+                                                        .onFailure { err -> vm.showStatus("Poster PDF failed: ${err.message}") }
+                                                } else {
+                                                    vm.showStatus("Add 1+ priced item in Rates to create Wall Poster PDF.")
+                                                }
+                                            }
+                                        )
+                                    }
                                     else -> SimpleSellerPackAndPayHome(prof.shopName, 0, { activeScanner = ActiveScanner.SELLER_SCAN_CART })
                                 }
                             } else {
@@ -552,11 +573,18 @@ fun MecheriRootApp(
                         }
                     }
 
-                    BackHandler(enabled = showQuickLang || packingSummary != null) {
+                    BackHandler(enabled = showQuickLang || showBackupDialog || packingSummary != null) {
                         when {
+                            showBackupDialog -> showBackupDialog = false
                             showQuickLang -> showQuickLang = false
                             packingSummary != null -> { qrGate.clearRecent(); vm.clearPackingSession() }
                         }
+                    }
+                    if (showBackupDialog) {
+                        SimpleBackupVaultDialog(
+                            onDismiss = { showBackupDialog = false },
+                            onStatus = vm::showStatus
+                        )
                     }
                     simpleRateItem?.let { it ->
                         SellerEditItemDialog(

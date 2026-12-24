@@ -55,7 +55,7 @@ fun SellerShopSetupCard(existing: SellerProfileEntity?, onSave: (String, String,
 }
 
 @Composable
-fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, onSaveUpi: (String, String) -> Unit, onOpenCartScanner: () -> Unit, isAdminLocked: Boolean = false, onRequestUnlock: () -> Unit = {}) {
+fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, onSaveUpi: (String, String) -> Unit, onOpenCartScanner: () -> Unit, isAdminLocked: Boolean = false, onRequestUnlock: () -> Unit = {}, onExportWallPosterPdf: (() -> Unit)? = null) {
     val L = PanIndiaStrings.current()
     var editUpi by remember { mutableStateOf(false) }
     LaunchedEffect(isAdminLocked) { if (isAdminLocked) editUpi = false }
@@ -76,6 +76,13 @@ fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, 
             }
         }
         item { Button(onClick = onOpenCartScanner, modifier = Modifier.fillMaxWidth()) { Text("📷 ${L.scanCart}") } }
+        if (onExportWallPosterPdf != null && frames.isNotEmpty()) {
+            item {
+                OutlinedButton(onClick = onExportWallPosterPdf, modifier = Modifier.fillMaxWidth()) {
+                    Text("📲 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Wall Poster PDF (A4)", "சுவர் போஸ்டர் PDF (A4)"))
+                }
+            }
+        }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
