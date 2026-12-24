@@ -215,7 +215,13 @@ object OfflineTtsManager {
         runCatching {
             val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 85)
             tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 250)
-            tg.release()
+            val beepPosted = runCatching {
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                    { runCatching { tg.release() } },
+                    380L
+                )
+            }.getOrDefault(false)
+            if (!beepPosted) runCatching { tg.release() }
         }
     }
 
