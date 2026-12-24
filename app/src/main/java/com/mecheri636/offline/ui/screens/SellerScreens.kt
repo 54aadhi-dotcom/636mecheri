@@ -118,6 +118,14 @@ fun SellerCounterPackingScreen(
     var showAddDlg by remember { mutableStateOf(false) }; var editLine by remember { mutableStateOf<CounterPackingLine?>(null) }
     var packedKeys by remember(summary.sessionId) { mutableStateOf(setOf<String>()) }; var tap1Key by remember { mutableStateOf<String?>(null) }; var tap1All by remember { mutableStateOf(false) }
     LaunchedEffect(summary.activeBillPaise) { collStr = "" }
+    val hazardLines = remember(summary.lines) {
+        summary.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && (it.nameEn.contains("⚠") || it.nameTa.contains("⚠")) }
+    }
+    LaunchedEffect(summary.sessionId, hazardLines.size, receiptQr) {
+        if (hazardLines.isNotEmpty() && receiptQr == null) {
+            com.mecheri636.offline.voice.OfflineTtsManager.playHazardDoubleBeep()
+        }
+    }
     val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     if (summary.isWrongShop) { Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) { Text("WARNING: Cart QR belongs to a DIFFERENT shop!\nஎச்சரிக்கை: இது வேறொரு கடைக்கான QR!", Modifier.padding(16.dp), fontWeight = FontWeight.Bold) }; Button(onDone) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Back", "திரும்பு")) } }; return }
     LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,12 +138,49 @@ fun SellerCounterPackingScreen(
                 }
             }
         }
+        if (hazardLines.isNotEmpty()) item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(
+                        "⚠ NON-EDIBLE / POOJA SAFETY (${hazardLines.size}) — Pack in a SEPARATE bag!",
+                        "⚠ பூஜை / உண்ணக் கூடாத பொருள் (${hazardLines.size}) — தனிப் பையில் பேக் செய்க!"
+                    ),
+                    Modifier.padding(10.dp),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
         if (summary.unavailableCount > 0 || summary.clampedCount > 0) item { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) { Text("Stock Guard: ${summary.clampedCount} clamped, ${summary.unavailableCount} sold out/hidden.", Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall) } }
         items(summary.lines, key = { "${it.productId}_${it.tierKey}" }) { line ->
             val ok = line.status != LineStatus.SOLD_OUT_OR_HIDDEN
+            val baseName = PanIndiaProduceNames.displayName(
+                line.productId,
+                line.nameEn.substringBefore(" • "),
+                line.nameTa.substringBefore(" • ")
+            )
+            val detailText = if (isTamil) line.nameTa.substringAfter(" • ", "") else line.nameEn.substringAfter(" • ", "")
+            val isHazardLine = line.nameEn.contains("⚠") || line.nameTa.contains("⚠")
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { com.mecheri636.offline.ui.catalog.TierCanvasBadge(line.tierKey, sizeDp = 18.dp); Text(PanIndiaProduceNames.displayName(line.productId, line.nameEn, line.nameTa), fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }; if (line.status == LineStatus.PARTIAL_CLAMPED) Text("CLAMPED: ${CatalogFilterEngine.formatQty(line.requestedQtyMilli, line.unit)} → ${CatalogFilterEngine.formatQty(line.qtyMilli, line.unit)}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold); if (line.bulkApplied) Text("BULK RATE / மொத்த விலை", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold); Text(if (ok) "${CatalogFilterEngine.formatQty(line.qtyMilli, line.unit)} × ${CatalogFilterEngine.formatRs(line.liveUnitPricePaise)}" else "SOLD OUT / 0g", color = if (ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            com.mecheri636.offline.ui.catalog.TierCanvasBadge(line.tierKey, sizeDp = 18.dp)
+                            Text(baseName, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                        if (detailText.isNotBlank()) {
+                            Text(
+                                detailText,
+                                color = if (isHazardLine) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (line.status == LineStatus.PARTIAL_CLAMPED) Text("CLAMPED: ${CatalogFilterEngine.formatQty(line.requestedQtyMilli, line.unit)} → ${CatalogFilterEngine.formatQty(line.qtyMilli, line.unit)}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        if (line.bulkApplied) Text("BULK RATE / மொத்த விலை", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(if (ok) "${CatalogFilterEngine.formatQty(line.qtyMilli, line.unit)} × ${CatalogFilterEngine.formatRs(line.liveUnitPricePaise)}" else "SOLD OUT / 0g", color = if (ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                     Text(if (ok) CatalogFilterEngine.formatRs(line.lineTotalPaise) else "₹0.00", fontWeight = FontWeight.Bold)
                 }
                 if (receiptQr == null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) { val lk = "${line.productId}_${line.tierKey}"; val isPacked = lk in packedKeys; val isTap1 = tap1Key == lk; if (ok) Button({ if (isPacked) { packedKeys = packedKeys - lk; tap1Key = null } else if (isTap1) { packedKeys = packedKeys + lk; tap1Key = null } else { tap1Key = lk; tap1All = false } }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(26.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isPacked) MaterialTheme.colorScheme.primary else if (isTap1) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary)) { Text(if (isPacked) "✔ Packed" else if (isTap1) "Tap Again ✔" else "2x Tap Pack", fontSize = 11.sp) }; OutlinedButton({ editLine = line }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) { Text("✎", fontSize = 11.sp) }; Text("✓ Verified", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }

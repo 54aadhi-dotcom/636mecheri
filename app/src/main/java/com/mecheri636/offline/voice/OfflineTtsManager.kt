@@ -211,7 +211,7 @@ object OfflineTtsManager {
         else -> "en"
     }
 
-    private fun playHazardDoubleBeep() {
+    fun playHazardDoubleBeep() {
         runCatching {
             val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 85)
             tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 250)

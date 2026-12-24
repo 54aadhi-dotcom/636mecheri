@@ -2215,10 +2215,12 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
                 val avail = if (sv.stockTracked) sv.stockQtyMilli.coerceAtLeast(0L) else Long.MAX_VALUE
                 val finalQty = if (sv.stockTracked) safeQty.coerceAtMost(avail) else safeQty
                 val lbl = sv.displayLabel.ifBlank { ProductVariantEngine.formatPackSpecLabel(spec) }
-                val desc = listOf(sv.brandName, lbl).filter { it.isNotBlank() }.joinToString(" ")
+                val descBase = listOf(sv.brandName, lbl).filter { it.isNotBlank() }.joinToString(" ")
+                val descEn = listOf(if (!spec.subType.isEdible) "⚠ ${spec.subType.labelEn}" else "", descBase).filter { it.isNotBlank() }.joinToString(" • ")
+                val descTa = listOf(if (!spec.subType.isEdible) "⚠ ${spec.subType.labelTa}" else "", descBase).filter { it.isNotBlank() }.joinToString(" • ")
                 val tag = VariantMigrationAndStockHelper.formatSnapshotVariantTag(sv.variantCode)
-                val fullEn = if (desc.isNotBlank()) "$baseEn • $desc$tag" else "$baseEn$tag"
-                val fullTa = if (desc.isNotBlank()) "$baseTa • $desc$tag" else "$baseTa$tag"
+                val fullEn = if (descEn.isNotBlank()) "$baseEn • $descEn$tag" else "$baseEn$tag"
+                val fullTa = if (descTa.isNotBlank()) "$baseTa • $descTa$tag" else "$baseTa$tag"
                 val lineUnit = if (spec.packMode.isPackagedFixed) "pc" else spec.measure.baseUnit
 
                 if (sv.stockTracked && finalQty <= 0L) {
@@ -2255,11 +2257,13 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
                 val lineCogs = SellerOperationsEngine.computeLinePaise(finalQty, sv.costPricePaise)
                 activeTotal += lineTotal
                 totalCogs += lineCogs
+                val lockTagEn = if (isRupeeLock) " • ${CatalogFilterEngine.formatRs(ln.targetRupeesPaise)} lock" else ""
+                val lockTagTa = if (isRupeeLock) " • ${CatalogFilterEngine.formatRs(ln.targetRupeesPaise)} பூட்டு" else ""
                 lines.add(
                     CounterPackingLine(
                         productId = ln.productId,
-                        nameEn = fullEn,
-                        nameTa = fullTa,
+                        nameEn = fullEn + lockTagEn,
+                        nameTa = fullTa + lockTagTa,
                         unit = lineUnit,
                         qtyMilli = finalQty,
                         liveUnitPricePaise = sv.sellingPricePaise,
