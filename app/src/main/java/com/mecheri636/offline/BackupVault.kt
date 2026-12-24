@@ -17,7 +17,7 @@ object BackupVault {
     private const val VER: Byte = 1; private const val K256: Byte = 1; private const val K1: Byte = 2
     private const val SL = 16; private const val IL = 12; private const val HL = 34
     private const val MAX_B = 64 * 1024 * 1024; private const val MAX_PREFS_B = 4 * 1024 * 1024
-    const val CURRENT_DB_VERSION = 3
+    const val CURRENT_DB_VERSION = 5
 
     val BACKUP_PREF_STORES = listOf(
         "mecheri636_prefs",
@@ -154,6 +154,7 @@ object BackupVault {
         val tmpBundle = File(ctx.cacheDir, "$dbName.bundle.tmp")
         try {
             val f = ctx.getDatabasePath(dbName); require(f.exists() && f.length() > 0L) { "DB missing" }
+            checkpointWalSafely(f)
             val hdr = ByteArray(16); f.inputStream().use { require(it.read(hdr) == 16 && isSql(hdr)) { "Bad DB" } }
             val dbLen = f.length(); require(dbLen in 100L..MAX_B.toLong()) { "Bad DB size" }
             val prefSnapshot = LinkedHashMap<String, Map<String, Any?>>()
@@ -257,6 +258,17 @@ object BackupVault {
     }
 
     fun readSqliteUserVersion(b: ByteArray): Int = ByteBuffer.wrap(b, 60, 4).order(ByteOrder.BIG_ENDIAN).int
+
+    private fun checkpointWalSafely(dbFile: File) {
+        runCatching {
+            val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
+            try {
+                db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+            } finally {
+                db.close()
+            }
+        }
+    }
 
     private fun verifyIntegrity(tmp: File) {
         val db = SQLiteDatabase.openDatabase(tmp.absolutePath, null, SQLiteDatabase.OPEN_READONLY)

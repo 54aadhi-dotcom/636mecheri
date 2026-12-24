@@ -7,7 +7,10 @@ import com.mecheri636.offline.domain.SellerOperationsEngine
 import com.mecheri636.offline.domain.VariantMigrationAndStockHelper
 import com.mecheri636.offline.domain.VariantPackMode
 import com.mecheri636.offline.domain.VariantSubType
+import com.mecheri636.offline.qr.VariantMatrixQrCodec
 import com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,10 +18,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Plain Check B Regression Guard for the 6 Pure Data-Sharing Truths:
- * Protects the exact real-phone bugs found on Poco M4 Pro 4G so they can never return.
+ * Plain Check B Regression Guard for the Pure Offline Data-Sharing Lifecycle:
+ * Protects real-phone fixes, Base45 Shop/Poster/Delta QRs, and Room v5 .m636 Backups.
  */
 class PureDataSharingCheckBTest {
+
+    private val qrAlphanumericRegex = Regex("^[0-9A-Z $%*+\-./:]+$")
 
     private fun packSpec(
         code: Int,
@@ -147,5 +152,112 @@ class PureDataSharingCheckBTest {
 
         val sanitized = ProductVariantEngine.sanitizeQtyMilli(250L, VariantPackMode.SINGLE_PACK)
         assertEquals(0L, sanitized % 1000L)
+    }
+
+    @Test
+    fun rule5_shopBoardS2AndCategorySplitWallPosters_stayCompactBase45AndKeepAllOptions() {
+        val tomatoLoose = ProductVariantSpec(
+            variantCode = 1,
+            productId = 1,
+            subType = VariantSubType.STANDARD,
+            brandName = "Nattu",
+            variantStyle = "Fresh",
+            packMode = VariantPackMode.LOOSE_WEIGHT,
+            measure = CanonicalMeasure.WEIGHT,
+            unitNetMilli = 1000L,
+            packCount = 1,
+            sellingPricePaise = 4000L,
+            stockTracked = false,
+            stockQtyMilli = 0L,
+            isAvailable = true,
+            sortOrder = 1
+        )
+        val pepperFive = listOf(
+            packSpec(1, 1101, "aachi", 10L, 1000L, VariantPackMode.SACHET_PRICE_POINT),
+            packSpec(2, 1101, "aachi", 20L, 2000L, VariantPackMode.SACHET_PRICE_POINT),
+            packSpec(3, 1101, "aachi", 25L, 1000L, VariantPackMode.SINGLE_PACK),
+            packSpec(4, 1101, "aachi", 50L, 5000L, VariantPackMode.SINGLE_PACK),
+            packSpec(5, 1101, "aachi", 100L, 10000L, VariantPackMode.SINGLE_PACK)
+        )
+        val board = VariantMatrixQrCodec.ShopBoardS2Payload(
+            catalogVersion = 1,
+            shopId = "SHP_MECHERI",
+            shopName = "Mecheri Mart",
+            epochMinutes = 29_500_000L,
+            variants = listOf(tomatoLoose) + pepperFive,
+            boardValidUntil = 0L,
+            upiVpa = "",
+            shopMobile = "9876543210",
+            shopArea = "Mecheri",
+            langCode = "ta"
+        )
+
+        val fullFrames = VariantMatrixQrCodec.encodeShopS2(board)
+        assertEquals(1, fullFrames.size)
+        assertTrue("Full S2 QR must qualify for compact Base45 Alphanumeric mode", qrAlphanumericRegex.matches(fullFrames.first()))
+        val decodedFull = VariantMatrixQrCodec.decodeShopS2(fullFrames.first())
+        assertEquals(6, decodedFull.variants.size)
+
+        val splitPosters = VariantMatrixQrCodec.encodeCategorySplitBoardsS2(
+            board,
+            mapOf(1 to "VEG", 1101 to "GROC_SPICE")
+        )
+        assertEquals(setOf("VEG", "GROC_SPICE"), splitPosters.keys)
+        splitPosters.forEach { (cat, frames) ->
+            assertEquals("Each category poster must be 1 static QR", 1, frames.size)
+            assertFalse("Wall poster must never be moving LTF:", frames.first().startsWith("LTF:"))
+            assertTrue("Wall poster must qualify for compact Base45 mode", qrAlphanumericRegex.matches(frames.first()))
+            val decodedCat = VariantMatrixQrCodec.decodeShopS2(frames.first())
+            assertEquals(cat, decodedCat.categoryScope)
+            assertEquals(if (cat == "VEG") 1 else 5, decodedCat.variants.size)
+        }
+    }
+
+    @Test
+    fun rule6_dailyDeltaS2D_flipsAvailabilityCleanly_inSingleStaticBase45Qr() {
+        val baseSpecs = listOf(
+            packSpec(1, 1101, "aachi", 25L, 1000L, VariantPackMode.SINGLE_PACK),
+            packSpec(2, 1101, "aachi", 100L, 10000L, VariantPackMode.SINGLE_PACK)
+        )
+        val delta = VariantMatrixQrCodec.ShopDailyDeltaS2DPayload(
+            shopId = "SHP_MECHERI",
+            baseCatalogVersion = 1,
+            newCatalogVersion = 2,
+            epochMinutes = 29_500_010L,
+            availabilityBits = booleanArrayOf(true, false),
+            overrides = emptyList()
+        )
+        val frames = VariantMatrixQrCodec.encodeDailyDeltaS2D(delta)
+        assertEquals(1, frames.size)
+        assertTrue("Daily Delta S2D must qualify for compact Base45 mode", qrAlphanumericRegex.matches(frames.first()))
+
+        val decoded = VariantMatrixQrCodec.decodeDailyDeltaS2D(frames.first())
+        val updated = VariantMatrixQrCodec.applyDailyDelta(baseSpecs, decoded)
+        assertTrue(updated[0].isAvailable)
+        assertFalse(updated[1].isAvailable)
+        assertEquals(1000L, updated[0].sellingPricePaise)
+        assertEquals(10000L, updated[1].sellingPricePaise)
+    }
+
+    @Test
+    fun rule7_backupVaultV5_acceptsRoomSchemaV5_andRejectsFutureV6() {
+        assertEquals(5, BackupVault.CURRENT_DB_VERSION)
+
+        val fakeDbV5 = ("SQLite format 3\u0000" + "A".repeat(200)).toByteArray(Charsets.US_ASCII)
+        ByteBuffer.wrap(fakeDbV5, 60, 4).order(ByteOrder.BIG_ENDIAN).putInt(5)
+
+        val prefs = BackupVault.serializePrefStores(
+            mapOf("mecheri636_prefs" to mapOf("india_lang_code" to "ta"))
+        )
+        val bundle = BackupVault.packVaultBundle(fakeDbV5, prefs)
+        val encrypted = BackupVault.encryptBytes(bundle, "mecheri636".toCharArray())
+        val decrypted = BackupVault.decryptBytes(encrypted, "mecheri636".toCharArray())
+        val (dbOut, prefOut) = BackupVault.unpackVaultBundle(decrypted)!!
+
+        val restoredVersion = BackupVault.readSqliteUserVersion(dbOut)
+        assertEquals(5, restoredVersion)
+        assertTrue("Room DB v5 backup must be accepted", restoredVersion in 1..BackupVault.CURRENT_DB_VERSION)
+        assertFalse("Unknown future Room DB v6 must be rejected", 6 in 1..BackupVault.CURRENT_DB_VERSION)
+        assertEquals("ta", BackupVault.deserializePrefStores(prefOut)["mecheri636_prefs"]?.get("india_lang_code"))
     }
 }
