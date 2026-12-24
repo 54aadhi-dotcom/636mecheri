@@ -10,7 +10,9 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import com.mecheri636.offline.data.db.BuyerCartVariantEntity
@@ -491,12 +493,84 @@ internal fun ExpandedProductDetailPanel(
         if (role == UserRole.BUYER && !unavail) {
             val defaultPresets = TamilNaduUnitEngine.presetsFor(item.unit, item.categoryCode, item.unitStepMode)
             if (isHome) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    defaultPresets.forEach { (lbl, milli) ->
+                val isWeightItem = item.unit == "kg"
+                val isLiquidItem = item.unit == "L"
+                val isMetricFrac = isWeightItem || isLiquidItem
+                val smallUnit = if (isWeightItem) "g" else if (isLiquidItem) "ml" else item.unit
+                val bigUnit = if (isWeightItem) "kg" else if (isLiquidItem) "L" else item.unit
+                var homeTyped by remember(item.productId) { mutableStateOf("") }
+                var homeUseSmall by remember(item.productId) { mutableStateOf(isMetricFrac) }
+                val homeSuggestions = remember(item.unit, homeTyped, defaultPresets) {
+                    buildBuyerQtySuggestions(item.unit, homeTyped, defaultPresets)
+                }
+
+                fun commitHomeQty(milli: Long) {
+                    if (milli <= 0L) return
+                    if (bridge.onApplyMultiTier != null) bridge.onApplyMultiTier.invoke(item.productId, mapOf("A" to milli), 0L)
+                    else onBuyerSetQty(item.productId, milli, 0L)
+                    onClose?.invoke()
+                }
+
+                // Fill-in-the-Blank Custom Quantity Input + Unit Switch
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = homeTyped,
+                        onValueChange = { homeTyped = cleanCardQtyInput(it, allowDot = !homeUseSmall && isMetricFrac) },
+                        label = {
+                            Text(
+                                PanIndiaStrings.biText("Type qty (${if (homeUseSmall) smallUnit else bigUnit})", "அளவு (${if (homeUseSmall) smallUnit else bigUnit})"),
+                                fontSize = 11.sp
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = if (!homeUseSmall && isMetricFrac) KeyboardType.Decimal else KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isMetricFrac) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            FilterChip(
+                                selected = homeUseSmall,
+                                onClick = { homeUseSmall = true; homeTyped = cleanCardQtyInput(homeTyped, allowDot = false) },
+                                label = { Text(smallUnit, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                modifier = Modifier.height(28.dp)
+                            )
+                            FilterChip(
+                                selected = !homeUseSmall,
+                                onClick = { homeUseSmall = false },
+                                label = { Text(bigUnit, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                modifier = Modifier.height(28.dp)
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            val v = homeTyped.trim().toDoubleOrNull() ?: 0.0
+                            val milli = if (isMetricFrac && homeUseSmall) {
+                                kotlin.math.round(v).toLong()
+                            } else {
+                                kotlin.math.round(v * 1000.0).toLong()
+                            }
+                            if (milli > 0L) commitHomeQty(milli)
+                        },
+                        enabled = (homeTyped.trim().toDoubleOrNull() ?: 0.0) > 0.0,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text(PanIndiaStrings.biText("Add", "சேர்"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                // All Auto-Suggestion Chips (Live Typed Matches First + Full Quick Sizes)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    homeSuggestions.forEach { (lbl, milli) ->
                         AssistChip({
-                            if (bridge.onApplyMultiTier != null) bridge.onApplyMultiTier.invoke(item.productId, mapOf("A" to milli), 0L)
-                            else onBuyerSetQty(item.productId, milli, 0L)
-                            onClose?.invoke()
+                            commitHomeQty(milli)
                         }, { Text(lbl, fontWeight = FontWeight.SemiBold) })
                     }
                     if (item.buyerCartQtyMilli > 0L) {
@@ -719,7 +793,8 @@ internal fun ExpandedProductDetailPanel(
                             }
                         }
                     } else {
-                        slotPresets.forEach { (lbl, milli) ->
+                        val mergedSlotSug = buildBuyerQtySuggestions(slotUnit, "", slotPresets)
+                        mergedSlotSug.forEach { (lbl, milli) ->
                             val pP = UniversalConverterEngine.qtyMilliToRupeesPaise(milli, effP)
                             OutlinedButton(
                                 onClick = { setDraft(selKey, milli) },
@@ -728,6 +803,75 @@ internal fun ExpandedProductDetailPanel(
                             ) {
                                 val chipTxt = if (effP > 0L) "$lbl · ₹${SellerSlotEditorMath.formatPaiseCompact(pP)}" else lbl
                                 Text(chipTxt, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                // Custom Fill-in-the-Blank Quantity / Rupee Box for Scanned Shop Slot
+                run {
+                    val isW = slotUnit == "kg"
+                    val isL = slotUnit == "L"
+                    val isMetric = isW || isL
+                    val subU = if (isW) "g" else if (isL) "ml" else slotUnit
+                    var slotTyped by remember(item.productId, selKey, byRupees) { mutableStateOf("") }
+                    var slotUseSmall by remember(item.productId, selKey) { mutableStateOf(isMetric) }
+                    val isRsMode = slotIsLoose && byRupees && effP > 0L
+                    val unitHint = if (isRsMode) "₹" else if (isMetric && slotUseSmall) subU else slotUnit
+
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = slotTyped,
+                            onValueChange = { slotTyped = cleanCardQtyInput(it, allowDot = isRsMode || (isMetric && !slotUseSmall)) },
+                            label = { Text(PanIndiaStrings.biText("Custom ($unitHint)", "அளவு ($unitHint)"), fontSize = 11.sp) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = if (isRsMode || (isMetric && !slotUseSmall)) KeyboardType.Decimal else KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (!isRsMode && isMetric) {
+                            FilterChip(
+                                selected = slotUseSmall,
+                                onClick = { slotUseSmall = !slotUseSmall; slotTyped = cleanCardQtyInput(slotTyped, allowDot = !slotUseSmall) },
+                                label = { Text(if (slotUseSmall) subU else slotUnit, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                modifier = Modifier.height(34.dp)
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                val v = slotTyped.trim().toDoubleOrNull() ?: 0.0
+                                if (v > 0.0) {
+                                    val m = when {
+                                        isRsMode -> UniversalConverterEngine.rupeesToQtyMilli(kotlin.math.round(v * 100.0).toLong(), effP)
+                                        isMetric && slotUseSmall -> kotlin.math.round(v).toLong()
+                                        else -> kotlin.math.round(v * 1000.0).toLong()
+                                    }
+                                    if (m > 0L) {
+                                        setDraft(selKey, m)
+                                        slotTyped = ""
+                                    }
+                                }
+                            },
+                            enabled = (slotTyped.trim().toDoubleOrNull() ?: 0.0) > 0.0,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.height(44.dp)
+                        ) {
+                            Text(PanIndiaStrings.biText("Set", "வை"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    val liveSug = if (!isRsMode && slotTyped.isNotBlank()) buildBuyerQtySuggestions(slotUnit, slotTyped, slotPresets).take(5) else emptyList()
+                    if (liveSug.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            liveSug.forEach { (lbl, milli) ->
+                                AssistChip(
+                                    onClick = { setDraft(selKey, milli); slotTyped = "" },
+                                    label = { Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                                )
                             }
                         }
                     }
@@ -783,4 +927,88 @@ internal fun ExpandedProductDetailPanel(
         }
         onClose?.let { TextButton(it) { Text(PanIndiaStrings.biText("Close", "மூடு")) } }
     }
+}
+
+private fun cleanCardQtyInput(raw: String, allowDot: Boolean): String {
+    val sb = StringBuilder()
+    var seenDot = false
+    for (ch in raw) {
+        if (ch in '0'..'9') {
+            sb.append(ch)
+        } else if (allowDot && ch == '.' && !seenDot) {
+            seenDot = true
+            sb.append(ch)
+        }
+        if (sb.length >= 7) break
+    }
+    return sb.toString()
+}
+
+private fun buildBuyerQtySuggestions(
+    unit: String,
+    typedRaw: String,
+    basePresets: List<Pair<String, Long>>
+): List<Pair<String, Long>> {
+    val isWeight = unit == "kg"
+    val isLiquid = unit == "L"
+    val isMetric = isWeight || isLiquid
+    val smallU = if (isWeight) "g" else if (isLiquid) "ml" else unit
+    val bigU = if (isWeight) "kg" else if (isLiquid) "L" else unit
+
+    val defaults: List<Pair<String, Long>> = when {
+        isWeight -> listOf(
+            "5g" to 5L, "10g" to 10L, "20g" to 20L, "25g" to 25L,
+            "50g" to 50L, "75g" to 75L, "100g" to 100L, "150g" to 150L,
+            "200g" to 200L, "250g" to 250L, "500g" to 500L, "750g" to 750L,
+            "1 kg" to 1000L, "1.5 kg" to 1500L, "2 kg" to 2000L, "5 kg" to 5000L
+        )
+        isLiquid -> listOf(
+            "25ml" to 25L, "50ml" to 50L, "100ml" to 100L, "150ml" to 150L,
+            "200ml" to 200L, "250ml" to 250L, "500ml" to 500L, "750ml" to 750L,
+            "1 L" to 1000L, "2 L" to 2000L, "5 L" to 5000L
+        )
+        else -> listOf(
+            "1 $unit" to 1000L, "2 $unit" to 2000L, "3 $unit" to 3000L,
+            "5 $unit" to 5000L, "6 $unit" to 6000L, "10 $unit" to 10000L,
+            "12 $unit" to 12000L, "20 $unit" to 20000L
+        )
+    }
+
+    val mergedMap = LinkedHashMap<Long, String>()
+    (basePresets + defaults).sortedBy { it.second }.forEach { (lbl, m) ->
+        if (m > 0L && !mergedMap.containsKey(m)) mergedMap[m] = lbl
+    }
+    val allStandard = mergedMap.entries.map { it.value to it.key }
+
+    val q = typedRaw.trim()
+    val num = q.toDoubleOrNull()
+    if (q.isEmpty() || num == null || num <= 0.0) {
+        return allStandard
+    }
+
+    val live = LinkedHashMap<Long, String>()
+    if (isMetric) {
+        if (!q.contains('.') && num >= 1.0 && num <= 999.0) {
+            val gVal = num.toLong()
+            live[gVal] = "$gVal$smallU"
+            if (gVal <= 50L) {
+                live[gVal * 1000L] = "$gVal $bigU"
+            }
+        } else if (num > 0.0 && num <= 500.0) {
+            val bigMilli = kotlin.math.round(num * 1000.0).toLong()
+            if (bigMilli > 0L) live[bigMilli] = "$q $bigU"
+        }
+    } else {
+        val cnt = kotlin.math.round(num).toLong().coerceAtLeast(1L)
+        live[cnt * 1000L] = "$cnt $unit"
+    }
+
+    val matching = allStandard.filter { (lbl, _) -> lbl.startsWith(q, ignoreCase = true) || lbl.contains(q, ignoreCase = true) }
+    val rest = allStandard.filterNot { (lbl, _) -> lbl.startsWith(q, ignoreCase = true) || lbl.contains(q, ignoreCase = true) }
+
+    val ordered = LinkedHashMap<Long, String>()
+    live.forEach { (m, l) -> ordered[m] = l }
+    matching.forEach { (l, m) -> if (!ordered.containsKey(m)) ordered[m] = l }
+    rest.forEach { (l, m) -> if (!ordered.containsKey(m)) ordered[m] = l }
+    return ordered.entries.map { it.value to it.key }
 }

@@ -35,8 +35,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -519,37 +521,209 @@ fun BuyerVariantPickerDialog(
                                             }
                                         }
 
-                                        // Quick Loose Chips (Weights + Exact Rupee Lock)
-                                        if (!isFixedPack) {
+                                        // Fill-in-the-Blank Custom Quantity + Live Auto-Suggestions (Both Sealed Packs & Loose Items)
+                                        var customInput by remember(spec.variantCode) { mutableStateOf("") }
+                                        var looseInputMode by remember(spec.variantCode) { mutableStateOf(0) } // 0=subUnit(g/ml), 1=baseUnit(kg/L), 2=Rs
+
+                                        if (isFixedPack) {
+                                            val typedPackCount = customInput.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                                            val suggestedPacks = remember(typedPackCount, maxAvail) {
+                                                val base = listOf(1L, 2L, 3L, 5L, 10L, 12L, 20L)
+                                                val list = mutableListOf<Long>()
+                                                if (typedPackCount > 0L) list.add(typedPackCount)
+                                                if (typedPackCount > 0L) {
+                                                    val qStr = typedPackCount.toString()
+                                                    base.filter { it.toString().startsWith(qStr) }.forEach { list.add(it) }
+                                                }
+                                                base.forEach { list.add(it) }
+                                                list.distinct().filter { (it * 1000L) in 1000L..maxAvail }
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                OutlinedTextField(
+                                                    value = customInput,
+                                                    onValueChange = { customInput = cleanPickerQtyInput(it, allowDot = false) },
+                                                    label = { Text(PanIndiaStrings.biText("Type packs (e.g. 3, 12)", "எண்ணிக்கை (எ.கா. 3, 12)"), fontSize = 10.sp) },
+                                                    singleLine = true,
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                FilledTonalButton(
+                                                    onClick = {
+                                                        val qtyM = (typedPackCount * 1000L).coerceAtMost(maxAvail)
+                                                        if (qtyM >= 1000L) {
+                                                            onSetVariantQty(
+                                                                spec.variantCode,
+                                                                qtyM,
+                                                                spec.sellingPricePaise,
+                                                                spec.packMode.code,
+                                                                VariantBillingLock.LOCK_QTY,
+                                                                0L
+                                                            )
+                                                            customInput = ""
+                                                        }
+                                                    },
+                                                    enabled = typedPackCount > 0L && (typedPackCount * 1000L) <= maxAvail,
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                                    modifier = Modifier.height(40.dp)
+                                                ) { Text(PanIndiaStrings.biText("Set", "வை"), fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                            }
+                                            if (suggestedPacks.isNotEmpty()) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    suggestedPacks.forEach { cnt ->
+                                                        val qtyM = cnt * 1000L
+                                                        val chipRs = SellerOperationsEngine.computeLinePaise(qtyM, spec.sellingPricePaise)
+                                                        AssistChip(
+                                                            onClick = {
+                                                                onSetVariantQty(
+                                                                    spec.variantCode,
+                                                                    qtyM,
+                                                                    spec.sellingPricePaise,
+                                                                    spec.packMode.code,
+                                                                    VariantBillingLock.LOCK_QTY,
+                                                                    0L
+                                                                )
+                                                                customInput = ""
+                                                            },
+                                                            label = {
+                                                                Text(
+                                                                    "${cnt}× · ₹${ProductVariantEngine.formatPaiseCompact(chipRs)}",
+                                                                    fontSize = 11.sp,
+                                                                    fontWeight = FontWeight.SemiBold
+                                                                )
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            val unitHint = when (looseInputMode) {
+                                                0 -> spec.measure.subUnit
+                                                1 -> spec.measure.baseUnit
+                                                else -> "₹"
+                                            }
+                                            val typedNum = customInput.trim().toDoubleOrNull() ?: 0.0
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                OutlinedTextField(
+                                                    value = customInput,
+                                                    onValueChange = { customInput = cleanPickerQtyInput(it, allowDot = looseInputMode != 0) },
+                                                    label = { Text(PanIndiaStrings.biText("Type $unitHint", "அளவு ($unitHint)"), fontSize = 10.sp) },
+                                                    singleLine = true,
+                                                    keyboardOptions = KeyboardOptions(keyboardType = if (looseInputMode == 0) KeyboardType.Number else KeyboardType.Decimal),
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                FilterChip(
+                                                    selected = looseInputMode == 0,
+                                                    onClick = { looseInputMode = 0; customInput = cleanPickerQtyInput(customInput, allowDot = false) },
+                                                    label = { Text(spec.measure.subUnit, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                                    modifier = Modifier.height(32.dp)
+                                                )
+                                                FilterChip(
+                                                    selected = looseInputMode == 1,
+                                                    onClick = { looseInputMode = 1 },
+                                                    label = { Text(spec.measure.baseUnit, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                                    modifier = Modifier.height(32.dp)
+                                                )
+                                                FilterChip(
+                                                    selected = looseInputMode == 2,
+                                                    onClick = { looseInputMode = 2 },
+                                                    label = { Text("₹", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                                    modifier = Modifier.height(32.dp)
+                                                )
+                                                FilledTonalButton(
+                                                    onClick = {
+                                                        if (typedNum > 0.0) {
+                                                            when (looseInputMode) {
+                                                                0 -> {
+                                                                    val qm = kotlin.math.round(typedNum).toLong().coerceIn(1L, maxAvail)
+                                                                    onSetVariantQty(spec.variantCode, qm, spec.sellingPricePaise, spec.packMode.code, VariantBillingLock.LOCK_QTY, 0L)
+                                                                    customInput = ""
+                                                                }
+                                                                1 -> {
+                                                                    val qm = kotlin.math.round(typedNum * 1000.0).toLong().coerceIn(1L, maxAvail)
+                                                                    onSetVariantQty(spec.variantCode, qm, spec.sellingPricePaise, spec.packMode.code, VariantBillingLock.LOCK_QTY, 0L)
+                                                                    customInput = ""
+                                                                }
+                                                                else -> {
+                                                                    val rsP = kotlin.math.round(typedNum * 100.0).toLong()
+                                                                    val calcQ = SellerOperationsEngine.rupeesToMilliQty(rsP, spec.sellingPricePaise)
+                                                                    if (calcQ in 1L..maxAvail) {
+                                                                        onSetVariantQty(spec.variantCode, calcQ, spec.sellingPricePaise, spec.packMode.code, VariantBillingLock.LOCK_RUPEE, rsP)
+                                                                        customInput = ""
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    },
+                                                    enabled = typedNum > 0.0,
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                    modifier = Modifier.height(40.dp)
+                                                ) { Text(PanIndiaStrings.biText("Set", "வை"), fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                            }
+
+                                            // Live Typed Auto-Suggestions + Full Standard Weights & Rupee Locks
+                                            val liveQtyChoices = remember(customInput, maxAvail) {
+                                                val base = listOf(10L, 25L, 50L, 100L, 250L, 500L, 1000L, 2000L)
+                                                val out = mutableListOf<Long>()
+                                                val q = customInput.trim()
+                                                val v = q.toDoubleOrNull()
+                                                if (v != null && v > 0.0) {
+                                                    if (!q.contains('.') && v <= 999.0) out.add(v.toLong())
+                                                    if (v <= 50.0) out.add(kotlin.math.round(v * 1000.0).toLong())
+                                                }
+                                                base.forEach { out.add(it) }
+                                                out.distinct().filter { it in 1L..maxAvail }
+                                            }
+                                            val liveRsChoices = remember(customInput) {
+                                                val base = listOf(1000L, 2000L, 5000L, 10000L)
+                                                val out = mutableListOf<Long>()
+                                                val v = customInput.trim().toDoubleOrNull()
+                                                if (v != null && v >= 1.0 && v <= 50000.0) {
+                                                    out.add(kotlin.math.round(v * 100.0).toLong())
+                                                }
+                                                base.forEach { out.add(it) }
+                                                out.distinct()
+                                            }
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .horizontalScroll(rememberScrollState()),
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                listOf(250L, 500L, 1000L).forEach { qm ->
-                                                    if (qm <= maxAvail) {
-                                                        AssistChip(
-                                                            onClick = {
-                                                                onSetVariantQty(
-                                                                    spec.variantCode,
-                                                                    qm,
-                                                                    spec.sellingPricePaise,
-                                                                    spec.packMode.code,
-                                                                    VariantBillingLock.LOCK_QTY,
-                                                                    0L
-                                                                )
-                                                            },
-                                                            label = {
-                                                                Text(
-                                                                    ProductVariantEngine.formatNetMeasure(qm, spec.measure),
-                                                                    fontSize = 11.sp
-                                                                )
-                                                            }
-                                                        )
-                                                    }
+                                                liveQtyChoices.forEach { qm ->
+                                                    AssistChip(
+                                                        onClick = {
+                                                            onSetVariantQty(
+                                                                spec.variantCode,
+                                                                qm,
+                                                                spec.sellingPricePaise,
+                                                                spec.packMode.code,
+                                                                VariantBillingLock.LOCK_QTY,
+                                                                0L
+                                                            )
+                                                            customInput = ""
+                                                        },
+                                                        label = {
+                                                            Text(
+                                                                ProductVariantEngine.formatNetMeasure(qm, spec.measure),
+                                                                fontSize = 11.sp
+                                                            )
+                                                        }
+                                                    )
                                                 }
-                                                listOf(1000L, 2000L, 5000L).forEach { rsPaise ->
+                                                liveRsChoices.forEach { rsPaise ->
                                                     val calcQty = SellerOperationsEngine.rupeesToMilliQty(rsPaise, spec.sellingPricePaise)
                                                     if (calcQty in 1L..maxAvail) {
                                                         AssistChip(
@@ -562,10 +736,11 @@ fun BuyerVariantPickerDialog(
                                                                     VariantBillingLock.LOCK_RUPEE,
                                                                     rsPaise
                                                                 )
+                                                                customInput = ""
                                                             },
                                                             label = {
                                                                 Text(
-                                                                    "₹${rsPaise / 100L}",
+                                                                    "₹${ProductVariantEngine.formatPaiseCompact(rsPaise)}",
                                                                     fontSize = 11.sp,
                                                                     fontWeight = FontWeight.Bold
                                                                 )
@@ -608,4 +783,19 @@ fun BuyerVariantPickerDialog(
             }
         }
     }
+}
+
+private fun cleanPickerQtyInput(raw: String, allowDot: Boolean): String {
+    val sb = StringBuilder()
+    var seenDot = false
+    for (ch in raw) {
+        if (ch in '0'..'9') {
+            sb.append(ch)
+        } else if (allowDot && ch == '.' && !seenDot) {
+            seenDot = true
+            sb.append(ch)
+        }
+        if (sb.length >= 7) break
+    }
+    return sb.toString()
 }
