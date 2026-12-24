@@ -17,8 +17,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.view.WindowManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +81,13 @@ fun MultiFrameQrBox(
     showNoMoneyBanner: Boolean = true
 ) {
     if (frames.isEmpty()) return
+    val qrCtx = LocalContext.current
+    DisposableEffect(qrCtx) {
+        ScannerCameraHelper.setWindowBrightness(qrCtx, 0.90f)
+        onDispose {
+            ScannerCameraHelper.setWindowBrightness(qrCtx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+        }
+    }
     var idx by remember(frames) { mutableStateOf(0) }
     var paused by remember(frames) { mutableStateOf(false) }
     var slowMode by remember { mutableStateOf(false) }

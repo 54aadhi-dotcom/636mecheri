@@ -96,6 +96,8 @@ fun OfflineQrScannerScreen(
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val isDisposed = remember { AtomicBoolean(false) }
     val lastActivityMs = remember { AtomicLong(System.currentTimeMillis()) }
+    var ltfActive by remember { mutableStateOf(false) }
+    val lastMultiFrameMs = remember { AtomicLong(0L) }
 
     val activeLens = remember(lenses, activeLensKey) {
         lenses.firstOrNull { it.key == activeLensKey }
@@ -126,6 +128,9 @@ fun OfflineQrScannerScreen(
             onQrComplete(raw.trim())
             return
         }
+        val nowMs = System.currentTimeMillis()
+        val inActiveLtf = ltfActive && frameProgress != null && (nowMs - lastMultiFrameMs.get() < 6_000L)
+        val inActiveMulti = !ltfActive && frameProgress != null && (nowMs - lastMultiFrameMs.get() < 6_000L)
         when (val v = QrFirewall.inspect(raw)) {
             is QrFirewallVerdict.AllowedMecheri -> {
                 alertText = null
@@ -134,6 +139,8 @@ fun OfflineQrScannerScreen(
                     assembler.reset()
                     when (val ltfRes = ltfAssembler.feed(v.payload)) {
                         is LtFountainAssembler.Result.Progress -> {
+                            ltfActive = true
+                            lastMultiFrameMs.set(nowMs)
                             frameProgress = MultiFrameQrAssembler.Result.Progress(
                                 received = ltfRes.solvedBlocks.coerceAtMost(ltfRes.totalBlocks),
                                 total = ltfRes.totalBlocks.coerceAtLeast(1)
@@ -141,6 +148,7 @@ fun OfflineQrScannerScreen(
                             statusMsg = "Fountain ${ltfRes.solvedBlocks}/${ltfRes.totalBlocks} (${ltfRes.receivedDroplets} scans) — hold steady"
                         }
                         is LtFountainAssembler.Result.Complete -> {
+                            ltfActive = false
                             frameProgress = null
                             val rebuiltS2 = VariantMatrixQrCodec.PREFIX_S2 + QrCodec.encodeBase45(ltfRes.payload)
                             val rej = preFilter?.invoke(rebuiltS2)
@@ -153,14 +161,21 @@ fun OfflineQrScannerScreen(
                             }
                         }
                         else -> {
+                            if (ltfActive) lastMultiFrameMs.set(nowMs)
                             statusMsg = "Reading fountain frames..."
                         }
                     }
                     return
                 }
+                if (inActiveLtf) {
+                    statusMsg = "Ignored stray QR — hold steady on moving QR (${frameProgress?.received ?: 0}/${frameProgress?.total ?: 0})"
+                    return
+                }
+                ltfActive = false
                 ltfAssembler.reset()
                 when (val assembled = assembler.feed(v.payload)) {
                     is MultiFrameQrAssembler.Result.Progress -> {
+                        lastMultiFrameMs.set(nowMs)
                         frameProgress = assembled
                         statusMsg = "Frame ${assembled.received} of ${assembled.total} — hold steady"
                     }
@@ -190,10 +205,18 @@ fun OfflineQrScannerScreen(
                 }
             }
             is QrFirewallVerdict.AllowedUpi -> {
-                alertText = null; frameProgress = null; assembler.reset(); ltfAssembler.reset()
+                if (inActiveLtf || inActiveMulti) {
+                    statusMsg = "Ignored nearby UPI QR — hold steady (${frameProgress?.received ?: 0}/${frameProgress?.total ?: 0})"
+                    return
+                }
+                ltfActive = false; alertText = null; frameProgress = null; assembler.reset(); ltfAssembler.reset()
                 upiInfo = v.upi; statusMsg = "UPI: ${v.upi.vpa}"
             }
             is QrFirewallVerdict.Blocked -> {
+                if (inActiveLtf || inActiveMulti) {
+                    statusMsg = "Ignored stray QR — hold steady (${frameProgress?.received ?: 0}/${frameProgress?.total ?: 0})"
+                    return
+                }
                 upiInfo = null
                 alertText = "${v.reason}: ${v.preview}"
                 statusMsg = "Blocked unsafe QR"
