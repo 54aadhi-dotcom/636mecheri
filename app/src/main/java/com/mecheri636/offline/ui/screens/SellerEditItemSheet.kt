@@ -339,20 +339,82 @@ fun SellerEditItemDialog(
                                     }
                                 }
 
-                                // Pack / Unit Selector Pills
+                                // Pack / Unit Selector Pills + Custom Fill-in-the-Blank + Live Auto-Suggestions
+                                val basePackUnit = TamilNaduUnitEngine.canonicalBaseUnit(item.unit)
+                                val isMetricPack = basePackUnit == "kg" || basePackUnit == "L"
+                                val smallPackU = if (basePackUnit == "kg") "g" else "ml"
+                                var customPackStr by remember(item.productId, selectedSlot.key) { mutableStateOf("") }
+                                var customPackSmall by remember(item.productId, selectedSlot.key) { mutableStateOf(true) }
+                                val allPackChips = remember(packChoices, activeUnit, basePackUnit, customPackStr) {
+                                    buildSellerPackUnitSuggestions(basePackUnit, activeUnit, customPackStr, packChoices)
+                                }
+                                fun applyPackUnit(u: String) {
+                                    val newBps = if (!isRefSlot && selectedSlot.directPaise > 0L) {
+                                        SellerSlotEditorMath.priceToSlotBps(refSlot, u, selectedSlot.directPaise, item.unit)
+                                    } else selectedSlot.signedBps
+                                    updateSlot(selectedSlot.key) { it.copy(packUnit = u, signedBps = newBps) }
+                                    if (!isRefSlot) pctInput = SellerSlotEditorMath.formatBpsInput(newBps)
+                                }
+
                                 Text(C.packUnit, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (isMetricPack) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedTextField(
+                                            value = customPackStr,
+                                            onValueChange = { customPackStr = cleanSellerPackDigits(it) },
+                                            label = {
+                                                Text(
+                                                    PanIndiaStrings.biText(
+                                                        "Custom size (${if (customPackSmall) smallPackU else basePackUnit})",
+                                                        "எடை (${if (customPackSmall) smallPackU else basePackUnit})"
+                                                    ),
+                                                    fontSize = 10.sp
+                                                )
+                                            },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        FilterChip(
+                                            selected = customPackSmall,
+                                            onClick = { customPackSmall = true },
+                                            label = { Text(smallPackU, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                            modifier = Modifier.height(34.dp)
+                                        )
+                                        FilterChip(
+                                            selected = !customPackSmall,
+                                            onClick = { customPackSmall = false },
+                                            label = { Text(basePackUnit, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                            modifier = Modifier.height(34.dp)
+                                        )
+                                        FilledTonalButton(
+                                            onClick = {
+                                                val n = customPackStr.trim().toLongOrNull() ?: 0L
+                                                if (n > 0L) {
+                                                    val nextU = "$n${if (customPackSmall) smallPackU else basePackUnit}"
+                                                    applyPackUnit(nextU)
+                                                    customPackStr = ""
+                                                }
+                                            },
+                                            enabled = (customPackStr.trim().toLongOrNull() ?: 0L) > 0L,
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(42.dp)
+                                        ) { Text(PanIndiaStrings.biText("Set", "வை"), fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                    }
+                                }
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    packChoices.forEach { u ->
+                                    allPackChips.forEach { u ->
                                         val selU = activeUnit.equals(u, ignoreCase = true)
                                         val dispU = if (u == "kg" || u == "L") "$u (${C.loose})" else u
                                         FilterChip(
                                             selected = selU,
                                             onClick = {
-                                                val newBps = if (!isRefSlot && selectedSlot.directPaise > 0L) {
-                                                    SellerSlotEditorMath.priceToSlotBps(refSlot, u, selectedSlot.directPaise, item.unit)
-                                                } else selectedSlot.signedBps
-                                                updateSlot(selectedSlot.key) { it.copy(packUnit = u, signedBps = newBps) }
-                                                if (!isRefSlot) pctInput = SellerSlotEditorMath.formatBpsInput(newBps)
+                                                applyPackUnit(u)
+                                                customPackStr = ""
                                             },
                                             label = { Text(dispU, fontSize = 11.sp) }
                                         )
@@ -623,8 +685,8 @@ fun SellerEditItemDialog(
                     ) {
                         Text(
                             text = PanIndiaStrings.biText(
-                                "Variant Matrix ($variantCount) • Brands / Sizes / Bales",
-                                "வகைப் பட்டியல் ($variantCount) • பிராண்ட் / எடை / மூட்டை"
+                                "Brands & Sizes ($variantCount) • Packs / Bales",
+                                "பிராண்ட் & எடைகள் ($variantCount) • பாக்கெட் / மூட்டை"
                             ),
                             fontSize = 12.sp
                         )
@@ -673,4 +735,37 @@ fun SellerEditItemDialog(
             }
         }
     }
+}
+
+private fun cleanSellerPackDigits(raw: String): String =
+    raw.filter { it in '0'..'9' }.take(5)
+
+private fun buildSellerPackUnitSuggestions(
+    baseUnit: String,
+    activeUnit: String,
+    typedRaw: String,
+    baseChoices: List<String>
+): List<String> {
+    val isWeight = baseUnit == "kg"
+    val isLiquid = baseUnit == "L"
+    val defaults = when {
+        isWeight -> listOf("kg", "5g", "10g", "20g", "25g", "50g", "75g", "100g", "150g", "200g", "250g", "500g", "1kg", "2kg", "5kg")
+        isLiquid -> listOf("L", "25ml", "50ml", "100ml", "150ml", "200ml", "250ml", "500ml", "1L", "2L", "5L")
+        else -> emptyList()
+    }
+    val seen = LinkedHashSet<String>()
+    val q = typedRaw.trim()
+    val n = q.toLongOrNull()
+    if ((isWeight || isLiquid) && n != null && n > 0L) {
+        val subU = if (isWeight) "g" else "ml"
+        if (n <= 9999L) seen.add("$n$subU")
+        if (n <= 50L) seen.add("$n$baseUnit")
+    }
+    if (activeUnit.isNotBlank()) seen.add(activeUnit)
+    if (q.isNotEmpty()) {
+        (baseChoices + defaults).filter { it.startsWith(q, ignoreCase = true) || it.contains(q, ignoreCase = true) }.forEach { seen.add(it) }
+    }
+    baseChoices.forEach { seen.add(it) }
+    defaults.forEach { seen.add(it) }
+    return seen.toList()
 }

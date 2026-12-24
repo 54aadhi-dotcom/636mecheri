@@ -94,8 +94,8 @@ private fun cleanDecimalInput(raw: String): String {
 private fun cleanIntInput(raw: String): String = raw.filter { it in '0'..'9' }.take(5)
 
 private fun quickSizesForMeasure(measure: CanonicalMeasure): List<Long> = when (measure) {
-    CanonicalMeasure.WEIGHT -> listOf(10L, 20L, 50L, 100L, 200L, 250L, 500L, 1000L)
-    CanonicalMeasure.VOLUME -> listOf(50L, 100L, 200L, 250L, 500L, 1000L, 2000L, 5000L)
+    CanonicalMeasure.WEIGHT -> listOf(5L, 10L, 20L, 25L, 50L, 75L, 100L, 200L, 250L, 500L, 1000L, 2000L, 5000L)
+    CanonicalMeasure.VOLUME -> listOf(25L, 50L, 100L, 200L, 250L, 500L, 1000L, 2000L, 5000L)
     else -> listOf(1000L, 2000L, 5000L, 6000L, 10000L, 12000L)
 }
 
