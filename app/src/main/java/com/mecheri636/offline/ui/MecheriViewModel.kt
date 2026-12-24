@@ -962,11 +962,39 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val rawVars = overrideVariants ?: allSellerVariants.value
         val activeVars = if (cat.isNotEmpty()) rawVars.filter { it.productId in enabledIds } else rawVars
         val explicitSpecs = activeVars.map { VariantMigrationAndStockHelper.toSpec(it) }
-        val explicitPids = explicitSpecs.map { it.productId }.toSet()
-        val fallbackSpecs = enabledCat
-            .filter { it.productId !in explicitPids && it.pricePaise > 0L }
-            .flatMap { legacyCatalogItemToVariantSpecs(it) }
-        val combined = (explicitSpecs + fallbackSpecs).sortedWith { a, b ->
+        val explicitByPid = explicitSpecs.groupBy { it.productId }
+        val mergedExtras = mutableListOf<ProductVariantSpec>()
+
+        enabledCat.forEach { item ->
+            val existing = explicitByPid[item.productId].orEmpty()
+            if (existing.isEmpty()) {
+                if (item.pricePaise > 0L) {
+                    mergedExtras.addAll(legacyCatalogItemToVariantSpecs(item))
+                }
+            } else {
+                // Keep any seller-entered Option 1..10 V2 slots alongside Brands & Sizes without duplicating
+                val pt = EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli)
+                if (pt.isV2) {
+                    val v2Specs = legacyCatalogItemToVariantSpecs(item)
+                    var nextCode = (existing.maxOfOrNull { it.variantCode } ?: 0) + 1
+                    v2Specs.forEach { ls ->
+                        val isDup = existing.any { ex ->
+                            ex.packMode == ls.packMode &&
+                                ex.measure == ls.measure &&
+                                ex.unitNetMilli == ls.unitNetMilli &&
+                                ex.packCount == ls.packCount &&
+                                ex.brandName.trim().equals(ls.brandName.trim(), ignoreCase = true)
+                        }
+                        if (!isDup) {
+                            mergedExtras.add(ls.copy(variantCode = nextCode, sortOrder = nextCode))
+                            nextCode++
+                        }
+                    }
+                }
+            }
+        }
+
+        val combined = (explicitSpecs + mergedExtras).sortedWith { a, b ->
             val c = a.productId.compareTo(b.productId)
             if (c != 0) c else a.variantCode.compareTo(b.variantCode)
         }
@@ -1304,7 +1332,15 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             val shopVarsByPid = activeBuyerVariantsByProduct.value
             val nowMs = System.currentTimeMillis()
             val extraLines = activeBuyerCart.value
-                .filter { it.qtyMilli > 0L && it.productId !in held && it.productId !in explicitPids && catMap[it.productId]?.isEnabledInShop != false }
+                .filter { ci ->
+                    if (ci.qtyMilli <= 0L || ci.productId in held || ci.productId in explicitPids || catMap[ci.productId]?.isEnabledInShop == false) {
+                        false
+                    } else {
+                        val sVars = shopVarsByPid[ci.productId].orEmpty()
+                        // Never send an unpicked multi-option Home reminder into B2 QR until buyer chooses an option
+                        sVars.isEmpty() || (sVars.size == 1 && ci.snapshotPricePaise > 0L)
+                    }
+                }
                 .map { ci ->
                     val sv = shopVarsByPid[ci.productId]?.firstOrNull { it.isAvailable }
                         ?: shopVarsByPid[ci.productId]?.firstOrNull()
@@ -1954,11 +1990,58 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             }
             val homeCart = dao.getCartForShopOnce(HOME_MARKET_SHOP_ID)
             if (homeCart.isNotEmpty()) {
-                val pMap = rollupPrices.associate { it.productId to it.pricePaise }
-                BuyerMultiTierCartStore.migrateShopTiers(getApplication(), HOME_MARKET_SHOP_ID, b.shopId, homeCart.map { it.productId })
+                val specsByPid = b.variants.groupBy { it.productId }
                 homeCart.forEach { hc ->
-                    dao.upsertCartItem(BuyerCartItemEntity(b.shopId, hc.productId, hc.qtyMilli, pMap[hc.productId] ?: 0L, now))
+                    val prodSpecs = specsByPid[hc.productId].orEmpty()
+                        .filter { it.isAvailable && it.sellingPricePaise > 0L }
+                    val exactPack = prodSpecs
+                        .filter { it.packMode.isPackagedFixed && ProductVariantEngine.totalNetMilli(it) == hc.qtyMilli }
+                        .minByOrNull { it.sellingPricePaise }
+                    val looseSpec = if (exactPack == null) {
+                        prodSpecs
+                            .filter { !it.packMode.isPackagedFixed && it.packMode.isFractionalAllowed }
+                            .minByOrNull { it.sellingPricePaise }
+                    } else null
+                    when {
+                        exactPack != null -> {
+                            dao.upsertBuyerCartVariant(
+                                BuyerCartVariantEntity(
+                                    shopId = b.shopId,
+                                    productId = hc.productId,
+                                    variantCode = exactPack.variantCode,
+                                    qtyMilli = 1000L,
+                                    snapshotPricePaise = exactPack.sellingPricePaise,
+                                    billingLockMode = VariantBillingLock.LOCK_QTY.name,
+                                    targetRupeesPaise = 0L,
+                                    addedAt = now
+                                )
+                            )
+                            dao.upsertCartItem(BuyerCartItemEntity(b.shopId, hc.productId, 1000L, exactPack.sellingPricePaise, now))
+                        }
+                        looseSpec != null -> {
+                            val safeQty = ProductVariantEngine.sanitizeQtyMilli(hc.qtyMilli, looseSpec.packMode).coerceAtLeast(1L)
+                            dao.upsertBuyerCartVariant(
+                                BuyerCartVariantEntity(
+                                    shopId = b.shopId,
+                                    productId = hc.productId,
+                                    variantCode = looseSpec.variantCode,
+                                    qtyMilli = safeQty,
+                                    snapshotPricePaise = looseSpec.sellingPricePaise,
+                                    billingLockMode = VariantBillingLock.LOCK_QTY.name,
+                                    targetRupeesPaise = 0L,
+                                    addedAt = now
+                                )
+                            )
+                            dao.upsertCartItem(BuyerCartItemEntity(b.shopId, hc.productId, safeQty, looseSpec.sellingPricePaise, now))
+                        }
+                        else -> {
+                            // Never force /kg math onto packaged items — save as honest 0-price reminder to pick shop option
+                            dao.clearBuyerCartVariantsForProduct(b.shopId, hc.productId)
+                            dao.upsertCartItem(BuyerCartItemEntity(b.shopId, hc.productId, hc.qtyMilli, 0L, now))
+                        }
+                    }
                 }
+                BuyerMultiTierCartStore.clearShop(getApplication(), HOME_MARKET_SHOP_ID)
                 dao.clearShopCart(HOME_MARKET_SHOP_ID)
             }
             selectBuyerShop(b.shopId)
@@ -2032,21 +2115,14 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             val masterMap = dao.getAllMasterProducts().associateBy { it.productId }
             val nowMs = System.currentTimeMillis()
             val catAll = rawSellerCatalog.value
-            val enabledCat = catAll.filter { it.isEnabledInShop }
-            val enabledIds = enabledCat.map { it.productId }.toSet()
+            val dbVars = dao.getAllSellerVariants()
+            val dbByKey = dbVars.associateBy { it.productId to it.variantCode }
+            val unifiedSpecs = buildUnifiedActiveSellerSpecs(dbVars, catAll).second
             val variantMap = mutableMapOf<Pair<Int, Int>, SellerProductVariantEntity>()
-            dao.getAllSellerVariants()
-                .filter { catAll.isEmpty() || it.productId in enabledIds }
-                .forEach { variantMap[it.productId to it.variantCode] = it }
-            val explicitPids = variantMap.keys.map { it.first }.toSet()
-            enabledCat
-                .filter { it.productId !in explicitPids && it.pricePaise > 0L }
-                .forEach { item ->
-                    legacyCatalogItemToVariantSpecs(item).forEach { sp ->
-                        variantMap[sp.productId to sp.variantCode] =
-                            VariantMigrationAndStockHelper.toSellerEntity(sp, nowMs)
-                    }
-                }
+            unifiedSpecs.forEach { sp ->
+                val key = sp.productId to sp.variantCode
+                variantMap[key] = dbByKey[key] ?: VariantMigrationAndStockHelper.toSellerEntity(sp, nowMs)
+            }
             val lines = ArrayList<CounterPackingLine>(cart.items.size)
             var activeTotal = 0L
             var totalCogs = 0L

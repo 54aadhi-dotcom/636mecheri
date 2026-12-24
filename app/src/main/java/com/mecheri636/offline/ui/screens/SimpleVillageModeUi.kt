@@ -84,6 +84,8 @@ fun SimpleBuyerCartScreen(
                     else if (vl.billingLockMode == VariantBillingLock.LOCK_RUPEE.name && vl.targetRupeesPaise > 0L) vl.targetRupeesPaise
                     else SellerOperationsEngine.computeLinePaise(vl.qtyMilli, sv.sellingPricePaise.takeIf { it > 0L } ?: vl.snapshotPricePaise)
                 }
+            } else if (!isHomeList && shopVars.isNotEmpty()) {
+                0L
             } else {
                 BuyerMultiTierCartStore.computeItemTotalPaise(ctx, ci, catalogMap[ci.productId])
             }
@@ -98,6 +100,8 @@ fun SimpleBuyerCartScreen(
                     val sv = shopVars.firstOrNull { it.variantCode == vl.variantCode }
                     sv == null || !sv.isAvailable || (sv.stockTracked && vl.qtyMilli > sv.stockQtyMilli)
                 }
+            } else if (shopVars.isNotEmpty()) {
+                false
             } else {
                 BuyerMultiTierCartStore.hasMismatch(ctx, ci, catalogMap[ci.productId])
             }
@@ -258,6 +262,14 @@ fun SimpleBuyerCartScreen(
                             if (prod != null && onOpenVariantPicker != null) onOpenVariantPicker(prod)
                             else editTarget = ci
                         }
+                    )
+                } else if (!isHomeList && shopVars.isNotEmpty() && onOpenVariantPicker != null) {
+                    BuyerPickShopOptionCard(
+                        ci = ci,
+                        prod = prod,
+                        optionCount = shopVars.count { it.isAvailable && it.sellingPricePaise > 0L },
+                        onPickOption = { if (prod != null) onOpenVariantPicker(prod) },
+                        onRemoveProduct = { onRemoveCartItem(ci.productId) }
                     )
                 } else {
                     BuyerCartInteractiveRow(
@@ -604,6 +616,53 @@ private fun BuyerVariantCartCard(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                     modifier = Modifier.height(30.dp)
                 ) { Text("🗑 " + PanIndiaStrings.biText("Delete", "நீக்கு"), color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BuyerPickShopOptionCard(
+    ci: BuyerCartItemEntity,
+    prod: CatalogDisplayItem?,
+    optionCount: Int,
+    onPickOption: () -> Unit,
+    onRemoveProduct: () -> Unit
+) {
+    val name = prod?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#${ci.productId}"
+    val wantedQty = TamilNaduUnitEngine.formatQty(ci.qtyMilli, prod?.unit ?: "kg")
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f))
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text(name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text("—", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                PanIndiaStrings.biText(
+                    "Wanted: $wantedQty • Pick exact brand & size ($optionCount available)",
+                    "தேவை: $wantedQty • கடையின் பிராண்ட் & எடையைத் தேர்ந்தெடு ($optionCount உள்ளன)"
+                ),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = onPickOption,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Text(PanIndiaStrings.biText("Pick Brand & Size", "பிராண்ட் & எடை தேர்வு"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(
+                    onClick = onRemoveProduct,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Text("🗑 " + PanIndiaStrings.biText("Delete", "நீக்கு"), color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                }
             }
         }
     }
