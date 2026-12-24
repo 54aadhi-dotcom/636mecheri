@@ -23,7 +23,7 @@ import org.junit.Test
  */
 class PureDataSharingCheckBTest {
 
-    private val qrAlphanumericRegex = Regex("^[0-9A-Z $%*+\-./:]+$")
+    private val qrAlphanumericRegex = Regex("^[0-9A-Z $%*+./:-]+$")
 
     private fun packSpec(
         code: Int,
