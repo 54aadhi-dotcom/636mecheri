@@ -94,6 +94,36 @@ object OfflineExportEngine {
         } finally { doc.close() }
     }
 
+    fun buildLabeledQrPosterPdfBytes(
+        pages: List<Triple<String, String, Bitmap>>,
+        paper: ExportPaperSize = ExportPaperSize.A4
+    ): ByteArray {
+        val list = pages.ifEmpty { return ByteArray(0) }
+        val doc = PdfDocument()
+        val margin = if (paper.widthPt <= 230) 10f else 32f
+        val contentW = (paper.widthPt - margin * 2).toInt().coerceAtLeast(100)
+        val headPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = if (paper.widthPt <= 230) 11f else 18f; isFakeBoldText = true }
+        val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; textSize = if (paper.widthPt <= 230) 8.5f else 11f }
+        try {
+            list.forEachIndexed { idx, (titleText, subtitleText, qrBitmap) ->
+                val headLayout = StaticLayout.Builder.obtain(titleText, 0, titleText.length, headPaint, contentW)
+                    .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(true).build()
+                val subLayout = StaticLayout.Builder.obtain(subtitleText, 0, subtitleText.length, subPaint, contentW)
+                    .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(true).build()
+                val page = doc.startPage(PdfDocument.PageInfo.Builder(paper.widthPt, paper.heightPt, idx + 1).create())
+                val c = page.canvas; c.drawColor(Color.WHITE)
+                c.save(); c.translate(margin, margin); headLayout.draw(c); c.restore()
+                val qrSize = minOf(contentW, (paper.heightPt * 0.48f).toInt())
+                val qrLeft = (paper.widthPt - qrSize) / 2
+                val qrTop = (margin + headLayout.height + 14f).toInt()
+                c.drawBitmap(qrBitmap, null, Rect(qrLeft, qrTop, qrLeft + qrSize, qrTop + qrSize), null)
+                c.save(); c.translate(margin, (qrTop + qrSize + 14).toFloat()); subLayout.draw(c); c.restore()
+                doc.finishPage(page)
+            }
+            return ByteArrayOutputStream().also { doc.writeTo(it) }.toByteArray()
+        } finally { doc.close() }
+    }
+
     fun buildQrPosterPdfBytes(shopTitle: String, subtitle: String, qrBitmap: Bitmap, paper: ExportPaperSize = ExportPaperSize.A4): ByteArray {
         val doc = PdfDocument()
         val margin = 32f
@@ -127,7 +157,7 @@ object OfflineExportEngine {
             ) {
                 if (cancellationSignal?.isCanceled == true) { callback.onLayoutCancelled(); return }
                 val info = PrintDocumentInfo.Builder("$jobName.pdf")
-                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(1).build()
+                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build()
                 callback.onLayoutFinished(info, true)
             }
 
@@ -147,7 +177,9 @@ object OfflineExportEngine {
         fun esc(cell: String): String {
             val raw = cell.replace("\r", " ").replace("\n", " ")
             val clean = if (raw.firstOrNull() in setOf('=', '+', '-', '@')) "'$raw" else raw
-            return if (clean.contains(',') || clean.contains('"')) "\"${clean.replace("\"", "\"\"")}\"" else clean
+            val dq = "\""
+            val escaped = clean.replace(dq, dq + dq)
+            return if (clean.contains(",") || clean.contains(dq)) "$dq$escaped$dq" else clean
         }
         val sb = StringBuilder("\uFEFF")
         sb.append(headers.joinToString(",") { esc(it) }).append("\r\n")

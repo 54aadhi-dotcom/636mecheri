@@ -1562,11 +1562,65 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         return OfflineExportEngine.buildTextPdfBytes("$shop — 9-Block Z-Report", body, paper)
     }
 
+    private fun formatPosterCategoryLabel(catCode: String): String = when (catCode.trim().uppercase()) {
+        "VEG" -> "Vegetables"
+        "FRUIT" -> "Fruits"
+        "GREENS" -> "Greens"
+        "GROC_RICE" -> "Rice & Grains"
+        "GROC_DAL" -> "Dal & Pulses"
+        "GROC_OIL" -> "Oils & Ghee"
+        "GROC_SPICE" -> "Spices & Masala"
+        "GROC_SNACK" -> "Snacks & Tea"
+        "DAIRY" -> "Milk & Dairy"
+        "MEAT" -> "Meat & Eggs"
+        "FISH" -> "Fish & Seafood"
+        "KARUVADU" -> "Dried Fish"
+        "BAKERY" -> "Bakery"
+        "FLOWER" -> "Flowers & Pooja"
+        "HOME" -> "Home & Cleaning"
+        "STATIONERY" -> "Stationery"
+        "HARDWARE" -> "Hardware"
+        "OTHER" -> "General Items"
+        else -> catCode.trim().replace('_', ' ').ifBlank { "General Items" }
+    }
+
     fun buildShopQrPosterPdfBytes(paper: ExportPaperSize): ByteArray? {
         val prof = sellerProfile.value ?: return null
+        val (_, unifiedSpecs) = buildUnifiedActiveSellerSpecs()
         val frames = buildSellerShopBoardQrFrames()
-        if (frames.isEmpty()) return null
-        val bmps = frames.map { QrBitmapGenerator.generate(it, 640) }
+        if (frames.isEmpty() && unifiedSpecs.isEmpty()) return null
+
+        val needsCategorySplit = unifiedSpecs.isNotEmpty() && (
+            frames.any { it.startsWith("LTF:") } ||
+                frames.size > 1 ||
+                unifiedSpecs.size > 24
+            )
+        if (needsCategorySplit) {
+            val catBoards = buildCategorySplitVariantBoardsS2()
+            if (catBoards.isNotEmpty()) {
+                val pages = ArrayList<Triple<String, String, android.graphics.Bitmap>>()
+                val areaLabel = prof.shopArea.ifBlank { "Offline Shop" }
+                catBoards.forEach { (catCode, catFrames) ->
+                    val catName = formatPosterCategoryLabel(catCode)
+                    catFrames.forEachIndexed { idx, frameStr ->
+                        val pageTitle = if (catFrames.size > 1) {
+                            "${prof.shopName}\n$catName (${idx + 1}/${catFrames.size})"
+                        } else {
+                            "${prof.shopName}\n$catName"
+                        }
+                        val pageSub = "$areaLabel  •  Shop ID: ${prof.shopId}\nCategory Wall Poster ($catName) — Scan with 636mecheri (0% Internet)"
+                        pages.add(Triple(pageTitle, pageSub, QrBitmapGenerator.generate(frameStr, 640)))
+                    }
+                }
+                if (pages.isNotEmpty()) {
+                    return OfflineExportEngine.buildLabeledQrPosterPdfBytes(pages, paper)
+                }
+            }
+        }
+
+        val printableFrames = frames.filterNot { it.startsWith("LTF:") }
+        if (printableFrames.isEmpty()) return null
+        val bmps = printableFrames.map { QrBitmapGenerator.generate(it, 640) }
         val sub = "Shop ID: ${prof.shopId}  •  100% Offline QR Price Board\nScan with 636mecheri App (0% Internet)"
         return OfflineExportEngine.buildMultiFrameQrPosterPdfBytes("${prof.shopName}\n${prof.shopArea}", sub, bmps, paper)
     }
@@ -1816,9 +1870,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
 
     fun buildCategorySplitVariantBoardsS2(): Map<String, List<String>> {
         val p = sellerProfile.value ?: return emptyMap()
-        val entities = allSellerVariants.value
-        if (entities.isEmpty()) return emptyMap()
-        val specs = entities.map { VariantMigrationAndStockHelper.toSpec(it) }
+        val (_, specs) = buildUnifiedActiveSellerSpecs()
+        if (specs.isEmpty()) return emptyMap()
         val board = VariantMatrixQrCodec.ShopBoardS2Payload(
             catalogVersion = MasterCatalogSeeder.CURRENT_CATALOG_VERSION,
             shopId = p.shopId,
