@@ -574,16 +574,19 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val tot = EmojiVisualCodec.totalTierStockMilli(next)
         val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
         dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(640), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
-        val costP = if (unitCostRs > 0.0) (unitCostRs * 100.0).roundToLong() else si.costPricePaise
+        val prodUnit = rawSellerCatalog.value.firstOrNull { it.productId == productId }?.unit ?: "kg"
+        val slotUnit = EmojiVisualCodec.slotUnitFor(pt, tierKey, prodUnit)
+        val effCostP = SellerOperationsEngine.effectiveSlotCostPaise(si.costPricePaise, slotUnit, prodUnit)
+        val costP = if (unitCostRs > 0.0) (unitCostRs * 100.0).roundToLong() else effCostP
         if (asWaste && signedDeltaMilli < 0L) {
-            val wM = -signedDeltaMilli; val lossP = SellerOperationsEngine.computeLinePaise(wM, si.costPricePaise)
+            val wM = -signedDeltaMilli; val lossP = SellerOperationsEngine.computeLinePaise(wM, effCostP)
             dao.insertWaste(SellerWasteEntity(productId = productId, wastedQtyMilli = wM, lossPaise = lossP, reason = note.ifBlank { "Tier $tierKey waste" }, createdAt = now))
-            dao.insertStockLedger(SellerStockLedgerEntity(productId = productId, entryType = "WASTE", deltaMilli = -wM, unitCostPaise = si.costPricePaise, note = "Tier $tierKey ${note}".trim(), createdAt = now))
+            dao.insertStockLedger(SellerStockLedgerEntity(productId = productId, entryType = "WASTE", deltaMilli = -wM, unitCostPaise = effCostP, note = "Tier $tierKey ${note}".trim(), createdAt = now))
         } else {
             dao.insertStockLedger(SellerStockLedgerEntity(productId = productId, entryType = if (signedDeltaMilli > 0L) "INWARD" else "ADJUST", deltaMilli = signedDeltaMilli, unitCostPaise = costP, note = "Tier $tierKey ${note}".trim(), createdAt = now))
             if (signedDeltaMilli > 0L && unitCostRs > 0.0) dao.recomputeSafeWeightedCost(productId, now)
         }
-        _statusMessage.value = "Tier $tierKey stock updated (${CatalogFilterEngine.formatQty(EmojiVisualCodec.tierStockMilli(next, tierKey), "kg")})"
+        _statusMessage.value = "Tier $tierKey stock updated (${com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(EmojiVisualCodec.tierStockMilli(next, tierKey), slotUnit)})"
     }
     fun moveSellerTierStock(productId: Int, fromKey: String, toKey: String, moveMilli: Long, reason: String = "Re-grade") = viewModelScope.launch {
         if (productId <= 0 || moveMilli <= 0L || fromKey == toKey) return@launch
@@ -594,13 +597,16 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val tot = EmojiVisualCodec.totalTierStockMilli(next)
         val st = when { tot <= 0L || !EmojiVisualCodec.anyTierAvail(next) -> 0; tot <= si.lowStockMilli -> 2; else -> 1 }
         dao.updateSellerTierStock(productId, EmojiVisualCodec.encodeParsed(next).take(640), tot, st, EmojiVisualCodec.firstAvailKey(next), now)
+        val prodUnit = rawSellerCatalog.value.firstOrNull { it.productId == productId }?.unit ?: "kg"
+        val fromUnit = EmojiVisualCodec.slotUnitFor(pt, fromKey, prodUnit)
+        val effCostP = SellerOperationsEngine.effectiveSlotCostPaise(si.costPricePaise, fromUnit, prodUnit)
         if (toKey == "WASTE") {
-            val lossP = SellerOperationsEngine.computeLinePaise(moved, si.costPricePaise)
+            val lossP = SellerOperationsEngine.computeLinePaise(moved, effCostP)
             dao.insertWaste(SellerWasteEntity(productId = productId, wastedQtyMilli = moved, lossPaise = lossP, reason = "$fromKey->$reason", createdAt = now))
-            dao.insertStockLedger(SellerStockLedgerEntity(productId = productId, entryType = "WASTE", deltaMilli = -moved, unitCostPaise = si.costPricePaise, note = "$fromKey->Waste", createdAt = now))
+            dao.insertStockLedger(SellerStockLedgerEntity(productId = productId, entryType = "WASTE", deltaMilli = -moved, unitCostPaise = effCostP, note = "$fromKey->Waste", createdAt = now))
         }
         dao.insertAuditLog(AuditLogEntity(actionType = "TIER_MOVE", refId = "#$productId", summary = "$fromKey->$toKey (${moved / 1000.0})", createdAt = now))
-        _statusMessage.value = "Moved ${CatalogFilterEngine.formatQty(moved, "kg")} ($fromKey → $toKey)"
+        _statusMessage.value = "Moved ${com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(moved, fromUnit)} ($fromKey → $toKey)"
     }
     fun returnSingleOrderItem(orderId: Long, itemRowId: Long, productId: Int, returnDeltaMilli: Long, refundPaise: Long) = viewModelScope.launch {
         val now = System.currentTimeMillis()
@@ -1118,8 +1124,22 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             val homeCart = dao.getCartForShopOnce(HOME_MARKET_SHOP_ID)
             if (homeCart.isNotEmpty()) {
                 val pMap = b.items.associate { it.productId to it.pricePaise }
-                BuyerMultiTierCartStore.migrateShopTiers(getApplication(), HOME_MARKET_SHOP_ID, b.shopId, homeCart.map { it.productId })
-                homeCart.forEach { hc -> dao.upsertCartItem(BuyerCartItemEntity(b.shopId, hc.productId, hc.qtyMilli, pMap[hc.productId] ?: 0L, now)) }
+                val unitMap = b.items.mapNotNull { si ->
+                    val pt = EmojiVisualCodec.decode(si.varietyTag, si.stockQtyMilli)
+                    val slotAUnit = EmojiVisualCodec.slotUnitFor(pt, "A", "")
+                    if (com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFixedPackUnit(slotAUnit)) {
+                        val homeBase = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.canonicalBaseUnit(slotAUnit)
+                        si.productId to (homeBase to slotAUnit)
+                    } else null
+                }.toMap()
+                BuyerMultiTierCartStore.migrateShopTiers(getApplication(), HOME_MARKET_SHOP_ID, b.shopId, homeCart.map { it.productId }, unitMap)
+                homeCart.forEach { hc ->
+                    val uPair = unitMap[hc.productId]
+                    val migratedQty = if (uPair != null) {
+                        com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.convertQtyAcrossUnits(hc.qtyMilli, uPair.first, uPair.second)
+                    } else hc.qtyMilli
+                    dao.upsertCartItem(BuyerCartItemEntity(b.shopId, hc.productId, migratedQty, pMap[hc.productId] ?: 0L, now))
+                }
                 dao.clearShopCart(HOME_MARKET_SHOP_ID)
             }
             selectBuyerShop(b.shopId)
@@ -1675,18 +1695,23 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val sum = _packingSummary.value ?: return; val q = qtyMilli.coerceAtLeast(1L)
         val pt = EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli)
         val tKey = EmojiVisualCodec.firstAvailKey(pt)
+        val slotUnit = EmojiVisualCodec.slotUnitFor(pt, tKey, item.unit)
+        val isFixedPack = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFixedPackUnit(slotUnit)
+        val cleanAdd = if (isFixedPack) com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.sanitizeQtyMilliForUnit(q, slotUnit) else q
         val isTracked = pt.hasTrackedTierStock || item.stockQtyMilli > 0L || item.stockStatus == 0
         val posRes = posReservedByProductTier.value[item.productId to tKey] ?: 0L
         val avail = (EmojiVisualCodec.tierStockMilli(pt, tKey, item.stockQtyMilli) - posRes).coerceAtLeast(0L)
         val ex = sum.lines.firstOrNull { it.productId == item.productId && it.tierKey == tKey }
-        val desired = (ex?.qtyMilli ?: 0L) + q
+        val desired = (ex?.qtyMilli ?: 0L) + cleanAdd
         if (isTracked && avail <= 0L) { _statusMessage.value = "Out of stock (Tier $tKey)"; PosSoundFeedback.beepError(); return }
-        val capped = if (isTracked) desired.coerceAtMost(avail) else desired
-        if (isTracked && capped < desired) _statusMessage.value = "Capped at max available stock (${CatalogFilterEngine.formatQty(avail, item.unit)})"
+        val cappedRaw = if (isTracked) desired.coerceAtMost(avail) else desired
+        val capped = if (isFixedPack && cappedRaw > 0L) (cappedRaw / 1000L) * 1000L else cappedRaw
+        if (isTracked && capped < desired) _statusMessage.value = "Capped at max available stock (${com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(avail, slotUnit)})"
         val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(item.pricePaise, pt, tKey, capped, item.bulkMinQtyMilli, item.bulkPricePaise)
+        val effCostP = SellerOperationsEngine.effectiveSlotCostPaise(item.costPricePaise, slotUnit, item.unit)
         val gTag = if (tKey != "A") " [T:$tKey]" else ""
-        val lines = if (ex != null) sum.lines.map { if (it.productId == item.productId && it.tierKey == tKey) it.copy(qtyMilli = capped, liveUnitPricePaise = uP, lineTotalPaise = SellerOperationsEngine.computeLinePaise(capped, uP), lineCogsPaise = SellerOperationsEngine.computeLinePaise(capped, item.costPricePaise), status = LineStatus.OK, availableStockMilli = avail) else it }
-        else sum.lines + CounterPackingLine(item.productId, item.nameEn + gTag, item.nameTa + gTag, item.unit, capped, uP, SellerOperationsEngine.computeLinePaise(capped, uP), SellerOperationsEngine.computeLinePaise(capped, item.costPricePaise), LineStatus.OK, capped, avail, tierKey = tKey)
+        val lines = if (ex != null) sum.lines.map { if (it.productId == item.productId && it.tierKey == tKey) it.copy(unit = slotUnit, qtyMilli = capped, liveUnitPricePaise = uP, lineTotalPaise = SellerOperationsEngine.computeLinePaise(capped, uP), lineCogsPaise = SellerOperationsEngine.computeLinePaise(capped, effCostP), status = LineStatus.OK, availableStockMilli = avail) else it }
+        else sum.lines + CounterPackingLine(item.productId, item.nameEn + gTag, item.nameTa + gTag, slotUnit, capped, uP, SellerOperationsEngine.computeLinePaise(capped, uP), SellerOperationsEngine.computeLinePaise(capped, effCostP), LineStatus.OK, capped, avail, tierKey = tKey)
         _packingSummary.value = recalcPacking(sum, lines)
     }
     fun editPackingLine(productId: Int, newQtyMilli: Long, newUnitPricePaise: Long, tierKey: String = "A") {
@@ -1694,13 +1719,18 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val prod = rawSellerCatalog.value.firstOrNull { it.productId == productId }
         val costP = prod?.costPricePaise ?: 0L
         val pt = prod?.let { EmojiVisualCodec.decode(it.varietyTag, it.stockQtyMilli) }
+        val slotUnit = if (prod != null && pt != null) EmojiVisualCodec.slotUnitFor(pt, tierKey, prod.unit) else (prod?.unit ?: "kg")
+        val isFixedPack = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFixedPackUnit(slotUnit)
+        val effCostP = if (prod != null) SellerOperationsEngine.effectiveSlotCostPaise(costP, slotUnit, prod.unit) else costP
         val isTracked = prod != null && (pt?.hasTrackedTierStock == true || prod.stockQtyMilli > 0L || prod.stockStatus == 0)
         val posRes = posReservedByProductTier.value[productId to tierKey] ?: 0L
         val avail = if (prod != null && pt != null) (EmojiVisualCodec.tierStockMilli(pt, tierKey, prod.stockQtyMilli) - posRes).coerceAtLeast(0L) else Long.MAX_VALUE
-        val reqQ = newQtyMilli.coerceAtLeast(0L)
-        val q = if (isTracked && reqQ > avail) { _statusMessage.value = "Capped at max Tier $tierKey stock (${CatalogFilterEngine.formatQty(avail, prod?.unit ?: "kg")})"; avail } else reqQ
+        val rawQ = newQtyMilli.coerceAtLeast(0L)
+        val reqQ = if (isFixedPack && rawQ > 0L) com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.sanitizeQtyMilliForUnit(rawQ, slotUnit) else rawQ
+        val qRaw = if (isTracked && reqQ > avail) { _statusMessage.value = "Capped at max Tier $tierKey stock (${com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(avail, slotUnit)})"; avail } else reqQ
+        val q = if (isFixedPack && qRaw > 0L) (qRaw / 1000L) * 1000L else qRaw
         val p = newUnitPricePaise.coerceAtLeast(0L)
-        val lines = sum.lines.map { if (it.productId != productId || it.tierKey != tierKey) it else if (q == 0L) it.copy(qtyMilli = 0L, liveUnitPricePaise = p, lineTotalPaise = 0L, lineCogsPaise = 0L, status = LineStatus.SOLD_OUT_OR_HIDDEN) else it.copy(qtyMilli = q, liveUnitPricePaise = p, lineTotalPaise = SellerOperationsEngine.computeLinePaise(q, p), lineCogsPaise = SellerOperationsEngine.computeLinePaise(q, costP), status = LineStatus.OK, availableStockMilli = avail) }
+        val lines = sum.lines.map { if (it.productId != productId || it.tierKey != tierKey) it else if (q == 0L) it.copy(unit = slotUnit, qtyMilli = 0L, liveUnitPricePaise = p, lineTotalPaise = 0L, lineCogsPaise = 0L, status = LineStatus.SOLD_OUT_OR_HIDDEN) else it.copy(unit = slotUnit, qtyMilli = q, liveUnitPricePaise = p, lineTotalPaise = SellerOperationsEngine.computeLinePaise(q, p), lineCogsPaise = SellerOperationsEngine.computeLinePaise(q, effCostP), status = LineStatus.OK, availableStockMilli = avail) }
         _packingSummary.value = recalcPacking(sum, lines)
     }
     fun deletePackingLine(productId: Int, tierKey: String = "A") {

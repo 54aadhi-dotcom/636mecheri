@@ -74,6 +74,24 @@ object SellerOperationsEngine {
         return ((safeQ * safeP) + 500L) / 1000L
     }
 
+    fun effectiveSlotCostPaise(
+        baseCostPaise: Long,
+        slotUnit: String,
+        defaultUnit: String
+    ): Long {
+        if (baseCostPaise <= 0L) return 0L
+        val sU = slotUnit.trim().ifBlank { defaultUnit.trim() }
+        val dU = defaultUnit.trim().ifBlank { sU }
+        if (sU.equals(dU, ignoreCase = true)) return baseCostPaise
+        val sCanon = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.canonicalBaseUnit(sU)
+        val dCanon = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.canonicalBaseUnit(dU)
+        if (!sCanon.equals(dCanon, ignoreCase = true)) return baseCostPaise
+        val defMilli = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.packUnitToMilli(dU)
+        val slotMilli = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.packUnitToMilli(sU)
+        val basePerUnit = UniversalConverterEngine.packPriceToBaseRatePaise(baseCostPaise, defMilli)
+        return UniversalConverterEngine.baseRateToPackPricePaise(basePerUnit, slotMilli)
+    }
+
     // Optimal reverse calculator: picks qFloor vs qCeil minimizing paise error (e.g. ₹20 @ ₹21.25/kg -> 941g = ₹20.00 exact).
     fun rupeesToMilliQty(targetPaise: Long, unitPricePaise: Long): Long {
         if (targetPaise <= 0L || unitPricePaise <= 0L) return 0L
@@ -140,16 +158,21 @@ object SellerOperationsEngine {
             val gDisc = EmojiVisualCodec.tierDiscPct(pt, g)
             val gTag = if (g != "A") " [T:$g${if (gDisc > 0) " -$gDisc%" else ""}]" else ""
             val slotUnit = EmojiVisualCodec.slotUnitFor(pt, g, master.defaultUnit)
-            val clampedQty = when {
+            val isFixedPack = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFixedPackUnit(slotUnit)
+            val reqQty = if (isFixedPack) {
+                com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.sanitizeQtyMilliForUnit(cartLine.qtyMilli, slotUnit)
+            } else cartLine.qtyMilli
+            val clampedRaw = when {
                 !enabled -> 0L
-                !isTracked -> cartLine.qtyMilli
+                !isTracked -> reqQty
                 stockCap <= 0L -> 0L
-                cartLine.qtyMilli > stockCap -> stockCap
-                else -> cartLine.qtyMilli
+                reqQty > stockCap -> stockCap
+                else -> reqQty
             }
+            val clampedQty = if (isFixedPack && clampedRaw > 0L) (clampedRaw / 1000L) * 1000L else clampedRaw
             val status = when {
                 !enabled || clampedQty <= 0L -> LineStatus.SOLD_OUT_OR_HIDDEN
-                clampedQty < cartLine.qtyMilli -> LineStatus.PARTIAL_CLAMPED
+                clampedQty < reqQty -> LineStatus.PARTIAL_CLAMPED
                 else -> LineStatus.OK
             }
             val (unitPrice, badgeIcon) = if (shopItem != null && status != LineStatus.SOLD_OUT_OR_HIDDEN) {
@@ -157,8 +180,11 @@ object SellerOperationsEngine {
             } else 0L to ""
             val bulkApplied = badgeIcon.contains("📦") || badgeIcon.contains("🚚")
             val lineTotal = computeLinePaise(clampedQty, unitPrice)
+            val effCostPaise = if (shopItem != null) {
+                effectiveSlotCostPaise(shopItem.costPricePaise, slotUnit, master.defaultUnit)
+            } else 0L
             val lineCogs = if (shopItem != null && status != LineStatus.SOLD_OUT_OR_HIDDEN) {
-                computeLinePaise(clampedQty, shopItem.costPricePaise)
+                computeLinePaise(clampedQty, effCostPaise)
             } else 0L
             CounterPackingLine(
                 productId = master.productId, nameEn = master.nameEn + gTag, nameTa = master.nameTa + gTag,

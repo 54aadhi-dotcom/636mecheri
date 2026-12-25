@@ -149,7 +149,7 @@ object ZeroTrustCartValidator {
 
         for (raw in cart.items) {
             val isRupee = (raw.lineFlags and BinaryQrCodecV3.FLAG_RUPEE_TARGET) != 0
-            if (raw.productId <= 0 || raw.slotIndex !in 0..3) {
+            if (raw.productId <= 0 || raw.slotIndex !in 0..9) {
                 return ValidationReport(ValidationStatus.INVALID_PAYLOAD, "Out-of-bounds productId or slotIndex")
             }
             if (!isRupee && (raw.qtyMilli <= 0L || raw.qtyMilli > MAX_QTY_MILLI)) {
@@ -192,12 +192,23 @@ object ZeroTrustCartValidator {
                 diffs.add(PriceDiffAlert(raw.productId, raw.slotIndex, expectedPrice, exactSku.livePricePaise))
             }
 
+            val isSealedPack = exactSku.packSizeGramsOrMl > 0 ||
+                com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFixedPackUnit(exactSku.unit)
             val (lineTotal, weighGrams, billQty) = if (isRupee) {
-                val grams = computeRupeeTargetWeighGrams(raw.targetPaise, exactSku.livePricePaise)
-                Triple(raw.targetPaise, grams, grams)
+                if (isSealedPack) {
+                    val packs = (raw.targetPaise / exactSku.livePricePaise).coerceAtLeast(0L)
+                    val packQty = packs * 1000L
+                    Triple(packs * exactSku.livePricePaise, 0L, packQty)
+                } else {
+                    val grams = computeRupeeTargetWeighGrams(raw.targetPaise, exactSku.livePricePaise)
+                    Triple(raw.targetPaise, grams, grams)
+                }
             } else {
-                val total = ((exactSku.livePricePaise.toDouble() * raw.qtyMilli.toDouble()) / 1000.0).roundToLong()
-                Triple(total, 0L, raw.qtyMilli)
+                val cleanQty = if (isSealedPack) {
+                    com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.sanitizeQtyMilliForUnit(raw.qtyMilli, exactSku.unit)
+                } else raw.qtyMilli
+                val total = com.mecheri636.offline.domain.UniversalConverterEngine.qtyMilliToRupeesPaise(cleanQty, exactSku.livePricePaise)
+                Triple(total, 0L, cleanQty)
             }
 
             grandTotal += lineTotal
@@ -233,7 +244,7 @@ object ZeroTrustCartValidator {
      */
     fun computeRupeeTargetWeighGrams(targetPaise: Long, pricePerKgPaise: Long): Long {
         if (targetPaise <= 0L || pricePerKgPaise <= 0L) return 0L
-        return ((targetPaise.toDouble() * 1000.0) / pricePerKgPaise.toDouble()).roundToLong().coerceAtLeast(1L)
+        return com.mecheri636.offline.domain.UniversalConverterEngine.rupeesToQtyMilli(targetPaise, pricePerKgPaise)
     }
 
     /**
@@ -312,7 +323,7 @@ object ZeroTrustCartValidator {
                 // Tier 4: Loose weighed equivalent in same groupId
                 isLoose -> {
                     val estGrams = if (reqPack > 0) reqPack.toLong() * reqCount else requestedQtyMilli
-                    val estPaise = ((c.livePricePaise.toDouble() * estGrams.toDouble()) / 1000.0).roundToLong()
+                    val estPaise = com.mecheri636.offline.domain.UniversalConverterEngine.qtyMilliToRupeesPaise(estGrams, c.livePricePaise)
                     ranked.add(
                         SubstitutionOption(
                             tier = 4,
