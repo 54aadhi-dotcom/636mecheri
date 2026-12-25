@@ -300,9 +300,13 @@ fun MecheriRootApp(
                                     }
                                 },
                                 actions = {
-                                    IconButton({ showBackupDialog = true }) { Text("🔐", fontSize = 16.sp) }
-                                    IconButton({ showLegalStatusSheet = true }) { Text("🛡️", fontSize = 16.sp) }
-                                    IconButton({ showQuickLang = true }) { Text("🌐", fontSize = 16.sp) }
+                                    com.mecheri636.offline.ui.screens.TopBarUtilityStrip(
+                                        items = listOf(
+                                            com.mecheri636.offline.ui.screens.TopBarToolItem("🌐", "Language") { showQuickLang = true },
+                                            com.mecheri636.offline.ui.screens.TopBarToolItem("🛡️", "Legal and DPDPA") { showLegalStatusSheet = true },
+                                            com.mecheri636.offline.ui.screens.TopBarToolItem("🔐", "Backup and Restore") { showBackupDialog = true }
+                                        )
+                                    )
                                     FilledTonalButton(
                                         onClick = { vm.toggleRole(); selectedTab = 0 },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
