@@ -32,10 +32,14 @@ object BuyerMultiTierCartStore {
         if (!prod.isEnabledInShop || prod.stockStatus == 0) return 0L
         val pt = EmojiVisualCodec.decode(prod.varietyTag, prod.stockQtyMilli)
         if (!EmojiVisualCodec.isTierAvail(pt, tierKey)) return 0L
+        val slotUnit = EmojiVisualCodec.slotUnitFor(pt, tierKey, prod.unit)
+        val slotStepMode = if (slotUnit == prod.unit) prod.unitStepMode else ""
+        val cleanReq = TamilNaduUnitEngine.sanitizeQtyMilliForUnit(safeReq, slotUnit, prod.categoryCode, slotStepMode)
         val tracked = pt.hasTrackedTierStock || prod.stockQtyMilli > 0L
-        if (!tracked) return safeReq
+        if (!tracked) return cleanReq
         val tierStk = EmojiVisualCodec.tierStockMilli(pt, tierKey, prod.stockQtyMilli).coerceAtLeast(0L)
-        return safeReq.coerceAtMost(tierStk)
+        val capped = cleanReq.coerceAtMost(tierStk)
+        return if (!TamilNaduUnitEngine.isFractionalUnit(slotUnit)) (capped / 1000L) * 1000L else capped
     }
     private val _version = MutableStateFlow(0)
     val version = _version.asStateFlow()
@@ -67,8 +71,10 @@ object BuyerMultiTierCartStore {
     ): Long = ORDER.sumOf { k ->
         val q = (tierMap[k] ?: 0L).coerceAtLeast(0L)
         if (q <= 0L) 0L else {
-            val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(basePricePaise, pt, k, q, bulkMinQtyMilli, bulkPricePaise)
-            SellerOperationsEngine.computeLinePaise(q, uP)
+            val slotUnit = pt.slots[k]?.packUnit.orEmpty()
+            val cleanQ = if (slotUnit.isNotBlank()) TamilNaduUnitEngine.sanitizeQtyMilliForUnit(q, slotUnit) else q
+            val (uP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(basePricePaise, pt, k, cleanQ, bulkMinQtyMilli, bulkPricePaise)
+            SellerOperationsEngine.computeLinePaise(cleanQ, uP)
         }
     }
 
@@ -78,11 +84,21 @@ object BuyerMultiTierCartStore {
         pt: EmojiVisualCodec.ParsedTiers,
         tierKey: String,
         bulkMinQtyMilli: Long,
-        bulkPricePaise: Long
+        bulkPricePaise: Long,
+        defaultUnit: String = "kg"
     ): Long {
         if (targetPaise <= 0L) return 0L
         val singleP = EmojiVisualCodec.slotBasePricePaise(basePricePaise, pt, tierKey)
         if (singleP <= 0L) return 0L
+        val slotUnit = EmojiVisualCodec.slotUnitFor(pt, tierKey, defaultUnit)
+        if (!TamilNaduUnitEngine.isFractionalUnit(slotUnit)) {
+            val packs1 = (targetPaise / singleP).coerceAtLeast(0L)
+            if (packs1 <= 0L) return 0L
+            val q1 = packs1 * 1000L
+            val (effP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(basePricePaise, pt, tierKey, q1, bulkMinQtyMilli, bulkPricePaise)
+            val finalPacks = if (effP in 1L until singleP) (targetPaise / effP).coerceAtLeast(packs1) else packs1
+            return finalPacks * 1000L
+        }
         val q1 = com.mecheri636.offline.domain.UniversalConverterEngine.rupeesToQtyMilli(targetPaise, singleP)
         val (effP, _) = EmojiVisualCodec.unitPriceWithBulkPaise(basePricePaise, pt, tierKey, q1, bulkMinQtyMilli, bulkPricePaise)
         return if (effP in 1L until singleP) com.mecheri636.offline.domain.UniversalConverterEngine.rupeesToQtyMilli(targetPaise, effP) else q1
@@ -142,7 +158,13 @@ object BuyerMultiTierCartStore {
         return clean.values.sum()
     }
 
-    fun migrateShopTiers(ctx: Context, fromShopId: String, toShopId: String, productIds: List<Int>) {
+    fun migrateShopTiers(
+        ctx: Context,
+        fromShopId: String,
+        toShopId: String,
+        productIds: List<Int>,
+        unitMapByProduct: Map<Int, Pair<String, String>> = emptyMap()
+    ) {
         val src = normShop(fromShopId); val dst = normShop(toShopId)
         if (src == dst || productIds.isEmpty()) return
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -151,7 +173,16 @@ object BuyerMultiTierCartStore {
             val raw = p.getString("${src}_$pid", null)
                 ?: if (src == HOME_SHOP_KEY) p.getString("HOME_LIST_$pid", null) else null
             if (!raw.isNullOrBlank()) {
-                ed.putString("${dst}_$pid", raw)
+                val unitPair = unitMapByProduct[pid]
+                val finalRaw = if (unitPair != null && !unitPair.first.equals(unitPair.second, ignoreCase = true)) {
+                    val converted = LinkedHashMap<String, Long>()
+                    parseTierMap(raw).forEach { (k, q) ->
+                        val cq = TamilNaduUnitEngine.convertQtyAcrossUnits(q, unitPair.first, unitPair.second)
+                        if (cq > 0L) converted[k] = cq
+                    }
+                    serializeTierMap(converted)
+                } else raw
+                if (finalRaw.isNotBlank()) ed.putString("${dst}_$pid", finalRaw)
                 ed.remove("${src}_$pid")
                 if (src == HOME_SHOP_KEY) ed.remove("HOME_LIST_$pid")
             }
@@ -195,11 +226,23 @@ object BuyerMultiTierCartStore {
         return saveTierMap(ctx, shopId, productId, cur)
     }
 
-    fun moveTierTo(ctx: Context, shopId: String, productId: Int, fromKey: String, toKey: String, fallbackQtyMilli: Long = 0L): Long {
+    fun moveTierTo(
+        ctx: Context,
+        shopId: String,
+        productId: Int,
+        fromKey: String,
+        toKey: String,
+        fallbackQtyMilli: Long = 0L,
+        fromUnit: String = "",
+        toUnit: String = ""
+    ): Long {
         if (fromKey == toKey) return fallbackQtyMilli
         val cur = getTierMap(ctx, shopId, productId, fallbackQtyMilli)
         val moved = cur.remove(fromKey) ?: return cur.values.sum()
-        cur[toKey] = (cur[toKey] ?: 0L) + moved
+        val adjMoved = if (fromUnit.isNotBlank() && toUnit.isNotBlank()) {
+            TamilNaduUnitEngine.convertQtyAcrossUnits(moved, fromUnit, toUnit)
+        } else moved
+        cur[toKey] = (cur[toKey] ?: 0L) + adjMoved
         return saveTierMap(ctx, shopId, productId, cur)
     }
 
@@ -244,7 +287,10 @@ object BuyerMultiTierCartStore {
         return resolveLines(ctx, ci).any { ln ->
             val av = EmojiVisualCodec.isTierAvail(pt, ln.tierKey)
             val tStk = EmojiVisualCodec.tierStockMilli(pt, ln.tierKey, prod.stockQtyMilli)
-            !av || (tracked && ln.qtyMilli > tStk)
+            val sUnit = EmojiVisualCodec.slotUnitFor(pt, ln.tierKey, prod.unit)
+            val sMode = if (sUnit == prod.unit) prod.unitStepMode else ""
+            val cleanQ = TamilNaduUnitEngine.sanitizeQtyMilliForUnit(ln.qtyMilli, sUnit, prod.categoryCode, sMode)
+            !av || (tracked && ln.qtyMilli > tStk) || (cleanQ != ln.qtyMilli)
         }
     }
 
@@ -254,10 +300,16 @@ object BuyerMultiTierCartStore {
         val tracked = pt.hasTrackedTierStock || prod.stockQtyMilli > 0L
         val next = LinkedHashMap<String, Long>()
         resolveLines(ctx, ci).forEach { ln ->
+            val srcUnit = EmojiVisualCodec.slotUnitFor(pt, ln.tierKey, prod.unit)
             val targetK = if (EmojiVisualCodec.isTierAvail(pt, ln.tierKey)) ln.tierKey else EmojiVisualCodec.firstAvailKey(pt)
+            val dstUnit = EmojiVisualCodec.slotUnitFor(pt, targetK, prod.unit)
+            val dstMode = if (dstUnit == prod.unit) prod.unitStepMode else ""
+            val effSrcUnit = if (TamilNaduUnitEngine.isFixedPackUnit(srcUnit) && ln.qtyMilli in 1L..999L && TamilNaduUnitEngine.isFractionalUnit(prod.unit)) prod.unit else srcUnit
+            val converted = TamilNaduUnitEngine.convertQtyAcrossUnits(ln.qtyMilli, effSrcUnit, dstUnit, prod.categoryCode, dstMode)
             val tStk = EmojiVisualCodec.tierStockMilli(pt, targetK, prod.stockQtyMilli)
-            val merged = (next[targetK] ?: 0L) + ln.qtyMilli
-            val capped = if (tracked) minOf(merged, tStk) else merged
+            val merged = (next[targetK] ?: 0L) + converted
+            val cappedRaw = if (tracked) minOf(merged, tStk) else merged
+            val capped = if (!TamilNaduUnitEngine.isFractionalUnit(dstUnit)) (cappedRaw / 1000L) * 1000L else cappedRaw
             if (capped > 0L) next[targetK] = capped
         }
         val tot = saveTierMap(ctx, ci.shopId, ci.productId, next)

@@ -142,14 +142,67 @@ object TamilNaduUnitEngine {
     fun kindFor(unit: String, categoryCode: String = "", unitStepMode: String = ""): TnUnitKind {
         val u = unit.trim()
         return when {
+            isFixedPackUnit(u) -> TnUnitKind.PACK_FIXED
             unitStepMode == CatalogMetadataV3.STEP_FINE_GRAMS -> TnUnitKind.WEIGHT_FINE
             unitStepMode == CatalogMetadataV3.STEP_LIQUID_ML -> TnUnitKind.LIQUID_ML
             unitStepMode == CatalogMetadataV3.STEP_HALF_ALLOWED_PC -> TnUnitKind.COUNT_HALF
             u == "L" -> TnUnitKind.LIQUID_ML
             u == "kg" && isFineGramCategory(categoryCode) -> TnUnitKind.WEIGHT_FINE
             u == "kg" -> TnUnitKind.WEIGHT_STD
-            isFixedPackUnit(u) -> TnUnitKind.PACK_FIXED
             else -> TnUnitKind.COUNT_WHOLE
+        }
+    }
+
+    fun sanitizeQtyMilliForUnit(
+        rawQtyMilli: Long,
+        unit: String,
+        categoryCode: String = "",
+        unitStepMode: String = ""
+    ): Long {
+        if (rawQtyMilli <= 0L) return 0L
+        return when (kindFor(unit, categoryCode, unitStepMode)) {
+            TnUnitKind.WEIGHT_STD,
+            TnUnitKind.WEIGHT_FINE,
+            TnUnitKind.LIQUID_ML -> rawQtyMilli
+            TnUnitKind.COUNT_HALF -> ((rawQtyMilli + 250L) / 500L).coerceAtLeast(1L) * 500L
+            TnUnitKind.PACK_FIXED,
+            TnUnitKind.COUNT_WHOLE -> {
+                if (rawQtyMilli < 1000L) 1000L
+                else ((rawQtyMilli + 500L) / 1000L).coerceAtLeast(1L) * 1000L
+            }
+        }
+    }
+
+    fun convertQtyAcrossUnits(
+        qtyMilli: Long,
+        fromUnit: String,
+        toUnit: String,
+        toCategoryCode: String = "",
+        toUnitStepMode: String = ""
+    ): Long {
+        if (qtyMilli <= 0L) return 0L
+        val f = fromUnit.trim().ifBlank { "pc" }
+        val t = toUnit.trim().ifBlank { "pc" }
+        if (f.equals(t, ignoreCase = true)) {
+            return sanitizeQtyMilliForUnit(qtyMilli, t, toCategoryCode, toUnitStepMode)
+        }
+        val fCanon = canonicalBaseUnit(f)
+        val tCanon = canonicalBaseUnit(t)
+        if (!fCanon.equals(tCanon, ignoreCase = true)) {
+            return stepMilliFor(t, toCategoryCode, toUnitStepMode)
+        }
+        val netMilli = when {
+            isFixedPackUnit(f) -> UniversalConverterEngine.mulDivRoundHalfUp(qtyMilli, packUnitToMilli(f), 1000L).coerceAtLeast(1L)
+            else -> qtyMilli
+        }
+        return when {
+            isFractionalUnit(t) -> netMilli.coerceAtLeast(1L)
+            isFixedPackUnit(t) -> {
+                val targetPackMilli = packUnitToMilli(t).coerceAtLeast(1L)
+                val packs = ((netMilli + targetPackMilli - 1L) / targetPackMilli).coerceAtLeast(1L)
+                packs * 1000L
+            }
+            else -> sanitizeQtyMilliForUnit(netMilli, t, toCategoryCode, toUnitStepMode)
         }
     }
 
