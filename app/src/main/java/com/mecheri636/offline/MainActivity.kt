@@ -692,18 +692,22 @@ fun MecheriRootApp(
                         },
                         onEraseAllLocalAppData = {
                             consentStore.eraseAllLocalConsentRecords()
-                            consentReceipt = consentStore.getLastReceipt()
-                            vm.clearActiveBuyerCart()
                             appCtx.cacheDir.deleteRecursively()
-                            consentVerified = false
-                            roleChosen = false
-                            vm.showStatus(
-                                PanIndiaStrings.bi(
-                                    "Local consent & cart cleared.",
-                                    "உள்ளூர் உறுதிமொழி & கூடை அழிக்கப்பட்டது.",
-                                    indiaLangCode
+                            val am = appCtx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                            val wiped = runCatching { am?.clearApplicationUserData() == true }.getOrDefault(false)
+                            if (!wiped) {
+                                consentReceipt = consentStore.getLastReceipt()
+                                vm.clearActiveBuyerCart()
+                                consentVerified = false
+                                roleChosen = false
+                                vm.showStatus(
+                                    PanIndiaStrings.bi(
+                                        "Local consent & cart cleared.",
+                                        "உள்ளூர் உறுதிமொழி & கூடை அழிக்கப்பட்டது.",
+                                        indiaLangCode
+                                    )
                                 )
-                            )
+                            }
                         },
                         onDismiss = { showLegalStatusSheet = false }
                     )
