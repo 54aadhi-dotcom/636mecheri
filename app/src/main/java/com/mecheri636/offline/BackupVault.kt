@@ -179,7 +179,7 @@ object BackupVault {
         }
     }
 
-    fun importDbFromSafUri(ctx: Context, dbName: String, uri: Uri, pw: CharArray, maxVer: Int = CURRENT_DB_VERSION): Result<Long> = runCatching {
+    fun importDbFromSafUri(ctx: Context, dbName: String, uri: Uri, pw: CharArray, maxVer: Int = CURRENT_DB_VERSION, beforeSwap: () -> Unit = {}): Result<Long> = runCatching {
         val f = ctx.getDatabasePath(dbName); f.parentFile?.mkdirs()
         val tmp = File(f.parentFile, "$dbName.restore.tmp")
         val tmpDb = File(f.parentFile, "$dbName.db.tmp")
@@ -220,6 +220,7 @@ object BackupVault {
             dbCandidate.inputStream().use { require(it.read(h) == 64 && isSql(h)) { "Not SQLite" } }
             val v = readSqliteUserVersion(h); require(v in 1..maxVer) { "Schema v$v > v$maxVer" }
             verifyIntegrity(dbCandidate)
+            beforeSwap()
             File(f.parentFile, "$dbName-wal").delete(); File(f.parentFile, "$dbName-shm").delete()
             if (f.exists()) f.delete(); check(dbCandidate.renameTo(f)) { "Swap failed" }
             restoredPrefs?.let { pb -> applyRestoredPrefs(ctx, deserializePrefStores(pb)) }

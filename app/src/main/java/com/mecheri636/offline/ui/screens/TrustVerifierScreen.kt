@@ -84,8 +84,7 @@ fun TrustVerifierScreen(
             vaultBusy = true
             scope.launch {
                 val r = withContext(Dispatchers.IO) {
-                    AppDatabase.checkpointAndClose()
-                    BackupVault.importDbFromSafUri(ctx, AppDatabase.DB_NAME, uri, pwChars)
+                    BackupVault.importDbFromSafUri(ctx, AppDatabase.DB_NAME, uri, pwChars, beforeSwap = { AppDatabase.checkpointAndClose() })
                 }
                 vaultBusy = false
                 r.fold(
