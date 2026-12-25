@@ -78,13 +78,17 @@ jobs:
           PYEOF
 
       - name: 3. Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
 
-      - name: 4. Check Optional Secrets & Decode Play Upload Keystore
+      - name: 4. Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: 5. Check Optional Secrets & Decode Play Upload Keystore
         id: secrets_check
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -104,23 +108,23 @@ jobs:
             echo "has_play_json=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 5. Build Release Android App Bundle (.aab)
+      - name: 6. Build Release Android App Bundle (.aab)
         env:
           KEYSTORE_FILE: app/release-upload.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          chmod +x ./gradlew
-          ./gradlew bundleRelease --no-daemon
+          gradle bundleRelease --no-daemon --stacktrace
 
-      - name: 6. Verify Built .aab Size
+      - name: 7. Verify Built .aab Size
         run: |
           AAB_PATH=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          test -n "$AAB_PATH"
           echo "Built AAB: $AAB_PATH ($(du -h "$AAB_PATH" | cut -f1))"
           echo "AAB_PATH=$AAB_PATH" >> "$GITHUB_ENV"
 
-      - name: 7. Package All-In-One Play Store Release Artifact (AAB + Legal + Store Sheet)
+      - name: 8. Package All-In-One Play Store Release Artifact (AAB + Legal + Store Sheet)
         uses: actions/upload-artifact@v4
         with:
           name: 636mecheri-play-release-pack
@@ -132,7 +136,7 @@ jobs:
             fastlane/metadata/android/**
           retention-days: 90
 
-      - name: 8. Optional — Auto-Upload AAB + EN/TA Store Listing Directly to Google Play Console
+      - name: 9. Optional — Auto-Upload AAB + EN/TA Store Listing Directly to Google Play Console
         if: ${{ github.event.inputs.upload_to_play_internal == 'true' && steps.secrets_check.outputs.has_play_json == 'true' }}
         uses: r0adkll/upload-google-play@v1
         with:
