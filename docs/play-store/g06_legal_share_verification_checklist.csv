@@ -1,0 +1,13 @@
+﻿testId,area,verificationStep,targetCodeOrAsset,releaseGate
+T01,POST_LANGUAGE_GATE,Fresh install -> Select Tamil -> Consent Gate opens immediately with 0/5 ticked and NO Skip button,ConsentAuditStore(EVERY_LAUNCH_ALL_CHECKBOXES),MUST PASS
+T02,EVERY_LAUNCH_GATE,Force-close app -> Re-open -> Process flag verifiedInCurrentProcess resets to false -> 5/5 gate blocks entry again,ConsentAuditStore.requiresFullCheckboxGate() == true,MUST PASS
+T03,BACK_BUTTON_ANTI_BYPASS,"Press Android hardware Back on Consent Gate -> Returns only to Language Picker, never enters Home/Seller",BackHandler in RuralConsentGateScreen.kt,MUST PASS
+T04,AUDIO_ACCESSIBILITY,Tap '🔊 அனைத்தையும் கேள்' and each row's '🔊' in Airplane Mode -> Plays offline TTS1 in user's chosen language,RuralConsentPacks (6 languages x 5 spoken lines),MUST PASS
+T05,QR_N1_PROTOCOL,Share Buyer Note QR -> Encodes M636|N1|<R|W>|PV:2026.12.v1|...|E:<est> with ZERO Cash/UPI payment tokens,RuralLegalShareFormatter.encodeLegalBuyerNoteQr(),MUST PASS
+T06,QR_S1_PROTOCOL,Share Seller Price Card QR -> Encodes M636|S1|PV:2026.12.v1|<shop>|<village>|...,RuralLegalShareFormatter.encodeLegalShopPriceCardQr(),MUST PASS
+T07,WHATSAPP_FOOTER,Share Buyer Note or Seller Price Card to WhatsApp/SMS -> Auto-appends 2-line Tamil+English zero-liability footer,RuralLegalFooters.BILINGUAL_SHARE_FOOTER,MUST PASS
+T08,EXPORT_PDF_WRAPPER,Export daily note / backup -> Header stamps Policy Version + 'Not a Receipt or Contract' + bilingual footer,RuralLegalShareFormatter.wrapExportWithLegalNotice(),MUST PASS
+T09,ACCOUNT_PROOF_RECEIPT,"Open Account -> Legal & Privacy -> Displays Policy Version, 5/5 Verified Boxes, Language & Local Timestamp",RuralLegalAndPrivacyStatusSheet(),MUST PASS
+T10,DPDPA_ERASE_ALL,Tap 'Erase All Local Data' -> Requires 2-step confirmation -> Wipes SharedPreferences + lists + forces fresh consent gate,ConsentAuditStore.eraseAllLocalConsentRecords(),MUST PASS
+T11,ZERO_INTERNET_MANIFEST,Inspect merged AndroidManifest.xml -> Confirm android.permission.INTERNET is 100% ABSENT,Offline APK audit,MUST PASS
+T12,PLAY_STORE_PRIVACY_SYNC,Host privacy_policy.html on GitHub Pages -> Matches in-app FullOfflineLegalBottomSheetContent Policy v2026.12.v1,privacy_policy.html + RuralConsentGateScreen.kt,MUST PASS

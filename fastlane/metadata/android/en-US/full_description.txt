@@ -1,0 +1,24 @@
+636mecheri is a 100% free-forever, 100% offline digital notepad and QR text-sharing utility designed for rural Tamil Nadu buyers, households, small hotels, farmers, and local shops.
+
+Its sole purpose is simple peer-to-peer information sharing between users—without internet, without servers, without ads, and without any fees.
+
+WHAT 636MECHERI DOES (100% OFFLINE):
+• Share Shop Rate Notes via QR or Text: Local sellers and farmers can set their daily retail or bulk rates using a giant, easy-to-tap number pad or offline Tamil voice entry, and display an offline QR code (M636|S1) or share a text note.
+• Create & Share Item Lists: Households, tea shops, and small hotels can browse 2,357 standardized Tamil & English local food and natural bio-resource names across 74 visual shelves, build a draft item list, and share it face-to-face via offline QR (M636|N1) or via WhatsApp/SMS.
+• Built for First-Time & Low-Literacy Smartphone Users: Large touch buttons, high-contrast outdoor sunlight colors, 2-pane visual shelf browsing, giant list view, and offline Tamil voice readout (listen aloud) plus offline voice search.
+• Retail & Bulk Note Modes: Switch cleanly between daily household weights (100g, 250g, 500g, 1kg) and bulk bag notes (5kg, 10kg, 25kg, 50kg).
+• Save Weekly & Daily Lists: Save recurring household or hotel item lists on your own phone and reuse them in one tap.
+
+100% OFFLINE & ZERO DATA COLLECTION:
+• Zero internet permission required—works completely in Airplane Mode.
+• Zero developer servers, zero user accounts, zero OTP logins, zero ads, and zero tracking SDKs.
+• All notes, saved lists, and shop rates stay strictly on your own phone. Erase everything locally in one tap anytime.
+• Optional Camera (QR scanning only) and Microphone (offline voice search only) are requested only when tapped, with zero photo or audio storage.
+
+IMPORTANT LEGAL & ZERO-LIABILITY NOTICE:
+• Pure Information-Sharing Utility Only: 636mecheri is NOT an online shop, e-commerce marketplace, broker, delivery service, Food Business Operator (FBO), or payment app. It does not process or track any payments.
+• Informal Draft Notes Only: QR codes and shared text notes are informal personal notes—NOT binding contracts, tax invoices, or payment receipts.
+• Direct Verification Required: Buyers and sellers must directly inspect and verify item freshness, ingredients, Veg/Egg/Non-Veg status, weight, quality, and final price face-to-face.
+• General Reference Catalog Only: Bundled catalog names, category filters, traditional GI references, and traditional herb/food listings are general static dictionary entries only—NOT lab tests, FSSAI/GI certifications, or medical advice.
+• Zero Liability: Provided 100% free "AS IS" without warranty. The developer is not responsible for any financial, business, personal, health, weight, quality, or dispute loss or gain between users.
+• Every user must review and tick all 5 mandatory agreement checkboxes in their chosen language before entering the app.
