@@ -29,7 +29,12 @@ import com.mecheri636.offline.data.db.CatalogDisplayItem
 import com.mecheri636.offline.qr.*
 import com.mecheri636.offline.ui.MecheriViewModel
 import com.mecheri636.offline.ui.catalog.*
+import com.mecheri636.offline.legal.ConsentAuditStore
+import com.mecheri636.offline.legal.ConsentGateMode
+import com.mecheri636.offline.legal.RuralLegalAndPrivacyStatusSheet
+import com.mecheri636.offline.ui.legal.RuralConsentGateScreen
 import com.mecheri636.offline.ui.screens.*
+import com.mecheri636.offline.voice.OfflineTtsManager
 
 private enum class ActiveScanner { NONE, BUYER_SCAN_SHOP, SELLER_SCAN_CART }
 
@@ -150,6 +155,17 @@ fun MecheriRootApp(
     }
 
     val appCtx = androidx.compose.ui.platform.LocalContext.current
+    val consentStore = remember(appCtx) {
+        ConsentAuditStore(appCtx, ConsentGateMode.EVERY_LAUNCH_ALL_CHECKBOXES)
+    }
+    var consentVerified by remember { mutableStateOf(!consentStore.requiresFullCheckboxGate()) }
+    var showLegalStatusSheet by remember { mutableStateOf(false) }
+    var consentReceipt by remember { mutableStateOf(consentStore.getLastReceipt()) }
+    LaunchedEffect(Unit) {
+        if (consentReceipt.acceptedEpochMs == 0L) {
+            showQuickLang = true
+        }
+    }
     val colors = if (customization.themeMode == AppThemeMode.OLED_DARK) {
         darkColorScheme(primary = Color(0xFF81C784), background = Color.Black, surface = Color(0xFF121212))
     } else {
@@ -209,7 +225,20 @@ fun MecheriRootApp(
     ) {
         MaterialTheme(colorScheme = colors) {
             Box(Modifier.fillMaxSize()) {
-                if (activeScanner != ActiveScanner.NONE) {
+                if (!consentVerified) {
+                    RuralConsentGateScreen(
+                        langCode = indiaLangCode,
+                        allowBackToLanguage = true,
+                        onBackToLanguage = { showQuickLang = true },
+                        onSpeak = { code, text ->
+                            OfflineTtsManager.speak(appCtx, text, code)
+                        },
+                        onAllCheckboxesVerified = { keys ->
+                            consentReceipt = consentStore.recordVerifiedConsent(indiaLangCode, keys)
+                            consentVerified = true
+                        }
+                    )
+                } else if (activeScanner != ActiveScanner.NONE) {
                     BackHandler { activeScanner = ActiveScanner.NONE }
                     OfflineQrScannerScreen(
                         title = if (activeScanner == ActiveScanner.BUYER_SCAN_SHOP) uiStr.scanShop else uiStr.scanCart,
@@ -231,17 +260,15 @@ fun MecheriRootApp(
                         },
                         allowBarcodes = false
                     )
-                    return@MaterialTheme
-                }
-
-                if (!roleChosen) {
+                } else if (!roleChosen) {
                     RoleChoiceStartScreen(
                         buyerLabel = uiStr.buyer,
                         sellerLabel = uiStr.seller,
                         isTamil = indiaLangCode == "ta",
                         onPickBuyer = { selectRole(UserRole.BUYER) },
                         onPickSeller = { selectRole(UserRole.SELLER) },
-                        onOpenLang = { showQuickLang = true }
+                        onOpenLang = { showQuickLang = true },
+                        onOpenLegal = { showLegalStatusSheet = true }
                     )
                 } else {
                     val snack = remember { SnackbarHostState() }
@@ -274,6 +301,7 @@ fun MecheriRootApp(
                                 },
                                 actions = {
                                     if (role == UserRole.SELLER) { IconButton({ showBackupDialog = true }) { Text("🔐", fontSize = 16.sp) } }
+                                    IconButton({ showLegalStatusSheet = true }) { Text("🛡️", fontSize = 16.sp) }
                                     IconButton({ showQuickLang = true }) { Text("🌐", fontSize = 16.sp) }
                                     FilledTonalButton(
                                         onClick = { vm.toggleRole(); selectedTab = 0 },
@@ -653,7 +681,46 @@ fun MecheriRootApp(
                     if (showCustom) VisualCustomizationDialog(customization, vm::updateCustomization, { showCustom = false })
                 }
 
-                if (showQuickLang) PanIndiaLanguagePickerDialog(indiaLangCode, bilingualEn, vm::updateIndiaLang, vm::toggleBilingualEn) { showQuickLang = false }
+                if (showLegalStatusSheet) {
+                    RuralLegalAndPrivacyStatusSheet(
+                        isTamil = indiaLangCode == "ta",
+                        receipt = consentReceipt,
+                        gateMode = consentStore.gateMode,
+                        onReverifyConsentNow = {
+                            consentStore.requireReverificationNow()
+                            consentVerified = false
+                        },
+                        onEraseAllLocalAppData = {
+                            consentStore.eraseAllLocalConsentRecords()
+                            consentReceipt = consentStore.getLastReceipt()
+                            vm.clearActiveBuyerCart()
+                            appCtx.cacheDir.deleteRecursively()
+                            consentVerified = false
+                            roleChosen = false
+                            vm.showStatus(
+                                PanIndiaStrings.bi(
+                                    "Local consent & cart cleared.",
+                                    "உள்ளூர் உறுதிமொழி & கூடை அழிக்கப்பட்டது.",
+                                    indiaLangCode
+                                )
+                            )
+                        },
+                        onDismiss = { showLegalStatusSheet = false }
+                    )
+                }
+
+                if (showQuickLang) PanIndiaLanguagePickerDialog(
+                    indiaLangCode,
+                    bilingualEn,
+                    { newCode ->
+                        if (newCode != indiaLangCode) {
+                            vm.updateIndiaLang(newCode)
+                            consentStore.requireReverificationNow()
+                            consentVerified = false
+                        }
+                    },
+                    vm::toggleBilingualEn
+                ) { showQuickLang = false }
             }
         }
     }
@@ -667,13 +734,17 @@ private fun RoleChoiceStartScreen(
     isTamil: Boolean,
     onPickBuyer: () -> Unit,
     onPickSeller: () -> Unit,
-    onOpenLang: () -> Unit
+    onOpenLang: () -> Unit,
+    onOpenLegal: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
                 actions = {
+                    IconButton(onClick = onOpenLegal) {
+                        Text("🛡️", fontSize = 16.sp)
+                    }
                     OutlinedButton(onClick = onOpenLang, modifier = Modifier.padding(end = 8.dp).height(34.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
                         Text("🌐 ${PanIndiaStrings.biText("Language", "மொழி")}", fontSize = 12.sp)
                     }
