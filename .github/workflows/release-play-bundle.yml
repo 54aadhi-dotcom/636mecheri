@@ -33,7 +33,6 @@ jobs:
 
           errors = []
 
-          # Check A: Zero active INTERNET permission (tools:node="remove" is SAFE and PASS)
           manifest = "app/src/main/AndroidManifest.xml"
           if os.path.exists(manifest):
               for lineno, line in enumerate(open(manifest, "r", encoding="utf-8"), 1):
@@ -43,7 +42,6 @@ jobs:
           else:
               print("INFO: AndroidManifest.xml not found at default path; skipping manifest check.")
 
-          # Check B: Privacy Policy exists and matches Policy 2026.12.v1
           privacy_paths = ["docs/privacy_policy.html", "privacy_policy.html"]
           p_file = next((p for p in privacy_paths if os.path.exists(p)), None)
           if not p_file:
@@ -55,7 +53,6 @@ jobs:
               else:
                   print(f"[PASS] {p_file} synced to Policy 2026.12.v1")
 
-          # Check C: Fastlane Play Store metadata character limits
           meta_limits = [
               ("fastlane/metadata/android/en-US/title.txt", 30),
               ("fastlane/metadata/android/en-US/short_description.txt", 80),
@@ -87,13 +84,27 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: 4. Decode Play Upload Keystore from GitHub Secrets (Zero Local Phone Backup Needed!)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      - name: 4. Check Optional Secrets & Decode Play Upload Keystore
+        id: secrets_check
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > app/release-upload.jks
-          echo "KEYSTORE_READY=true" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > app/release-upload.jks
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+            echo "Play upload keystore decoded."
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "KEYSTORE_BASE64 secret not set; building unsigned release AAB."
+          fi
+          if [ -n "$PLAY_JSON" ]; then
+            echo "has_play_json=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_play_json=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: 5. Build Signed Release Android App Bundle (.aab)
+      - name: 5. Build Release Android App Bundle (.aab)
         env:
           KEYSTORE_FILE: app/release-upload.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -122,7 +133,7 @@ jobs:
           retention-days: 90
 
       - name: 8. Optional — Auto-Upload AAB + EN/TA Store Listing Directly to Google Play Console
-        if: ${{ github.event.inputs.upload_to_play_internal == 'true' && secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        if: ${{ github.event.inputs.upload_to_play_internal == 'true' && steps.secrets_check.outputs.has_play_json == 'true' }}
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
