@@ -300,7 +300,7 @@ fun MecheriRootApp(
                                     }
                                 },
                                 actions = {
-                                    if (role == UserRole.SELLER) { IconButton({ showBackupDialog = true }) { Text("🔐", fontSize = 16.sp) } }
+                                    IconButton({ showBackupDialog = true }) { Text("🔐", fontSize = 16.sp) }
                                     IconButton({ showLegalStatusSheet = true }) { Text("🛡️", fontSize = 16.sp) }
                                     IconButton({ showQuickLang = true }) { Text("🌐", fontSize = 16.sp) }
                                     FilledTonalButton(
