@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import com.mecheri636.offline.domain.*
+import com.mecheri636.offline.legal.LegalShareDisclaimerHelper
 import java.io.FileOutputStream
 
 object ZeroPermShareLauncher {
@@ -26,12 +27,12 @@ object ZeroPermShareLauncher {
     }
     fun openSms(ctx: Context, phone: String, body: String) {
         val uri = Uri.parse("smsto:${phone.filter { it.isDigit() || it == '+' }}")
-        val intent = Intent(Intent.ACTION_SENDTO, uri).apply { putExtra("sms_body", body) }
-        runCatching { ctx.startActivity(intent) }.onFailure { copy(ctx, "SMS", body) }
+        val intent = Intent(Intent.ACTION_SENDTO, uri).apply { putExtra("sms_body", LegalShareDisclaimerHelper.appendBilingualDisclaimer(body)) }
+        runCatching { ctx.startActivity(intent) }.onFailure { copy(ctx, "SMS", LegalShareDisclaimerHelper.appendBilingualDisclaimer(body)) }
     }
     fun shareText(ctx: Context, subject: String, body: String) {
-        val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, subject); putExtra(Intent.EXTRA_TEXT, body) }
-        runCatching { ctx.startActivity(Intent.createChooser(i, subject)) }.onFailure { copy(ctx, subject, body) }
+        val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, subject); putExtra(Intent.EXTRA_TEXT, LegalShareDisclaimerHelper.appendBilingualDisclaimer(body)) }
+        runCatching { ctx.startActivity(Intent.createChooser(i, subject)) }.onFailure { copy(ctx, subject, LegalShareDisclaimerHelper.appendBilingualDisclaimer(body)) }
     }
     fun dial(ctx: Context, phone: String) {
         val d = phone.filter { it.isDigit() || it == '+' }
@@ -39,7 +40,7 @@ object ZeroPermShareLauncher {
     }
     fun printPdf(ctx: Context, jobName: String, body: String, paper: ExportPaperSize) {
         val pm = ctx.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
-        val bytes = OfflineExportEngine.buildTextPdfBytes(jobName, body, paper)
+        val bytes = OfflineExportEngine.buildTextPdfBytes(jobName, LegalShareDisclaimerHelper.appendBilingualDisclaimer(body), paper)
         pm.print(jobName, object : PrintDocumentAdapter() {
             override fun onLayout(o: PrintAttributes?, n: PrintAttributes?, c: CancellationSignal?, cb: LayoutResultCallback, e: Bundle?) {
                 cb.onLayoutFinished(PrintDocumentInfo.Builder("$jobName.pdf").setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(), true)

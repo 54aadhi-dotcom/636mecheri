@@ -111,7 +111,7 @@ fun MultiFrameQrBox(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        if (showNoMoneyBanner && !payload.startsWith("upi://", ignoreCase = true)) {
+        if (showNoMoneyBanner) {
             CatalogOnlyQrSafetyBanner()
         }
         AsyncQrImageBox(payload, contentDescription, sizeDp, sizePx, paddingDp, tonalElevationDp)

@@ -238,7 +238,7 @@ fun HardwareSurvivalDialog(
                         onClick = {
                             runCatching {
                                 val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).apply {
-                                    putExtra("sms_body", smsSummary)
+                                    putExtra("sms_body", com.mecheri636.offline.legal.LegalShareDisclaimerHelper.appendBilingualDisclaimer(smsSummary))
                                 }
                                 com.mecheri636.offline.security.AppLockManager(ctx).markExternalAppSwitch()
                                 ctx.startActivity(sms)
