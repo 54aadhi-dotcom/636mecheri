@@ -141,7 +141,6 @@ object ZeroTrustCartValidator {
         }
 
         val byKey = sellerCatalog.associateBy { it.productId to it.slotIndex }
-        val byProductFirst = sellerCatalog.groupBy { it.productId }
 
         val lines = ArrayList<ValidatedCartLine>(cart.items.size)
         val diffs = ArrayList<PriceDiffAlert>()
@@ -160,7 +159,6 @@ object ZeroTrustCartValidator {
             }
 
             val exactSku = byKey[raw.productId to raw.slotIndex]
-                ?: byProductFirst[raw.productId]?.firstOrNull()
 
             if (exactSku == null || !exactSku.inStock || exactSku.livePricePaise <= 0L) {
                 val subs = if (exactSku != null) {
