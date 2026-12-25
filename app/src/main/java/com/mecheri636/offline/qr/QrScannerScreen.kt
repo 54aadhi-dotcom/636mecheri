@@ -509,7 +509,7 @@ fun OfflineQrScannerScreen(
                     Text("${u.payeeName} (${u.vpa})", fontWeight = FontWeight.Bold)
                     u.amountPaise?.let { Text("Amt: Rs. ${"%.2f".format(it / 100.0)}") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button({ com.mecheri636.offline.security.AppLockManager(context).markExternalAppSwitch(); runCatching { context.startActivity(QrFirewall.buildUpiAppSwitchIntent(u.rawUri)) } }) { Text("Open UPI") }
+                        Text("Payments disabled (offline note tool only)", style = MaterialTheme.typography.bodySmall)
                         OutlinedButton({
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("UPI", u.vpa))

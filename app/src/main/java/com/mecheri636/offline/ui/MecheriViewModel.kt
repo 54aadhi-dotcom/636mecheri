@@ -1029,7 +1029,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val quotes = cat.filter { it.isEnabledInShop && it.pricePaise > 0L }.map { QrCodec.SellerItemQuote(it.productId, it.pricePaise, it.qualityGrade, it.stockStatus.coerceIn(0, 2), it.stockQtyMilli, it.bulkMinQtyMilli, it.bulkPricePaise, it.minOrderMilli, it.stepQtyMilli, it.varietyTag) }
         return QrCodec.encodeSellerBoardBinary(QrCodec.SellerBoardPayload(MasterCatalogSeeder.CURRENT_CATALOG_VERSION, p.shopId, p.shopName, System.currentTimeMillis() / 60000L, quotes, 0L, p.upiVpa, _sellerMobile.value, p.shopArea, activeLangCode()))
     }
-    fun buildDynamicUpiQrForOrder(amtP: Long, note: String): String? { val p = sellerProfile.value ?: return null; if (p.upiVpa.isBlank() || amtP <= 0L) return null; return runCatching { QrFirewall.buildDynamicUpiQr(p.upiVpa, p.upiPayeeName.ifBlank { p.shopName }, amtP, note) }.getOrNull() }
+    fun buildDynamicUpiQrForOrder(amtP: Long, note: String): String? = null
     fun handleScannedBuyerCartQr(qrText: String) = viewModelScope.launch {
         if (qrText.startsWith(VariantMatrixQrCodec.PREFIX_B2)) {
             handleScannedBuyerCartB2Qr(qrText)

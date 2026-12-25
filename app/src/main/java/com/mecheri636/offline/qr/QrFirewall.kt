@@ -43,12 +43,10 @@ object QrFirewall {
         if (FRAME_PREFIX.matches(cleaned) || MECHERI_PREFIXES.any { cleaned.startsWith(it) }) {
             return QrFirewallVerdict.AllowedMecheri(cleaned)
         }
-        if (lower.startsWith("upi://pay?")) {
-            val parsed = parseUpiUri(cleaned)
-            return if (parsed != null) QrFirewallVerdict.AllowedUpi(parsed)
-            else QrFirewallVerdict.Blocked("Invalid or unsafe UPI QR format", cleaned.take(40))
+        if (lower.startsWith("upi://")) {
+            return QrFirewallVerdict.Blocked("Payment/UPI QR disabled (636mecheri is offline data-sharing only)", cleaned.take(40))
         }
-        return QrFirewallVerdict.Blocked("Unknown QR format (only 636mecheri & UPI allowed)", cleaned.take(40))
+        return QrFirewallVerdict.Blocked("Unknown QR format (only 636mecheri offline QRs allowed)", cleaned.take(40))
     }
 
     fun parseUpiUri(rawUri: String): ParsedUpiPayment? {
