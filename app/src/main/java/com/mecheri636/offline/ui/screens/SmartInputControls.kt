@@ -48,15 +48,20 @@ fun SmartSuggestTextField(
 fun TenStopCapsuleSlider(
     title: String, currentValue: Double, minVal: Double, maxVal: Double,
     step: Double = 1.0, resetValue: Double = minVal, unitSuffix: String = "",
-    onValueCommitted: (Double) -> Unit, modifier: Modifier = Modifier
+    onValueCommitted: (Double) -> Unit, modifier: Modifier = Modifier,
+    customStops: List<Double>? = null
 ) {
     val view = LocalView.current
     val primary = MaterialTheme.colorScheme.primary
-    val trackBg = MaterialTheme.colorScheme.surfaceVariant
-    val dotCol = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-    val frac = PillSliderMath.valueToFraction(currentValue, minVal, maxVal)
-    var lastStop by remember { mutableStateOf<Int?>(null) }
-    val stops = remember(minVal, maxVal, step, resetValue) { listOf(minVal, minVal + (maxVal - minVal) * 0.25, resetValue.coerceIn(minVal, maxVal), minVal + (maxVal - minVal) * 0.75, maxVal).map { PillSliderMath.fractionToValue(PillSliderMath.valueToFraction(it, minVal, maxVal), minVal, maxVal, step) }.distinct().sorted().take(5) }
+    val stops = remember(minVal, maxVal, step, resetValue, unitSuffix, customStops) {
+        when {
+            customStops != null -> customStops.filter { it in minVal..maxVal }.distinct().sorted().take(6)
+            unitSuffix == "×" -> listOf(0.0, 1.0, 2.0, 5.0, 10.0).filter { it in minVal..maxVal }.ifEmpty { listOf(minVal, maxVal).distinct() }
+            else -> listOf(minVal, minVal + (maxVal - minVal) * 0.25, resetValue.coerceIn(minVal, maxVal), minVal + (maxVal - minVal) * 0.75, maxVal)
+                .map { PillSliderMath.fractionToValue(PillSliderMath.valueToFraction(it, minVal, maxVal), minVal, maxVal, step) }
+                .distinct().sorted().take(5)
+        }
+    }
     Column(modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("$title: ${PillSliderMath.formatCleanDecimal(currentValue)}$unitSuffix", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = primary)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -65,7 +70,15 @@ fun TenStopCapsuleSlider(
             FilledTonalButton({ runCatching { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }; onValueCommitted((currentValue + step).coerceIn(minVal, maxVal)) }, shape = androidx.compose.foundation.shape.CircleShape, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(44.dp)) { Text("+", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            stops.forEach { st -> val isSel = kotlin.math.abs(currentValue - st) < (step * 0.4); val isDef = kotlin.math.abs(st - resetValue) < (step * 0.4); Column(horizontalAlignment = Alignment.CenterHorizontally) { FilterChip(selected = isSel, onClick = { runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }; onValueCommitted(st) }, label = { Text("${PillSliderMath.formatCleanDecimal(st)}$unitSuffix", fontWeight = FontWeight.Bold, fontSize = 13.sp) }, shape = androidx.compose.foundation.shape.CircleShape); if (isDef) Text("Default", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+            stops.forEach { st ->
+                val isSel = kotlin.math.abs(currentValue - st) < (step * 0.4)
+                FilterChip(
+                    selected = isSel,
+                    onClick = { runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }; onValueCommitted(st) },
+                    label = { Text("${PillSliderMath.formatCleanDecimal(st)}$unitSuffix", fontWeight = FontWeight.Bold, fontSize = 13.sp) },
+                    shape = androidx.compose.foundation.shape.CircleShape
+                )
+            }
         }
     }
 }

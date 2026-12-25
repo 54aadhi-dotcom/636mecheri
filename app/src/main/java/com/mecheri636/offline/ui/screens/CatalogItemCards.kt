@@ -170,23 +170,86 @@ internal fun InPlaceBuyerStepper(
         return
     }
 
+    val bridge = LocalBuyerCartBridge.current
+    val v2Pt = remember(item.varietyTag, item.stockQtyMilli) {
+        EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli)
+    }
+    val v2LiveSlots = remember(item.productId, item.pricePaise, item.varietyTag, item.stockQtyMilli, bridge.isHomeList) {
+        if (!bridge.isHomeList && v2Pt.isV2) {
+            BuyerSlotPickerMath.visibleShopSlots(item, v2Pt).filter { it.isAvail && it.pricePaise > 0L }
+        } else emptyList()
+    }
+    if (v2LiveSlots.size > 1) {
+        val ctx = LocalContext.current
+        val tierVer by BuyerMultiTierCartStore.version.collectAsState()
+        val tierMap = remember(item.productId, item.buyerCartQtyMilli, bridge.shopId, tierVer) {
+            BuyerMultiTierCartStore.getTierMap(ctx, bridge.shopId, item.productId, item.buyerCartQtyMilli)
+        }
+        val activePicked = tierMap.values.any { it > 0L }
+        if (!activePicked) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                modifier = Modifier.height(if (mini) 26.dp else 30.dp).clickable { onOpenExact() }
+            ) {
+                Box(Modifier.padding(horizontal = if (mini) 8.dp else 10.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (mini) "+" else PanIndiaStrings.biText("+ Add", "+ சேர்"),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+        } else {
+            val badgeTxt = BuyerSlotPickerMath.formatMixedDraftSummary(tierMap, v2Pt, item.unit)
+                .ifBlank { PanIndiaStrings.biText("Picked", "தேர்வு") }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.height(if (mini) 26.dp else 30.dp).clickable { onOpenExact() }
+            ) {
+                Box(Modifier.padding(horizontal = if (mini) 6.dp else 10.dp), contentAlignment = Alignment.Center) {
+                    Text(badgeTxt, color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (mini) 9.sp else 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        return
+    }
+
+    val singleV2Slot = v2LiveSlots.firstOrNull()
+    val effUnit = singleV2Slot?.unit?.ifBlank { item.unit } ?: item.unit
+    val effPrice = singleV2Slot?.pricePaise?.takeIf { it > 0L } ?: item.pricePaise
+    val effStepMode = if (effUnit == item.unit) item.unitStepMode else ""
+
     val singleFixedSpec = remember(shopVars) {
         if (shopVars.size == 1) {
             val sp = VariantMigrationAndStockHelper.toSpec(shopVars.first())
             if (sp.packMode.isPackagedFixed) sp else null
         } else null
     }
-    val step = remember(item.unit, item.categoryCode, item.unitStepMode, singleFixedSpec) {
-        if (singleFixedSpec != null) 1000L else stepMilliFor(item)
+    val step = remember(effUnit, item.categoryCode, effStepMode, singleFixedSpec) {
+        if (singleFixedSpec != null) 1000L
+        else TamilNaduUnitEngine.stepMilliFor(effUnit, item.categoryCode, effStepMode)
     }
-    val qty = if (singleFixedSpec != null && cartVars.isNotEmpty()) cartVars.first().qtyMilli else item.buyerCartQtyMilli
-    val presets = remember(item.unit, item.categoryCode, item.unitStepMode) {
-        TamilNaduUnitEngine.presetsFor(item.unit, item.categoryCode, item.unitStepMode)
+    val rawQty = if (singleFixedSpec != null && cartVars.isNotEmpty()) cartVars.first().qtyMilli else item.buyerCartQtyMilli
+    val qty = remember(rawQty, effUnit, item.unit, item.categoryCode, effStepMode, singleFixedSpec) {
+        when {
+            rawQty <= 0L -> 0L
+            singleFixedSpec != null -> rawQty
+            TamilNaduUnitEngine.isFixedPackUnit(effUnit) && rawQty in 1L..999L && TamilNaduUnitEngine.isFractionalUnit(item.unit) ->
+                TamilNaduUnitEngine.convertQtyAcrossUnits(rawQty, item.unit, effUnit, item.categoryCode, effStepMode)
+            else -> TamilNaduUnitEngine.sanitizeQtyMilliForUnit(rawQty, effUnit, item.categoryCode, effStepMode)
+        }
+    }
+    val presets = remember(effUnit, item.categoryCode, effStepMode) {
+        TamilNaduUnitEngine.presetsFor(effUnit, item.categoryCode, effStepMode)
     }
     var prev by remember { mutableStateOf<String?>(null) }
-    val qtyTxt = remember(qty, item.unit, singleFixedSpec) {
+    val qtyTxt = remember(qty, effUnit, singleFixedSpec) {
         if (singleFixedSpec != null) ProductVariantEngine.formatOrderQty(qty, singleFixedSpec)
-        else CatalogFilterEngine.formatQty(qty, item.unit)
+        else TamilNaduUnitEngine.formatQty(qty, effUnit)
     }
     if (prev != null) {
         Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary) {
@@ -203,10 +266,10 @@ internal fun InPlaceBuyerStepper(
                 .height(if (mini) 26.dp else 30.dp)
                 .touchHoldSlideScrub(
                     presets,
-                    TamilNaduUnitEngine.defaultStartIndexFor(item.unit, item.categoryCode, item.unitStepMode),
-                    { onBuyerSetQty(item.productId, step, item.pricePaise) },
+                    TamilNaduUnitEngine.defaultStartIndexFor(effUnit, item.categoryCode, effStepMode),
+                    { onBuyerSetQty(item.productId, step, effPrice) },
                     { prev = it },
-                    { v -> onBuyerSetQty(item.productId, v, item.pricePaise) }
+                    { v -> onBuyerSetQty(item.productId, v, effPrice) }
                 )
         ) {
             Box(Modifier.padding(horizontal = if (mini) 8.dp else 10.dp), contentAlignment = Alignment.Center) {
@@ -225,19 +288,19 @@ internal fun InPlaceBuyerStepper(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.fillMaxHeight().width(bw).instantTapOrHoldRepeat {
-                        onBuyerSetQty(item.productId, (qty - step).coerceAtLeast(0L), item.pricePaise)
+                        onBuyerSetQty(item.productId, (qty - step).coerceAtLeast(0L), effPrice)
                     },
                     contentAlignment = Alignment.Center
                 ) { Text("-", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
                 Box(
                     Modifier.fillMaxHeight()
-                        .touchHoldSlideScrub(presets, ci, onOpenExact, { prev = it }, { v -> onBuyerSetQty(item.productId, v, item.pricePaise) })
+                        .touchHoldSlideScrub(presets, ci, onOpenExact, { prev = it }, { v -> onBuyerSetQty(item.productId, v, effPrice) })
                         .padding(horizontal = if (mini) 2.dp else 4.dp),
                     contentAlignment = Alignment.Center
                 ) { Text(qtyTxt, color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (mini) 9.sp else 11.sp, maxLines = 1) }
                 Box(
                     Modifier.fillMaxHeight().width(bw).instantTapOrHoldRepeat {
-                        onBuyerSetQty(item.productId, qty + step, item.pricePaise)
+                        onBuyerSetQty(item.productId, qty + step, effPrice)
                     },
                     contentAlignment = Alignment.Center
                 ) { Text("+", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
@@ -594,8 +657,16 @@ internal fun ExpandedProductDetailPanel(
                     BuyerMultiTierCartStore.getTierMap(ctx, bridge.shopId, item.productId, item.buyerCartQtyMilli)
                 }
                 var draftMap by remember(bridge.shopId, item.productId, initMap) {
-                    val seed: Map<String, Long> = LinkedHashMap(initMap)
-                    mutableStateOf(seed)
+                    val seed = LinkedHashMap<String, Long>()
+                    initMap.forEach { (k, q) ->
+                        if (q > 0L) {
+                            val kUnit = EmojiVisualCodec.slotUnitFor(pt, k, item.unit)
+                            val kMode = if (kUnit == item.unit) item.unitStepMode else ""
+                            val effSrc = if (TamilNaduUnitEngine.isFixedPackUnit(kUnit) && q in 1L..999L && TamilNaduUnitEngine.isFractionalUnit(item.unit)) item.unit else kUnit
+                            seed[k] = TamilNaduUnitEngine.convertQtyAcrossUnits(q, effSrc, kUnit, item.categoryCode, kMode)
+                        }
+                    }
+                    mutableStateOf>(seed)
                 }
                 var selKey by remember(bridge.shopId, item.productId) {
                     mutableStateOf(
@@ -818,6 +889,12 @@ internal fun ExpandedProductDetailPanel(
                     var slotUseSmall by remember(item.productId, selKey) { mutableStateOf(isMetric) }
                     val isRsMode = slotIsLoose && byRupees && effP > 0L
                     val unitHint = if (isRsMode) "₹" else if (isMetric && slotUseSmall) subU else slotUnit
+                    val inputBoxLabel = when {
+                        isRsMode -> PanIndiaStrings.biText("Amount (₹)", "தொகை (₹)")
+                        TamilNaduUnitEngine.isFixedPackUnit(slotUnit) -> PanIndiaStrings.biText("Packs ($slotUnit)", "பேக் ($slotUnit)")
+                        !slotIsLoose -> PanIndiaStrings.biText("Count ($slotUnit)", "எண்ணிக்கை ($slotUnit)")
+                        else -> PanIndiaStrings.biText("Custom ($unitHint)", "அளவு ($unitHint)")
+                    }
 
                     Spacer(Modifier.height(6.dp))
                     Row(
@@ -828,7 +905,7 @@ internal fun ExpandedProductDetailPanel(
                         OutlinedTextField(
                             value = slotTyped,
                             onValueChange = { slotTyped = cleanCardQtyInput(it, allowDot = isRsMode || (isMetric && !slotUseSmall)) },
-                            label = { Text(PanIndiaStrings.biText("Custom ($unitHint)", "அளவு ($unitHint)"), fontSize = 11.sp) },
+                            label = { Text(inputBoxLabel, fontSize = 11.sp) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = if (isRsMode || (isMetric && !slotUseSmall)) KeyboardType.Decimal else KeyboardType.Number),
                             modifier = Modifier.weight(1f)

@@ -146,12 +146,16 @@ internal fun BuyerCartInteractiveRow(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 FilledTonalButton({
-                                    val tot = BuyerMultiTierCartStore.addTierQty(ctx, ci.shopId, ci.productId, ln.tierKey, -slotStep, ci.qtyMilli)
+                                    val baseQ = TamilNaduUnitEngine.sanitizeQtyMilliForUnit(ln.qtyMilli, slotUnit, prod?.categoryCode.orEmpty(), if (slotUnit == baseUnit) prod?.unitStepMode.orEmpty() else "")
+                                    val nextM = (baseQ - slotStep).coerceAtLeast(0L)
+                                    val tot = BuyerMultiTierCartStore.setTierQty(ctx, ci.shopId, ci.productId, ln.tierKey, nextM, ci.qtyMilli)
                                     syncAfterTierEdit(tot, ln.tierKey)
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("−", fontWeight = FontWeight.Bold) }
                                 FilledTonalButton({
-                                    val nextM = ln.qtyMilli + slotStep
-                                    val cappedM = if (tracked) minOf(nextM, tierStkM) else nextM
+                                    val baseQ = TamilNaduUnitEngine.sanitizeQtyMilliForUnit(ln.qtyMilli, slotUnit, prod?.categoryCode.orEmpty(), if (slotUnit == baseUnit) prod?.unitStepMode.orEmpty() else "")
+                                    val nextM = baseQ + slotStep
+                                    val cappedRaw = if (tracked) minOf(nextM, tierStkM) else nextM
+                                    val cappedM = if (!TamilNaduUnitEngine.isFractionalUnit(slotUnit) && cappedRaw > 0L) (cappedRaw / 1000L) * 1000L else cappedRaw
                                     val tot = BuyerMultiTierCartStore.setTierQty(ctx, ci.shopId, ci.productId, ln.tierKey, cappedM, ci.qtyMilli)
                                     syncAfterTierEdit(tot, ln.tierKey)
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("+", fontWeight = FontWeight.Bold) }
@@ -286,7 +290,20 @@ internal fun BuyerCartEditDialog(
     val cartTotP by BuyerCashBudgetStore.cartTotalPaise.collectAsState()
 
     var draftMap by remember(ci.productId) {
-        val seed: Map<String, Long> = if (isHomeList) linkedMapOf("A" to initMap.values.sum()) else LinkedHashMap(initMap)
+        val seed: Map<String, Long> = if (isHomeList) {
+            linkedMapOf("A" to initMap.values.sum())
+        } else {
+            val cleaned = LinkedHashMap<String, Long>()
+            initMap.forEach { (k, q) ->
+                if (q > 0L) {
+                    val kUnit = EmojiVisualCodec.slotUnitFor(pt, k, defaultUnit)
+                    val kMode = if (kUnit == defaultUnit) prod?.unitStepMode.orEmpty() else ""
+                    val effSrc = if (TamilNaduUnitEngine.isFixedPackUnit(kUnit) && q in 1L..999L && TamilNaduUnitEngine.isFractionalUnit(defaultUnit)) defaultUnit else kUnit
+                    cleaned[k] = TamilNaduUnitEngine.convertQtyAcrossUnits(q, effSrc, kUnit, prod?.categoryCode.orEmpty(), kMode)
+                }
+            }
+            cleaned
+        }
         mutableStateOf(seed)
     }
     var selKey by remember(ci.productId) {
@@ -315,8 +332,12 @@ internal fun BuyerCartEditDialog(
     fun maxStockOf(k: String): Long = if (!tracked || prod == null) 0L else EmojiVisualCodec.tierStockMilli(pt, k, prod.stockQtyMilli)
     fun fmtDisp(m: Long, gramsMode: Boolean): String = if (m <= 0L) "" else if (isLooseSlot && gramsMode) "$m" else PillSliderMath.formatCleanDecimal(m / 1000.0)
     fun setDraftOf(k: String, rawM: Long): Long {
+        val kUnit = if (isHomeList) defaultUnit else EmojiVisualCodec.slotUnitFor(pt, k, defaultUnit)
+        val kMode = if (kUnit == defaultUnit) prod?.unitStepMode.orEmpty() else ""
+        val cleanM = if (rawM <= 0L) 0L else TamilNaduUnitEngine.sanitizeQtyMilliForUnit(rawM, kUnit, prod?.categoryCode.orEmpty(), kMode)
         val mx = maxStockOf(k)
-        val c = if (tracked && prod != null) rawM.coerceIn(0L, mx) else rawM.coerceAtLeast(0L)
+        val cRaw = if (tracked && prod != null) cleanM.coerceIn(0L, mx) else cleanM.coerceAtLeast(0L)
+        val c = if (!TamilNaduUnitEngine.isFractionalUnit(kUnit) && cRaw > 0L) (cRaw / 1000L) * 1000L else cRaw
         val next = LinkedHashMap(draftMap)
         if (c <= 0L) next.remove(k) else next[k] = c
         draftMap = next
@@ -466,13 +487,13 @@ internal fun BuyerCartEditDialog(
                                         AssistChip({
                                             byRupees = false; inGrams = false
                                             val c = setDraftOf(selKey, prod.bulkMinQtyMilli); qtyStr = fmtDisp(c, false)
-                                        }, label = { Text("B1 ${CatalogFilterEngine.formatQty(prod.bulkMinQtyMilli, slotUnit)}+ @ ${CatalogFilterEngine.formatRs(prod.bulkPricePaise)}", fontSize = 10.sp) })
+                                        }, label = { Text("B1 ${TamilNaduUnitEngine.formatQty(TamilNaduUnitEngine.sanitizeQtyMilliForUnit(prod.bulkMinQtyMilli, slotUnit, prod.categoryCode, slotStepMode), slotUnit)}+ @ ${CatalogFilterEngine.formatRs(prod.bulkPricePaise)}", fontSize = 10.sp) })
                                     }
                                     if (s2QtyM > 0L && pt.bulk2Pct > 0) {
                                         AssistChip({
                                             byRupees = false; inGrams = false
                                             val c = setDraftOf(selKey, s2QtyM); qtyStr = fmtDisp(c, false)
-                                        }, label = { Text("B2 ${CatalogFilterEngine.formatQty(s2QtyM, slotUnit)}+ (-${pt.bulk2Pct}%)", fontSize = 10.sp) })
+                                        }, label = { Text("B2 ${TamilNaduUnitEngine.formatQty(TamilNaduUnitEngine.sanitizeQtyMilliForUnit(s2QtyM, slotUnit, prod?.categoryCode.orEmpty(), slotStepMode), slotUnit)}+ (-${pt.bulk2Pct}%)", fontSize = 10.sp) })
                                     }
                                 }
                             }
@@ -536,12 +557,20 @@ internal fun BuyerCartEditDialog(
                                 }
                             }
 
-                            val maxKgSl = if (curMaxM > 0L) (curMaxM / 1000.0).coerceAtLeast(1.0) else 25.0
+                            val maxKgSl = if (curMaxM > 0L) (curMaxM / 1000.0).coerceAtLeast(1.0) else if (isLooseSlot) 25.0 else 20.0
                             val maxGSl = if (curMaxM > 0L) minOf(2000.0, curMaxM.toDouble()).coerceAtLeast(100.0) else 2000.0
+                            val isWholeOnlySlot = !isLooseSlot && TamilNaduUnitEngine.kindFor(slotUnit, prod?.categoryCode.orEmpty(), slotStepMode) != TnUnitKind.COUNT_HALF
+                            val inputLabel = when {
+                                byRupees -> "₹"
+                                isLooseSlot && inGrams -> subLbl
+                                TamilNaduUnitEngine.isFixedPackUnit(slotUnit) -> PanIndiaStrings.biText("Packs ($slotUnit)", "பேக் ($slotUnit)")
+                                !isLooseSlot -> PanIndiaStrings.biText("Count ($slotUnit)", "எண்ணிக்கை ($slotUnit)")
+                                else -> slotUnit
+                            }
                             if (byRupees && isLooseSlot && effUnitP > 0L) {
                                 TenStopCapsuleSlider("🪙 ₹ → ⚖️", rsStr.toDoubleOrNull() ?: 0.0, 0.0, 500.0, 5.0, 0.0, "₹", { v ->
                                     rsStr = if (v <= 0.0) "" else PillSliderMath.formatCleanDecimal(v)
-                                    val q = BuyerMultiTierCartStore.rupeesToTierMilliQty((v * 100.0).roundToLong(), baseP, pt, selKey, prod?.bulkMinQtyMilli ?: 0L, prod?.bulkPricePaise ?: 0L)
+                                    val q = BuyerMultiTierCartStore.rupeesToTierMilliQty((v * 100.0).roundToLong(), baseP, pt, selKey, prod?.bulkMinQtyMilli ?: 0L, prod?.bulkPricePaise ?: 0L, defaultUnit)
                                     val c = setDraftOf(selKey, q); qtyStr = fmtDisp(c, inGrams)
                                 })
                             } else if (isLooseSlot && inGrams) {
@@ -549,34 +578,50 @@ internal fun BuyerCartEditDialog(
                                     val c = setDraftOf(selKey, v.roundToLong()); qtyStr = fmtDisp(c, true)
                                 })
                             } else {
-                                TenStopCapsuleSlider(if (isLooseSlot) "⚖️ $slotUnit" else "${C.byQty} ($slotUnit)", (curM / 1000.0).coerceAtMost(maxKgSl), 0.0, maxKgSl, if (isLooseSlot) 0.25 else 1.0, 0.0, if (isLooseSlot) slotUnit else "×", { v ->
-                                    val c = setDraftOf(selKey, (v * 1000.0).roundToLong()); qtyStr = fmtDisp(c, false)
-                                })
+                                TenStopCapsuleSlider(
+                                    title = if (isLooseSlot) "⚖️ $slotUnit" else "${C.byQty} ($slotUnit)",
+                                    currentValue = (curM / 1000.0).coerceAtMost(maxKgSl),
+                                    minVal = 0.0,
+                                    maxVal = maxKgSl,
+                                    step = if (isLooseSlot) 0.25 else 1.0,
+                                    resetValue = 0.0,
+                                    unitSuffix = if (isLooseSlot) slotUnit else "×",
+                                    onValueCommitted = { v ->
+                                        val c = setDraftOf(selKey, (v * 1000.0).roundToLong()); qtyStr = fmtDisp(c, false)
+                                    },
+                                    customStops = if (isLooseSlot) null else listOf(0.0, 1.0, 2.0, 5.0, 10.0).filter { it <= maxKgSl }
+                                )
                             }
 
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 FilledTonalButton({
                                     byRupees = false
-                                    val c = setDraftOf(selKey, curM - slotStep)
+                                    val c = setDraftOf(selKey, (curM - slotStep).coerceAtLeast(0L))
                                     qtyStr = fmtDisp(c, inGrams)
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(40.dp)) { Text("↓", fontWeight = FontWeight.Bold) }
                                 OutlinedTextField(
                                     value = if (byRupees) rsStr else qtyStr,
                                     onValueChange = { raw ->
-                                        val cl = cleanBlankNum(raw)
                                         if (byRupees && isLooseSlot && effUnitP > 0L) {
+                                            val cl = cleanBlankNum(raw)
                                             rsStr = cl
-                                            val q = BuyerMultiTierCartStore.rupeesToTierMilliQty(((cl.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong(), baseP, pt, selKey, prod?.bulkMinQtyMilli ?: 0L, prod?.bulkPricePaise ?: 0L)
+                                            val q = BuyerMultiTierCartStore.rupeesToTierMilliQty(((cl.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong(), baseP, pt, selKey, prod?.bulkMinQtyMilli ?: 0L, prod?.bulkPricePaise ?: 0L, defaultUnit)
                                             val c = setDraftOf(selKey, q); qtyStr = fmtDisp(c, inGrams)
+                                        } else if (isWholeOnlySlot) {
+                                            val cl = raw.filter { it.isDigit() }.take(5)
+                                            qtyStr = cl
+                                            val wholeCount = cl.toLongOrNull() ?: 0L
+                                            setDraftOf(selKey, wholeCount * 1000L)
                                         } else {
+                                            val cl = cleanBlankNum(raw)
                                             qtyStr = cl
                                             val d = cl.toDoubleOrNull() ?: 0.0
                                             val rawM = if (isLooseSlot && inGrams) d.roundToLong() else (d * 1000.0).roundToLong()
                                             setDraftOf(selKey, rawM)
                                         }
                                     },
-                                    label = { Text(if (byRupees) "₹" else if (isLooseSlot && inGrams) subLbl else slotUnit) },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    label = { Text(inputLabel) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = if (isWholeOnlySlot && !byRupees) KeyboardType.Number else KeyboardType.Decimal),
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
