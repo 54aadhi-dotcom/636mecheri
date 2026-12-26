@@ -173,8 +173,8 @@ internal fun BuyerCartInteractiveRow(
                                     FilledTonalButton({
                                         val tot = BuyerMultiTierCartStore.setTierQty(ctx, ci.shopId, ci.productId, ln.tierKey, tierStkM, ci.qtyMilli)
                                         syncAfterTierEdit(tot, ln.tierKey)
-                                    }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) {
-                                        Text("⚖️ ${TamilNaduUnitEngine.formatQty(tierStkM, slotUnit)} 👍", fontSize = 10.sp)
+                                    }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 34.dp)) {
+                                        Text("⚖️ ${TamilNaduUnitEngine.formatQty(tierStkM, slotUnit)} 👍", fontSize = 10.sp, maxLines = 1, softWrap = false)
                                     }
                                 }
                             } else if (!unavail && !tierAvail) {

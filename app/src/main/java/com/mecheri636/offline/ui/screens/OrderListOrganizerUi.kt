@@ -438,3 +438,119 @@ fun CompactBuyerCartRow(
         }
     }
 }
+@Composable
+fun CompactSellerPackRow(
+    displayName: String,
+    qtyText: String,
+    totalPaise: Long,
+    isSoldOut: Boolean,
+    isClamped: Boolean,
+    isHazard: Boolean,
+    isPacked: Boolean,
+    isTap1: Boolean,
+    showPackAction: Boolean,
+    onTapPack: () -> Unit,
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bg = when {
+        isSoldOut || isHazard -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+        isClamped -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
+        isPacked -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val statusIcon = when {
+        isHazard || isSoldOut || isClamped -> "⚠"
+        isPacked -> "✔"
+        else -> "•"
+    }
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = bg,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 44.dp)
+            .clickable(onClick = onExpand)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                statusIcon,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = when {
+                    isHazard || isSoldOut || isClamped -> MaterialTheme.colorScheme.error
+                    isPacked -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                displayName,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isSoldOut) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                qtyText,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (isSoldOut) "₹0" else CatalogFilterEngine.formatRs(totalPaise),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isSoldOut) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                softWrap = false
+            )
+            if (showPackAction && !isSoldOut) {
+                Spacer(Modifier.width(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = when {
+                        isPacked -> MaterialTheme.colorScheme.primary
+                        isTap1 -> MaterialTheme.colorScheme.tertiary
+                        else -> MaterialTheme.colorScheme.secondary
+                    },
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 32.dp)
+                        .clickable(onClick = onTapPack)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            when {
+                                isPacked -> "✔"
+                                isTap1 -> "✔?"
+                                else -> "○"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
