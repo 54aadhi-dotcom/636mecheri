@@ -47,12 +47,8 @@ fun CatalogToolbar(
     val toggleTools: () -> Unit = { if (onToggleTools != null) onToggleTools() else localToolsOpen = !localToolsOpen }
 
     val hasQ = filter.searchQuery.isNotBlank()
-    val defFilter = remember { CatalogFilterState() }
-    val activeFilterCount = (if (filter.selectedCategories.isNotEmpty()) 1 else 0) +
-        (if (filter.selectedGrades.isNotEmpty()) 1 else 0) +
-        (if (filter.selectedUnits.isNotEmpty()) 1 else 0) +
-        (if (filter.priceBracket != defFilter.priceBracket) 1 else 0) +
-        (if (filter.sortOption != defFilter.sortOption) 1 else 0)
+    val activeFacetCount = filter.activeFacetCount()
+    val activeFilterCount = activeFacetCount + (if (filter.sortOption != SortOption.CATALOG_ID_ASC) 1 else 0)
     val L = PanIndiaStrings.current()
 
     Column(
@@ -175,16 +171,38 @@ fun CatalogToolbar(
                     label = { Text(PanIndiaStrings.biText(filter.viewMode.labelEn, filter.viewMode.labelTa), fontSize = 11.sp) },
                     leadingIcon = { Icon(Icons.Default.GridView, null, Modifier.size(15.dp)) }
                 )
-                AssistChip(
+                FilterChip(
+                    selected = filter.sortOption != SortOption.CATALOG_ID_ASC,
                     onClick = onOpenSortSheet,
-                    label = { Text(PanIndiaStrings.biText("Sort", "வரிசை"), fontSize = 11.sp) },
+                    label = {
+                        Text(
+                            if (filter.sortOption == SortOption.CATALOG_ID_ASC) PanIndiaStrings.biText("Sort", "வரிசை")
+                            else PanIndiaStrings.biText(filter.sortOption.labelEn, filter.sortOption.labelTa),
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(15.dp)) }
                 )
-                AssistChip(
+                FilterChip(
+                    selected = activeFacetCount > 0,
                     onClick = onOpenFilterSheet,
-                    label = { Text(PanIndiaStrings.biText("Filter", "வடிகட்டி"), fontSize = 11.sp) },
+                    label = {
+                        Text(
+                            if (activeFacetCount > 0) "${PanIndiaStrings.biText("Filter", "வடிகட்டி")} ($activeFacetCount)"
+                            else PanIndiaStrings.biText("Filter", "வடிகட்டி"),
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(15.dp)) }
                 )
+                if (activeFilterCount > 0) {
+                    AssistChip(
+                        onClick = { onUpdateFilter { it.resetFacets().copy(sortOption = SortOption.CATALOG_ID_ASC) } },
+                        label = { Text("✕ ${L.reset}", fontSize = 11.sp, maxLines = 1) }
+                    )
+                }
                 AssistChip(
                     onClick = onOpenCustomizeDialog,
                     label = { Text(PanIndiaStrings.biText("UI", "தோற்றம்"), fontSize = 11.sp) },

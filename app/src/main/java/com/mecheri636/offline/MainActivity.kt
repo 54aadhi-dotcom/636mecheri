@@ -708,8 +708,8 @@ fun MecheriRootApp(
                             onDismiss = { buyerVariantPickerItem = null }
                         )
                     }
-                    if (showSort) SortDialog(filter.sortOption, { o -> vm.updateFilter { it.copy(sortOption = o) } }, { showSort = false })
-                    if (showFilter) FilterDialog(filter, { u -> vm.updateFilter { u } }, { showFilter = false })
+                    if (showSort) SortDialog(filter.sortOption, { o -> vm.updateFilter { it.copy(sortOption = o) } }, { showSort = false }, role = role)
+                    if (showFilter) FilterDialog(filter, { u -> vm.updateFilter { u } }, { showFilter = false }, role = role, allItems = if (role == com.mecheri636.offline.ui.catalog.UserRole.SELLER) rawSellerItems else rawBuyerItems)
                     if (showCustom) VisualCustomizationDialog(customization, vm::updateCustomization, { showCustom = false })
                 }
 
