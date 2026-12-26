@@ -40,7 +40,7 @@ fun SortDialog(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val parentNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val safeBottomPadding = maxOf(parentNavBottom, 16.dp)
+    val safeBottomPadding = maxOf(parentNavBottom, 48.dp)
     val options = remember(role) {
         SortOption.values().filter { role == UserRole.SELLER || !it.sellerOnly }
     }
@@ -193,7 +193,7 @@ fun FilterDialog(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val parentNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val safeBottomPadding = maxOf(parentNavBottom, 16.dp)
+    val safeBottomPadding = maxOf(parentNavBottom, 48.dp)
     val langCode = LocalIndiaLang.current.code
 
     var draft by remember(filter) { mutableStateOf(filter) }
@@ -465,7 +465,7 @@ fun FilterDialog(
                                 val q = catQuery.trim().lowercase()
                                 if (q.isEmpty()) visibleCategories
                                 else {
-                                    val tokens = q.split(Regex("\s+")).filter { it.isNotEmpty() }
+                                    val tokens = q.split(' ').filter { it.isNotEmpty() }
                                     visibleCategories.filter { cat ->
                                         val hay = categorySearchIndex[cat.code].orEmpty()
                                         tokens.all { tok -> hay.contains(tok) }
@@ -510,7 +510,7 @@ fun FilterDialog(
                                     ) {
                                         Text(
                                             text = if (catQuery.isNotBlank()) {
-                                                PanIndiaStrings.biText("No category matches "$catQuery"", ""$catQuery" பிரிவு இல்லை")
+                                                PanIndiaStrings.biText("No category matches '$catQuery'", "'$catQuery' பிரிவு இல்லை")
                                             } else {
                                                 PanIndiaStrings.biText("No categories match active filters", "தற்போதைய வடிகட்டிக்கு பிரிவுகள் இல்லை")
                                             },
