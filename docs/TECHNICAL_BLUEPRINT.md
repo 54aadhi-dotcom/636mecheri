@@ -1,103 +1,79 @@
-# 636mecheri (`com.mecheri636.offline`) — Complete Technical Blueprint
+# 636mecheri Technical Blueprint v2.0 (Pure Data Sharing + V2.1 Catalog Spec)
 
-> **Repository Branch:** `clean-lite-ui` | **Latest Verified Head:** `8bafd86`
-> **Posture:** 100% Offline-First, 0%-Network Security, Pure Data Sharing (No Runtime UPI/Network), Room DB v5, 23 Indian Languages (including 3 RTL), 2000+ Product MPAK + 10,000-SKU Variant Matrix V3.
-
----
-
-## 1. Core Architecture & Offline-First Principles
-- **App Package & Entry:** `com.mecheri636.offline` (`MecheriOfflineApp.kt`, `MainActivity.kt`, `MecheriViewModel.kt`).
-- **Tech Stack:** Kotlin, Jetpack Compose (Material 3), Room SQLite v5, ZXing/Base45 Offline QR, LT-Fountain GF(2) Streaming, Pure-JVM Unit Tests.
-- **Zero-Network & Play Store Security:**
-  - `OfflineTrustVerifier.kt`, `TrustVerifierScreen.kt`, `AppLockManager.kt`, `AppLockScreen.kt`.
-  - Runtime UPI QR scanning, generation, and external payment launch disabled (`818b0d3`, `d472709`).
-  - Mandatory 5-checkbox post-language consent gate (`RuralConsentGateScreen.kt`, `ConsentAuditStore.kt`), bilingual legal disclaimer on all shares (`LegalShareDisclaimerHelper.kt`), and full local storage + Room DB DPDPA wipe (`211b660`).
-- **Encrypted Backup Vault (`.m636`):** `BackupVault.kt`, `SimpleBackupVaultDialog.kt` — Room DB v5 WAL checkpoint support (`e6b67eb`), safe app relaunch without closed Room connection pool crash (`54c86a8`), accessible from both Buyer and Seller top utility strips (`eaf77e1`, `b41acee`).
+**Repository:** `54aadhi-dotcom/636mecheri` | **Active Branch:** `clean-lite-ui` | **Baseline GREEN Build:** `b2fd471` (Run `51960328278`)
+**Core Principle:** 100% Offline, Zero Network Permissions, **Pure Data Sharing** (Rate List QR <-> Item List QR), Stateless Seller Counter Checklist, Pure OLED / Sunlight Dual Theme, 360dp Smartphone-First UX.
 
 ---
 
-## 2. 2000+ Products, MPAK Catalog Engine & Multi-Shop Taxonomy
-- **Layered Catalog Seeding Pipeline:**
-  1. **Core Fixed Products:** `MasterCatalogSeeder.kt` (`allFixedProducts()`).
-  2. **Multi-Shop Starter Catalog:** `MultiShopStarterCatalog.kt` (`PRODUCE`, `GROCERY`, `HOTEL`, `MEAT_FISH`, `DAIRY_BAKERY` via `ShopTypeRegistry.kt`).
-  3. **MPAK Compressed Offline Pack (2000+ SKU Scale):** `app/src/main/assets/catalog_pack_v1.mpak` loaded by `OfflineCatalogPackLoader.kt` (`MpakItemMeta`, `baseRootId` mapping) and safely upserted in 300-item chunks via `CatalogDao.upsertPackProductsSafely()`.
-  4. **Rich V3 Metadata:** `CatalogMetadataV3.kt` (`shapeCode`, `colorCode`, `sizeRank`, `weightRank`, `searchKeywords`, `isPerishable`, `defBundleMilli`, `unitStepMode`).
-  5. **Custom Shop Products:** `QuickCustomItemDialog.kt` + `CatalogDao.upsertMasterProduct()` (`CUSTOM` category) with Archive / Unhide support (`setMasterProductArchived`).
-- **23-Language Produce & UI Localization:**
-  - `app/src/main/assets/produce_i18n.tsv` + on-demand MPAK language loading (`PanIndiaProduceNames.registerMpakRoots()` & `loadActiveMpakLanguage()`).
-  - `PanIndiaStrings.kt`, `PanIndiaLanguageEngine.kt`, `MultiLangEngine.kt`, `ConverterStrings.kt` — 23 languages (`en`, `ta`, `te`, `kn`, `ml`, `hi`, `pa`, `ur`, `mai`, `doi`, `ks`, `sa`, `mr`, `gu`, `kok`, `sd`, `bn`, `or`, `as`, `ne`, `brx`, `mni`, `sat`), with automatic `LocalLayoutDirection` RTL switching for `ur`, `ks`, `sd`.
-- **Hybrid Visual Iconography:** `ProductIconMap.kt`, `ShopVectorRegistry.kt`, `SmartHybridIconEngine.kt`, `ShapeAndGreensCanvas.kt`, `EmojiVisualCodec.kt`, `MecheriSymbol.kt`.
+## 1. Pure Data Sharing Architecture (Locked Rule)
+
+`636mecheri` is **NOT** a billing, payment, stock-accounting, or POS app. It is a **2-step offline data-sharing bridge**:
+1. **Seller -> Buyer (Rate List QR):** Seller shares active items (`ON`), rates, pack options, and bulk tiers.
+2. **Buyer -> Seller (Item List QR):** Buyer shares their organized shopping list and quantities.
+3. **Zero-Pause Continuity:** Even if either smartphone powers off immediately after QR exchange, both people finish packing and settling face-to-face with zero digital friction.
+
+### What Was Permanently Removed (Commits D1 & D2 — Verified GREEN at `b2fd471`)
+* **Removed in Commit D1 (`272f50b`):** `1-Tap Payment` form (`CASH / UPI / SPLIT / UDHAAR`), `Udhaar` alert banner, forced `unpacked == 0` lock, and `Receipts QR` display in `SellerCounterPackingScreen` (`SellerScreens.kt`). Replaced with a single stateless **`Done • Next Customer`** button (`0` DB bill writes, `0` stock writes).
+* **Removed in Commit D2 (`c47f0b0` + `b2fd471`):** All stock quantity inputs, `Stock Qty` tab, `Track Stock Count` switch, and buyer stock caps/badges (`✋ Max`, `≤`, `Left:`). Retained **only** simple **`ON / OFF`** availability switches across `SellerEditItemSheet.kt`, `SellerVariantMatrixSheet.kt`, `BuyerCartOverhaul.kt`, `CatalogItemCards.kt`, and `BuyerVariantPickerSheet.kt`. Renamed `"Pack & Pay"` -> `"Pack List"` (`பேக் பட்டியல்`) across all 23 Indian languages in `PanIndiaStrings.kt`.
+* **Backward Compatibility Rule:** Room DB v5 schema (`stock_qty_milli`, `stock_status`), `.m636` BackupVault format, and pure-JVM `QrCodec` / `BinaryQrCodec` / `SellerOperationsEngine` remain intact so Gate 0 unit tests and existing backups never break; UI always saves `stockTracked = false, stockQtyMilli = 0L`.
 
 ---
 
-## 3. Variant Matrix V3 (100+ Variants/Product & 10,000-SKU Math)
-- **Database Schema (Room DB v5):** `AppDatabase.kt`, `DatabaseEntities.kt`, `CatalogDao.kt` — Seller, Buyer, and Cart variant tables with lossless legacy migration (`119b291`).
-- **Pure-JVM Engines:**
-  - `ProductVariantEngine.kt`: 100+ variants per product, multipack, bale, loose-weight, fixed-pack priority, whole-pack guard, sub-type safety (Pooja / non-edible guard).
-  - `VariantMigrationAndStockHelper.kt` & `TierStockSyncHelper.kt`: Atomic single-pass variant stock deduction/restore (prevents double stock deduction) and Home-to-Shop Room quantity migration (`161fdb1`).
-  - `VariantPackingEngine.kt`: Counter packing calculations with pack-scaled COGS (`effectiveSlotCostPaise`), Rupee-lock billing (`VariantBillingLock.LOCK_RUPEE`), and 23-language Brand/Size preservation (`14808dc`).
-  - `TamilNaduUnitEngine.kt`, `UniversalConverterEngine.kt`, `AccountingMath.kt`, `SellerOperationsEngine.kt`, `ShopFloorPowerMath.kt`: Whole-pack enforcement, unit-safe cart conversions, exact Rupee-target gram weigh hints, and 10-slot/tier accounting.
-- **UI Pickers & Matrix Editors:**
-  - Seller: `SellerVariantMatrixSheet.kt` (Brand x Size Matrix, 1-tap Bale Break, custom fill-in-the-blank pack sizes with auto-suggestions), `SellerEditItemSheet.kt`, `SellerEditTierPopup.kt`.
-  - Buyer: `BuyerVariantPickerSheet.kt` (adaptive 1–4 / 3-level picker, Pooja non-edible guard, exact ₹ lock, custom fill-in-the-blank quantity inputs), `SimpleVillageModeUi.kt` (auto-resolves single available shop variant automatically).
+## 2. MPK3 Binary Asset Specification (`app/src/main/assets/catalog_pack_v1.mpak`)
+
+Verified against `OfflineCatalogPackLoader.kt` and live asset (`266,530` bytes):
+
+| Segment | Offset / Length | Format & Role |
+| :--- | :--- | :--- |
+| **Header** | `20` bytes | `MPK3` (4B ASCII) + `version` (`0x0003`, 2B) + `langCount` (`23`, 2B) + `cat3Len` (`47,618` B, 4B) + `tts1Len` (`127,480` B, 4B) + `stt1Len` (`91,412` B, 4B) |
+| **CAT3** | `47,618` bytes | GZIP-compressed UTF-8 JSON (`packVersion`, `categories`, `items` array with 18 columns per item) |
+| **TTS1** | `127,480` bytes | Indexed 23-language per-language GZIP chunks (O(1) single-language load, ~10–25 KB RAM) |
+| **STT1** | `91,412` bytes | Indexed 23-language voice/phonetic search chunks (O(1) single-language load) |
+
+### CAT3 Item Array Schema (Already Supported by `OfflineCatalogPackLoader.kt`)
+* Valid ID range: **`1..9999`** (covers all V2.1 IDs up to `9425` with zero loader changes).
+* Parsed fields per item: `[0] productId`, `[1] catCode`, `[2] nameEn`, `[3] nameTa`, `[4] unit`, `[5] isPerishable`, `[6] searchKeywords`, `[7..10] hi/te/kn/ml`, `[11] iconKey`, `[12] groupId`, `[13] safetyClass`, `[14] coldChainClass`, `[15] dietDot`, `[16] baseRootId`, `[17] gstBits`.
 
 ---
 
-## 4. Offline Pure Data Sharing & High-Capacity QR Protocol Stack
-- **Protocol Families:**
-  - Legacy / Compact Binary: `B1` (Buyer Cart), `S1` (Seller Rate Board), `R1` (Receipt) — up to 2,000 items (`BinaryQrCodec.kt`, `BinaryQrCodecV3.kt`, `QrCodec.kt`).
-  - Variant Matrix V3: `S2` (brand-dictionary shop catalog), `S2D` (10,000-SKU daily delta bitmask), `B2` (Buyer variant + mixed-item cart), `LTF` (LT-Fountain streaming) (`VariantMatrixQrCodec.kt`).
-- **Fountain Streaming & Optical Reliability:**
-  - `LtFountainQrCodec.kt`: Dense GF(2) repair droplets + Gauss-Jordan solver fallback (119/119 tests) for loss-tolerant multi-frame scanning (`252c3d0`, `4e89c7c`).
-  - Base45 Alphanumeric QR mode, ISO margin=4, 24-frame cache (`40570d1`), `MultiFrameQrBox.kt`, `QrBitmapAsync.kt`, `QrBitmapGenerator.kt`.
-  - Auto-boost sender screen brightness with clean restore & 6-second LTF stray-glance shield (`7812b5d`).
-  - Optical & Camera stack: `QrScannerScreen.kt`, `ScannerCameraHelper.kt`, `ScannerOpticalMath.kt`, `ScaleBarcodeParser.kt`.
-- **Zero-Trust Validation & Safety:**
-  - `QrPreFilterGate.kt`, `QrFirewall.kt`, `ZeroTrustCartValidator.kt` (no silent Slot 0 fallback, `c15c3b1`).
-  - Audible hazard double-beep / Pooja safety alert (`PosSoundFeedback.kt`, `40570d1`, `14808dc`).
-- **Static Wall Posters & Offline Export:**
-  - Category-Split static wall poster PDFs (`f77da0d`, `7392882`), `OfflineExportEngine.kt`, `UnifiedPrintSmsHubDialog.kt`, `OfflineSmsAndPrintMath.kt`.
+## 3. Golden Master V2.1 Catalog Schema (`golden_master_v2_1_catalog.csv`)
+
+Lossless merge of `p12_unified_636mecheri_master_catalog_v2.csv` (1,967 items) + `all_834_products_FULL.csv` (834 live items):
+* **Total Unique Products:** **1,967** (`265` KOTLIN + `569` MPAK + `1,133` new V2 items across `P01`–`P13`)
+* **Zero-Mismatch Guarantee:** 100% of 834 live IDs preserve exact `nameEn`, `nameTa`, `defaultUnit`, `legacyCategoryCode`, `coldChainClass`, and `groupId`.
+* **19 Columns:** `productId`, `status`, `replaceWithId`, `shopType`, `subCategoryCode`, `subCategoryEn`, `subCategoryTa`, `legacyCategoryCode`, `nameEn`, `nameTa`, `tanglishAliases`, `defaultUnit`, `dietDot`, `safetyClass`, `coldChainClass`, `isPerishable`, `groupId`, `source`, `auditNote`.
+
+### Governance & Facet Distributions (1,967 Items)
+* **Status (`4` values):**
+  * `ACTIVE_RENEWABLE`: **1,888**
+  * `OPTIONAL_CONVENTIONAL_TOGGLE`: **34** (`OPTIONAL_FMCG`)
+  * `ARCHIVE_NON_RENEWABLE`: **37** (excluded from active catalog)
+  * `ARCHIVE_DUPLICATE`: **8** (mapped via `replaceWithId`)
+* **Shop Types (`11` total — 9 Active Renewable + 1 Optional + 1 Archived):**
+  * `COOKED_BAKERY_DRINKS` (536), `SPICES_OILS` (300), `GRAINS_DALS` (203), `MEAT_SEAFOOD` (197), `VEG_TUBER` (161), `NATURAL_USAGE` (152), `FRUITS_NUTS` (151), `DAIRY_EGGS` (99), `GREENS_HERBS` (89), `ARCHIVED` (45), `OPTIONAL_FMCG` (34).
+* **Subcategories:** **69** bilingual Tamil + English subcategories.
+* **Diet Dot (`dietDot`):** `1` Veg (1,472) | `3` Non-Veg (257) | `0` Non-Food (216) | `2` Egg (22).
+* **Safety Class (`safetyClass`):** `0` Safe Edible (1,891) | `1` Non-Edible Bio (29) | `2` Mild Hazard (10) | `3` Corrosive/Chemical (4) | `4` Toxic/Poison (2) | `5` Optional Conventional/Caution (31).
+* **Cold Chain (`coldChainClass`):** `0` Ambient (1,447) | `1` Chilled/Cold (309) | `3` Hot Cooked (211).
+* **Perishability (`isPerishable`):** `1` Perishable/Fresh (1,008) | `0` Shelf-Stable (959).
 
 ---
 
-## 5. Offline Voice, Phonetic Search & Tamil Mozhi-Muthal Wheel
-- **Tamil/Tanglish Offline Voice & Phonetic Engine:**
-  - Asset: `app/src/main/assets/tamil_tanglish_stt_v1.gz`.
-  - Engines: `TamilTanglishCorpusLoader.kt`, `TamilPhoneticNormalizer.kt`, `TamilDialectLexicon.kt`, `PhoneticInvertedIndex.kt`, `OfflineVoicePosParser.kt`, `LocalVoiceAliasStore.kt`, `SmartSuggestionEngine.kt`.
-  - Spoken/TTS Bridge: `BrahmiScriptBridge.kt`, `IndianSpokenNormalizer.kt`, `MpakTtsDictionaryLoader.kt`, `OfflineTtsManager.kt`, `OfflineVoicePluginContract.kt`, `OfflineVoiceHelper.kt`, `OfflineSpeechEngine.kt`, `VoiceDisambiguationSheet.kt`.
-- **Mozhi-Muthal Tamil Wheel & Unified Picker:**
-  - `MozhiMuthalEngine.kt`, `MozhiMuthalWheel.kt` (generic `<T>` composable supporting hardware volume-key stepping for wet-hand POS usage), `UnifiedWheelSearchPicker.kt`.
+## 4. CI/CD Quality Gates (GitHub Actions `build-apk.yml`)
+
+Every commit on `clean-lite-ui` MUST pass all 4 gates:
+* **Gate 0:** Pure-JVM Unit Tests (`100%` pass, including binary codecs, unit/pack math, and `OrderListOrganizer`).
+* **Gate 1:** Zero Network Permissions Audit (`INTERNET`, `ACCESS_NETWORK_STATE` strictly absent).
+* **Gate 2:** 16 KB ELF Page Alignment Verification.
+* **Gate 3:** Offline APK Size Ceiling Check.
 
 ---
 
-## 6. Seller Operations, POS, BI Analytics & Buyer Workflows
-- **Seller Suite:**
-  - `SellerSpeedPosScreen.kt`, `PosSlotBar.kt`, `PosWeightKeypad.kt`, `PosCheckoutSheet.kt`, `OrderPaymentReconcileDialog.kt` (multi-slot POS drafts, Park/Resume workflow).
-  - `SellerScreens.kt`, `SellerPackingOverhaul.kt`, `SellerV2Screens.kt`, `SellerOpsV2Panels.kt`, `SellerOpsCrudDialogs.kt`.
-  - Analytics & Staff: `FourMasterReportsScreen.kt`, `InsightsBiCanvasScreen.kt`, `OfflineBiInsightsEngine.kt`, `StaffBataAndRadarEngine.kt`, `StaffBataAndRadarUi.kt`, `HardwareSurvivalSuite.kt`, `AdminControlPanelScreen.kt`, `OfflineUserAccounts.kt`.
-- **Buyer Suite:**
-  - `SimpleVillageModeUi.kt`, `BuyerScreens.kt`, `BuyerV2Screens.kt`, `BuyerCartOverhaul.kt`, `BuyerRecipeAndTemplates.kt`, `BuyerBrowseOverlay.kt`, `CatalogViews.kt`, `CatalogItemCards.kt`, `CatalogFooterBar.kt`, `CatalogDialogs.kt`.
+## 5. Active 6-Step Execution Roadmap
 
----
-
-## 7. Multilingual 360dp Zero-Overlap & Order Organization (Commits 4, A, B, C)
-- **360dp Layout Safety Standards:**
-  - Two-row headers (Title + ₹ Total on Row 1; `horizontalScroll` actions on Row 2).
-  - Minimum touch/glyph height `defaultMinSize(minHeight = 34.dp..36.dp)` (replaces `.height(26.dp)` clipping across Indic & RTL scripts).
-  - `contentPadding = PaddingValues(bottom = 76.dp..80.dp)` on all scrollable lists/grids.
-  - TopAppBar `TopBarUtilityStrip` (`96.dp` width, `38.dp` buttons) to prevent Tamil/Malayalam clipping (`cc5aefe`).
-- **Completed Commits:**
-  - **Commit A (`b7d76d6`):** 23-lang `OrganizerLabels` (`<=16` char chips, `<=18` char buttons), wired `⏸ Park` + `⏸ Parked` Resume/Discard bar, auto-pick single available shop variant, Seller Pack & Pay 2-row header, `Phase10MultilingualGuardTest.kt`.
-  - **Commit B (`7dcf7ad` + `8bafd86`):** Shared `OrderListOrganizer.kt` (Tamil `அ-ன` base initials, JDK 17-safe Unicode combining-mark `firstGraphemeCluster()` for Indic/RTL scripts, locale `Collator`, category grouping, 5 sort modes), `OrderListOrganizerUi.kt` (`OrderOrganizerControlsBar`, `CollapsibleCategoryHeader`, `CompactBuyerCartRow`), Buyer Cart Tamil `MozhiMuthalWheelPanel` + Compact Recheck mode, `Phase10OrderOrganizerTest.kt`.
-- **Next Pending Step — Commit C:**
-  - Wire `OrderListOrganizer`, `OrderOrganizerControlsBar`, `MozhiMuthalWheelPanel<CounterPackingLine>`, `SellerPackFilter` (`Left` / `Packed` / `Issues` / `All`), `QTY_DESC` sort, and `CompactSellerPackRow` into `SellerScreens.kt` (Pack & Pay).
-  - Replace remaining `.height(26.dp)` calls in `BuyerCartOverhaul.kt` and `SellerScreens.kt` (Expense/Waste/Inward rows) with `defaultMinSize(minHeight = 34.dp)`.
-  - Add `Phase10SellerPackOrganizerTest.kt`.
-
----
-
-## 8. CI/CD Quality Gates (`build-apk.yml` & `release-play-bundle.yml`)
-- **Gate 0:** Pure-JVM Unit Tests (`:app:testDebugUnitTest`) — math, variant engine, LT-Fountain GF(2), BackupVault v5, 23-lang length guards, OrderListOrganizer.
-- **Gate 1:** 0%-Network Security Audit (`aapt2` manifest verification).
-- **Gate 2:** 16 KB Memory Page Alignment Audit (Android 15/16 ELF LOAD segments).
-- **Gate 3:** Release APK Size Ceiling Audit + signed Play Store AAB & lean `arm64-v8a` / `armeabi-v7a` APKs.
+1. **Step 1 (Phase 0 — Current):** Lock `golden_master_v2_1_catalog.csv`, `docs/TECHNICAL_BLUEPRINT.md` v2.0, and `docs/AMAZON_FLIPKART_UIUX_PLAYBOOK.md` in Git.
+2. **Step 2 (Commit E1):** Replace legacy Sort/Filter dialogs (`CatalogUiState.kt` + `CatalogDialogs.kt`) with Amazon 1-Tap Sort Bottom Sheet + Flipkart 2-Pane Split Filter Sheet + Stepped Price Range Slider (removing `1->160`, `Grade A/B/C`, `In Stock First`, `Most Ordered`).
+3. **Step 3 (Commit E2):** Amazon 1-Tap Quick-Pill Bar + Flipkart 2-Stage Scroll-Collapsing Header (`NestedScrollConnection`) + Collapsible Search trigger (`>=80%` product viewport).
+4. **Step 4 (Commit E3):** Dual-Pane Collapsible Left Side Rail (`76dp <-> 0dp`) + Scroll-Spy Bi-Directional Sync + 3-Column Subcategory Icon Grid (built for 11 Shop Types / 69 Subcategories).
+5. **Step 5 (Commit F):** Compile Golden Master V2.1 CSV into `catalog_pack_v1.mpak` (`MPK3`) + backward-compatible `ShopTypeRegistry.kt` upgrade (9 Active + 1 Optional FMCG toggle + Archived exclusion).
+6. **Step 6 (Commit E4):** Horizontal Peek Carousels (`2.65` card width) + Optional `2x2` Bento Shelf + 3-Col Mini Grid polish verified on Poco M4 Pro 4G.
