@@ -57,6 +57,9 @@ jobs:
             echo "NOTE: Signing secrets not configured yet -> will also build installable arm64 debug APK."
           fi
 
+      - name: Gate 0A - Static Compose & Offline UI Safety Guardrail
+        run: python3 scripts/ci_ui_safety_check.py
+
       - name: Gate 0 - Pure-JVM Unit Tests
         run: gradle testDebugUnitTest --stacktrace
 
@@ -137,6 +140,11 @@ jobs:
             APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           fi
           AAB_SRC="app/build/outputs/bundle/release/app-release.aab"
+          MAP_SRC="app/build/outputs/mapping/release/mapping.txt"
+          if [ -f "$MAP_SRC" ]; then
+            cp "$MAP_SRC" "dist-artifacts/636mecheri-v${APP_VER}-r8-mapping.txt"
+            echo "Copied R8 mapping file for offline retrace."
+          fi
           if [ "$IS_SIGNED" = "true" ]; then
             cp "$AAB_SRC" "dist-artifacts/636mecheri-v${APP_VER}-playstore-signed.aab"
             cp "$APK_SRC" "dist-artifacts/636mecheri-v${APP_VER}-arm64-release-signed.apk"

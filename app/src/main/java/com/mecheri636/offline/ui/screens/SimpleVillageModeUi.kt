@@ -532,13 +532,13 @@ fun SimpleBuyerCartScreen(
                         )
                     }
                     if (isOpen) {
-                        items(grp.items, key = { "${it.shopId}_${it.productId}" }) { ci ->
+                        items(grp.items.distinctBy { "${it.shopId}_${it.productId}" }, key = { "${it.shopId}_${it.productId}" }) { ci ->
                             renderBuyerCartCard(ci)
                         }
                     }
                 }
             } else {
-                items(sortedCart, key = { "${it.shopId}_${it.productId}" }) { ci ->
+                items(sortedCart.distinctBy { "${it.shopId}_${it.productId}" }, key = { "${it.shopId}_${it.productId}" }) { ci ->
                     renderBuyerCartCard(ci)
                 }
             }

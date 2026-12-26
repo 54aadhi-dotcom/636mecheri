@@ -315,7 +315,7 @@ fun BuyerVariantPickerDialog(
                             .heightIn(max = 430.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(filterRes.items, key = { "${it.productId}_${it.variantCode}" }) { spec ->
+                        items(filterRes.items.distinctBy { "${it.productId}_${it.variantCode}" }, key = { "${it.productId}_${it.variantCode}" }) { spec ->
                             val comp = compByCode[spec.variantCode]
                             val cartLine = cartByCode[spec.variantCode]
                             val curQty = cartLine?.qtyMilli ?: 0L

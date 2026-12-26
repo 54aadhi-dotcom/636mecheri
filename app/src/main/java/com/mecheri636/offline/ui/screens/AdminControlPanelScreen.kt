@@ -231,6 +231,77 @@ fun AdminControlPanelScreen(
                 }
             }
         }
+
+        // Subfolder D: Offline Crash Diagnostics (0% Network)
+        if (matchSec("crash log debug error trace diagnostics copy")) item {
+            val isOpen = secOverride["D"] ?: (q.isNotEmpty() || openSec == "D")
+            var crashText by remember { mutableStateOf(com.mecheri636.offline.security.OfflineCrashGuard.readLastCrash(ctx)) }
+            val hasCrash = !crashText.isNullOrBlank()
+            CompactSubfolderHeader(
+                "D • Crash Diagnostics (Offline)",
+                if (hasCrash) "Log Ready" else "0 Crashes",
+                "Local",
+                isOpen,
+                { if (q.isNotEmpty()) secOverride = secOverride + ("D" to !isOpen) else openSec = if (openSec == "D") null else "D" }
+            )
+            if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!hasCrash) {
+                        Text(
+                            PanIndiaStrings.biText(
+                                "No crashes recorded on this device. If a crash ever occurs, its full stack trace is saved locally here (0% internet).",
+                                "இதுவரை எந்த crash பதிவும் இல்லை. எப்போதாவது செயலி மூடினால் முழுப் பிழை விவரம் இங்கே ஆஃப்லைனில் சேமிக்கப்படும்."
+                            ),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        val preview = remember(crashText) {
+                            crashText.orEmpty().lines().take(12).joinToString(separator = System.lineSeparator())
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = preview,
+                                fontSize = 10.sp,
+                                lineHeight = 13.sp,
+                                maxLines = 12,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = {
+                                    val copied = com.mecheri636.offline.security.OfflineCrashGuard.copyLastCrashToClipboard(ctx)
+                                    exportMsg = if (copied) {
+                                        PanIndiaStrings.biText("Copied full crash log to clipboard!", "முழு crash பதிவு நகலெடுக்கப்பட்டது!")
+                                    } else {
+                                        PanIndiaStrings.biText("No crash log to copy.", "நகலெடுக்கப் பதிவு இல்லை.")
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(PanIndiaStrings.biText("Copy Crash Log", "பதிவு நகலெடு"), fontSize = 12.sp, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    com.mecheri636.offline.security.OfflineCrashGuard.clearLastCrash(ctx)
+                                    crashText = null
+                                    exportMsg = PanIndiaStrings.biText("Crash log cleared.", "பதிவு அழிக்கப்பட்டது.")
+                                },
+                                modifier = Modifier.weight(0.6f)
+                            ) {
+                                Text(PanIndiaStrings.biText("Clear", "அழி"), fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                    exportMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                }
+            }
+        }
     }
 }
 

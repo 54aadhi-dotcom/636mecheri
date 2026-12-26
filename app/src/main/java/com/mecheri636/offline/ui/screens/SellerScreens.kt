@@ -431,13 +431,13 @@ fun SellerCounterPackingScreen(
                     )
                 }
                 if (isOpen) {
-                    items(grp.items, key = { "${it.productId}_${it.tierKey}" }) { line ->
+                    items(grp.items.distinctBy { "${it.productId}_${it.tierKey}" }, key = { "${it.productId}_${it.tierKey}" }) { line ->
                         renderPackingLine(line)
                     }
                 }
             }
         } else {
-            items(sortedLines, key = { "${it.productId}_${it.tierKey}" }) { line ->
+            items(sortedLines.distinctBy { "${it.productId}_${it.tierKey}" }, key = { "${it.productId}_${it.tierKey}" }) { line ->
                 renderPackingLine(line)
             }
         }

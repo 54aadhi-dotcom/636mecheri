@@ -219,7 +219,7 @@ fun BuyerCartAndQrScreen(
             }
             if (cartOpen) {
                 if (cartItems.size > 3) item { CompactSearchAndAZBar(cartSearch, { cartSearch = it }, cartLetters, cartLetter, { cartLetter = it }, "🔍 Search Cart A–Z") }
-                items(sortedCart, key = { "${it.shopId}_${it.productId}" }) { ci ->
+                items(sortedCart.distinctBy { "${it.shopId}_${it.productId}" }, key = { "${it.shopId}_${it.productId}" }) { ci ->
                     val prod = catalogMap[ci.productId]
                     BuyerCartInteractiveRow(ci, prod, isHomeList, ci.productId in heldCartIds, onSetCartQty, onRemoveCartItem, onToggleHoldItem, { swapTarget = ci }, { editTarget = ci }, catalogMap.values.filter { alt -> alt.categoryCode == prod?.categoryCode && alt.productId != ci.productId && alt.isEnabledInShop && alt.stockQtyMilli > 0L }.take(3)) { gradeTick++ }
                 }

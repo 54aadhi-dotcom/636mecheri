@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.mecheri636.offline.security.OfflineCrashGuard.install(applicationContext)
         setContent {
             MecheriRootApp(
                 vm = viewModel(),

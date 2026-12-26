@@ -309,7 +309,7 @@ fun SellerVariantMatrixDialog(
                                     .heightIn(max = 460.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                items(variants, key = { "${it.productId}_${it.variantCode}" }) { v ->
+                                items(variants.distinctBy { "${it.productId}_${it.variantCode}" }, key = { "${it.productId}_${it.variantCode}" }) { v ->
                                     val spec = VariantMigrationAndStockHelper.toSpec(v)
                                     val packLbl = v.displayLabel.ifBlank { ProductVariantEngine.formatPackSpecLabel(spec) }
                                     val sub = VariantSubType.fromCode(v.subTypeCode)
