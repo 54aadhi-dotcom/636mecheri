@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,9 +16,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,7 +27,8 @@ import com.mecheri636.offline.ui.catalog.*
 
 /**
  * Amazon-style 1-Tap Thumb-Zone Sort Bottom Sheet.
- * Tapping any option applies immediately and auto-dismisses (no extra Close button needed).
+ * Tapping any option applies immediately and auto-dismisses.
+ * Reads Activity navigationBars inset outside ModalBottomSheet to prevent MIUI/Android 3-button overlap.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,18 +39,21 @@ fun SortDialog(
     role: UserRole = UserRole.BUYER
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val parentNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val safeBottomPadding = maxOf(parentNavBottom, 16.dp)
     val options = remember(role) {
         SortOption.values().filter { role == UserRole.SELLER || !it.sellerOnly }
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        windowInsets = WindowInsets(0, 0, 0, 0),
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 20.dp)
+                .padding(bottom = safeBottomPadding + 8.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -137,26 +140,47 @@ private data class CategoryOptionRow(
 private val FALLBACK_CATEGORIES = listOf(
     CategoryOptionRow("VEG", "Vegetables & Gourds", "காய்கறிகள் & கொடிக்காய்கள்"),
     CategoryOptionRow("BEAN", "Beans, Pods & Mushrooms", "அவரை, பயறு & காளான்"),
-    CategoryOptionRow("TUBER", "Tubers, Chillies & Aromatics", "கிழங்கு, மிளகாய் & வாசனை"),
-    CategoryOptionRow("GREEN", "Greens (Keerai) & Leaves", "கீரை வகைகள் & இலைகள்"),
-    CategoryOptionRow("FRUIT", "Fruits", "பழ வகைகள்"),
+    CategoryOptionRow("TUBER", "Roots & Tubers", "கிழங்கு வகைகள்"),
+    CategoryOptionRow("GREEN", "Fresh Greens (Keerai)", "கீரை வகைகள்"),
+    CategoryOptionRow("FRUIT", "Fruits & Flowers", "பழங்கள் & பூக்கள்"),
     CategoryOptionRow("GROC_RICE", "Rice, Dal & Flour", "அரிசி, பருப்பு & மாவு"),
-    CategoryOptionRow("GROC_SPICE", "Spices & Masala", "மசாலா & உப்பு"),
-    CategoryOptionRow("GROC_OIL", "Cooking Oils", "சமையல் எண்ணெய்"),
-    CategoryOptionRow("GROC_SNACK", "Tea & Snacks", "டீ & தின்பண்டம்"),
-    CategoryOptionRow("GROC_HOME", "Home & Bath", "வீட்டுப் பொருட்கள்"),
-    CategoryOptionRow("DAIRY", "Milk & Dairy", "பால் & பால் பொருட்கள்"),
-    CategoryOptionRow("BAKERY", "Bakery & Bread", "பேக்கரி & ரொட்டி"),
-    CategoryOptionRow("HOTEL_TIFFIN", "Tiffin & Dosa", "டிபன் & தோசை"),
-    CategoryOptionRow("HOTEL_MEAL", "Meals & Rice", "சாப்பாடு & சாதம்"),
-    CategoryOptionRow("HOTEL_DRINK", "Tea & Drinks", "டீ & பானங்கள்"),
-    CategoryOptionRow("MEAT", "Chicken & Mutton", "கோழி & ஆட்டு இறைச்சி"),
-    CategoryOptionRow("FISH", "Fish & Seafood", "மீன் & கடல் உணவு"),
+    CategoryOptionRow("GROC_SPICE", "Spices, Masala & Dry Fruits", "மசாலா, பொடி & உலர் பழம்"),
+    CategoryOptionRow("GROC_OIL", "Cooking Oils & Ghee", "சமையல் எண்ணெய் & நெய்"),
+    CategoryOptionRow("GROC_SNACK", "Tea, Drinks & Snacks", "டீ, பானம் & தின்பண்டம்"),
+    CategoryOptionRow("GROC_HOME", "Home, Bath & Pooja", "சுத்தம், பராமரிப்பு & பூஜை"),
+    CategoryOptionRow("DAIRY", "Milk, Curd & Dairy", "பால், தயிர் & பனீர்"),
+    CategoryOptionRow("BAKERY", "Bakery, Sweets & Ice Cream", "பேக்கரி & இனிப்பு"),
+    CategoryOptionRow("HOTEL_TIFFIN", "Tiffin, Dosa & Parotta", "டிபன், தோசை & பரோட்டா"),
+    CategoryOptionRow("HOTEL_MEAL", "Meals & Biryani", "சாப்பாடு & பிரியாணி"),
+    CategoryOptionRow("HOTEL_DRINK", "Tea, Coffee & Juices", "டீ, காபி & ஜூஸ்"),
+    CategoryOptionRow("MEAT", "Chicken & Mutton", "கோழி & ஆட்டுக்கறி"),
+    CategoryOptionRow("FISH", "Fish, Seafood & Dry Fish", "மீன் & கருவாடு"),
     CategoryOptionRow("EGG", "Eggs", "முட்டை வகைகள்")
 )
 
+private val CATEGORY_SEARCH_ALIASES = mapOf(
+    "VEG" to "veg vegetables gourds tomato brinjal onion chilli kaai kai காய்கறி கொடிக்காய்",
+    "BEAN" to "beans pods mushrooms avarai payaru kalan அவரை பயறு காளான்",
+    "TUBER" to "roots tubers root tuber potato yam ginger garlic onion kilangu kizhangu கிழங்கு வேர்",
+    "GREEN" to "greens fresh keerai spinach leaves coriander mint curry leaf ilai கீரை இலை",
+    "FRUIT" to "fruits flowers banana mango apple pazham poo பழம் பூ",
+    "GROC_RICE" to "rice dal flour millet rava atta arisi paruppu maavu அரிசி பருப்பு மாவு",
+    "GROC_SPICE" to "spices masala powder dry fruits nuts salt sugar jaggery மசாலா பொடி உலர் பழம்",
+    "GROC_OIL" to "cooking oils oil ghee chekku ennai nei எண்ணெய் நெய்",
+    "GROC_SNACK" to "tea drinks snacks biscuits chips mixture murukku டீ பானம் தின்பண்டம்",
+    "GROC_HOME" to "home bath pooja soap detergent cleaner wash பூஜை சுத்தம் வீட்டு",
+    "DAIRY" to "milk curd dairy paneer butter cheese ghee batter paal thayir பால் தயிர் பனீர்",
+    "BAKERY" to "bakery sweets ice cream bread bun cake biscuit puff பேக்கரி இனிப்பு ரொட்டி",
+    "HOTEL_TIFFIN" to "tiffin dosa parotta idli pongal vada poori டிபன் தோசை பரோட்டா இட்லி",
+    "HOTEL_MEAL" to "meals biryani rice curry sambar gravy சாப்பாடு பிரியாணி குழம்பு",
+    "HOTEL_DRINK" to "tea coffee juices sarbath milkshake cool drink டீ காபி ஜூஸ்",
+    "MEAT" to "chicken mutton meat goat lamb kari kozhi aadu கோழி ஆட்டுக்கறி இறைச்சி",
+    "FISH" to "fish seafood dry fish karuvadu prawn crab meen மீன் கருவாடு இறால் நண்டு",
+    "EGG" to "egg eggs country duck muttai முட்டை"
+)
+
 /**
- * Flipkart-style 2-Pane Split Filter Bottom Sheet + Stepped Price RangeSlider + Live Match Counter.
+ * Flipkart-style 2-Pane Split Filter Bottom Sheet + Stepped Price RangeSlider + Live Cross-Facet Updates.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -168,6 +192,10 @@ fun FilterDialog(
     allItems: List<CatalogDisplayItem> = emptyList()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val parentNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val safeBottomPadding = maxOf(parentNavBottom, 16.dp)
+    val langCode = LocalIndiaLang.current.code
+
     var draft by remember(filter) { mutableStateOf(filter) }
     var activeTab by remember { mutableStateOf(FilterFacetTab.CATEGORY) }
     var catQuery by remember { mutableStateOf("") }
@@ -192,6 +220,21 @@ fun FilterDialog(
                 val sample = grouped[code]!!.first()
                 CategoryOptionRow(code, sample.categoryEn.ifBlank { code }, sample.categoryTa.ifBlank { sample.categoryEn })
             }
+        }
+    }
+
+    // Precompute lowercase searchable text per category (includes localized display labels, aliases, and item names)
+    val categorySearchIndex = remember(categoryOptions, allItems, langCode) {
+        val itemsByCat = allItems.groupBy { it.categoryCode }
+        categoryOptions.associate { cat ->
+            val dispCurrent = PanIndiaStrings.categoryLabel(cat.code, cat.labelEn, cat.labelTa, langCode)
+            val dispEn = PanIndiaStrings.categoryLabel(cat.code, cat.labelEn, cat.labelTa, "en")
+            val dispTa = PanIndiaStrings.categoryLabel(cat.code, cat.labelEn, cat.labelTa, "ta")
+            val aliasStr = CATEGORY_SEARCH_ALIASES[cat.code.uppercase()].orEmpty()
+            val itemText = itemsByCat[cat.code].orEmpty().joinToString(" ") {
+                "${it.nameEn} ${it.nameTa} ${it.searchKeywords}"
+            }
+            cat.code to "$dispCurrent $dispEn $dispTa ${cat.labelEn} ${cat.labelTa} ${cat.code} $aliasStr $itemText".lowercase()
         }
     }
 
@@ -228,7 +271,7 @@ fun FilterDialog(
         if (allItems.isEmpty()) -1 else CatalogFilterEngine.apply(allItems, role, draft).size
     }
 
-    // Cross-facet counts so unselected options show accurate live item counts
+    // Live cross-facet counts across ALL 5 discrete facets so every tab updates immediately
     val categoryCounts = remember(allItems, role, draft) {
         if (allItems.isEmpty()) emptyMap()
         else CatalogFilterEngine.apply(allItems, role, draft.copy(selectedCategories = emptySet()))
@@ -244,6 +287,33 @@ fun FilterDialog(
         else CatalogFilterEngine.apply(allItems, role, draft.copy(selectedUnits = emptySet()))
             .groupingBy { it.unit }.eachCount()
     }
+    val statusCounts = remember(allItems, role, draft, statusOptions) {
+        if (allItems.isEmpty()) emptyMap()
+        else statusOptions.associateWith { st ->
+            CatalogFilterEngine.apply(allItems, role, draft.copy(availabilityFilter = st)).size
+        }
+    }
+    val typeCounts = remember(allItems, role, draft) {
+        if (allItems.isEmpty()) emptyMap()
+        else FreshnessFilter.values().associateWith { fr ->
+            CatalogFilterEngine.apply(allItems, role, draft.copy(freshnessFilter = fr)).size
+        }
+    }
+
+    // Dynamically keep only categories/diets/units that match active filters (or are currently selected)
+    val visibleCategories = remember(categoryOptions, categoryCounts, draft.selectedCategories, allItems) {
+        if (allItems.isEmpty()) categoryOptions
+        else categoryOptions.filter { (categoryCounts[it.code] ?: 0) > 0 || it.code in draft.selectedCategories }
+    }
+    val visibleDiets = remember(dietCounts, draft.selectedDiets, allItems) {
+        val allD = DietFilter.values().toList()
+        if (allItems.isEmpty()) allD
+        else allD.filter { (dietCounts[it] ?: 0) > 0 || it in draft.selectedDiets }
+    }
+    val visibleUnits = remember(unitOptions, unitCounts, draft.selectedUnits, allItems) {
+        if (allItems.isEmpty()) unitOptions
+        else unitOptions.filter { (unitCounts[it] ?: 0) > 0 || it in draft.selectedUnits }
+    }
 
     fun badgeForTab(tab: FilterFacetTab): Int = when (tab) {
         FilterFacetTab.CATEGORY -> draft.selectedCategories.size
@@ -257,14 +327,16 @@ fun FilterDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        windowInsets = WindowInsets(0, 0, 0, 0),
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.84f)
+                .fillMaxHeight(0.86f)
+                .imePadding()
         ) {
-            // Top Header
+            // Clean Top Header (no duplicate Clear All button — Reset lives in footer)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -291,25 +363,15 @@ fun FilterDialog(
                                 text = "$totalActive",
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 fontSize = 11.sp,
+                                lineHeight = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (draft.activeFacetCount() > 0) {
-                        TextButton(onClick = { draft = draft.resetFacets(); catQuery = "" }) {
-                            Text(
-                                PanIndiaStrings.biText("Clear All", "அனைத்தும் அழி"),
-                                fontSize = 12.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(20.dp))
-                    }
+                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -369,18 +431,17 @@ fun FilterDialog(
                                 )
                                 if (badge > 0) {
                                     Spacer(Modifier.width(4.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary),
-                                        contentAlignment = Alignment.Center
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = RoundedCornerShape(10.dp)
                                     ) {
                                         Text(
                                             text = "$badge",
                                             color = MaterialTheme.colorScheme.onPrimary,
                                             fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
+                                            lineHeight = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                         )
                                     }
                                 }
@@ -400,17 +461,19 @@ fun FilterDialog(
                 ) {
                     when (activeTab) {
                         FilterFacetTab.CATEGORY -> {
-                            val filteredCats = remember(categoryOptions, catQuery) {
+                            val filteredCats = remember(visibleCategories, catQuery, categorySearchIndex) {
                                 val q = catQuery.trim().lowercase()
-                                if (q.isEmpty()) categoryOptions
-                                else categoryOptions.filter {
-                                    it.labelEn.lowercase().contains(q) ||
-                                        it.labelTa.lowercase().contains(q) ||
-                                        it.code.lowercase().contains(q)
+                                if (q.isEmpty()) visibleCategories
+                                else {
+                                    val tokens = q.split(Regex("\s+")).filter { it.isNotEmpty() }
+                                    visibleCategories.filter { cat ->
+                                        val hay = categorySearchIndex[cat.code].orEmpty()
+                                        tokens.all { tok -> hay.contains(tok) }
+                                    }
                                 }
                             }
                             Column(Modifier.fillMaxSize()) {
-                                if (categoryOptions.size >= 8) {
+                                if (visibleCategories.size >= 4 || catQuery.isNotEmpty()) {
                                     OutlinedTextField(
                                         value = catQuery,
                                         onValueChange = { catQuery = it },
@@ -418,7 +481,8 @@ fun FilterDialog(
                                             Text(
                                                 PanIndiaStrings.biText("Search category...", "பிரிவு தேடு..."),
                                                 fontSize = 12.sp,
-                                                maxLines = 1
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         },
                                         leadingIcon = { Icon(Icons.Default.Search, null, Modifier.size(16.dp)) },
@@ -434,49 +498,72 @@ fun FilterDialog(
                                             .fillMaxWidth()
                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                     )
+                                    HorizontalDivider(thickness = 0.5.dp)
                                 }
-                                LazyColumn(
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(vertical = 4.dp)
-                                ) {
-                                    items(filteredCats, key = { it.code }) { cat ->
-                                        val sel = cat.code in draft.selectedCategories
-                                        val cnt = categoryCounts[cat.code]
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    draft = draft.copy(
-                                                        selectedCategories = if (sel) draft.selectedCategories - cat.code else draft.selectedCategories + cat.code
-                                                    )
-                                                }
-                                                .defaultMinSize(minHeight = 46.dp)
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Checkbox(
-                                                checked = sel,
-                                                onCheckedChange = {
-                                                    draft = draft.copy(
-                                                        selectedCategories = if (sel) draft.selectedCategories - cat.code else draft.selectedCategories + cat.code
-                                                    )
-                                                }
-                                            )
-                                            Text(
-                                                text = PanIndiaStrings.categoryText(cat.code, cat.labelEn, cat.labelTa),
-                                                fontSize = 13.sp,
-                                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            if (cnt != null) {
-                                                Text(
-                                                    text = "$cnt",
-                                                    fontSize = 11.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.padding(start = 6.dp, end = 4.dp)
+                                if (filteredCats.isEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (catQuery.isNotBlank()) {
+                                                PanIndiaStrings.biText("No category matches "$catQuery"", ""$catQuery" பிரிவு இல்லை")
+                                            } else {
+                                                PanIndiaStrings.biText("No categories match active filters", "தற்போதைய வடிகட்டிக்கு பிரிவுகள் இல்லை")
+                                            },
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                } else {
+                                    LazyColumn(
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(vertical = 4.dp)
+                                    ) {
+                                        items(filteredCats, key = { it.code }) { cat ->
+                                            val sel = cat.code in draft.selectedCategories
+                                            val cnt = categoryCounts[cat.code] ?: 0
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        draft = draft.copy(
+                                                            selectedCategories = if (sel) draft.selectedCategories - cat.code else draft.selectedCategories + cat.code
+                                                        )
+                                                    }
+                                                    .defaultMinSize(minHeight = 46.dp)
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Checkbox(
+                                                    checked = sel,
+                                                    onCheckedChange = {
+                                                        draft = draft.copy(
+                                                            selectedCategories = if (sel) draft.selectedCategories - cat.code else draft.selectedCategories + cat.code
+                                                        )
+                                                    }
                                                 )
+                                                Text(
+                                                    text = PanIndiaStrings.categoryText(cat.code, cat.labelEn, cat.labelTa),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                if (allItems.isNotEmpty()) {
+                                                    Text(
+                                                        text = "$cnt",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(start = 6.dp, end = 4.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -583,48 +670,59 @@ fun FilterDialog(
                         }
 
                         FilterFacetTab.DIET -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(vertical = 6.dp)
-                            ) {
-                                items(DietFilter.values().toList(), key = { it.name }) { d ->
-                                    val sel = d in draft.selectedDiets
-                                    val cnt = dietCounts[d]
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                draft = draft.copy(
-                                                    selectedDiets = if (sel) draft.selectedDiets - d else draft.selectedDiets + d
-                                                )
-                                            }
-                                            .defaultMinSize(minHeight = 48.dp)
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Checkbox(
-                                            checked = sel,
-                                            onCheckedChange = {
-                                                draft = draft.copy(
-                                                    selectedDiets = if (sel) draft.selectedDiets - d else draft.selectedDiets + d
-                                                )
-                                            }
-                                        )
-                                        Text(
-                                            text = "${d.icon} ${PanIndiaStrings.biText(d.labelEn, d.labelTa)}",
-                                            fontSize = 13.sp,
-                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (cnt != null) {
-                                            Text(
-                                                text = "$cnt",
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(start = 6.dp, end = 4.dp)
+                            if (visibleDiets.isEmpty()) {
+                                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        PanIndiaStrings.biText("No diet options match active filters", "பொருந்தும் உணவு வகை இல்லை"),
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(vertical = 6.dp)
+                                ) {
+                                    items(visibleDiets, key = { it.name }) { d ->
+                                        val sel = d in draft.selectedDiets
+                                        val cnt = dietCounts[d] ?: 0
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    draft = draft.copy(
+                                                        selectedDiets = if (sel) draft.selectedDiets - d else draft.selectedDiets + d
+                                                    )
+                                                }
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Checkbox(
+                                                checked = sel,
+                                                onCheckedChange = {
+                                                    draft = draft.copy(
+                                                        selectedDiets = if (sel) draft.selectedDiets - d else draft.selectedDiets + d
+                                                    )
+                                                }
                                             )
+                                            Text(
+                                                text = "${d.icon} ${PanIndiaStrings.biText(d.labelEn, d.labelTa)}",
+                                                fontSize = 13.sp,
+                                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (allItems.isNotEmpty()) {
+                                                Text(
+                                                    text = "$cnt",
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(start = 6.dp, end = 4.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -632,47 +730,58 @@ fun FilterDialog(
                         }
 
                         FilterFacetTab.UNIT -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(vertical = 6.dp)
-                            ) {
-                                items(unitOptions, key = { it }) { u ->
-                                    val sel = u in draft.selectedUnits
-                                    val cnt = unitCounts[u]
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                draft = draft.copy(
-                                                    selectedUnits = if (sel) draft.selectedUnits - u else draft.selectedUnits + u
-                                                )
-                                            }
-                                            .defaultMinSize(minHeight = 46.dp)
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Checkbox(
-                                            checked = sel,
-                                            onCheckedChange = {
-                                                draft = draft.copy(
-                                                    selectedUnits = if (sel) draft.selectedUnits - u else draft.selectedUnits + u
-                                                )
-                                            }
-                                        )
-                                        Text(
-                                            text = u,
-                                            fontSize = 13.sp,
-                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                            maxLines = 1,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (cnt != null) {
-                                            Text(
-                                                text = "$cnt",
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(start = 6.dp, end = 4.dp)
+                            if (visibleUnits.isEmpty()) {
+                                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        PanIndiaStrings.biText("No units match active filters", "பொருந்தும் அளவு இல்லை"),
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(vertical = 6.dp)
+                                ) {
+                                    items(visibleUnits, key = { it }) { u ->
+                                        val sel = u in draft.selectedUnits
+                                        val cnt = unitCounts[u] ?: 0
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    draft = draft.copy(
+                                                        selectedUnits = if (sel) draft.selectedUnits - u else draft.selectedUnits + u
+                                                    )
+                                                }
+                                                .defaultMinSize(minHeight = 46.dp)
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Checkbox(
+                                                checked = sel,
+                                                onCheckedChange = {
+                                                    draft = draft.copy(
+                                                        selectedUnits = if (sel) draft.selectedUnits - u else draft.selectedUnits + u
+                                                    )
+                                                }
                                             )
+                                            Text(
+                                                text = u,
+                                                fontSize = 13.sp,
+                                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (allItems.isNotEmpty()) {
+                                                Text(
+                                                    text = "$cnt",
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(start = 6.dp, end = 4.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -686,6 +795,7 @@ fun FilterDialog(
                             ) {
                                 items(statusOptions, key = { it.name }) { st ->
                                     val sel = draft.availabilityFilter == st
+                                    val cnt = statusCounts[st]
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -706,6 +816,14 @@ fun FilterDialog(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        if (cnt != null) {
+                                            Text(
+                                                text = "$cnt",
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(start = 6.dp, end = 4.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -718,6 +836,7 @@ fun FilterDialog(
                             ) {
                                 items(FreshnessFilter.values().toList(), key = { it.name }) { fr ->
                                     val sel = draft.freshnessFilter == fr
+                                    val cnt = typeCounts[fr]
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -738,6 +857,14 @@ fun FilterDialog(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        if (cnt != null) {
+                                            Text(
+                                                text = "$cnt",
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(start = 6.dp, end = 4.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -748,11 +875,16 @@ fun FilterDialog(
 
             HorizontalDivider(thickness = 1.dp)
 
-            // Sticky Bottom Action Bar (Flipkart Live Count CTA)
+            // Sticky Bottom Action Bar lifted cleanly above system navigation bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = 10.dp,
+                        bottom = safeBottomPadding + 8.dp
+                    ),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

@@ -435,7 +435,10 @@ internal fun GridProductCard(
     onSellerToggleEnable: (Int, Boolean) -> Unit,
     onSellerEditItem: (CatalogDisplayItem) -> Unit = {},
     onBuyerSetQty: (Int, Long, Long) -> Unit = { _, _, _ -> },
-    onSellerQuickPriceDelta: (CatalogDisplayItem, Long) -> Unit = { _, _ -> }
+    onSellerQuickPriceDelta: (CatalogDisplayItem, Long) -> Unit = { _, _ -> },
+    isExpanded: Boolean = false,
+    onBuyerHideItem: (Int) -> Unit = {},
+    onCloseExpand: () -> Unit = {}
 ) {
     val unavail = role == UserRole.BUYER && !item.isEnabledInShop
     val gHomeWord = PanIndiaStrings.simpleCurrent().home
@@ -455,17 +458,38 @@ internal fun GridProductCard(
             else -> BuyerSlotPickerMath.cardPriceSummary(item, pt)
         }
     }
+    val gridIconDp = when {
+        mini && customization.iconDensity == IconDensity.MEDIUM -> 42
+        mini -> 28
+        customization.iconDensity == IconDensity.MEDIUM -> 58
+        else -> 38
+    }
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(
+            if (isExpanded) 1.5.dp else 1.dp,
+            if (isExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (unavail) 0.45f else 1f)
             .combinedClickable(onClick = onTap, onLongClick = { if (role == UserRole.SELLER) onSellerEditItem(item) else onTap() })
     ) {
+        if (isExpanded) {
+            ExpandedProductDetailPanel(
+                item = item,
+                role = role,
+                largeIconDp = if (customization.iconDensity == IconDensity.MEDIUM) 80 else 56,
+                onSellerToggleEnable = onSellerToggleEnable,
+                onSellerEditItem = onSellerEditItem,
+                onBuyerSetQty = onBuyerSetQty,
+                onBuyerHideItem = onBuyerHideItem,
+                onClose = onCloseExpand
+            )
+        } else {
         Column(Modifier.fillMaxWidth().padding(if (mini) 5.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            ProductVectorIcon(item.productId, item.nameEn, if (mini) 32 else 44, item.categoryCode, item.nameTa, item.iconResName)
+            ProductVectorIcon(item.productId, item.nameEn, gridIconDp, item.categoryCode, item.nameTa, item.iconResName)
             Spacer(Modifier.height(3.dp))
             val gDispName = PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)
             Text(gDispName, fontSize = if (mini) 11.sp else 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -497,6 +521,7 @@ internal fun GridProductCard(
             } else if (role == UserRole.BUYER && !unavail) {
                 InPlaceBuyerStepper(item, mini, onBuyerSetQty, onTap)
             }
+        }
         }
     }
 }

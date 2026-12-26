@@ -194,7 +194,7 @@ object CatalogFilterEngine {
     ): List<CatalogDisplayItem> {
         val q = filter.searchQuery.trim().lowercase()
         val filtered = raw.filter { item ->
-            val roleOk = if (role == UserRole.SELLER && filter.sellerShowAddedOnly) item.isEnabledInShop else true
+            val roleOk = if (role == UserRole.SELLER && filter.sellerShowAddedOnly && filter.availabilityFilter != AvailabilityFilter.OFF_ONLY) item.isEnabledInShop else true
             val queryOk = com.mecheri636.offline.domain.SmartSuggestionEngine.matchesQuery(item, q) ||
                 MultiLangEngine.matchesPhoneticQuery(q, item.nameEn, item.nameTa)
             val catOk = filter.selectedCategories.isEmpty() || item.categoryCode in filter.selectedCategories

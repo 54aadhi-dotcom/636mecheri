@@ -325,12 +325,14 @@ fun MultiViewCatalogBrowser(
         },
         { onUndo?.invoke() }
     )
+    LaunchedEffect(customization.expandStyle) {
+        expandedId = null
+        zoomedItem = null
+    }
     val onTap: (CatalogDisplayItem) -> Unit = { item ->
         if (role == UserRole.BUYER && onBuyerOpenVariants?.invoke(item) == true) {
             // Opened adaptive BuyerVariantPickerDialog
-        } else if (customization.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD ||
-            (filter.viewMode != ViewMode.ACCORDION_HEADERS && filter.viewMode != ViewMode.COMPACT_LIST)
-        ) {
+        } else if (customization.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD) {
             zoomedItem = item
         } else {
             expandedId = if (expandedId == item.productId) null else item.productId
@@ -438,11 +440,25 @@ fun MultiViewCatalogBrowser(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(displayItems, key = { it.productId }, contentType = { it.categoryCode }) { it ->
+                        items(
+                            items = displayItems,
+                            key = { it.productId },
+                            span = { item -> GridItemSpan(if (expandedId == item.productId) maxLineSpan else 1) },
+                            contentType = { if (expandedId == it.productId) "EXPANDED_CARD" else it.categoryCode }
+                        ) { it ->
                             GridProductCard(
-                                it, role, customization, span == 4,
-                                { onTap(it) }, onSellerToggleEnable, onSellerEditItem,
-                                onBuyerSetQty, onSellerQuickPriceDelta
+                                item = it,
+                                role = role,
+                                customization = customization,
+                                mini = span == 4,
+                                onTap = { onTap(it) },
+                                onSellerToggleEnable = onSellerToggleEnable,
+                                onSellerEditItem = onSellerEditItem,
+                                onBuyerSetQty = onBuyerSetQty,
+                                onSellerQuickPriceDelta = onSellerQuickPriceDelta,
+                                isExpanded = expandedId == it.productId,
+                                onBuyerHideItem = onBuyerHideItem,
+                                onCloseExpand = { expandedId = null }
                             )
                         }
                     }
@@ -459,7 +475,7 @@ fun MultiViewCatalogBrowser(
         Dialog({ zoomedItem = null }) {
             Card(Modifier.fillMaxWidth()) {
                 ExpandedProductDetailPanel(
-                    item, role, 112,
+                    item, role, if (customization.iconDensity == IconDensity.MEDIUM) 124 else 88,
                     { id, en -> onSellerToggleEnable(id, en); zoomedItem = null },
                     { zoomedItem = null; onSellerEditItem(it) },
                     { id, m, p -> onBuyerSetQty(id, m, p); zoomedItem = null },
