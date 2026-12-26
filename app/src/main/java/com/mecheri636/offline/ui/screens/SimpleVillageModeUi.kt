@@ -66,6 +66,34 @@ fun SimpleBuyerCartScreen(
     val storeVer by BuyerMultiTierCartStore.version.collectAsState()
     LaunchedEffect(storeVer) { if (storeVer > 0) gradeTick++ }
 
+    LaunchedEffect(cartItems, shopVariantsByProduct, cartVariantsByProduct, isHomeList) {
+        if (!isHomeList && onSetVariantCartQty != null) {
+            cartItems.forEach { ci ->
+                val vLines = cartVariantsByProduct[ci.productId].orEmpty().filter { it.qtyMilli > 0L }
+                val availVars = shopVariantsByProduct[ci.productId].orEmpty().filter { it.isAvailable && it.sellingPricePaise > 0L }
+                if (vLines.isEmpty() && availVars.size == 1) {
+                    val only = availVars.first()
+                    val prod = catalogMap[ci.productId]
+                    val spec = VariantMigrationAndStockHelper.toSpec(only)
+                    val rawTarget = if (spec.packMode.isPackagedFixed) {
+                        if (ci.qtyMilli in 1L..999L && prod != null && com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFractionalUnit(prod.unit) && only.unitNetMilli in 1L..999L) {
+                            (((ci.qtyMilli + only.unitNetMilli - 1L) / only.unitNetMilli).coerceAtLeast(1L)) * 1000L
+                        } else {
+                            (((ci.qtyMilli.coerceAtLeast(1000L) + 500L) / 1000L).coerceAtLeast(1L)) * 1000L
+                        }
+                    } else ci.qtyMilli.coerceAtLeast(1L)
+                    val capped = if (only.stockTracked && only.stockQtyMilli > 0L) {
+                        val c = rawTarget.coerceAtMost(only.stockQtyMilli)
+                        if (spec.packMode.isPackagedFixed && c > 0L) ((c / 1000L).coerceAtLeast(1L)) * 1000L else c
+                    } else rawTarget
+                    if (capped > 0L) {
+                        onSetVariantCartQty(ci.productId, only.variantCode, capped, only.sellingPricePaise, only.packModeCode, VariantBillingLock.LOCK_QTY, 0L)
+                    }
+                }
+            }
+        }
+    }
+
     val activeCart = remember(cartItems, heldCartIds) { cartItems.filter { it.productId !in heldCartIds } }
     val activeLineCount = remember(activeCart, cartVariantsByProduct, isHomeList) {
         activeCart.sumOf { ci ->
@@ -652,16 +680,16 @@ private fun BuyerPickShopOptionCard(
                 Button(
                     onClick = onPickOption,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    modifier = Modifier.height(34.dp)
+                    modifier = Modifier.defaultMinSize(minHeight = 36.dp)
                 ) {
-                    Text(PanIndiaStrings.biText("Pick Brand & Size", "பிராண்ட் & எடை தேர்வு"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(PanIndiaStrings.biText("Pick Brand & Size", "பிராண்ட் & எடை தேர்வு"), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
                 TextButton(
                     onClick = onRemoveProduct,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                    modifier = Modifier.height(32.dp)
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = 36.dp)
                 ) {
-                    Text("🗑 " + PanIndiaStrings.biText("Delete", "நீக்கு"), color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    Text("🗑 " + PanIndiaStrings.simpleCurrent().delete, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, maxLines = 1, softWrap = false)
                 }
             }
         }

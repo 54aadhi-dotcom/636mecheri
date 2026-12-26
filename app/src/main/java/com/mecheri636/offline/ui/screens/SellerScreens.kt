@@ -135,8 +135,34 @@ fun SellerCounterPackingScreen(
     }
     val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     if (summary.isWrongShop) { Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) { Text("WARNING: Cart QR belongs to a DIFFERENT shop!\nஎச்சரிக்கை: இது வேறொரு கடைக்கான QR!", Modifier.padding(16.dp), fontWeight = FontWeight.Bold) }; Button(onDone) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Back", "திரும்பு")) } }; return }
-    LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { val remKeys = summary.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && "${it.productId}_${it.tierKey}" !in packedKeys }.map { "${it.productId}_${it.tierKey}" }; Text("${L.packing} (${packedKeys.size}/${summary.lines.count { it.status != LineStatus.SOLD_OUT_OR_HIDDEN }})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); if (receiptQr == null && remKeys.isNotEmpty()) OutlinedButton({ if (tap1All) { packedKeys = packedKeys + remKeys; tap1All = false } else { tap1All = true } }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(if (tap1All) "Tap Again: Pack All (${remKeys.size})" else "Pack All (${remKeys.size})", fontSize = 11.sp) }; if (receiptQr == null) FilledTonalButton({ showAddDlg = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("+ Add", fontSize = 11.sp) }; if (receiptQr == null) OutlinedButton({ onParkOrder?.invoke() ?: onDone() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("⏸ Park", fontSize = 11.sp) } } }
+    val O = PanIndiaStrings.orgCurrent()
+    LazyColumn(Modifier.fillMaxSize().padding(12.dp), contentPadding = PaddingValues(bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            val remKeys = summary.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && "${it.productId}_${it.tierKey}" !in packedKeys }.map { "${it.productId}_${it.tierKey}" }
+            val okTotal = summary.lines.count { it.status != LineStatus.SOLD_OUT_OR_HIDDEN }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text("${L.packing} (${packedKeys.size}/$okTotal)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(CatalogFilterEngine.formatRs(summary.activeBillPaise), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false)
+                }
+                if (receiptQr == null) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (remKeys.isNotEmpty()) {
+                            OutlinedButton({ if (tap1All) { packedKeys = packedKeys + remKeys; tap1All = false } else { tap1All = true } }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 36.dp)) {
+                                Text(if (tap1All) "${O.tapAgain} (${remKeys.size})" else "${O.packAll} (${remKeys.size})", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                            }
+                        }
+                        FilledTonalButton({ showAddDlg = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 36.dp)) {
+                            Text("+ ${PanIndiaStrings.simpleCurrent().add}", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton({ onParkOrder?.invoke() ?: onDone() }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 36.dp)) {
+                            Text("⏸ ${O.park}", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+        }
         if (summary.buyerMobile.isNotBlank() || summary.matchedCustomerId > 0L || summary.buyerArea.isNotBlank()) item {
             Card(colors = CardDefaults.cardColors(containerColor = if (summary.matchedUdhaarPaise > 0L) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -190,7 +216,7 @@ fun SellerCounterPackingScreen(
                     }
                     Text(if (ok) CatalogFilterEngine.formatRs(line.lineTotalPaise) else "₹0.00", fontWeight = FontWeight.Bold)
                 }
-                if (receiptQr == null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) { val lk = "${line.productId}_${line.tierKey}"; val isPacked = lk in packedKeys; val isTap1 = tap1Key == lk; if (ok) Button({ if (isPacked) { packedKeys = packedKeys - lk; tap1Key = null } else if (isTap1) { packedKeys = packedKeys + lk; tap1Key = null } else { tap1Key = lk; tap1All = false } }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(26.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isPacked) MaterialTheme.colorScheme.primary else if (isTap1) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary)) { Text(if (isPacked) "✔ Packed" else if (isTap1) "Tap Again ✔" else "2x Tap Pack", fontSize = 11.sp) }; OutlinedButton({ editLine = line }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) { Text("✎", fontSize = 11.sp) }; Text("✓ Verified", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (receiptQr == null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { val lk = "${line.productId}_${line.tierKey}"; val isPacked = lk in packedKeys; val isTap1 = tap1Key == lk; if (ok) Button({ if (isPacked) { packedKeys = packedKeys - lk; tap1Key = null } else if (isTap1) { packedKeys = packedKeys + lk; tap1Key = null } else { tap1Key = lk; tap1All = false } }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 34.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isPacked) MaterialTheme.colorScheme.primary else if (isTap1) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary)) { Text(if (isPacked) "✔ ${O.packed}" else if (isTap1) "${O.tapAgain} ✔" else O.packTap, fontSize = 11.sp, maxLines = 1, softWrap = false) }; OutlinedButton({ editLine = line }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 34.dp)) { Text("✎", fontSize = 12.sp) } }
                 HorizontalDivider(thickness = 0.5.dp)
             }
         }

@@ -25,6 +25,16 @@ data class SimpleUiLabels(
     val receipts: String, val skipNextBill: String, val edit: String, val walkInBill: String
 )
 
+data class OrganizerLabels(
+    val park: String, val parked: String, val slot: String,
+    val remaining: String, val packed: String, val issues: String,
+    val all: String, val active: String, val paused: String, val needsFix: String,
+    val wheel: String, val category: String, val sort: String, val compact: String,
+    val expandAll: String, val collapseAll: String,
+    val packAll: String, val packTap: String, val tapAgain: String,
+    val highPrice: String, val lowPrice: String, val qtySort: String, val searchHint: String
+)
+
 data class Core6FieldLabels(
     val catalogOnlyBanner: String,
     val personalCareSilent: String,
@@ -321,6 +331,39 @@ object PanIndiaStrings {
         }
         return en
     }
+
+    private fun orgParse(raw: String): OrganizerLabels {
+        val a = raw.split("|")
+        require(a.size == 23) { "Expected 23 organizer tokens, got ${a.size}" }
+        return OrganizerLabels(
+            a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11],
+            a[12], a[13], a[14], a[15], a[16], a[17], a[18], a[19], a[20], a[21], a[22]
+        )
+    }
+
+    val ORG_MAP: Map<String, OrganizerLabels> = mapOf(
+        "en" to orgParse("Park|Parked|Slot|Left|Packed|Issues|All|Active|Paused|Fix|Wheel|Group|Sort|Compact|Open|Fold|Pack All|Tap Pack|Tap Again|₹ High|₹ Low|Qty|Search..."),
+        "ta" to orgParse("நிறுத்து|நிறுத்தியவை|இடம்|மீதம்|பேக் ஆனவை|சிக்கல்|அனைத்தும்|செயல்|நிறுத்தம்|சரி செய்|சக்கரம்|வகை|வரிசை|சுருக்கம்|விரி|சுருக்கு|அனைத்தும் பேக்|பேக் செய்|மீண்டும் தட்டு|₹ அதிகம்|₹ குறைவு|அளவு|தேடு..."),
+        "hi" to orgParse("रोकें|रुके बिल|स्लॉट|बाकी|पैक|दिक्कत|सभी|चालू|रुका|सुधार|चक्र|वर्ग|क्रम|छोटा|खोलें|बंद|सब पैक|पैक करें|फिर दबाएं|₹ ज्यादा|₹ कम|मात्रा|खोजें..."),
+        "te" to orgParse("ఆపు|ఆపినవి|స్లాట్|మిగిలినవి|ప్యాక్|సమస్య|అన్నీ|యాక్టివ్|ఆపిన|సరిచేయి|చక్రం|వర్గం|క్రమం|చిన్న|తెరువు|మూయి|అన్నీ ప్యాక్|ప్యాక్ చేయి|మళ్ళీ నొక్కు|₹ ఎక్కువ|₹ తక్కువ|పరిమాణం|వెతుకు..."),
+        "kn" to orgParse("ನಿಲ್ಲಿಸು|ನಿಂತವು|ಸ್ಲಾಟ್|ಬಾಕಿ|ಪ್ಯಾಕ್|ಸಮಸ್ಯೆ|ಎಲ್ಲಾ|ಸಕ್ರಿಯ|ನಿಂತ|ಸರಿ|ಚಕ್ರ|ವರ್ಗ|ಕ್ರಮ|ಚಿಕ್ಕ|ತೆರೆ|ಮುಚ್ಚು|ಎಲ್ಲಾ ಪ್ಯಾಕ್|ಪ್ಯಾಕ್ ಮಾಡಿ|ಮತ್ತೆ ಒತ್ತು|₹ ಹೆಚ್ಚು|₹ ಕಡಿಮೆ|ಪ್ರಮಾಣ|ಹುಡುಕು..."),
+        "ml" to orgParse("നിർത്തുക|നിർത്തിയവ|സ്ലോട്ട്|ബാക്കി|പാക്ക്|പ്രശ്നം|എല്ലാം|സജീവം|നിർത്തി|ശരി|ചക്രം|വിഭാഗം|ക്രമം|ചെറുത്|തുറക്കുക|മടക്കുക|എല്ലാം പാക്ക്|പാക്ക് ചെയ്യൂ|വീണ്ടും തൊടൂ|₹ കൂടുതൽ|₹ കുറവ്|അളവ്|തിരയുക..."),
+        "mr" to orgParse("थांबवा|थांबलेले|स्लॉट|बाकी|पॅक|अडचण|सर्व|सक्रिय|थांबले|दुरुस्त|चक्र|गट|क्रम|लहान|उघडा|बंद|सर्व पॅक|पॅक करा|पुन्हा दाबा|₹ जास्त|₹ कमी|प्रमाण|शोधा..."),
+        "gu" to orgParse("રોકો|રોકેલા|સ્લોટ|બાકી|પેક|સમસ્યા|બધું|સક્રિય|રોકેલ|સુધારો|ચક્ર|વર્ગ|ક્રમ|નાનું|ખોલો|બંધ|બધું પેક|પેક કરો|ફરી દબાવો|₹ વધુ|₹ ઓછું|જથ્થો|શોધો..."),
+        "bn" to orgParse("রাখুন|রাখা বিল|স্লট|বাকি|প্যাক|সমস্যা|সব|সক্রিয়|বিরতি|ঠিক|চাকা|বিভাগ|ক্রম|ছোট|খুলুন|বন্ধ|সব প্যাক|প্যাক করুন|আবার চাপুন|₹ বেশি|₹ কম|পরিমাণ|খুঁজুন..."),
+        "ur" to orgParse("روکیں|رکے بل|سلاٹ|باقی|پیک|مسئلہ|سب|فعال|رکا|درست|چکر|قسم|ترتیب|مختصر|کھولیں|بند|سب پیک|پیک کریں|دوبارہ دبائیں|₹ زیادہ|₹ کم|مقدار|تلاش..."),
+        "pa" to orgParse("ਰੋਕੋ|ਰੋਕੇ ਬਿੱਲ|ਸਲਾਟ|ਬਾਕੀ|ਪੈਕ|ਦਿੱਕਤ|ਸਭ|ਚਾਲੂ|ਰੁਕਿਆ|ਠੀਕ|ਚੱਕਰ|ਵਰਗ|ਕ੍ਰਮ|ਛੋਟਾ|ਖੋਲ੍ਹੋ|ਬੰਦ|ਸਭ ਪੈਕ|ਪੈਕ ਕਰੋ|ਫਿਰ ਦਬਾਓ|₹ ਵੱਧ|₹ ਘੱਟ|ਮਾਤਰਾ|ਖੋਜੋ..."),
+        "or" to orgParse("ରଖନ୍ତୁ|ରଖା ବିଲ୍|ସ୍ଲଟ୍|ବାକି|ପ୍ୟାକ୍|ସମସ୍ୟା|ସବୁ|ସକ୍ରିୟ|ରଖା|ଠିକ୍|ଚକ୍ର|ବିଭାଗ|କ୍ରମ|ଛୋଟ|ଖୋଲନ୍ତୁ|ବନ୍ଦ|ସବୁ ପ୍ୟାକ୍|ପ୍ୟାକ୍ କର|ପୁଣି ଦବାନ୍ତୁ|₹ ଅଧିକ|₹ କମ୍|ପରିମାଣ|ଖୋଜନ୍ତୁ...")
+    )
+
+    fun orgForCode(code: String?): OrganizerLabels {
+        val raw = code?.lowercase().orEmpty()
+        ORG_MAP[raw]?.let { return it }
+        return ORG_MAP[resolveBaseLang(raw)] ?: ORG_MAP["en"]!!
+    }
+
+    @Composable
+    fun orgCurrent(): OrganizerLabels = orgForCode(LocalIndiaLang.current.code)
 
     @Composable
     fun biText(en: String, ta: String): String =

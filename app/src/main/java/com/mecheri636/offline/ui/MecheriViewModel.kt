@@ -1060,8 +1060,64 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             val tag = if (ln.tierKey in EmojiVisualCodec.SLOT_KEYS && ln.tierKey != "A") "@T:${ln.tierKey}" else ""
             dao.upsertPosDraft(PosDraftEntity(slotId = slot, productId = ln.productId, customLabel = tag, qtyMilli = ln.qtyMilli, unitPricePaise = ln.liveUnitPricePaise, overrideLineTotalPaise = ln.lineTotalPaise, updatedAt = now))
         }
+        prefs.edit().putString("park_alias_$slot", sum.buyerAlias.ifBlank { "Order" }).apply()
         _activePosSlot.value = slot; clearPackingSession()
-        _statusMessage.value = "Parked ${sum.buyerAlias.ifBlank { "Order" }} (${activeLines.size}) → POS Slot $slot"
+        _statusMessage.value = "Parked ${sum.buyerAlias.ifBlank { "Order" }} (${activeLines.size}) → Slot $slot"
+    }
+    fun parkedSlotAlias(slotId: String): String =
+        prefs.getString("park_alias_$slotId", "").orEmpty()
+
+    fun discardParkedSlot(slotId: String) = viewModelScope.launch {
+        allPosDrafts.value.filter { it.slotId == slotId }.forEach { dao.deletePosDraftById(it.id) }
+        prefs.edit().remove("park_alias_$slotId").apply()
+        _statusMessage.value = "Cleared parked Slot $slotId"
+    }
+
+    fun resumeParkedSlotToPacking(slotId: String) = viewModelScope.launch {
+        val drafts = allPosDrafts.value.filter { it.slotId == slotId && it.productId > 0 && it.qtyMilli > 0L }
+        if (drafts.isEmpty()) { prefs.edit().remove("park_alias_$slotId").apply(); return@launch }
+        val masterMap = dao.getAllMasterProducts().associateBy { it.productId }
+        val sellerMap = dao.getAllSellerItems().associateBy { it.productId }
+        val otherRes = AccountingMath.aggregateReservedByProductTier(
+            allPosDrafts.value.filter { it.slotId != slotId }.map { r ->
+                val tk = if (r.productId > 0 && r.customLabel.startsWith("@T:")) r.customLabel.removePrefix("@T:").take(1) else "A"
+                Triple(r.productId, tk, r.qtyMilli)
+            }
+        )
+        val lines = drafts.mapNotNull { d ->
+            val master = masterMap[d.productId] ?: return@mapNotNull null
+            val si = sellerMap[d.productId]
+            val g = if (d.customLabel.startsWith("@T:")) d.customLabel.removePrefix("@T:").take(1) else "A"
+            val pt = EmojiVisualCodec.decode(si?.varietyTag.orEmpty(), si?.stockQtyMilli ?: 0L)
+            val slotUnit = EmojiVisualCodec.slotUnitFor(pt, g, master.defaultUnit)
+            val isFixed = com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.isFixedPackUnit(slotUnit)
+            val reqQ = if (isFixed) com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.sanitizeQtyMilliForUnit(d.qtyMilli, slotUnit) else d.qtyMilli
+            val enabled = si != null && si.isEnabled && si.stockStatus > 0 && EmojiVisualCodec.isTierAvail(pt, g)
+            val isTracked = pt.hasTrackedTierStock || (si?.stockQtyMilli ?: 0L) > 0L
+            val rawCap = if (si == null) 0L else EmojiVisualCodec.tierStockMilli(pt, g, si.stockQtyMilli)
+            val stockCap = if (!isTracked) reqQ else (rawCap - (otherRes[d.productId to g] ?: 0L)).coerceAtLeast(0L)
+            val clampedRaw = when { !enabled -> 0L; !isTracked -> reqQ; stockCap <= 0L -> 0L; reqQ > stockCap -> stockCap; else -> reqQ }
+            val clampedQty = if (isFixed && clampedRaw > 0L) (clampedRaw / 1000L) * 1000L else clampedRaw
+            val status = when { !enabled || clampedQty <= 0L -> LineStatus.SOLD_OUT_OR_HIDDEN; clampedQty < reqQ -> LineStatus.PARTIAL_CLAMPED; else -> LineStatus.OK }
+            val uPrice = if (d.unitPricePaise > 0L) d.unitPricePaise else (si?.pricePaise ?: 0L)
+            val lineTotal = if (status == LineStatus.SOLD_OUT_OR_HIDDEN) 0L else SellerOperationsEngine.computeLinePaise(clampedQty, uPrice)
+            val effCost = if (si != null) SellerOperationsEngine.effectiveSlotCostPaise(si.costPricePaise, slotUnit, master.defaultUnit) else 0L
+            val lineCogs = if (status == LineStatus.SOLD_OUT_OR_HIDDEN) 0L else SellerOperationsEngine.computeLinePaise(clampedQty, effCost)
+            val gTag = if (g != "A") " [T:$g]" else ""
+            CounterPackingLine(master.productId, master.nameEn + gTag, master.nameTa + gTag, slotUnit, clampedQty, uPrice, lineTotal, lineCogs, status, reqQ, stockCap, false, tierKey = g)
+        }
+        val alias = parkedSlotAlias(slotId).ifBlank { "Slot $slotId" }
+        drafts.forEach { dao.deletePosDraftById(it.id) }
+        prefs.edit().remove("park_alias_$slotId").apply()
+        _lastReceiptQr.value = null; _lastReceiptQrFrames.value = emptyList()
+        _packingSummary.value = CounterPackingSummary(
+            isWrongShop = false, buyerAlias = alias, lines = lines,
+            activeBillPaise = lines.sumOf { it.lineTotalPaise }, totalCogsPaise = lines.sumOf { it.lineCogsPaise },
+            unavailableCount = lines.count { it.status == LineStatus.SOLD_OUT_OR_HIDDEN },
+            clampedCount = lines.count { it.status == LineStatus.PARTIAL_CLAMPED },
+            buyerMobile = "", buyerArea = "", buyerLangCode = activeLangCode()
+        )
+        _statusMessage.value = "Resumed $alias (${lines.size})"
     }
     fun confirmCounterOrderPacked(collectedRs: Double? = null, payMode: String = "CASH", cashRs: Double? = null, upiRs: Double? = null, varReason: String = "EXACT", utr: String = "") {
         val sum = _packingSummary.value ?: return; val p = sellerProfile.value ?: return; if (sum.isWrongShop || sum.activeBillPaise <= 0L) return

@@ -351,7 +351,7 @@ fun MecheriRootApp(
                                         { it -> vm.addPackingLine(it) },
                                         vm::editPackingLine,
                                         vm::deletePackingLine,
-                                        onParkOrder = {},
+                                        onParkOrder = { vm.parkPackingSessionToPos(); selectedTab = 0 },
                                         onEditPackingLineWithTier = { pid, tk, q, p -> vm.editPackingLine(pid, q, p, tk) },
                                         onDeletePackingLineWithTier = { pid, tk -> vm.deletePackingLine(pid, tk) },
                                         receiptQrFrames = lastReceiptQrFrames
@@ -362,6 +362,34 @@ fun MecheriRootApp(
                                         var sellerToolsOpen by remember { mutableStateOf(false) }
                                         var showSellerVoiceSheet by remember { mutableStateOf(false) }
                                         val sellerSttCorpus = remember(appCtx) { com.mecheri636.offline.domain.TamilTanglishCorpusLoader.loadFromAssets(appCtx) }
+                                        val allPosDrafts by vm.allPosDrafts.collectAsStateWithLifecycle()
+                                        val parkedBySlot = remember(allPosDrafts) {
+                                            allPosDrafts.filter { it.productId > 0 && it.qtyMilli > 0L }.groupBy { it.slotId }.toSortedMap()
+                                        }
+                                        if (parkedBySlot.isNotEmpty()) {
+                                            val orgStr = com.mecheri636.offline.ui.catalog.PanIndiaStrings.orgCurrent()
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("⏸ ${orgStr.parked}:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false)
+                                                parkedBySlot.forEach { (sid, rows) ->
+                                                    val totP = rows.sumOf { it.overrideLineTotalPaise ?: com.mecheri636.offline.domain.SellerOperationsEngine.computeLinePaise(it.qtyMilli, it.unitPricePaise) }
+                                                    val alias = vm.parkedSlotAlias(sid).ifBlank { "${orgStr.slot} $sid" }
+                                                    FilterChip(
+                                                        selected = true,
+                                                        onClick = { vm.resumeParkedSlotToPacking(sid) },
+                                                        label = { Text("$alias (${rows.size}) • ${com.mecheri636.offline.ui.catalog.CatalogFilterEngine.formatRs(totP)}", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) },
+                                                        trailingIcon = {
+                                                            IconButton(onClick = { vm.discardParkedSlot(sid) }, modifier = Modifier.size(22.dp)) {
+                                                                Text("✕", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                                                            }
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
                                         val activeTypes = remember(prof.shopType) { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.parseCodes(prof.shopType) }
                                         val shopFilteredSeller = remember(rawSellerItems, prof.shopType) { rawSellerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(prof.shopType, it.categoryCode, it.productId) } }
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
