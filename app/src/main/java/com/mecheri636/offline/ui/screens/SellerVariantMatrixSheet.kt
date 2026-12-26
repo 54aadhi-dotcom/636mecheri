@@ -355,11 +355,10 @@ fun SellerVariantMatrixDialog(
                                                         maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
-                                                    val stockTxt = if (!v.stockTracked) {
-                                                        PanIndiaStrings.biText("Always Available", "எப்போதும் இருக்கு")
+                                                    val stockTxt = if (v.isAvailable) {
+                                                        PanIndiaStrings.biText("ON • Available", "ON • உள்ளது")
                                                     } else {
-                                                        val qtyFmt = ProductVariantEngine.formatNetMeasure(v.stockQtyMilli, spec.measure)
-                                                        PanIndiaStrings.biText("Stock: $qtyFmt", "ஸ்டாக்: $qtyFmt")
+                                                        PanIndiaStrings.biText("OFF • Hidden", "OFF • மறைவு")
                                                     }
                                                     Text(
                                                         text = "${subTypeTitle(sub)} • $stockTxt",
@@ -385,13 +384,13 @@ fun SellerVariantMatrixDialog(
                                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                         TextButton(
                                                             onClick = { loadForEdit(v) },
-                                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                                            modifier = Modifier.height(26.dp)
+                                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                            modifier = Modifier.defaultMinSize(minHeight = 34.dp)
                                                         ) { Text("✎", fontSize = 12.sp) }
                                                         TextButton(
                                                             onClick = { onDeleteVariant(v.variantCode) },
-                                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                                            modifier = Modifier.height(26.dp)
+                                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                            modifier = Modifier.defaultMinSize(minHeight = 34.dp)
                                                         ) { Text("✕", color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                                                     }
                                                 }
@@ -572,38 +571,7 @@ fun SellerVariantMatrixDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = PanIndiaStrings.biText("Track Stock Count", "ஸ்டாக் கணக்கிடு"),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Switch(checked = stockTracked, onCheckedChange = { stockTracked = it })
-                            }
-
-                            if (stockTracked) {
-                                OutlinedTextField(
-                                    value = stockQtyStr,
-                                    onValueChange = { stockQtyStr = cleanDecimalInput(it) },
-                                    label = {
-                                        Text(
-                                            if (packMode == VariantPackMode.LOOSE_WEIGHT) {
-                                                PanIndiaStrings.biText("Stock Qty (kg / L)", "ஸ்டாக் (kg / L)")
-                                            } else {
-                                                PanIndiaStrings.biText("Stock Packs / Bales", "ஸ்டாக் எண்ணிக்கை")
-                                            }
-                                        )
-                                    },
-                                    keyboardOptions = decKb,
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = PanIndiaStrings.biText("Available Today", "இன்று கையிருப்பு உள்ளது"),
+                                    text = PanIndiaStrings.biText("Available (ON / OFF)", "கிடைக்கும் (ON / OFF)"),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Switch(checked = isAvailable, onCheckedChange = { isAvailable = it })
@@ -617,11 +585,6 @@ fun SellerVariantMatrixDialog(
                                     } else {
                                         1
                                     }
-                                    val sMilli = if (stockTracked) {
-                                        ((stockQtyStr.toDoubleOrNull() ?: 0.0) * 1000.0).roundToLong().coerceAtLeast(0L)
-                                    } else {
-                                        0L
-                                    }
                                     onSaveVariant(
                                         editCode,
                                         subType.code,
@@ -632,8 +595,8 @@ fun SellerVariantMatrixDialog(
                                         netMilli.coerceAtLeast(1L),
                                         pCount,
                                         parsedPrice.coerceAtLeast(0L),
-                                        stockTracked,
-                                        sMilli,
+                                        false,
+                                        0L,
                                         isAvailable
                                     )
                                     resetFormForNew()

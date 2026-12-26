@@ -253,10 +253,32 @@ fun SellerEditItemDialog(
                     }
                 }
 
-                // Compact Module Tabs: Selling ₹ (Default) | Stock | Bulk ₹ ↔ %
+                // Simple ON / OFF Availability Switch (Pure Data Sharing - No Stock Counts)
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+                        Arrangement.SpaceBetween,
+                        Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (outToday) "⛔ ${C.outToday}" else "✅ ${C.inStock}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(checked = !outToday, onCheckedChange = { inStk -> outToday = !inStk })
+                    }
+                }
+
+                // Compact Module Tabs: Selling ₹ (Default) | Bulk ₹ ↔ %
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(openTab == "PRICE", { openTab = "PRICE" }, { Text("🏷️ ${C.sellingRs}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
-                    FilterChip(openTab == "STOCK", { openTab = "STOCK" }, { Text("📦 ${C.stockQty}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
                     FilterChip(openTab == "BULK", { openTab = "BULK" }, { Text("📦 ${C.bulkOffer}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
                 }
 
@@ -572,42 +594,7 @@ fun SellerEditItemDialog(
                             }
                         }
 
-                        "STOCK" -> Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                                    Text(if (outToday) "⛔ ${C.outToday}" else "✅ ${C.inStock}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Switch(checked = !outToday, onCheckedChange = { inStk -> outToday = !inStk })
-                                }
-                                OutlinedTextField(
-                                    value = stockInput,
-                                    onValueChange = { raw ->
-                                        val cl = cleanBlankDec(raw)
-                                        stockInput = cl
-                                        val m = ((cl.toDoubleOrNull() ?: 0.0) * 1000.0).roundToLong().coerceAtLeast(0L)
-                                        updateSlot(selectedSlot.key) { it.copy(stockMilli = m, isAvail = if (m > 0L) true else it.isAvail) }
-                                    },
-                                    label = { Text("${C.optionPrefix} ${EmojiVisualCodec.slotIndexOf(selectedSlot.key) + 1} ${C.stockQty} ($activeUnit)") },
-                                    keyboardOptions = decKb,
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    listOf(1, 5, 10, 25, 50).forEach { q ->
-                                        AssistChip(
-                                            onClick = {
-                                                stockInput = "$q"
-                                                updateSlot(selectedSlot.key) { it.copy(stockMilli = q * 1000L, isAvail = true) }
-                                            },
-                                            label = { Text("$q $activeUnit", fontSize = 10.sp) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        "STOCK" -> Unit
 
                         "BULK" -> Surface(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -698,35 +685,29 @@ fun SellerEditItemDialog(
                     TextButton(onDismiss) { Text(L.cancel) }
                     Button(
                         onClick = {
-                            val tracked = slots.any { it.stockMilli > 0L } || initPt.hasTrackedTierStock
-                            val liveTotMilli = slots.filter { it.isAvail }.sumOf { it.stockMilli.coerceAtLeast(0L) }
+                            val cleanSlots = slots.map { it.copy(stockMilli = 0L) }
                             val encoded = EmojiVisualCodec.encodeV2(
-                                variety = slots.firstOrNull { it.key == "A" }?.label.orEmpty(),
-                                slots = slots,
+                                variety = cleanSlots.firstOrNull { it.key == "A" }?.label.orEmpty(),
+                                slots = cleanSlots,
                                 s2MinKg = s2MinStr.toDoubleOrNull() ?: 0.0,
                                 s2Pct = (s2PctStr.toIntOrNull() ?: 0).coerceIn(0, 100),
-                                tracked = tracked
+                                tracked = false
                             )
-                            slots.forEach { s ->
+                            cleanSlots.forEach { s ->
                                 if (s.label.isNotBlank()) LocalSlotLabelStore.rememberForCategory(ctx, item.categoryCode, s.label)
                             }
-                            val primary = slots.firstOrNull { it.isAvail && it.directPaise > 0L }
-                                ?: slots.firstOrNull { it.directPaise > 0L }
-                                ?: slots.first()
+                            val primary = cleanSlots.firstOrNull { it.isAvail && it.directPaise > 0L }
+                                ?: cleanSlots.firstOrNull { it.directPaise > 0L }
+                                ?: cleanSlots.first()
                             val finalSellRs = primary.directPaise / 100.0
                             val preservedCostRs = item.costPricePaise / 100.0
-                            val finalSt = when {
-                                outToday || slots.none { it.isAvail } -> 0
-                                tracked && liveTotMilli <= 0L -> 0
-                                tracked && liveTotMilli <= 2000L -> 2
-                                else -> 1
-                            }
+                            val finalSt = if (outToday || cleanSlots.none { it.isAvail }) 0 else 1
                             val b1MinD = b1MinStr.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                             val b1PrD = b1PrStr.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                             if (onSaveWithWaste != null) {
-                                onSaveWithWaste(finalSellRs, preservedCostRs, primary.key, finalSt, liveTotMilli / 1000.0, b1MinD, b1PrD, encoded, emptyList())
+                                onSaveWithWaste(finalSellRs, preservedCostRs, primary.key, finalSt, 0.0, b1MinD, b1PrD, encoded, emptyList())
                             } else {
-                                onSave(finalSellRs, preservedCostRs, primary.key, finalSt, liveTotMilli / 1000.0, b1MinD, b1PrD, encoded)
+                                onSave(finalSellRs, preservedCostRs, primary.key, finalSt, 0.0, b1MinD, b1PrD, encoded)
                             }
                             onDismiss()
                         }

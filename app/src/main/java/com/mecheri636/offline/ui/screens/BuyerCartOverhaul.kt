@@ -92,7 +92,7 @@ internal fun BuyerCartInteractiveRow(
             SellerOperationsEngine.computeLinePaise(ln.qtyMilli, uP)
         }
     }
-    val tracked = !isHomeList && (pt.hasTrackedTierStock || (prod?.stockQtyMilli ?: 0L) > 0L)
+    val tracked = false
     val name = prod?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#${ci.productId}"
 
     fun syncAfterTierEdit(newTotalMilli: Long, tierKeyForPrice: String) {
@@ -278,7 +278,7 @@ internal fun BuyerCartEditDialog(
     val pt = remember(prod?.varietyTag, prod?.stockQtyMilli) {
         EmojiVisualCodec.decode(prod?.varietyTag.orEmpty(), prod?.stockQtyMilli ?: 0L)
     }
-    val tracked = !isHomeList && (pt.hasTrackedTierStock || (prod?.stockQtyMilli ?: 0L) > 0L)
+    val tracked = false
     val visibleSlots = remember(prod?.productId, baseP, prod?.varietyTag, prod?.stockQtyMilli) {
         if (prod != null) BuyerSlotPickerMath.visibleShopSlots(prod, pt)
         else listOf(BuyerSlotPickerMath.BuyerSlotSummary("A", "", defaultUnit, baseP, 0L, true, 0L, baseP, 0L, false))

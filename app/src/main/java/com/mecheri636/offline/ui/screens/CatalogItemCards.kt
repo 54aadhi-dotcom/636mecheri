@@ -374,10 +374,7 @@ internal fun CompactProductRow(
                     role == UserRole.BUYER && item.pricePaise == 0L -> "$rowHomeWord • ${item.unit}"
                     pt.isV2 -> buildString {
                         append(ratePrev ?: priceStr)
-                        if (pt.hasTrackedTierStock) {
-                            val mStk = EmojiVisualCodec.mixedUnitStockSummary(pt, item.unit)
-                            if (mStk.isNotEmpty()) append(" • $mStk")
-                        }
+                        // Pure Data Sharing: no stock numbers shown on catalog cards
                         if (item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) {
                             append(" • 📦${CatalogFilterEngine.formatQty(item.bulkMinQtyMilli, item.unit)}+")
                         }
@@ -385,13 +382,8 @@ internal fun CompactProductRow(
                     else -> buildString {
                         append(ratePrev ?: priceStr)
                         val live = EmojiVisualCodec.ALL_TIERS.filter { EmojiVisualCodec.isTierAvail(pt, it.key) }
-                        if (item.pricePaise > 0L && (pt.hasTrackedTierStock || live.size > 1)) {
-                            append(
-                                " • " + live.joinToString(" ") { tu ->
-                                    val s = EmojiVisualCodec.tierStockMilli(pt, tu.key, item.stockQtyMilli)
-                                    if (pt.hasTrackedTierStock) "${tu.icon}:${CatalogFilterEngine.formatQty(s, item.unit)}" else tu.icon
-                                }
-                            )
+                        if (item.pricePaise > 0L && live.size > 1) {
+                            append(" • " + live.joinToString(" ") { tu -> tu.icon })
                         }
                         if (item.bulkMinQtyMilli > 0L && item.bulkPricePaise > 0L) {
                             append(" • 📦${CatalogFilterEngine.formatQty(item.bulkMinQtyMilli, item.unit)}+")
@@ -646,7 +638,7 @@ internal fun ExpandedProductDetailPanel(
                 }
             } else {
                 // Scanned Shop: 10-Slot Brand-Free Bidirectional Picker (By ₹ Coins <-> By Qty + Save ₹ + Voice)
-                val tracked = pt.hasTrackedTierStock || item.stockQtyMilli > 0L
+                val tracked = false
                 val storeVer by BuyerMultiTierCartStore.version.collectAsState()
                 val budgetP by BuyerCashBudgetStore.budgetPaise.collectAsState()
                 val cartTotP by BuyerCashBudgetStore.cartTotalPaise.collectAsState()

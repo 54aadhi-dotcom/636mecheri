@@ -321,8 +321,8 @@ fun BuyerVariantPickerDialog(
                             val curQty = cartLine?.qtyMilli ?: 0L
                             val isLockRs = cartLine?.billingLockMode == VariantBillingLock.LOCK_RUPEE.name &&
                                 (cartLine.targetRupeesPaise > 0L)
-                            val isSoldOut = !spec.isAvailable || (spec.stockTracked && spec.stockQtyMilli <= 0L)
-                            val maxAvail = if (spec.stockTracked) spec.stockQtyMilli.coerceAtLeast(0L) else Long.MAX_VALUE
+                            val isSoldOut = !spec.isAvailable
+                            val maxAvail = Long.MAX_VALUE
                             val packLbl = ProductVariantEngine.formatPackSpecLabel(spec)
                             val titleText = listOf(spec.brandName, packLbl, spec.variantStyle)
                                 .filter { it.isNotBlank() }
@@ -387,10 +387,7 @@ fun BuyerVariantPickerDialog(
                                                 val sv = ProductVariantEngine.formatPaiseCompact(comp.savingsVsRefPaise)
                                                 metaParts.add(PanIndiaStrings.biText("Save ₹$sv", "₹$sv மிச்சம்"))
                                             }
-                                            if (spec.stockTracked && !isSoldOut) {
-                                                val stFmt = ProductVariantEngine.formatOrderQty(spec.stockQtyMilli, spec)
-                                                metaParts.add(PanIndiaStrings.biText("Left: $stFmt", "இருப்பு: $stFmt"))
-                                            }
+                                            // Pure Data Sharing: no stock count badge
                                             if (metaParts.isNotEmpty()) {
                                                 Text(
                                                     text = metaParts.joinToString(" • "),
