@@ -211,7 +211,22 @@ fun SimpleBuyerCartScreen(
             return com.mecheri636.offline.ui.catalog.CatalogFilterEngine.formatQty(vl.qtyMilli, prod?.unit ?: "kg")
         }
         if (vLines.size > 1) return "${vLines.size}×"
-        return com.mecheri636.offline.ui.catalog.CatalogFilterEngine.formatQty(ci.qtyMilli, prod?.unit ?: "kg")
+        val baseUnit = prod?.unit ?: "kg"
+        if (prod != null) {
+            val pt = com.mecheri636.offline.ui.catalog.EmojiVisualCodec.decode(prod.varietyTag, prod.stockQtyMilli)
+            val tierLines = com.mecheri636.offline.ui.catalog.BuyerMultiTierCartStore.resolveLines(ctx, ci)
+            if (tierLines.size == 1) {
+                val ln = tierLines.first()
+                val slotUnit = com.mecheri636.offline.ui.catalog.EmojiVisualCodec.slotUnitFor(pt, ln.tierKey, baseUnit)
+                return com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(ln.qtyMilli, slotUnit)
+            }
+            if (tierLines.size > 1) {
+                val first = tierLines.first()
+                val firstUnit = com.mecheri636.offline.ui.catalog.EmojiVisualCodec.slotUnitFor(pt, first.tierKey, baseUnit)
+                return "${com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(first.qtyMilli, firstUnit)} +${tierLines.size - 1}"
+            }
+        }
+        return com.mecheri636.offline.ui.catalog.CatalogFilterEngine.formatQty(ci.qtyMilli, baseUnit)
     }
 
     val needsFixCount = remember(cartItems, catalogMap, shopVariantsByProduct, cartVariantsByProduct, isHomeList, gradeTick) {
