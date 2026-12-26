@@ -272,15 +272,14 @@ fun AdminControlPanelScreen(
                                 modifier = Modifier.padding(8.dp)
                             )
                         }
+                        val copiedMsg = PanIndiaStrings.biText("Copied full crash log to clipboard!", "முழு crash பதிவு நகலெடுக்கப்பட்டது!")
+                        val noLogMsg = PanIndiaStrings.biText("No crash log to copy.", "நகலெடுக்கப் பதிவு இல்லை.")
+                        val clearedMsg = PanIndiaStrings.biText("Crash log cleared.", "பதிவு அழிக்கப்பட்டது.")
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = {
                                     val copied = com.mecheri636.offline.security.OfflineCrashGuard.copyLastCrashToClipboard(ctx)
-                                    exportMsg = if (copied) {
-                                        PanIndiaStrings.biText("Copied full crash log to clipboard!", "முழு crash பதிவு நகலெடுக்கப்பட்டது!")
-                                    } else {
-                                        PanIndiaStrings.biText("No crash log to copy.", "நகலெடுக்கப் பதிவு இல்லை.")
-                                    }
+                                    exportMsg = if (copied) copiedMsg else noLogMsg
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -290,7 +289,7 @@ fun AdminControlPanelScreen(
                                 onClick = {
                                     com.mecheri636.offline.security.OfflineCrashGuard.clearLastCrash(ctx)
                                     crashText = null
-                                    exportMsg = PanIndiaStrings.biText("Crash log cleared.", "பதிவு அழிக்கப்பட்டது.")
+                                    exportMsg = clearedMsg
                                 },
                                 modifier = Modifier.weight(0.6f)
                             ) {
