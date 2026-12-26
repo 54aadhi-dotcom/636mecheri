@@ -391,7 +391,45 @@ fun MultiViewCatalogBrowser(
             }
         }
 
-        if (displayItems.isEmpty()) {
+        val safeDisplayItems = remember(displayItems) { displayItems.distinctBy { it.productId } }
+        val isGridMode = filter.viewMode != ViewMode.ACCORDION_HEADERS && filter.viewMode != ViewMode.COMPACT_LIST
+        val inlineGridItem = remember(safeDisplayItems, expandedId, isGridMode, customization.expandStyle) {
+            if (isGridMode && customization.expandStyle == ExpandStyle.INLINE_EXPAND && expandedId != null) {
+                safeDisplayItems.firstOrNull { it.productId == expandedId }
+            } else null
+        }
+
+        inlineGridItem?.let { item ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .heightIn(max = 300.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    ExpandedProductDetailPanel(
+                        item = item,
+                        role = role,
+                        largeIconDp = if (customization.iconDensity == IconDensity.MEDIUM) 76 else 52,
+                        onSellerToggleEnable = onSellerToggleEnable,
+                        onSellerEditItem = onSellerEditItem,
+                        onBuyerSetQty = onBuyerSetQty,
+                        onBuyerHideItem = onBuyerHideItem,
+                        onClose = { expandedId = null }
+                    )
+                }
+            }
+        }
+
+        if (safeDisplayItems.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(
                     if (role == UserRole.SELLER && filter.sellerShowAddedOnly && items.isEmpty())
@@ -405,7 +443,7 @@ fun MultiViewCatalogBrowser(
             Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(hideKb).then(pinchMod)) {
                 when (filter.viewMode) {
                     ViewMode.ACCORDION_HEADERS -> AccordionHeadersBrowser(
-                        CatalogFilterEngine.groupByCategory(displayItems),
+                        CatalogFilterEngine.groupByCategory(safeDisplayItems),
                         role,
                         customization,
                         expandedId,
@@ -423,7 +461,7 @@ fun MultiViewCatalogBrowser(
                         contentPadding = PaddingValues(bottom = 76.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(displayItems, key = { it.productId }, contentType = { it.categoryCode }) { it ->
+                        items(safeDisplayItems, key = { it.productId }, contentType = { "COMPACT_ROW" }) { it ->
                             CompactProductRow(
                                 it, role, customization, expandedId == it.productId,
                                 { onTap(it) }, onSellerToggleEnable, onSellerEditItem,
@@ -441,10 +479,9 @@ fun MultiViewCatalogBrowser(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(
-                            items = displayItems,
+                            items = safeDisplayItems,
                             key = { it.productId },
-                            span = { item -> GridItemSpan(if (expandedId == item.productId) maxLineSpan else 1) },
-                            contentType = { if (expandedId == it.productId) "EXPANDED_CARD" else it.categoryCode }
+                            contentType = { "GRID_CARD" }
                         ) { it ->
                             GridProductCard(
                                 item = it,
@@ -456,7 +493,7 @@ fun MultiViewCatalogBrowser(
                                 onSellerEditItem = onSellerEditItem,
                                 onBuyerSetQty = onBuyerSetQty,
                                 onSellerQuickPriceDelta = onSellerQuickPriceDelta,
-                                isExpanded = expandedId == it.productId,
+                                isExpanded = expandedId == it.productId && customization.expandStyle == ExpandStyle.INLINE_EXPAND,
                                 onBuyerHideItem = onBuyerHideItem,
                                 onCloseExpand = { expandedId = null }
                             )

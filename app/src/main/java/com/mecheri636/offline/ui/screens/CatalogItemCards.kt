@@ -466,9 +466,9 @@ internal fun GridProductCard(
     }
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = if (isExpanded) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            if (isExpanded) 1.5.dp else 1.dp,
+            if (isExpanded) 2.dp else 1.dp,
             if (isExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
         ),
         modifier = Modifier
@@ -476,18 +476,6 @@ internal fun GridProductCard(
             .alpha(if (unavail) 0.45f else 1f)
             .combinedClickable(onClick = onTap, onLongClick = { if (role == UserRole.SELLER) onSellerEditItem(item) else onTap() })
     ) {
-        if (isExpanded) {
-            ExpandedProductDetailPanel(
-                item = item,
-                role = role,
-                largeIconDp = if (customization.iconDensity == IconDensity.MEDIUM) 80 else 56,
-                onSellerToggleEnable = onSellerToggleEnable,
-                onSellerEditItem = onSellerEditItem,
-                onBuyerSetQty = onBuyerSetQty,
-                onBuyerHideItem = onBuyerHideItem,
-                onClose = onCloseExpand
-            )
-        } else {
         Column(Modifier.fillMaxWidth().padding(if (mini) 5.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             ProductVectorIcon(item.productId, item.nameEn, gridIconDp, item.categoryCode, item.nameTa, item.iconResName)
             Spacer(Modifier.height(3.dp))
@@ -521,7 +509,6 @@ internal fun GridProductCard(
             } else if (role == UserRole.BUYER && !unavail) {
                 InPlaceBuyerStepper(item, mini, onBuyerSetQty, onTap)
             }
-        }
         }
     }
 }

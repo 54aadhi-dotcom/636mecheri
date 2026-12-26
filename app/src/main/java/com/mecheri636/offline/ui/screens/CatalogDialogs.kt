@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -194,6 +195,8 @@ fun FilterDialog(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val parentNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val safeBottomPadding = maxOf(parentNavBottom, 48.dp)
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val sheetHeightDp = (screenHeightDp * 0.80f).dp.coerceIn(380.dp, 680.dp)
     val langCode = LocalIndiaLang.current.code
 
     var draft by remember(filter) { mutableStateOf(filter) }
@@ -303,7 +306,7 @@ fun FilterDialog(
     // Dynamically keep only categories/diets/units that match active filters (or are currently selected)
     val visibleCategories = remember(categoryOptions, categoryCounts, draft.selectedCategories, allItems) {
         if (allItems.isEmpty()) categoryOptions
-        else categoryOptions.filter { (categoryCounts[it.code] ?: 0) > 0 || it.code in draft.selectedCategories }
+        else categoryOptions.filter { (categoryCounts[it.code] ?: 0) > 0 || it.code in draft.selectedCategories }.distinctBy { it.code }
     }
     val visibleDiets = remember(dietCounts, draft.selectedDiets, allItems) {
         val allD = DietFilter.values().toList()
@@ -312,7 +315,7 @@ fun FilterDialog(
     }
     val visibleUnits = remember(unitOptions, unitCounts, draft.selectedUnits, allItems) {
         if (allItems.isEmpty()) unitOptions
-        else unitOptions.filter { (unitCounts[it] ?: 0) > 0 || it in draft.selectedUnits }
+        else unitOptions.filter { (unitCounts[it] ?: 0) > 0 || it in draft.selectedUnits }.distinct()
     }
 
     fun badgeForTab(tab: FilterFacetTab): Int = when (tab) {
@@ -333,8 +336,7 @@ fun FilterDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.86f)
-                .imePadding()
+                .height(sheetHeightDp)
         ) {
             // Clean Top Header (no duplicate Clear All button — Reset lives in footer)
             Row(
@@ -459,6 +461,7 @@ fun FilterDialog(
                         .weight(0.66f)
                         .fillMaxHeight()
                 ) {
+                    key(activeTab) {
                     when (activeTab) {
                         FilterFacetTab.CATEGORY -> {
                             val filteredCats = remember(visibleCategories, catQuery, categorySearchIndex) {
@@ -869,6 +872,7 @@ fun FilterDialog(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
