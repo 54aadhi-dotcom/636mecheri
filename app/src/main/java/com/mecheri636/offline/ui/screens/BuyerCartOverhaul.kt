@@ -551,7 +551,7 @@ internal fun BuyerCartEditDialog(
                                             qtyStr = fmtDisp(c, gramsMode)
                                             if (pP > 0L) rsStr = SellerSlotEditorMath.formatPaiseCompact(pP)
                                         }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp), modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
-                                            Text(if (pP > 0L) "$lbl · ₹${SellerSlotEditorMath.formatPaiseCompact(pP)}" else lbl, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text(if (pP > 0L) "$lbl · ₹${SellerSlotEditorMath.formatPaiseCompact(pP)}" else lbl, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                         }
                                     }
                                 }

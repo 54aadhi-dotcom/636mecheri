@@ -290,7 +290,7 @@ fun MecheriRootApp(
                             TopAppBar(
                                 title = {
                                     Column {
-                                        Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, softWrap = false)
+                                        Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                         Text(
                                             if (role == UserRole.SELLER) uiStr.seller else uiStr.buyer,
                                             style = MaterialTheme.typography.labelSmall,
@@ -309,12 +309,12 @@ fun MecheriRootApp(
                                     )
                                     FilledTonalButton(
                                         onClick = { vm.toggleRole(); selectedTab = 0 },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                        modifier = Modifier.height(34.dp).padding(end = 6.dp)
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(34.dp).padding(end = 4.dp)
                                     ) {
-                                        Icon(Icons.Default.SwapHoriz, null, Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(if (role == UserRole.SELLER) uiStr.buyer else uiStr.seller, fontSize = 12.sp, maxLines = 1)
+                                        Icon(Icons.Default.SwapHoriz, null, Modifier.size(14.dp))
+                                        Spacer(Modifier.width(3.dp))
+                                        Text(if (role == UserRole.SELLER) uiStr.buyer else uiStr.seller, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             )

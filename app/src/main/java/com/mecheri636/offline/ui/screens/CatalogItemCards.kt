@@ -873,7 +873,7 @@ internal fun ExpandedProductDetailPanel(
                                 modifier = Modifier.defaultMinSize(minHeight = 40.dp)
                             ) {
                                 val chipTxt = if (effP > 0L) "$lbl · ₹${SellerSlotEditorMath.formatPaiseCompact(pP)}" else lbl
-                                Text(chipTxt, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(chipTxt, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
                     }

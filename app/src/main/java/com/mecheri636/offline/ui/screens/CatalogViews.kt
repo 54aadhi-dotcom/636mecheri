@@ -400,7 +400,7 @@ fun MultiViewCatalogBrowser(
                     )
                     ViewMode.COMPACT_LIST -> LazyColumn(
                         state = listState,
-                        contentPadding = PaddingValues(bottom = 8.dp),
+                        contentPadding = PaddingValues(bottom = 76.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(displayItems, key = { it.productId }, contentType = { it.categoryCode }) { it ->
@@ -415,7 +415,7 @@ fun MultiViewCatalogBrowser(
                     else -> LazyVerticalGrid(
                         columns = GridCells.Fixed(span),
                         state = gridState,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(start = 10.dp, top = 6.dp, end = 10.dp, bottom = 76.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxSize()

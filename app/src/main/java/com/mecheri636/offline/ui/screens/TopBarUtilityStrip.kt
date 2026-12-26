@@ -36,7 +36,7 @@ data class TopBarToolItem(
 fun TopBarUtilityStrip(
     items: List<TopBarToolItem>,
     modifier: Modifier = Modifier,
-    stripWidth: Dp = 114.dp
+    stripWidth: Dp = 96.dp
 ) {
     val scrollState = rememberScrollState()
     val canScrollLeft = scrollState.value > 0
@@ -64,7 +64,7 @@ fun TopBarUtilityStrip(
                     IconButton(
                         onClick = item.onClick,
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(38.dp)
                             .semantics { contentDescription = item.label }
                     ) {
                         Text(item.icon, fontSize = 16.sp)
