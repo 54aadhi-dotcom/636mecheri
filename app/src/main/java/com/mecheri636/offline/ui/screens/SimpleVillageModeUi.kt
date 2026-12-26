@@ -140,17 +140,143 @@ fun SimpleBuyerCartScreen(
     var editTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }
     var swapTarget by remember { mutableStateOf<BuyerCartItemEntity?>(null) }
     var showQrBox by remember { mutableStateOf(true) }
+    val langCode = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code
+    val O = PanIndiaStrings.orgCurrent()
     var search by remember { mutableStateOf("") }
     var selLetter by remember { mutableStateOf<String?>(null) }
+    var statusFilter by remember { mutableStateOf(com.mecheri636.offline.domain.BuyerCartFilter.ALL) }
+    var sortMode by remember { mutableStateOf(com.mecheri636.offline.domain.OrderSortMode.CATEGORY) }
+    var groupByCategory by remember { mutableStateOf(true) }
+    var showWheel by remember { mutableStateOf(false) }
+    var compactMode by remember { mutableStateOf(false) }
+    var wheelIds by remember { mutableStateOf<Set<Int>?>(null) }
+    var collapsedCats by remember { mutableStateOf(emptySet<String>()) }
+    var expandedCompactIds by remember { mutableStateOf(emptySet<Int>()) }
 
-    val letters = remember(cartItems, catalogMap) {
-        AZIndexHelper.letterCounts(cartItems, { catalogMap[it.productId]?.nameEn ?: "#${it.productId}" }, { catalogMap[it.productId]?.nameTa ?: "" })
-    }
-    val sortedCart = remember(cartItems, catalogMap, search, selLetter) {
-        AZIndexHelper.filterAndSortAZ(cartItems, selLetter, search, { catalogMap[it.productId]?.nameEn ?: "#${it.productId}" }, { catalogMap[it.productId]?.nameTa ?: "" })
+    fun cartItemTotalPaise(ci: BuyerCartItemEntity): Long {
+        if (ci.productId in heldCartIds) return 0L
+        val vLines = if (isHomeList) emptyList() else cartVariantsByProduct[ci.productId].orEmpty().filter { it.qtyMilli > 0L }
+        val shopVars = shopVariantsByProduct[ci.productId].orEmpty()
+        return if (vLines.isNotEmpty() && shopVars.isNotEmpty()) {
+            vLines.sumOf { vl ->
+                val sv = shopVars.firstOrNull { it.variantCode == vl.variantCode }
+                if (sv == null || !sv.isAvailable) 0L
+                else if (vl.billingLockMode == VariantBillingLock.LOCK_RUPEE.name && vl.targetRupeesPaise > 0L) vl.targetRupeesPaise
+                else SellerOperationsEngine.computeLinePaise(vl.qtyMilli, sv.sellingPricePaise.takeIf { it > 0L } ?: vl.snapshotPricePaise)
+            }
+        } else if (!isHomeList && shopVars.isNotEmpty()) {
+            0L
+        } else {
+            BuyerMultiTierCartStore.computeItemTotalPaise(ctx, ci, catalogMap[ci.productId])
+        }
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    fun cartItemNeedsFix(ci: BuyerCartItemEntity): Boolean {
+        if (isHomeList) return false
+        val vLines = cartVariantsByProduct[ci.productId].orEmpty().filter { it.qtyMilli > 0L }
+        val shopVars = shopVariantsByProduct[ci.productId].orEmpty()
+        return if (vLines.isNotEmpty() && shopVars.isNotEmpty()) {
+            vLines.any { vl ->
+                val sv = shopVars.firstOrNull { it.variantCode == vl.variantCode }
+                sv == null || !sv.isAvailable || (sv.stockTracked && vl.qtyMilli > sv.stockQtyMilli)
+            }
+        } else if (shopVars.isNotEmpty()) {
+            true
+        } else {
+            BuyerMultiTierCartStore.hasMismatch(ctx, ci, catalogMap[ci.productId])
+        }
+    }
+
+    fun cartItemLocalizedName(ci: BuyerCartItemEntity): String {
+        val prod = catalogMap[ci.productId]
+        return if (prod != null) com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode(langCode, prod.productId, prod.nameEn, prod.nameTa) else "#${ci.productId}"
+    }
+
+    fun cartItemCategoryLabel(ci: BuyerCartItemEntity): String {
+        val prod = catalogMap[ci.productId]
+        return if (prod != null) PanIndiaStrings.categoryLabel(prod.categoryCode, prod.categoryEn, prod.categoryTa, langCode) else PanIndiaStrings.categoryLabel("CUSTOM", "Other", "பிற", langCode)
+    }
+
+    fun cartItemCompactQty(ci: BuyerCartItemEntity): String {
+        val prod = catalogMap[ci.productId]
+        val vLines = if (isHomeList) emptyList() else cartVariantsByProduct[ci.productId].orEmpty().filter { it.qtyMilli > 0L }
+        val shopVars = shopVariantsByProduct[ci.productId].orEmpty()
+        if (vLines.size == 1 && shopVars.isNotEmpty()) {
+            val vl = vLines.first()
+            val sv = shopVars.firstOrNull { it.variantCode == vl.variantCode }
+            if (sv != null && VariantMigrationAndStockHelper.toSpec(sv).packMode.isPackagedFixed) {
+                val cnt = (vl.qtyMilli / 1000L).coerceAtLeast(1L)
+                return if (sv.displayLabel.isNotBlank()) "${cnt}× ${sv.displayLabel.take(10)}" else "${cnt}×"
+            }
+            return com.mecheri636.offline.ui.catalog.CatalogFilterEngine.formatQty(vl.qtyMilli, prod?.unit ?: "kg")
+        }
+        if (vLines.size > 1) return "${vLines.size}×"
+        return com.mecheri636.offline.ui.catalog.CatalogFilterEngine.formatQty(ci.qtyMilli, prod?.unit ?: "kg")
+    }
+
+    val needsFixCount = remember(cartItems, catalogMap, shopVariantsByProduct, cartVariantsByProduct, isHomeList, gradeTick) {
+        cartItems.count { cartItemNeedsFix(it) }
+    }
+    val pausedCount = remember(cartItems, heldCartIds) { cartItems.count { it.productId in heldCartIds } }
+    val activeCount = remember(cartItems, heldCartIds) { cartItems.count { it.productId !in heldCartIds } }
+
+    val statusFilteredCart = remember(cartItems, statusFilter, heldCartIds, catalogMap, shopVariantsByProduct, cartVariantsByProduct, isHomeList, gradeTick) {
+        when (statusFilter) {
+            com.mecheri636.offline.domain.BuyerCartFilter.ALL -> cartItems
+            com.mecheri636.offline.domain.BuyerCartFilter.NEEDS_FIX -> cartItems.filter { cartItemNeedsFix(it) }
+            com.mecheri636.offline.domain.BuyerCartFilter.ACTIVE -> cartItems.filter { it.productId !in heldCartIds }
+            com.mecheri636.offline.domain.BuyerCartFilter.PAUSED -> cartItems.filter { it.productId in heldCartIds }
+        }
+    }
+
+    val wheelFilteredCart = remember(statusFilteredCart, showWheel, wheelIds) {
+        if (showWheel && wheelIds != null) statusFilteredCart.filter { it.productId in wheelIds!! } else statusFilteredCart
+    }
+
+    val scriptBuckets = remember(wheelFilteredCart, catalogMap, langCode) {
+        com.mecheri636.offline.domain.OrderListOrganizer.scriptBuckets(
+            items = wheelFilteredCart,
+            langCode = langCode,
+            localizedNameOf = { cartItemLocalizedName(it) },
+            fallbackEnOf = { catalogMap[it.productId]?.nameEn ?: "#${it.productId}" }
+        )
+    }
+    LaunchedEffect(scriptBuckets, langCode) {
+        if (selLetter != null && !scriptBuckets.containsKey(selLetter)) selLetter = null
+    }
+
+    val sortedCart = remember(wheelFilteredCart, catalogMap, search, selLetter, sortMode, langCode, heldCartIds, shopVariantsByProduct, cartVariantsByProduct, isHomeList, gradeTick) {
+        com.mecheri636.offline.domain.OrderListOrganizer.filterAndSort(
+            items = wheelFilteredCart,
+            langCode = langCode,
+            query = search,
+            selectedBucket = if (showWheel) null else selLetter,
+            selectedCategoryCode = null,
+            sortMode = sortMode,
+            localizedNameOf = { cartItemLocalizedName(it) },
+            nameEnOf = { catalogMap[it.productId]?.nameEn ?: "#${it.productId}" },
+            nameTaOf = { catalogMap[it.productId]?.nameTa ?: "" },
+            categoryCodeOf = { catalogMap[it.productId]?.categoryCode ?: "CUSTOM" },
+            categoryLabelOf = { cartItemCategoryLabel(it) },
+            lineTotalPaiseOf = { cartItemTotalPaise(it) },
+            qtyMilliOf = { it.qtyMilli },
+            keywordsOf = { catalogMap[it.productId]?.searchKeywords.orEmpty() }
+        )
+    }
+
+    val groupedCart = remember(sortedCart, catalogMap, langCode, heldCartIds, shopVariantsByProduct, cartVariantsByProduct, isHomeList, gradeTick) {
+        com.mecheri636.offline.domain.OrderListOrganizer.groupByCategory(
+            items = sortedCart,
+            langCode = langCode,
+            categoryCodeOf = { catalogMap[it.productId]?.categoryCode ?: "CUSTOM" },
+            categoryLabelOf = { cartItemCategoryLabel(it) },
+            lineTotalPaiseOf = { cartItemTotalPaise(it) },
+            secondaryCountPredicate = { it.productId !in heldCartIds }
+        )
+    }
+    val allCatsCollapsed = groupedCart.isNotEmpty() && groupedCart.all { it.categoryCode in collapsedCats }
+
+    LazyColumn(Modifier.fillMaxSize().padding(10.dp), contentPadding = PaddingValues(bottom = 80.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -269,42 +395,136 @@ fun SimpleBuyerCartScreen(
                 }
             }
 
-            if (cartItems.size > 4) {
-                item { CompactSearchAndAZBar(search, { search = it }, letters, selLetter, { selLetter = it }, "🔍 A–Z") }
+            if (cartItems.size >= 2) {
+                item(key = "buyer_cart_organizer_bar") {
+                    val statusOpts = buildList {
+                        add(OrganizerStatusOption(com.mecheri636.offline.domain.BuyerCartFilter.ALL.name, O.all, cartItems.size))
+                        if (!isHomeList && needsFixCount > 0) {
+                            add(OrganizerStatusOption(com.mecheri636.offline.domain.BuyerCartFilter.NEEDS_FIX.name, O.needsFix, needsFixCount, isAlert = true))
+                        }
+                        add(OrganizerStatusOption(com.mecheri636.offline.domain.BuyerCartFilter.ACTIVE.name, O.active, activeCount))
+                        if (pausedCount > 0) {
+                            add(OrganizerStatusOption(com.mecheri636.offline.domain.BuyerCartFilter.PAUSED.name, O.paused, pausedCount))
+                        }
+                    }
+                    OrderOrganizerControlsBar(
+                        statusOptions = statusOpts,
+                        selectedStatusKey = statusFilter.name,
+                        onSelectStatus = { k -> statusFilter = com.mecheri636.offline.domain.BuyerCartFilter.valueOf(k) },
+                        searchQuery = search,
+                        onSearchQueryChange = { search = it },
+                        showWheel = showWheel,
+                        onToggleWheel = {
+                            showWheel = !showWheel
+                            if (!showWheel) wheelIds = null
+                        },
+                        groupByCategory = groupByCategory,
+                        onToggleGroupByCategory = { groupByCategory = !groupByCategory },
+                        allCategoriesCollapsed = allCatsCollapsed,
+                        onToggleExpandCollapseAll = {
+                            collapsedCats = if (allCatsCollapsed) emptySet() else groupedCart.map { it.categoryCode }.toSet()
+                        },
+                        sortMode = sortMode,
+                        onCycleSort = { sortMode = nextOrderSortMode(sortMode, includeQty = false) },
+                        compactMode = compactMode,
+                        onToggleCompactMode = {
+                            compactMode = !compactMode
+                            if (!compactMode) expandedCompactIds = emptySet()
+                        },
+                        scriptBuckets = scriptBuckets,
+                        selectedBucket = selLetter,
+                        onSelectBucket = { selLetter = it },
+                        totalItemCount = wheelFilteredCart.size
+                    )
+                }
+                if (showWheel) {
+                    item(key = "buyer_cart_wheel_panel") {
+                        com.mecheri636.offline.ui.catalog.MozhiMuthalWheelPanel(
+                            items = statusFilteredCart,
+                            isTamilMode = langCode.equals("ta", ignoreCase = true),
+                            showShapeToggle = false,
+                            tamilLabel = { catalogMap[it.productId]?.nameTa ?: "#${it.productId}" },
+                            englishLabel = { catalogMap[it.productId]?.nameEn ?: "#${it.productId}" },
+                            categoryCode = { catalogMap[it.productId]?.categoryCode ?: "CUSTOM" },
+                            shapeCode = { catalogMap[it.productId]?.shapeCode ?: "ROUND" },
+                            onFilteredChange = { list -> wheelIds = list.map { it.productId }.toSet() },
+                            defaultExpanded = true
+                        )
+                    }
+                }
             }
-            items(sortedCart, key = { "${it.shopId}_${it.productId}" }) { ci ->
+
+            val renderBuyerCartCard: @Composable (BuyerCartItemEntity) -> Unit = { ci ->
                 val prod = catalogMap[ci.productId]
                 val vLines = if (isHomeList) emptyList() else cartVariantsByProduct[ci.productId].orEmpty().filter { it.qtyMilli > 0L }
                 val shopVars = shopVariantsByProduct[ci.productId].orEmpty()
-                if (vLines.isNotEmpty() && shopVars.isNotEmpty() && onSetVariantCartQty != null) {
-                    BuyerVariantCartCard(
-                        ci = ci,
-                        prod = prod,
-                        shopVariants = shopVars,
-                        cartVariants = vLines,
-                        isHeld = ci.productId in heldCartIds,
-                        onSetVariantQty = onSetVariantCartQty,
-                        onRemoveProduct = { onRemoveCartItem(ci.productId) },
-                        onToggleHold = { onToggleHoldItem(ci.productId) },
-                        onEditProduct = {
-                            if (prod != null && onOpenVariantPicker != null) onOpenVariantPicker(prod)
-                            else editTarget = ci
-                        }
-                    )
-                } else if (!isHomeList && shopVars.isNotEmpty() && onOpenVariantPicker != null) {
-                    BuyerPickShopOptionCard(
-                        ci = ci,
-                        prod = prod,
-                        optionCount = shopVars.count { it.isAvailable && it.sellingPricePaise > 0L },
-                        onPickOption = { if (prod != null) onOpenVariantPicker(prod) },
-                        onRemoveProduct = { onRemoveCartItem(ci.productId) }
+                val isPaused = ci.productId in heldCartIds
+                if (compactMode && ci.productId !in expandedCompactIds) {
+                    CompactBuyerCartRow(
+                        displayName = cartItemLocalizedName(ci),
+                        qtyText = cartItemCompactQty(ci),
+                        totalPaise = if (isHomeList || (vLines.isEmpty() && shopVars.isNotEmpty())) null else cartItemTotalPaise(ci),
+                        isPaused = isPaused,
+                        needsFix = cartItemNeedsFix(ci),
+                        onExpand = { expandedCompactIds = expandedCompactIds + ci.productId }
                     )
                 } else {
-                    BuyerCartInteractiveRow(
-                        ci, prod, isHomeList, ci.productId in heldCartIds,
-                        onSetCartQty, onRemoveCartItem, onToggleHoldItem,
-                        { swapTarget = ci }, { editTarget = ci }, emptyList()
-                    ) { gradeTick++ }
+                    if (vLines.isNotEmpty() && shopVars.isNotEmpty() && onSetVariantCartQty != null) {
+                        BuyerVariantCartCard(
+                            ci = ci,
+                            prod = prod,
+                            shopVariants = shopVars,
+                            cartVariants = vLines,
+                            isHeld = isPaused,
+                            onSetVariantQty = onSetVariantCartQty,
+                            onRemoveProduct = { onRemoveCartItem(ci.productId) },
+                            onToggleHold = { onToggleHoldItem(ci.productId) },
+                            onEditProduct = {
+                                if (prod != null && onOpenVariantPicker != null) onOpenVariantPicker(prod)
+                                else editTarget = ci
+                            }
+                        )
+                    } else if (!isHomeList && shopVars.isNotEmpty() && onOpenVariantPicker != null) {
+                        BuyerPickShopOptionCard(
+                            ci = ci,
+                            prod = prod,
+                            optionCount = shopVars.count { it.isAvailable && it.sellingPricePaise > 0L },
+                            onPickOption = { if (prod != null) onOpenVariantPicker(prod) },
+                            onRemoveProduct = { onRemoveCartItem(ci.productId) }
+                        )
+                    } else {
+                        BuyerCartInteractiveRow(
+                            ci, prod, isHomeList, isPaused,
+                            onSetCartQty, onRemoveCartItem, onToggleHoldItem,
+                            { swapTarget = ci }, { editTarget = ci }, emptyList()
+                        ) { gradeTick++ }
+                    }
+                }
+            }
+
+            if (groupByCategory && groupedCart.size > 1) {
+                groupedCart.forEach { grp ->
+                    val isOpen = grp.categoryCode !in collapsedCats
+                    item(key = "cat_hdr_${grp.categoryCode}") {
+                        CollapsibleCategoryHeader(
+                            categoryLabel = grp.categoryLabel,
+                            countText = "(${grp.items.size})",
+                            totalPaise = if (isHomeList) null else grp.totalPaise,
+                            isExpanded = isOpen,
+                            onToggle = {
+                                collapsedCats = if (isOpen) collapsedCats + grp.categoryCode else collapsedCats - grp.categoryCode
+                            }
+                        )
+                    }
+                    if (isOpen) {
+                        items(grp.items, key = { "${it.shopId}_${it.productId}" }) { ci ->
+                            renderBuyerCartCard(ci)
+                        }
+                    }
+                }
+            } else {
+                items(sortedCart, key = { "${it.shopId}_${it.productId}" }) { ci ->
+                    renderBuyerCartCard(ci)
                 }
             }
         }
