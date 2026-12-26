@@ -1,6 +1,5 @@
 package com.mecheri636.offline.domain
 
-import java.text.BreakIterator
 import java.text.Collator
 import java.util.Locale
 
@@ -51,17 +50,27 @@ object OrderListOrganizer {
     fun firstGraphemeCluster(text: String): String {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return ""
-        val it = BreakIterator.getCharacterInstance(Locale.ROOT)
-        it.setText(trimmed)
-        var start = it.first()
-        var end = it.next()
-        while (end != BreakIterator.DONE) {
-            val cluster = trimmed.substring(start, end)
-            if (cluster.any { c -> Character.isLetterOrDigit(c) }) {
-                return cluster
+        var i = 0
+        while (i < trimmed.length) {
+            val cp = trimmed.codePointAt(i)
+            val charCount = Character.charCount(cp)
+            if (Character.isLetterOrDigit(cp)) {
+                var end = i + charCount
+                while (end < trimmed.length) {
+                    val nextCp = trimmed.codePointAt(end)
+                    val type = Character.getType(nextCp)
+                    if (type == Character.NON_SPACING_MARK.toInt() ||
+                        type == Character.COMBINING_SPACING_MARK.toInt() ||
+                        type == Character.ENCLOSING_MARK.toInt()
+                    ) {
+                        end += Character.charCount(nextCp)
+                    } else {
+                        break
+                    }
+                }
+                return trimmed.substring(i, end)
             }
-            start = end
-            end = it.next()
+            i += charCount
         }
         return ""
     }
