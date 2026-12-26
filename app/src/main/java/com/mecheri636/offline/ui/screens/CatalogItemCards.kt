@@ -180,7 +180,7 @@ internal fun InPlaceBuyerStepper(
         } else emptyList()
     }
     if (v2LiveSlots.size > 1) {
-        val ctx = LocalContext.current
+        val ctx = androidx.compose.ui.platform.LocalContext.current
         val tierVer by BuyerMultiTierCartStore.version.collectAsState()
         val tierMap = remember(item.productId, item.buyerCartQtyMilli, bridge.shopId, tierVer) {
             BuyerMultiTierCartStore.getTierMap(ctx, bridge.shopId, item.productId, item.buyerCartQtyMilli)
@@ -666,7 +666,7 @@ internal fun ExpandedProductDetailPanel(
                             seed[k] = TamilNaduUnitEngine.convertQtyAcrossUnits(q, effSrc, kUnit, item.categoryCode, kMode)
                         }
                     }
-                    mutableStateOf>(seed)
+                    mutableStateOf(seed.toMap())
                 }
                 var selKey by remember(bridge.shopId, item.productId) {
                     mutableStateOf(
