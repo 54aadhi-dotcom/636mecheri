@@ -114,26 +114,16 @@ fun SellerCounterPackingScreen(
     receiptQrFrames: List<String> = emptyList()
 ) {
     val L = PanIndiaStrings.current()
-    val defRs = remember(summary.activeBillPaise) { String.format(Locale.US, "%.2f", summary.activeBillPaise / 100.0) }
-    var payMode by remember(summary.buyerAlias, summary.isWrongShop) { mutableStateOf("CASH") }
-    var collStr by remember(summary.buyerAlias, summary.isWrongShop) { mutableStateOf("") }
-    var cashStr by remember(summary.buyerAlias, summary.isWrongShop) { mutableStateOf("") }
-    var upiStr by remember(summary.buyerAlias, summary.isWrongShop) { mutableStateOf("") }
-    var varReason by remember(summary.buyerAlias, summary.isWrongShop) { mutableStateOf("ROUND_OFF") }
-    var utrNote by remember(summary.buyerAlias, summary.isWrongShop) { mutableStateOf("") }
-    var splitPct by remember(summary.activeBillPaise) { mutableIntStateOf(50) }; var splitLocked by remember { mutableStateOf(true) }
     var showAddDlg by remember { mutableStateOf(false) }; var editLine by remember { mutableStateOf<CounterPackingLine?>(null) }
     var packedKeys by remember(summary.sessionId) { mutableStateOf(setOf<String>()) }; var tap1Key by remember { mutableStateOf<String?>(null) }; var tap1All by remember { mutableStateOf(false) }
-    LaunchedEffect(summary.activeBillPaise) { collStr = "" }
     val hazardLines = remember(summary.lines) {
         summary.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && (it.nameEn.contains("⚠") || it.nameTa.contains("⚠")) }
     }
-    LaunchedEffect(summary.sessionId, hazardLines.size, receiptQr) {
-        if (hazardLines.isNotEmpty() && receiptQr == null) {
+    LaunchedEffect(summary.sessionId, hazardLines.size) {
+        if (hazardLines.isNotEmpty()) {
             com.mecheri636.offline.voice.OfflineTtsManager.playHazardDoubleBeep()
         }
     }
-    val numKb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     if (summary.isWrongShop) { Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) { Text("WARNING: Cart QR belongs to a DIFFERENT shop!\nஎச்சரிக்கை: இது வேறொரு கடைக்கான QR!", Modifier.padding(16.dp), fontWeight = FontWeight.Bold) }; Button(onDone) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Back", "திரும்பு")) } }; return }
     val O = PanIndiaStrings.orgCurrent()
     val langCode = LocalIndiaLang.current.code
@@ -167,7 +157,7 @@ fun SellerCounterPackingScreen(
     val issueCount = remember(summary.lines) {
         summary.lines.count { it.status != LineStatus.OK }
     }
-    val organizerActive = summary.lines.size >= 2 && receiptQr == null
+    val organizerActive = summary.lines.size >= 2
 
     val statusFilteredLines = remember(summary.lines, packFilter, packedKeys, organizerActive) {
         if (!organizerActive) summary.lines
@@ -257,11 +247,10 @@ fun SellerCounterPackingScreen(
                 }
             }
         }
-        if (summary.buyerMobile.isNotBlank() || summary.matchedCustomerId > 0L || summary.buyerArea.isNotBlank()) item {
-            Card(colors = CardDefaults.cardColors(containerColor = if (summary.matchedUdhaarPaise > 0L) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
+        if (summary.buyerAlias.isNotBlank() || summary.buyerMobile.isNotBlank() || summary.buyerArea.isNotBlank()) item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Buyer: ${summary.buyerAlias.ifBlank { "Walk-in" }}${if (summary.buyerMobile.isNotBlank()) " • ${summary.buyerMobile}" else ""}${if (summary.buyerArea.isNotBlank()) " • ${summary.buyerArea}" else ""}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                    if (summary.matchedCustomerId > 0L) Text("Udhaar Auto-Match: ${summary.matchedCustomerAlias} • Pending Due: ${CatalogFilterEngine.formatRs(summary.matchedUdhaarPaise)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -453,31 +442,36 @@ fun SellerCounterPackingScreen(
             }
         }
         item { Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) { Text("${L.liveBill}:", fontWeight = FontWeight.Bold); Text(CatalogFilterEngine.formatRs(summary.activeBillPaise), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) } } }
-        if (receiptQr == null) item {
-            val cD = cashStr.toDoubleOrNull() ?: 0.0; val uD = upiStr.toDoubleOrNull() ?: 0.0
-            val collP = when (payMode) { "UDHAAR" -> 0L; "SPLIT" -> ((cD + uD) * 100).roundToLong().coerceAtLeast(0L); else -> ((collStr.toDoubleOrNull() ?: 0.0) * 100).roundToLong().coerceAtLeast(0L) }
-            val diffP = summary.activeBillPaise - collP; val upiAmtP = if (payMode == "UPI") collP else if (payMode == "SPLIT") (uD * 100).roundToLong().coerceAtLeast(0L) else 0L
-            val upiUri = if (upiAmtP > 0L) buildDynamicUpiQr(upiAmtP, "636mecheri") else null
-            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("1-Tap Payment", "பணம் பெறுதல்"), fontWeight = FontWeight.Bold)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("CASH", "UPI", "SPLIT", "UDHAAR").forEach { m -> FilterChip(payMode == m, { payMode = m; if (m == "CASH" || m == "UPI") collStr = defRs; if (m == "SPLIT" && cashStr.isBlank() && upiStr.isBlank()) { cashStr = ""; upiStr = "" } }, { Text(m) }) } }
-                if (payMode == "CASH" || payMode == "UPI") { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { OutlinedTextField(collStr, { collStr = it }, label = { Text("Collected ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); AssistChip({ collStr = defRs }, { Text("Exact ₹$defRs", fontSize = 11.sp) }) } }
-                else if (payMode == "SPLIT") { LinkedCashUpiSlider(summary.activeBillPaise, splitPct, splitLocked, { splitLocked = it }) { p2, cP, uP -> splitPct = p2; cashStr = PillSliderMath.formatCleanDecimal(cP / 100.0); upiStr = PillSliderMath.formatCleanDecimal(uP / 100.0) }; Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(cashStr, { cashStr = it; if (splitLocked) splitLocked = false }, label = { Text("Cash ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(upiStr, { upiStr = it; if (splitLocked) splitLocked = false }, label = { Text("UPI ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) } }
-                if (diffP > 0L && payMode != "UDHAAR" && (collStr.isNotBlank() || cashStr.isNotBlank() || upiStr.isNotBlank())) { Text("Variance −${CatalogFilterEngine.formatRs(diffP)}:", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall); Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("ROUND_OFF" to "RoundOff", "BARGAIN_DISCOUNT" to "Bargain", "SHORT_FALSE_PAYMENT" to "ShortPay", "FAKE_UPI" to "FakeUPI", "UDHAAR_DUE" to "Udhaar").forEach { (c, l) -> FilterChip(varReason == c, { varReason = c }, { Text(l) }) } } }
-                if (payMode == "UPI" || payMode == "SPLIT") { if (upiUri != null) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { Text("Live Dynamic UPI: ${CatalogFilterEngine.formatRs(upiAmtP)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary); com.mecheri636.offline.qr.AsyncQrImageBox(upiUri, "UPI QR", 170.dp, 440, 6.dp) } } else Text("Set Shop UPI ID in 'Shop QR' tab for dynamic UPI QR.", style = MaterialTheme.typography.bodySmall); OutlinedTextField(utrNote, { utrNote = it }, label = { Text("UTR / Note") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-                val unpacked = summary.lines.count { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && "${it.productId}_${it.tierKey}" !in packedKeys }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { OutlinedButton(onDone, Modifier.weight(1f)) { Text(L.cancel) }; Button({ onConfirmPacked(collStr.toDoubleOrNull(), payMode, cashStr.toDoubleOrNull(), upiStr.toDoubleOrNull(), if ((payMode != "SPLIT" && collStr.isBlank()) || diffP == 0L) "EXACT" else varReason, utrNote) }, enabled = summary.activeBillPaise > 0L && unpacked == 0, modifier = Modifier.weight(1f)) { Text(if (unpacked == 0) "${L.confirm} ✅" else "Pack $unpacked more") } }
-            } }
-        } else item {
-            val S = PanIndiaStrings.simpleCurrent()
-            val rFrames = receiptQrFrames.ifEmpty { listOf(receiptQr) }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onDone, Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp)) {
-                    Text("⏭ ${S.skipNextBill}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        item(key = "seller_pure_data_done") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "📋 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(
+                            "Catalog List Only — No Money Taken • No Bill Saved",
+                            "பொருள் பட்டியல் மட்டும் — பணப் பரிவர்த்தனை / பில் சேமிப்பு இல்லை"
+                        ),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
                 }
-                Text("✅ ${S.receipts} QR", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                com.mecheri636.offline.qr.MultiFrameQrBox(rFrames, "Receipt", 180.dp, { "✅ ${S.receipts} QR" }, { c, t -> "$c/$t" }, 460, 6.dp)
-                OutlinedButton(onDone, Modifier.fillMaxWidth()) { Text("${L.done} • ${S.skipNextBill}") }
+                Button(
+                    onClick = onDone,
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(
+                        "✅ ${L.done} • " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Next Customer", "அடுத்தவர்"),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
     }
