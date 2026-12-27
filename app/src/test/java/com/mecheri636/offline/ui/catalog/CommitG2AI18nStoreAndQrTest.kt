@@ -54,9 +54,9 @@ class CommitG2AI18nStoreAndQrTest {
                 s.seller, s.buyer, s.catalog, s.shopQr, s.profit, s.netZero,
                 s.shops, s.browse, s.cart, s.pos, s.login, s.scanShop,
                 s.scanCart, s.scanReceipt, s.save, s.confirm, s.cancel, s.done,
-                s.reset, s.expense, s.waste, s.inward, s.item, s.bill,
-                s.stock, s.staff, s.packing, s.liveBill, s.admin, s.display,
-                s.tools, s.privacy, s.gradeA, s.gradeB, s.gradeC, s.gradeD
+                s.reset, s.expense, s.waste, s.inward, s.itemTab, s.billTab,
+                s.stockTab, s.staffTab, s.packing, s.liveBill, s.admin, s.display,
+                s.tools, s.privacy, s.t1, s.t2, s.t3, s.t4
             )
             for (f in fields) {
                 assertTrue("Blank field in ${spec.code}", f.isNotBlank())
