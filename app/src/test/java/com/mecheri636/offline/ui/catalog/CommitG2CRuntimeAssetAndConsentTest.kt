@@ -33,24 +33,18 @@ class CommitG2CRuntimeAssetAndConsentTest {
     fun autoStreamReader_handlesBothPlainAapt2StrippedTsv_andGzippedTsv() {
         val tab = 9.toChar()
         val nl = 10.toChar()
-        val plainTsv = "7501${tab}संपांगी फूल
-7502${tab}सेवंती फूल
-"
+        val plainTsv = "7501${tab}संपांगी फूल${nl}7502${tab}सेवंती फूल${nl}"
 
-        // Case 1: Plain UTF-8 stream (exactly what Android AAPT2 packages as assets/i18n/items_hi.tsv inside APK!)
         val plainCount = PanIndiaI18nStore.loadFromAutoStream("hi", ByteArrayInputStream(plainTsv.toByteArray(Charsets.UTF_8)))
         assertEquals(2, plainCount)
         assertEquals("संपांगी फूल", PanIndiaI18nStore.nameOrNull("hi", 7501))
         assertEquals("सेवंती फूल", PanIndiaI18nStore.nameOrNull("hi", 7502))
 
-        // Case 2: Konkani fallback (kok -> mr) on plain UTF-8 stream
-        val mrTsv = "7501${tab}संपंगी फूल
-"
+        val mrTsv = "7501${tab}संपंगी फूल${nl}"
         val mrCount = PanIndiaI18nStore.loadFromAutoStream("mr", ByteArrayInputStream(mrTsv.toByteArray(Charsets.UTF_8)))
         assertEquals(1, mrCount)
         assertEquals("संपंगी फूल", PanIndiaI18nStore.nameOrNull("kok", 7501))
 
-        // Case 3: Gzipped stream (direct asset file on disk / future AGP)
         val baos = ByteArrayOutputStream()
         GZIPOutputStream(baos).use { it.write(plainTsv.toByteArray(Charsets.UTF_8)) }
         val gzCount = PanIndiaI18nStore.loadFromAutoStream("hi", ByteArrayInputStream(baos.toByteArray()))
@@ -77,7 +71,6 @@ class CommitG2CRuntimeAssetAndConsentTest {
         val gzFile = resolveAsset("i18n/items_or.tsv.gz")
         val raw = GZIPInputStream(FileInputStream(gzFile)).bufferedReader(Charsets.UTF_8).use { it.readText() }
         val tab = 9.toChar()
-        val nl = 10.toChar()
         var pipeCount = 0
         raw.lineSequence().forEach { line ->
             if (line.isBlank()) return@forEach
