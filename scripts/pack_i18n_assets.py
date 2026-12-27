@@ -31,7 +31,7 @@ def main():
         seen = {}
         for r in rows:
             pid = r["id"].strip()
-            val = overrides.get((pid, lg), (r.get(lg) or "").strip())
+            val = overrides.get((pid, lg), (r.get(lg) or "").strip()).strip(" |।")
             assert val, f"Blank name in {lg} for id={pid}"
             assert not re.search(r"[A-Za-z]", val), f"Latin leak in {lg} id={pid}: {val}"
             assert len(val) <= 44, f"Too long in {lg} id={pid} ({len(val)}): {val}"

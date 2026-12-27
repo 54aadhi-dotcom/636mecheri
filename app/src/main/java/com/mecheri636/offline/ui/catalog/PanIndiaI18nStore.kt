@@ -42,19 +42,21 @@ object PanIndiaI18nStore {
 
         val candidates = if (clean != base) listOf(clean, base) else listOf(clean)
         for (cand in candidates) {
-            val assetPath = "$ASSET_PREFIX$cand$ASSET_SUFFIX"
-            val parsed = runCatching {
-                ctx.assets.open(assetPath).use { raw ->
-                    GZIPInputStream(raw).bufferedReader(Charsets.UTF_8).use { br ->
-                        parseTsv(br.readText())
+            // Android AAPT2 automatically unzips assets/*.gz and strips ".gz" inside APKs!
+            // Try plain ".tsv" first (standard APK path), then ".tsv.gz" fallback, with magic-byte auto-detect.
+            val paths = listOf("$ASSET_PREFIX$cand.tsv", "$ASSET_PREFIX$cand$ASSET_SUFFIX")
+            for (assetPath in paths) {
+                val parsed = runCatching {
+                    ctx.assets.open(assetPath).use { raw ->
+                        parseTsv(readAutoStreamText(raw))
                     }
+                }.getOrNull()
+                if (parsed != null && parsed.isNotEmpty()) {
+                    activeLangCode = clean
+                    activeBaseCode = cand
+                    activeItems = parsed
+                    return true
                 }
-            }.getOrNull()
-            if (parsed != null && parsed.isNotEmpty()) {
-                activeLangCode = clean
-                activeBaseCode = cand
-                activeItems = parsed
-                return true
             }
         }
         val hadItems = activeItems.isNotEmpty()
@@ -64,9 +66,22 @@ object PanIndiaI18nStore {
         return hadItems
     }
 
+    fun readAutoStreamText(raw: InputStream): String {
+        val bis = java.io.BufferedInputStream(raw)
+        bis.mark(4)
+        val b0 = bis.read()
+        val b1 = bis.read()
+        bis.reset()
+        val effective: InputStream = if (b0 == 0x1F && b1 == 0x8B) GZIPInputStream(bis) else bis
+        return effective.bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }
+
+    fun loadFromAutoStream(langCode: String, stream: InputStream): Int {
+        return loadFromText(langCode, readAutoStreamText(stream))
+    }
+
     fun loadFromGzipStream(langCode: String, gzipStream: InputStream): Int {
-        val text = GZIPInputStream(gzipStream).bufferedReader(Charsets.UTF_8).use { it.readText() }
-        return loadFromText(langCode, text)
+        return loadFromAutoStream(langCode, gzipStream)
     }
 
     fun loadFromText(langCode: String, tsvText: String): Int {
