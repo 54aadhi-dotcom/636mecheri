@@ -40,6 +40,9 @@ fun CatalogToolbar(
     buyerMiddleSlot: (@Composable RowScope.() -> Unit)? = null,
     onOpenVoice: (() -> Unit)? = null,
     compactCollapsed: Boolean = false,
+    showSideRailToggle: Boolean = false,
+    sideRailOpen: Boolean = false,
+    onToggleSideRail: (() -> Unit)? = null,
     onPickSuggestion: (CatalogDisplayItem) -> Unit = {}
 ) {
     var searchOpen by remember { mutableStateOf(false) }
@@ -206,6 +209,21 @@ fun CatalogToolbar(
                     }
                 }
             }
+            if (showSideRailToggle && onToggleSideRail != null) {
+                FilterChip(
+                    selected = sideRailOpen,
+                    onClick = onToggleSideRail,
+                    modifier = Modifier.height(32.dp),
+                    label = {
+                        Text(
+                            text = if (sideRailOpen) "◀" else "◧",
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                )
+            }
             FilterChip(
                 selected = activeFacetCount > 0,
                 onClick = onOpenFilterSheet,
@@ -337,7 +355,9 @@ fun MultiViewCatalogBrowser(
     onUndo: (() -> Unit)? = null,
     showAdvancedControls: Boolean = false,
     onBuyerOpenVariants: ((CatalogDisplayItem) -> Boolean)? = null,
-    onHeaderCollapseChange: ((Boolean) -> Unit)? = null
+    onHeaderCollapseChange: ((Boolean) -> Unit)? = null,
+    sideRailOpen: Boolean = false,
+    onSideRailAvailabilityChange: ((Boolean) -> Unit)? = null
 ) {
     var expandedId by remember { mutableStateOf<Int?>(null) }
     var zoomedItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
@@ -533,7 +553,83 @@ fun MultiViewCatalogBrowser(
             }
         }
 
-        val safeDisplayItems = remember(displayItems) { displayItems.distinctBy { it.productId } }
+        val isContiguousSort = filter.sortOption == SortOption.CATALOG_ID_ASC && azLetter == null
+        val railIndex = remember(displayItems, isContiguousSort) {
+            CategoryRailEngine.buildIndex(
+                items = displayItems,
+                idSelector = { it.productId },
+                categoryCodeSelector = { it.categoryCode },
+                categoryEnSelector = { it.categoryEn },
+                categoryTaSelector = { it.categoryTa },
+                groupContiguously = isContiguousSort
+            )
+        }
+        val canShowRail = railIndex.hasMultiCategories() && filter.viewMode != ViewMode.ACCORDION_HEADERS
+        val onRailAvailRef = rememberUpdatedState(onSideRailAvailabilityChange)
+        LaunchedEffect(canShowRail) {
+            onRailAvailRef.value?.invoke(canShowRail)
+        }
+
+        var localRailCategory by remember(role, filter.sortOption, filter.selectedCategories, azLetter) {
+            mutableStateOf<String?>(null)
+        }
+        LaunchedEffect(railIndex.railEntries) {
+            if (localRailCategory != null && railIndex.railEntries.none { it.code == localRailCategory }) {
+                localRailCategory = null
+            }
+        }
+
+        val safeDisplayItems = remember(railIndex, isContiguousSort, localRailCategory) {
+            if (!isContiguousSort && localRailCategory != null) {
+                railIndex.orderedItems.filter { it.categoryCode == localRailCategory }
+            } else {
+                railIndex.orderedItems
+            }
+        }
+
+        var tapLockUntilMs by remember(role) { mutableStateOf(0L) }
+        var activeRailCategory by remember(role) { mutableStateOf<String?>(null) }
+        val liveVisibleCategory by remember(railIndex, filter.viewMode, isContiguousSort, localRailCategory) {
+            derivedStateOf {
+                if (!isContiguousSort) {
+                    localRailCategory
+                } else {
+                    val idx = if (filter.viewMode == ViewMode.COMPACT_LIST) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex
+                    if (idx <= 0 && activeRailCategory == null) null else railIndex.categoryAtItemIndex(idx)
+                }
+            }
+        }
+        LaunchedEffect(liveVisibleCategory, isContiguousSort, localRailCategory) {
+            if (!isContiguousSort) {
+                activeRailCategory = localRailCategory
+            } else if (System.currentTimeMillis() >= tapLockUntilMs) {
+                activeRailCategory = liveVisibleCategory
+            }
+        }
+
+        val onSelectRailCategory: (String?) -> Unit = { catCode ->
+            if (isContiguousSort) {
+                tapLockUntilMs = System.currentTimeMillis() + 450L
+                activeRailCategory = catCode
+                val destIdx = if (catCode == null) 0 else (railIndex.categoryStartIndex[catCode] ?: 0)
+                val safeDest = destIdx.coerceIn(0, (safeDisplayItems.lastIndex).coerceAtLeast(0))
+                targetIdx = safeDest
+                scope.launch {
+                    if (filter.viewMode == ViewMode.COMPACT_LIST) listState.animateScrollToItem(safeDest)
+                    else gridState.animateScrollToItem(safeDest)
+                }
+            } else {
+                val nextCat = if (catCode == null || localRailCategory == catCode) null else catCode
+                localRailCategory = nextCat
+                activeRailCategory = nextCat
+                targetIdx = 0
+                scope.launch {
+                    if (filter.viewMode == ViewMode.COMPACT_LIST) listState.scrollToItem(0)
+                    else gridState.scrollToItem(0)
+                }
+            }
+        }
+
         val isGridMode = filter.viewMode != ViewMode.ACCORDION_HEADERS && filter.viewMode != ViewMode.COMPACT_LIST
         val inlineGridItem = remember(safeDisplayItems, expandedId, isGridMode, customization.expandStyle) {
             if (isGridMode && customization.expandStyle == ExpandStyle.INLINE_EXPAND && expandedId != null) {
@@ -582,70 +678,95 @@ fun MultiViewCatalogBrowser(
                 )
             }
         } else {
-            Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(hideKb).then(pinchMod)) {
-                when (filter.viewMode) {
-                    ViewMode.ACCORDION_HEADERS -> AccordionHeadersBrowser(
-                        CatalogFilterEngine.groupByCategory(safeDisplayItems),
-                        role,
-                        customization,
-                        expandedId,
-                        onTap,
-                        onSellerToggleEnable,
-                        onSellerBulkCategory,
-                        onSellerEditItem,
-                        onBuyerSetQty,
-                        onBuyerHideItem,
-                        filter.searchQuery.isNotBlank() || azLetter != null,
-                        "${role.name}|${filter.searchQuery.trim()}|${azLetter.orEmpty()}"
-                    )
-                    ViewMode.COMPACT_LIST -> LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(bottom = 76.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(safeDisplayItems, key = { it.productId }, contentType = { "COMPACT_ROW" }) { it ->
-                            CompactProductRow(
-                                it, role, customization, expandedId == it.productId,
-                                { onTap(it) }, onSellerToggleEnable, onSellerEditItem,
-                                onBuyerSetQty, onBuyerHideItem, onSellerQuickPriceDelta
-                            )
-                            HorizontalDivider(thickness = 0.5.dp)
-                        }
+            val showRailNow = sideRailOpen && canShowRail
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                AnimatedVisibility(visible = showRailNow) {
+                    Row(Modifier.fillMaxHeight()) {
+                        CategorySideRail(
+                            entries = railIndex.railEntries,
+                            totalCount = railIndex.orderedItems.size,
+                            activeCategoryCode = activeRailCategory,
+                            onSelectCategory = onSelectRailCategory
+                        )
+                        VerticalDivider(thickness = 1.dp)
                     }
-                    else -> LazyVerticalGrid(
-                        columns = GridCells.Fixed(span),
-                        state = gridState,
-                        contentPadding = PaddingValues(start = 10.dp, top = 6.dp, end = 10.dp, bottom = 76.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(
-                            items = safeDisplayItems,
-                            key = { it.productId },
-                            contentType = { "GRID_CARD" }
-                        ) { it ->
-                            GridProductCard(
-                                item = it,
-                                role = role,
-                                customization = customization,
-                                mini = span == 4,
-                                onTap = { onTap(it) },
-                                onSellerToggleEnable = onSellerToggleEnable,
-                                onSellerEditItem = onSellerEditItem,
-                                onBuyerSetQty = onBuyerSetQty,
-                                onSellerQuickPriceDelta = onSellerQuickPriceDelta,
-                                isExpanded = expandedId == it.productId && customization.expandStyle == ExpandStyle.INLINE_EXPAND,
-                                onBuyerHideItem = onBuyerHideItem,
-                                onCloseExpand = { expandedId = null }
-                            )
+                }
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .nestedScroll(hideKb)
+                        .then(pinchMod)
+                ) {
+                    val effectiveSpan = CategoryRailEngine.computeResponsiveColumns(
+                        availableWidthDp = maxWidth.value.toInt(),
+                        requestedColumns = span,
+                        isMini = filter.viewMode == ViewMode.GRID_3_MINI
+                    )
+                    when (filter.viewMode) {
+                        ViewMode.ACCORDION_HEADERS -> AccordionHeadersBrowser(
+                            CatalogFilterEngine.groupByCategory(safeDisplayItems),
+                            role,
+                            customization,
+                            expandedId,
+                            onTap,
+                            onSellerToggleEnable,
+                            onSellerBulkCategory,
+                            onSellerEditItem,
+                            onBuyerSetQty,
+                            onBuyerHideItem,
+                            filter.searchQuery.isNotBlank() || azLetter != null,
+                            "${role.name}|${filter.searchQuery.trim()}|${azLetter.orEmpty()}"
+                        )
+                        ViewMode.COMPACT_LIST -> LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(bottom = 76.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(safeDisplayItems, key = { it.productId }, contentType = { "COMPACT_ROW" }) { it ->
+                                CompactProductRow(
+                                    it, role, customization, expandedId == it.productId,
+                                    { onTap(it) }, onSellerToggleEnable, onSellerEditItem,
+                                    onBuyerSetQty, onBuyerHideItem, onSellerQuickPriceDelta
+                                )
+                                HorizontalDivider(thickness = 0.5.dp)
+                            }
+                        }
+                        else -> LazyVerticalGrid(
+                            columns = GridCells.Fixed(effectiveSpan),
+                            state = gridState,
+                            contentPadding = PaddingValues(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 76.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(
+                                items = safeDisplayItems,
+                                key = { it.productId },
+                                contentType = { "GRID_CARD" }
+                            ) { it ->
+                                GridProductCard(
+                                    item = it,
+                                    role = role,
+                                    customization = customization,
+                                    mini = effectiveSpan >= 4,
+                                    onTap = { onTap(it) },
+                                    onSellerToggleEnable = onSellerToggleEnable,
+                                    onSellerEditItem = onSellerEditItem,
+                                    onBuyerSetQty = onBuyerSetQty,
+                                    onSellerQuickPriceDelta = onSellerQuickPriceDelta,
+                                    isExpanded = expandedId == it.productId && customization.expandStyle == ExpandStyle.INLINE_EXPAND,
+                                    onBuyerHideItem = onBuyerHideItem,
+                                    onCloseExpand = { expandedId = null }
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-        val showPager = filter.viewMode != ViewMode.ACCORDION_HEADERS && displayItems.size > minForPager
-        val totP = ((displayItems.size + pageItems - 1) / pageItems).coerceAtLeast(1)
+        val showPager = filter.viewMode != ViewMode.ACCORDION_HEADERS && safeDisplayItems.size > minForPager
+        val totP = ((safeDisplayItems.size + pageItems - 1) / pageItems).coerceAtLeast(1)
         val curP = ((targetIdx / pageItems) + 1).coerceIn(1, totP)
         CatalogDockedFooterBar(showPager, curP, totP, ::stepPage, buyerCartLabel, buyerOverBudget, onOpenCart, undoLabel, onUndo)
     }

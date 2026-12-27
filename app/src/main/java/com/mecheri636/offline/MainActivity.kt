@@ -407,6 +407,8 @@ fun MecheriRootApp(
                                         val activeTypes = remember(prof.shopType) { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.parseCodes(prof.shopType) }
                                         val shopFilteredSeller = remember(rawSellerItems, prof.shopType) { rawSellerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(prof.shopType, it.categoryCode, it.productId) } }
                                         var sellerHeaderCollapsed by remember { mutableStateOf(false) }
+                                        var sellerRailOpen by remember { mutableStateOf(false) }
+                                        var sellerRailAvailable by remember { mutableStateOf(false) }
                                         androidx.compose.animation.AnimatedVisibility(visible = !sellerHeaderCollapsed) {
                                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
@@ -417,7 +419,7 @@ fun MecheriRootApp(
                                             }
                                         }
                                         if (showAddCustom) QuickCustomItemDialog(onSave = { en, ta, u, p -> vm.upsertCustomPosItem(null, en, ta, u, p, 0.0); showAddCustom = false }, onDismiss = { showAddCustom = false })
-                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }, onOpenVoice = { showSellerVoiceSheet = true }, compactCollapsed = sellerHeaderCollapsed) { it -> simpleRateItem = it }
+                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }, onOpenVoice = { showSellerVoiceSheet = true }, compactCollapsed = sellerHeaderCollapsed, showSideRailToggle = sellerRailAvailable, sideRailOpen = sellerRailOpen, onToggleSideRail = { sellerRailOpen = !sellerRailOpen }) { it -> simpleRateItem = it }
                                         if (showSellerVoiceSheet) {
                                             VoiceDisambiguationSheet(
                                                 initialQuery = filter.searchQuery,
@@ -453,6 +455,11 @@ fun MecheriRootApp(
                                             onHeaderCollapseChange = { collapsed ->
                                                 sellerHeaderCollapsed = collapsed
                                                 if (collapsed) sellerToolsOpen = false
+                                            },
+                                            sideRailOpen = sellerRailOpen,
+                                            onSideRailAvailabilityChange = { avail ->
+                                                sellerRailAvailable = avail
+                                                if (!avail) sellerRailOpen = false
                                             }
                                         )
                                     }
@@ -517,6 +524,8 @@ fun MecheriRootApp(
                                         val buyerSttCorpus = remember(appCtx) { com.mecheri636.offline.domain.TamilTanglishCorpusLoader.loadFromAssets(appCtx) }
                                         val shopFilteredBuyer = remember(rawBuyerItems, buyerShopType) { if (buyerShopType == "ALL") rawBuyerItems else rawBuyerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(buyerShopType, it.categoryCode, it.productId) } }
                                         var buyerHeaderCollapsed by remember(selectedShopId) { mutableStateOf(false) }
+                                        var buyerRailOpen by remember(selectedShopId) { mutableStateOf(false) }
+                                        var buyerRailAvailable by remember(selectedShopId) { mutableStateOf(false) }
                                         androidx.compose.animation.AnimatedVisibility(visible = !buyerHeaderCollapsed) {
                                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 FilterChip(selected = buyerShopType == "ALL", onClick = { buyerShopType = "ALL" }, label = { Text("🏪 ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All", "அனைத்து")}", fontSize = 10.sp, maxLines = 1) })
@@ -530,6 +539,9 @@ fun MecheriRootApp(
                                             shopFilteredBuyer, buyerScores, indiaLangCode == "ta",
                                             toolsOpen = buyerToolsOpen, onToggleTools = { buyerToolsOpen = !buyerToolsOpen },
                                             compactCollapsed = buyerHeaderCollapsed,
+                                            showSideRailToggle = buyerRailAvailable,
+                                            sideRailOpen = buyerRailOpen,
+                                            onToggleSideRail = { buyerRailOpen = !buyerRailOpen },
                                             buyerMiddleSlot = {
                                                 AssistChip(
                                                     onClick = { showBuyerVoiceSheet = true },
@@ -628,6 +640,11 @@ fun MecheriRootApp(
                                             onHeaderCollapseChange = { collapsed ->
                                                 buyerHeaderCollapsed = collapsed
                                                 if (collapsed) buyerToolsOpen = false
+                                            },
+                                            sideRailOpen = buyerRailOpen,
+                                            onSideRailAvailabilityChange = { avail ->
+                                                buyerRailAvailable = avail
+                                                if (!avail) buyerRailOpen = false
                                             }
                                         )
                                     }
