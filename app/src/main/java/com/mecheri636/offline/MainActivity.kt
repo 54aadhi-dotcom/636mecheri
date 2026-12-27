@@ -135,6 +135,7 @@ fun MecheriRootApp(
     var activeScanner by rememberSaveable { mutableStateOf(ActiveScanner.NONE) }
     var showQuickLang by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
+    var showCrashDialog by remember { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
     var showFilter by remember { mutableStateOf(false) }
     var showCustom by remember { mutableStateOf(false) }
@@ -296,26 +297,38 @@ fun MecheriRootApp(
                                             if (role == UserRole.SELLER) uiStr.seller else uiStr.buyer,
                                             style = MaterialTheme.typography.labelSmall,
                                             maxLines = 1,
+                                            softWrap = false,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 },
                                 actions = {
+                                    val topBarCtx = androidx.compose.ui.platform.LocalContext.current
+                                    val hasLocalCrash = remember(showCrashDialog) {
+                                        !com.mecheri636.offline.security.OfflineCrashGuard.readLastCrash(topBarCtx).isNullOrBlank()
+                                    }
                                     com.mecheri636.offline.ui.screens.TopBarUtilityStrip(
                                         items = listOf(
                                             com.mecheri636.offline.ui.screens.TopBarToolItem("🌐", "Language") { showQuickLang = true },
                                             com.mecheri636.offline.ui.screens.TopBarToolItem("🛡️", "Legal and DPDPA") { showLegalStatusSheet = true },
-                                            com.mecheri636.offline.ui.screens.TopBarToolItem("🔐", "Backup and Restore") { showBackupDialog = true }
+                                            com.mecheri636.offline.ui.screens.TopBarToolItem("🔐", "Backup and Restore") { showBackupDialog = true },
+                                            com.mecheri636.offline.ui.screens.TopBarToolItem("🩺", "Offline Crash Log", showAlertDot = hasLocalCrash) { showCrashDialog = true }
                                         )
                                     )
                                     FilledTonalButton(
                                         onClick = { vm.toggleRole(); selectedTab = 0 },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                        modifier = Modifier.height(34.dp).padding(end = 4.dp)
+                                        modifier = Modifier.height(34.dp).widthIn(max = 114.dp).padding(end = 4.dp)
                                     ) {
                                         Icon(Icons.Default.SwapHoriz, null, Modifier.size(14.dp))
                                         Spacer(Modifier.width(3.dp))
-                                        Text(if (role == UserRole.SELLER) uiStr.buyer else uiStr.seller, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            text = if (role == UserRole.SELLER) uiStr.buyer else uiStr.seller,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             )
@@ -649,8 +662,9 @@ fun MecheriRootApp(
                         }
                     }
 
-                    BackHandler(enabled = showQuickLang || showBackupDialog || packingSummary != null) {
+                    BackHandler(enabled = showQuickLang || showBackupDialog || showCrashDialog || packingSummary != null) {
                         when {
+                            showCrashDialog -> showCrashDialog = false
                             showBackupDialog -> showBackupDialog = false
                             showQuickLang -> showQuickLang = false
                             packingSummary != null -> { qrGate.clearRecent(); vm.clearPackingSession() }
@@ -660,6 +674,110 @@ fun MecheriRootApp(
                         SimpleBackupVaultDialog(
                             onDismiss = { showBackupDialog = false },
                             onStatus = vm::showStatus
+                        )
+                    }
+                    if (showCrashDialog) {
+                        val crashCtx = androidx.compose.ui.platform.LocalContext.current
+                        var crashText by remember {
+                            mutableStateOf(com.mecheri636.offline.security.OfflineCrashGuard.readLastCrash(crashCtx))
+                        }
+                        val copiedMsg = PanIndiaStrings.biText("Copied full crash log!", "முழு crash பதிவு நகலெடுக்கப்பட்டது!")
+                        val emptyMsg = PanIndiaStrings.biText("No crash log recorded.", "crash பதிவு இல்லை.")
+                        val clearedMsg = PanIndiaStrings.biText("Crash log cleared.", "crash பதிவு அழிக்கப்பட்டது.")
+                        AlertDialog(
+                            onDismissRequest = { showCrashDialog = false },
+                            title = {
+                                Text(
+                                    text = "🩺 " + PanIndiaStrings.biText("Offline Crash Log", "ஆஃப்லைன் Crash பதிவு"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            text = {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 360.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    if (crashText.isNullOrBlank()) {
+                                        Text(
+                                            text = PanIndiaStrings.biText(
+                                                "0 crashes recorded on this phone (0% Internet). If the app ever closes unexpectedly, the full error log appears here for 1-tap copy.",
+                                                "இதுவரை எந்த crash பதிவும் இல்லை (0% இணையம்). செயலி எப்போதாவது மூடினால், முழுப் பிழைப் பதிவு இங்கே 1-தட்டில் நகலெடுக்கக் கிடைக்கும்."
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            lineHeight = 18.sp
+                                        )
+                                    } else {
+                                        val preview = remember(crashText) {
+                                            crashText.orEmpty().lines().take(18).joinToString(separator = System.lineSeparator())
+                                        }
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                text = preview,
+                                                fontSize = 10.sp,
+                                                lineHeight = 14.sp,
+                                                maxLines = 18,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(8.dp)
+                                            )
+                                        }
+                                        Button(
+                                            onClick = {
+                                                val ok = com.mecheri636.offline.security.OfflineCrashGuard.copyLastCrashToClipboard(crashCtx)
+                                                vm.showStatus(if (ok) copiedMsg else emptyMsg)
+                                            },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .defaultMinSize(minHeight = 42.dp)
+                                        ) {
+                                            Text(
+                                                text = PanIndiaStrings.biText("Copy Crash Log", "பதிவு நகலெடு"),
+                                                fontSize = 12.sp,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                com.mecheri636.offline.security.OfflineCrashGuard.clearLastCrash(crashCtx)
+                                                crashText = null
+                                                vm.showStatus(clearedMsg)
+                                            },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .defaultMinSize(minHeight = 40.dp)
+                                        ) {
+                                            Text(
+                                                text = PanIndiaStrings.biText("Clear Log", "பதிவு அழி"),
+                                                fontSize = 12.sp,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { showCrashDialog = false }) {
+                                    Text(
+                                        text = PanIndiaStrings.biText("Close", "மூடு"),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         )
                     }
                     simpleRateItem?.let { it ->
