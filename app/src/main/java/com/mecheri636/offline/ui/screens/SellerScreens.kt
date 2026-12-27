@@ -250,7 +250,10 @@ fun SellerCounterPackingScreen(
         if (summary.buyerAlias.isNotBlank() || summary.buyerMobile.isNotBlank() || summary.buyerArea.isNotBlank()) item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Buyer: ${summary.buyerAlias.ifBlank { "Walk-in" }}${if (summary.buyerMobile.isNotBlank()) " • ${summary.buyerMobile}" else ""}${if (summary.buyerArea.isNotBlank()) " • ${summary.buyerArea}" else ""}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                    val buyerHdrLang = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code
+                    val buyerWord = com.mecheri636.offline.ui.catalog.PanIndiaStrings.forCode(buyerHdrLang).buyer
+                    val walkInWord = com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickLabel("Walk-in", buyerHdrLang)
+                    Text("$buyerWord: ${summary.buyerAlias.ifBlank { walkInWord }}${if (summary.buyerMobile.isNotBlank()) " • ${summary.buyerMobile}" else ""}${if (summary.buyerArea.isNotBlank()) " • ${summary.buyerArea}" else ""}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -374,10 +377,11 @@ fun SellerCounterPackingScreen(
                 else if (isTap1) { packedKeys = packedKeys + lk; tap1Key = null }
                 else { tap1Key = lk; tap1All = false }
             }
+            val packLang = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code
             if (organizerActive && compactMode && lk !in expandedCompactKeys) {
                 CompactSellerPackRow(
                     displayName = baseName,
-                    qtyText = if (ok) CatalogFilterEngine.formatQty(line.qtyMilli, line.unit) else "0",
+                    qtyText = if (ok) com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(line.qtyMilli, line.unit, packLang) else "0",
                     totalPaise = if (ok) line.lineTotalPaise else 0L,
                     isSoldOut = !ok,
                     isClamped = line.status == LineStatus.PARTIAL_CLAMPED,
@@ -404,9 +408,9 @@ fun SellerCounterPackingScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                            if (line.status == LineStatus.PARTIAL_CLAMPED) Text("CLAMPED: ${CatalogFilterEngine.formatQty(line.requestedQtyMilli, line.unit)} → ${CatalogFilterEngine.formatQty(line.qtyMilli, line.unit)}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            if (line.bulkApplied) Text("BULK RATE / மொத்த விலை", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            Text(if (ok) "${CatalogFilterEngine.formatQty(line.qtyMilli, line.unit)} × ${CatalogFilterEngine.formatRs(line.liveUnitPricePaise)}" else "SOLD OUT / 0g", color = if (ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            if (line.status == LineStatus.PARTIAL_CLAMPED) Text("${com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickLabel("Clamped", packLang)}: ${com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(line.requestedQtyMilli, line.unit, packLang)} → ${com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(line.qtyMilli, line.unit, packLang)}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            if (line.bulkApplied) Text(com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickLabel("Bulk Rate", packLang), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text(if (ok) "${com.mecheri636.offline.ui.catalog.TamilNaduUnitEngine.formatQty(line.qtyMilli, line.unit, packLang)} × ${CatalogFilterEngine.formatRs(line.liveUnitPricePaise)}" else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickLabel("Sold Out", packLang), color = if (ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(if (ok) CatalogFilterEngine.formatRs(line.lineTotalPaise) else "₹0.00", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }

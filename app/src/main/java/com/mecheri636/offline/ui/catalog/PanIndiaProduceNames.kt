@@ -154,11 +154,17 @@ object PanIndiaProduceNames {
 
     fun loadActiveMpakLanguage(ctx: Context, langCode: String) {
         val clean = langCode.trim().lowercase().ifBlank { "ta" }
-        if (activeMpakLang == clean && activeMpakDict != null) return
-        val loaded = MpakTtsDictionaryLoader.loadActive(ctx, clean)
-        if (loaded != null) {
-            activeMpakLang = clean
-            activeMpakDict = loaded
+        val i18nChanged = PanIndiaI18nStore.loadActiveLanguage(ctx, clean)
+        var changed = i18nChanged
+        if (activeMpakLang != clean || activeMpakDict == null) {
+            val loaded = MpakTtsDictionaryLoader.loadActive(ctx, clean)
+            if (loaded != null) {
+                activeMpakLang = clean
+                activeMpakDict = loaded
+                changed = true
+            }
+        }
+        if (changed) {
             revisionFlow.value = revisionFlow.value + 1
         }
     }
@@ -212,6 +218,8 @@ object PanIndiaProduceNames {
         val c = code?.lowercase() ?: "ta"
         if (c == "ta") return nameTa.ifBlank { nameEn }
         if (c == "en") return nameEn.ifBlank { nameTa }
+
+        PanIndiaI18nStore.nameOrNull(c, productId)?.takeIf { it.isNotBlank() }?.let { return it }
 
         val dict = activeMpakDict
         val rootId = rootIdByProductId[productId]

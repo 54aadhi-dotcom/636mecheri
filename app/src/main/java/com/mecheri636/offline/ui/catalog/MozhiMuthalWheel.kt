@@ -182,10 +182,11 @@ private fun CompactDPad(
     onUp: () -> Unit,
     onDown: () -> Unit
 ) {
+    val dpadLang = LocalIndiaLang.current.code
     val focusTag = when (focusArea) {
-        WheelFocusArea.LEFT_WHEEL -> if (LocalIndiaLang.current.code == "ta") "இ" else "L"
-        WheelFocusArea.RIGHT_WHEEL -> if (LocalIndiaLang.current.code == "ta") "வ" else "R"
-        WheelFocusArea.GRID -> if (LocalIndiaLang.current.code == "ta") "ப" else "G"
+        WheelFocusArea.LEFT_WHEEL -> PanIndiaUnitStrings.dpadTag("LEFT", dpadLang)
+        WheelFocusArea.RIGHT_WHEEL -> PanIndiaUnitStrings.dpadTag("RIGHT", dpadLang)
+        WheelFocusArea.GRID -> PanIndiaUnitStrings.dpadTag("GRID", dpadLang)
     }
     Column(
         modifier = Modifier.width(86.dp),

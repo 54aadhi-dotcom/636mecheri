@@ -341,7 +341,7 @@ fun MecheriRootApp(
                                     NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingBag, null) }, label = { Text(simStr.packAndPay, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                                 } else {
                                     NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text(simStr.rates, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                                    NavigationBarItem(false, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { Icon(Icons.Default.QrCodeScanner, null) }, label = { Text(PanIndiaStrings.biText("Scan QR", "QR ஸ்கேன்"), maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                                    NavigationBarItem(false, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { Icon(Icons.Default.QrCodeScanner, null) }, label = { Text(uiStr.scanShop, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
                                     NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { MarketBagCanvasIcon(22.dp) }, label = { Text("${uiStr.cart} (${buyerCart.size})", maxLines = 1, overflow = TextOverflow.Ellipsis) })
                                 }
                             }

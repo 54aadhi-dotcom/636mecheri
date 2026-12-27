@@ -49,7 +49,18 @@ object PanIndiaUnitStrings {
         "Picked" to mapOf("en" to "Picked", "ta" to "எடுத்தது", "hi" to "चुना गया", "te" to "ఎంపిక", "kn" to "ಆಯ್ಕೆ", "ml" to "തിരഞ്ഞെടുത്തു", "bn" to "নির্বাচিত", "mr" to "निवडले", "gu" to "પસંદ", "pa" to "ਚੁਣਿਆ", "or" to "ବଛା", "ur" to "منتخب"),
         "Grid" to mapOf("en" to "Grid", "ta" to "கட்டம்", "hi" to "ग्रिड", "te" to "గ్రిడ్", "kn" to "ಗ್ರಿಡ್", "ml" to "ഗ്രിഡ്", "bn" to "গ্রিড", "mr" to "ग्रिड", "gu" to "ગ્રીડ", "pa" to "ਗ੍ਰਿਡ", "or" to "ଗ୍ରିଡ୍", "ur" to "گرڈ"),
         "Compact" to mapOf("en" to "Compact", "ta" to "சுருக்கம்", "hi" to "संक्षिप्त", "te" to "చిన్నది", "kn" to "ಚಿಕ್ಕದು", "ml" to "ചെറുത്", "bn" to "ছোট", "mr" to "लहान", "gu" to "નાનું", "pa" to "ਛੋਟਾ", "or" to "ଛୋଟ", "ur" to "مختصر"),
-        "List" to mapOf("en" to "List", "ta" to "பட்டியல்", "hi" to "सूची", "te" to "జాబితా", "kn" to "ಪಟ್ಟಿ", "ml" to "പട്ടിക", "bn" to "তালিকা", "mr" to "यादी", "gu" to "યાદી", "pa" to "ਸੂਚੀ", "or" to "ତାଲିକା", "ur" to "فہرست")
+        "List" to mapOf("en" to "List", "ta" to "பட்டியல்", "hi" to "सूची", "te" to "జాబితా", "kn" to "ಪಟ್ಟಿ", "ml" to "പട്ടിക", "bn" to "তালিকা", "mr" to "यादी", "gu" to "યાદી", "pa" to "ਸੂਚੀ", "or" to "ତାଲିକା", "ur" to "فہرست"),
+        "Walk-in" to mapOf("en" to "Walk-in", "ta" to "நேரடி", "hi" to "सीधा ग्राहक", "te" to "నేరుగా", "kn" to "ನೇರ", "ml" to "നേരിട്ട്", "bn" to "সরাসরি", "mr" to "थेट ग्राहक", "gu" to "સીધા ગ્રાહક", "pa" to "ਸਿੱਧਾ ਗਾਹਕ", "or" to "ସିଧା ଗ୍ରାହକ", "ur" to "براہ راست"),
+        "Clamped" to mapOf("en" to "Clamped", "ta" to "குறைப்பு", "hi" to "सीमित", "te" to "తగ్గింపు", "kn" to "ಮಿತಿ", "ml" to "കുറച്ചത്", "bn" to "সীমিত", "mr" to "मर्यादित", "gu" to "મર્યાદિત", "pa" to "ਸੀਮਤ", "or" to "ସୀମିତ", "ur" to "محدود"),
+        "Bulk Rate" to mapOf("en" to "Bulk Rate", "ta" to "மொத்த விலை", "hi" to "थोक भाव", "te" to "హోల్‌సేల్", "kn" to "ಸಗಟು ದರ", "ml" to "മൊത്തവില", "bn" to "পাইকারি দর", "mr" to "घाऊक दर", "gu" to "જથ્થાબંધ ભાવ", "pa" to "ਥੋਕ ਰੇਟ", "or" to "ପାଇକାରୀ ଦର", "ur" to "تھوک قیمت"),
+        "Sold Out" to mapOf("en" to "Sold Out", "ta" to "முடிந்தது", "hi" to "खत्म", "te" to "అయిపోయింది", "kn" to "ಮುಗಿದಿದೆ", "ml" to "തീർന്നു", "bn" to "শেষ", "mr" to "संपले", "gu" to "ખલાસ", "pa" to "ਖਤਮ", "or" to "ସରିଗଲା", "ur" to "ختم"),
+        "Max" to mapOf("en" to "Max", "ta" to "அதிகம்", "hi" to "अधिकतम", "te" to "గరిష్టం", "kn" to "ಗರಿಷ್ಠ", "ml" to "പരമാവധി", "bn" to "সর্বোচ্চ", "mr" to "कमाल", "gu" to "મહત્તમ", "pa" to "ਵੱਧ ਤੋਂ ਵੱਧ", "or" to "ସର୍ବାଧିକ", "ur" to "زیادہ")
+    )
+
+    private val DPAD_MAP: Map<String, Map<String, String>> = mapOf(
+        "LEFT" to mapOf("en" to "L", "ta" to "இ", "hi" to "बा", "te" to "ఎ", "kn" to "ಎ", "ml" to "ഇ", "bn" to "বা", "mr" to "डा", "gu" to "ડા", "pa" to "ਖ", "or" to "ବା", "ur" to "ب"),
+        "RIGHT" to mapOf("en" to "R", "ta" to "வ", "hi" to "दा", "te" to "కు", "kn" to "ಬ", "ml" to "വ", "bn" to "ডা", "mr" to "उ", "gu" to "જ", "pa" to "ਸ", "or" to "ଡା", "ur" to "د"),
+        "GRID" to mapOf("en" to "G", "ta" to "ப", "hi" to "सू", "te" to "జా", "kn" to "ಪ", "ml" to "പ", "bn" to "তা", "mr" to "या", "gu" to "યા", "pa" to "ਸੂ", "or" to "ତା", "ur" to "ف")
     )
 
     private fun lookupBaseUnit(rawSuffix: String, baseLang: String): String? {
@@ -113,6 +124,12 @@ object PanIndiaUnitStrings {
     fun quickTextOrFallback(enKey: String, taFallback: String): String {
         val code = LocalIndiaLang.current.code
         return quickLabelOrNull(enKey, code) ?: PanIndiaStrings.bi(enKey, taFallback, code)
+    }
+
+    fun dpadTag(slot: String, langCode: String?): String {
+        val base = PanIndiaStrings.resolveBaseLang(langCode)
+        val entry = DPAD_MAP[slot.trim().uppercase()] ?: return slot
+        return entry[base] ?: entry["en"] ?: slot
     }
 
     fun allQuickKeys(): Set<String> = QUICK_MAP.keys

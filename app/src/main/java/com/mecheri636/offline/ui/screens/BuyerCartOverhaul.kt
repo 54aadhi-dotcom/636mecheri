@@ -117,8 +117,10 @@ internal fun BuyerCartInteractiveRow(
                 if (!unavail && itemTotalP > 0L) Text(CatalogFilterEngine.formatRs(itemTotalP), fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
             }
 
+            val cartLang = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code
             tierLines.forEach { ln ->
                 val slotUnit = EmojiVisualCodec.slotUnitFor(pt, ln.tierKey, baseUnit)
+                val locSlotUnit = com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(slotUnit, cartLang)
                 val slotLabel = EmojiVisualCodec.slotLabelFor(pt, ln.tierKey)
                 val slotStep = TamilNaduUnitEngine.stepMilliFor(slotUnit, prod?.categoryCode.orEmpty(), if (slotUnit == baseUnit) prod?.unitStepMode.orEmpty() else "")
                 val (effP, activeBadge) = EmojiVisualCodec.unitPriceWithBulkPaise(baseP, pt, ln.tierKey, ln.qtyMilli, prod?.bulkMinQtyMilli ?: 0L, prod?.bulkPricePaise ?: 0L)
@@ -135,12 +137,12 @@ internal fun BuyerCartInteractiveRow(
                                 if (!isHomeList) BuyerSlotBadge(ln.tierKey, bulkTier = bulkLvl, soldOut = !tierAvail, sizeDp = 20.dp)
                                 Column {
                                     val qtyTitle = buildString {
-                                        append(TamilNaduUnitEngine.formatQty(ln.qtyMilli, slotUnit))
+                                        append(TamilNaduUnitEngine.formatQty(ln.qtyMilli, slotUnit, cartLang))
                                         if (slotLabel.isNotBlank()) append(" • $slotLabel")
                                     }
                                     Text(qtyTitle, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     if (!isHomeList && effP > 0L) {
-                                        Text("${CatalogFilterEngine.formatRs(effP)}/$slotUnit", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.ltrAmount("${CatalogFilterEngine.formatRs(effP)}/$locSlotUnit"), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -169,12 +171,12 @@ internal fun BuyerCartInteractiveRow(
                         if (!isHomeList && !isHeld) {
                             if (overStock) {
                                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                                    Text("✋ Max ${TamilNaduUnitEngine.formatQty(tierStkM, slotUnit)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                    Text("✋ ${com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickLabel("Max", cartLang)} ${TamilNaduUnitEngine.formatQty(tierStkM, slotUnit, cartLang)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                                     FilledTonalButton({
                                         val tot = BuyerMultiTierCartStore.setTierQty(ctx, ci.shopId, ci.productId, ln.tierKey, tierStkM, ci.qtyMilli)
                                         syncAfterTierEdit(tot, ln.tierKey)
                                     }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 34.dp)) {
-                                        Text("⚖️ ${TamilNaduUnitEngine.formatQty(tierStkM, slotUnit)} 👍", fontSize = 10.sp, maxLines = 1, softWrap = false)
+                                        Text("⚖️ ${TamilNaduUnitEngine.formatQty(tierStkM, slotUnit, cartLang)} 👍", fontSize = 10.sp, maxLines = 1, softWrap = false)
                                     }
                                 }
                             } else if (!unavail && !tierAvail) {
