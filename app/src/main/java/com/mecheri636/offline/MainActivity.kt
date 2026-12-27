@@ -393,15 +393,18 @@ fun MecheriRootApp(
                                         }
                                         val activeTypes = remember(prof.shopType) { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.parseCodes(prof.shopType) }
                                         val shopFilteredSeller = remember(rawSellerItems, prof.shopType) { rawSellerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(prof.shopType, it.categoryCode, it.productId) } }
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
-                                                val picked = opt.code in activeTypes
-                                                FilterChip(selected = picked, onClick = { val nextSet = if (picked && activeTypes.size > 1) activeTypes - opt.code else activeTypes + opt.code; vm.createOrUpdateShop(prof.shopName, prof.shopArea, prof.upiVpa, prof.upiPayeeName, com.mecheri636.offline.ui.catalog.ShopTypeRegistry.encodeCodes(nextSet)) }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.shopTypeText(opt.code)}", fontSize = 10.sp, maxLines = 1) })
+                                        var sellerHeaderCollapsed by remember { mutableStateOf(false) }
+                                        androidx.compose.animation.AnimatedVisibility(visible = !sellerHeaderCollapsed) {
+                                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
+                                                    val picked = opt.code in activeTypes
+                                                    FilterChip(selected = picked, onClick = { val nextSet = if (picked && activeTypes.size > 1) activeTypes - opt.code else activeTypes + opt.code; vm.createOrUpdateShop(prof.shopName, prof.shopArea, prof.upiVpa, prof.upiPayeeName, com.mecheri636.offline.ui.catalog.ShopTypeRegistry.encodeCodes(nextSet)) }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.shopTypeText(opt.code)}", fontSize = 10.sp, maxLines = 1) })
+                                                }
+                                                FilterChip(selected = false, onClick = { showAddCustom = true }, label = { Text("➕ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Add Item", "புதிய பொருள்"), fontSize = 10.sp, maxLines = 1) })
                                             }
-                                            FilterChip(selected = false, onClick = { showAddCustom = true }, label = { Text("➕ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Add Item", "புதிய பொருள்"), fontSize = 10.sp, maxLines = 1) })
                                         }
                                         if (showAddCustom) QuickCustomItemDialog(onSave = { en, ta, u, p -> vm.upsertCustomPosItem(null, en, ta, u, p, 0.0); showAddCustom = false }, onDismiss = { showAddCustom = false })
-                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }, onOpenVoice = { showSellerVoiceSheet = true }) { it -> simpleRateItem = it }
+                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }, onOpenVoice = { showSellerVoiceSheet = true }, compactCollapsed = sellerHeaderCollapsed) { it -> simpleRateItem = it }
                                         if (showSellerVoiceSheet) {
                                             VoiceDisambiguationSheet(
                                                 initialQuery = filter.searchQuery,
@@ -433,7 +436,11 @@ fun MecheriRootApp(
                                             },
                                             { m -> vm.updateFilter { it.copy(viewMode = m) } },
                                             vm::showStatus, scrollToTopTick,
-                                            showAdvancedControls = sellerToolsOpen
+                                            showAdvancedControls = sellerToolsOpen,
+                                            onHeaderCollapseChange = { collapsed ->
+                                                sellerHeaderCollapsed = collapsed
+                                                if (collapsed) sellerToolsOpen = false
+                                            }
                                         )
                                     }
                                     1 -> {
@@ -496,16 +503,20 @@ fun MecheriRootApp(
                                         val buyerHiddenIds by vm.buyerHiddenIds.collectAsStateWithLifecycle()
                                         val buyerSttCorpus = remember(appCtx) { com.mecheri636.offline.domain.TamilTanglishCorpusLoader.loadFromAssets(appCtx) }
                                         val shopFilteredBuyer = remember(rawBuyerItems, buyerShopType) { if (buyerShopType == "ALL") rawBuyerItems else rawBuyerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(buyerShopType, it.categoryCode, it.productId) } }
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            FilterChip(selected = buyerShopType == "ALL", onClick = { buyerShopType = "ALL" }, label = { Text("🏪 ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All", "அனைத்து")}", fontSize = 10.sp, maxLines = 1) })
-                                            com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
-                                                FilterChip(selected = buyerShopType == opt.code, onClick = { buyerShopType = if (buyerShopType == opt.code) "ALL" else opt.code }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.shopTypeText(opt.code)}", fontSize = 10.sp, maxLines = 1) })
+                                        var buyerHeaderCollapsed by remember(selectedShopId) { mutableStateOf(false) }
+                                        androidx.compose.animation.AnimatedVisibility(visible = !buyerHeaderCollapsed) {
+                                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                FilterChip(selected = buyerShopType == "ALL", onClick = { buyerShopType = "ALL" }, label = { Text("🏪 ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All", "அனைத்து")}", fontSize = 10.sp, maxLines = 1) })
+                                                com.mecheri636.offline.ui.catalog.ShopTypeOption.values().forEach { opt ->
+                                                    FilterChip(selected = buyerShopType == opt.code, onClick = { buyerShopType = if (buyerShopType == opt.code) "ALL" else opt.code }, label = { Text("${opt.icon} ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.shopTypeText(opt.code)}", fontSize = 10.sp, maxLines = 1) })
+                                                }
                                             }
                                         }
                                         CatalogToolbar(
                                             UserRole.BUYER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true },
                                             shopFilteredBuyer, buyerScores, indiaLangCode == "ta",
                                             toolsOpen = buyerToolsOpen, onToggleTools = { buyerToolsOpen = !buyerToolsOpen },
+                                            compactCollapsed = buyerHeaderCollapsed,
                                             buyerMiddleSlot = {
                                                 AssistChip(
                                                     onClick = { showBuyerVoiceSheet = true },
@@ -600,6 +611,10 @@ fun MecheriRootApp(
                                                 } else {
                                                     false
                                                 }
+                                            },
+                                            onHeaderCollapseChange = { collapsed ->
+                                                buyerHeaderCollapsed = collapsed
+                                                if (collapsed) buyerToolsOpen = false
                                             }
                                         )
                                     }

@@ -98,14 +98,98 @@ fun ControlCenterOverlayDialog(
                         if (role == UserRole.SELLER) { onOpenAdmin(); onDismiss() } else { onSwitchShopOrRole(); onDismiss() }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AssistChip({ showSymbolGuide = true }, { Text("🔊👁️ Guide", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
-                    AssistChip({ onOpenSurvival(); onDismiss() }, { Text("🛠 Survival", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
-                    AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text("🔒 Lock", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
+                val hasLocalCrash = remember(openSec) {
+                    !com.mecheri636.offline.security.OfflineCrashGuard.readLastCrash(ctx).isNullOrBlank()
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AssistChip({ showSymbolGuide = true }, { Text("🔊👁️ Guide", fontSize = 11.sp, maxLines = 1) })
+                    FilterChip(
+                        selected = openSec == "CRASH" || hasLocalCrash,
+                        onClick = { openSec = if (openSec == "CRASH") null else "CRASH" },
+                        label = {
+                            Text(
+                                if (hasLocalCrash) "🩺 Crash (!)" else "🩺 Crash Log",
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        }
+                    )
+                    AssistChip({ onOpenSurvival(); onDismiss() }, { Text("🛠 Survival", fontSize = 11.sp, maxLines = 1) })
+                    AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text("🔒 Lock", fontSize = 11.sp, maxLines = 1) })
                 }
 
                 // Pop-on-Touch Active Section (only 1 expanded at a time)
                 when (openSec) {
+                    "CRASH" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        var crashText by remember { mutableStateOf(com.mecheri636.offline.security.OfflineCrashGuard.readLastCrash(ctx)) }
+                        var crashStatus by remember { mutableStateOf<String?>(null) }
+                        val copiedMsg = PanIndiaStrings.biText("Copied full crash log!", "முழு crash பதிவு நகலெடுக்கப்பட்டது!")
+                        val emptyMsg = PanIndiaStrings.biText("No crash log recorded.", "crash பதிவு இல்லை.")
+                        val clearedMsg = PanIndiaStrings.biText("Crash log cleared.", "crash பதிவு அழிக்கப்பட்டது.")
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                PanIndiaStrings.biText("Offline Crash Log (0% Internet)", "ஆஃப்லைன் Crash பதிவு (0% இணையம்)"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                            if (crashText.isNullOrBlank()) {
+                                Text(
+                                    PanIndiaStrings.biText(
+                                        "0 crashes recorded on this phone. If the app ever closes unexpectedly, the full error log appears here for 1-tap copy.",
+                                        "இதுவரை எந்த crash பதிவும் இல்லை. செயலி எப்போதாவது மூடினால், முழுப் பிழைப் பதிவு இங்கே 1-தட்டில் நகலெடுக்கக் கிடைக்கும்."
+                                    ),
+                                    fontSize = 11.sp
+                                )
+                            } else {
+                                val preview = remember(crashText) {
+                                    crashText.orEmpty().lines().take(10).joinToString(separator = System.lineSeparator())
+                                }
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = preview,
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
+                                        maxLines = 10,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(8.dp)
+                                    )
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Button(
+                                        onClick = {
+                                            val ok = com.mecheri636.offline.security.OfflineCrashGuard.copyLastCrashToClipboard(ctx)
+                                            crashStatus = if (ok) copiedMsg else emptyMsg
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(PanIndiaStrings.biText("Copy Crash Log", "பதிவு நகலெடு"), fontSize = 11.sp, maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            com.mecheri636.offline.security.OfflineCrashGuard.clearLastCrash(ctx)
+                                            crashText = null
+                                            crashStatus = clearedMsg
+                                        },
+                                        modifier = Modifier.weight(0.55f)
+                                    ) {
+                                        Text(PanIndiaStrings.biText("Clear", "அழி"), fontSize = 11.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                            crashStatus?.let {
+                                Text(it, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
                     "MODE" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             UiExperienceMode.values().forEach { m ->

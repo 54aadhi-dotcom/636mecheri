@@ -39,6 +39,7 @@ fun CatalogToolbar(
     onToggleTools: (() -> Unit)? = null,
     buyerMiddleSlot: (@Composable RowScope.() -> Unit)? = null,
     onOpenVoice: (() -> Unit)? = null,
+    compactCollapsed: Boolean = false,
     onPickSuggestion: (CatalogDisplayItem) -> Unit = {}
 ) {
     var searchOpen by remember { mutableStateOf(false) }
@@ -49,13 +50,20 @@ fun CatalogToolbar(
     val hasQ = filter.searchQuery.isNotBlank()
     val activeFacetCount = filter.activeFacetCount()
     val activeFilterCount = activeFacetCount + (if (filter.sortOption != SortOption.CATALOG_ID_ASC) 1 else 0)
+    val isVegOn = DietFilter.VEG in filter.selectedDiets
+    val isPriceAsc = filter.sortOption == SortOption.PRICE_LOW_HIGH
+    val isAvailQuickOn = if (role == UserRole.SELLER) {
+        filter.availabilityFilter == AvailabilityFilter.ON_ONLY
+    } else {
+        filter.availabilityFilter == AvailabilityFilter.IN_CART_ONLY
+    }
     val L = PanIndiaStrings.current()
 
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = 12.dp, vertical = if (compactCollapsed && !searchOpen) 1.dp else 2.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compactCollapsed && !searchOpen) 2.dp else 4.dp)
     ) {
         if (searchOpen) {
             CollapsibleSearchInput(
@@ -70,91 +78,214 @@ fun CatalogToolbar(
                 searchOpen = false
             }
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (hasQ) Color(0xFF1B5E20) else MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 42.dp)
-                    .height(36.dp)
-                    .clickable { searchOpen = !searchOpen }
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = "Search",
-                        tint = if (hasQ) Color.White else MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    if (hasQ && !searchOpen) {
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            "\"${filter.searchQuery.trim().take(8)}\"",
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                    } else if (role == UserRole.BUYER && !searchOpen && buyerMiddleSlot == null) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            PanIndiaStrings.biText("Search...", "தேடு..."),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontSize = 12.sp,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
+
+        // Stage 1 (Expanded Header Row): Search + Role Shop Tabs + Tools toggle
+        AnimatedVisibility(visible = !compactCollapsed || searchOpen) {
             Row(
-                Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (role == UserRole.SELLER) {
-                    if (onOpenVoice != null) {
-                        AssistChip(
-                            onClick = onOpenVoice,
-                            label = { Text("🎤", fontSize = 12.sp, maxLines = 1) }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (hasQ) Color(0xFF1B5E20) else MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 42.dp)
+                        .height(36.dp)
+                        .clickable { searchOpen = !searchOpen }
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = if (hasQ) Color.White else MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(18.dp)
                         )
+                        if (hasQ && !searchOpen) {
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "'${filter.searchQuery.trim().take(8)}'",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        } else if (role == UserRole.BUYER && !searchOpen && buyerMiddleSlot == null) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                PanIndiaStrings.biText("Search...", "தேடு..."),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontSize = 12.sp,
+                                maxLines = 1
+                            )
+                        }
                     }
-                    FilterChip(
-                        selected = filter.sellerShowAddedOnly,
-                        onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } },
-                        label = { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 12.sp, maxLines = 1) }
-                    )
-                    FilterChip(
-                        selected = !filter.sellerShowAddedOnly,
-                        onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } },
-                        label = { Text("${PanIndiaStrings.biText("All Items", "அனைத்தும்")} (${allItems.size})", fontSize = 12.sp, maxLines = 1) }
-                    )
-                } else {
-                    buyerMiddleSlot?.invoke(this)
                 }
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (role == UserRole.SELLER) {
+                        if (onOpenVoice != null) {
+                            AssistChip(
+                                onClick = onOpenVoice,
+                                label = { Text("🎤", fontSize = 12.sp, maxLines = 1) }
+                            )
+                        }
+                        FilterChip(
+                            selected = filter.sellerShowAddedOnly,
+                            onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } },
+                            label = { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 12.sp, maxLines = 1) }
+                        )
+                        FilterChip(
+                            selected = !filter.sellerShowAddedOnly,
+                            onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } },
+                            label = { Text("${PanIndiaStrings.biText("All Items", "அனைத்தும்")} (${allItems.size})", fontSize = 12.sp, maxLines = 1) }
+                        )
+                    } else {
+                        buyerMiddleSlot?.invoke(this)
+                    }
+                }
+                val toolsLabel = buildString {
+                    append(L.tools)
+                    if (activeFilterCount > 0) append(" ($activeFilterCount)")
+                    append(if (effectiveToolsOpen) " ▴" else " ▾")
+                }
+                FilterChip(
+                    selected = effectiveToolsOpen || activeFilterCount > 0,
+                    onClick = toggleTools,
+                    leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(15.dp)) },
+                    label = { Text(toolsLabel, fontSize = 11.sp, maxLines = 1) }
+                )
             }
-            val toolsLabel = buildString {
-                append(L.tools)
-                if (activeFilterCount > 0) append(" ($activeFilterCount)")
-                append(if (effectiveToolsOpen) " ▴" else " ▾")
+        }
+
+        // Amazon 1-Tap Quick-Pill Bar (Always sticky; becomes compact 1-line bar when header collapses on scroll)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (compactCollapsed && !searchOpen) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (hasQ) Color(0xFF1B5E20) else MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clickable { searchOpen = true }
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = if (hasQ) Color.White else MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        if (hasQ) {
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                filter.searchQuery.trim().take(6),
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
             FilterChip(
-                selected = effectiveToolsOpen || activeFilterCount > 0,
-                onClick = toggleTools,
-                leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(15.dp)) },
-                label = { Text(toolsLabel, fontSize = 11.sp, maxLines = 1) }
+                selected = activeFacetCount > 0,
+                onClick = onOpenFilterSheet,
+                modifier = Modifier.height(32.dp),
+                leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(14.dp)) },
+                label = {
+                    Text(
+                        if (activeFacetCount > 0) "${PanIndiaStrings.biText("Filter", "வடிகட்டி")} ($activeFacetCount)"
+                        else PanIndiaStrings.biText("Filter", "வடிகட்டி"),
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
             )
+            FilterChip(
+                selected = filter.sortOption != SortOption.CATALOG_ID_ASC,
+                onClick = onOpenSortSheet,
+                modifier = Modifier.height(32.dp),
+                leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(14.dp)) },
+                label = {
+                    Text(
+                        if (filter.sortOption == SortOption.CATALOG_ID_ASC) PanIndiaStrings.biText("Sort", "வரிசை")
+                        else PanIndiaStrings.biText(filter.sortOption.labelEn, filter.sortOption.labelTa),
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
+            )
+            FilterChip(
+                selected = isVegOn,
+                onClick = {
+                    onUpdateFilter { cur ->
+                        val nextDiets = if (DietFilter.VEG in cur.selectedDiets) cur.selectedDiets - DietFilter.VEG else cur.selectedDiets + DietFilter.VEG
+                        cur.copy(selectedDiets = nextDiets)
+                    }
+                },
+                modifier = Modifier.height(32.dp),
+                label = { Text("🟢 ${PanIndiaStrings.biText("Veg", "சைவம்")}", fontSize = 11.sp, maxLines = 1) }
+            )
+            FilterChip(
+                selected = isAvailQuickOn,
+                onClick = {
+                    onUpdateFilter { cur ->
+                        val target = if (role == UserRole.SELLER) AvailabilityFilter.ON_ONLY else AvailabilityFilter.IN_CART_ONLY
+                        cur.copy(availabilityFilter = if (cur.availabilityFilter == target) AvailabilityFilter.ALL else target)
+                    }
+                },
+                modifier = Modifier.height(32.dp),
+                label = {
+                    Text(
+                        if (role == UserRole.SELLER) PanIndiaStrings.biText("ON Only", "ON மட்டும்")
+                        else PanIndiaStrings.biText("In Cart", "பையில்"),
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
+            )
+            FilterChip(
+                selected = isPriceAsc,
+                onClick = {
+                    onUpdateFilter { cur ->
+                        cur.copy(
+                            sortOption = if (cur.sortOption == SortOption.PRICE_LOW_HIGH) SortOption.CATALOG_ID_ASC
+                            else SortOption.PRICE_LOW_HIGH
+                        )
+                    }
+                },
+                modifier = Modifier.height(32.dp),
+                label = { Text(PanIndiaStrings.biText("₹ Low", "₹ குறைவு"), fontSize = 11.sp, maxLines = 1) }
+            )
+            if (activeFilterCount > 0) {
+                AssistChip(
+                    onClick = { onUpdateFilter { it.resetFacets().copy(sortOption = SortOption.CATALOG_ID_ASC) } },
+                    modifier = Modifier.height(32.dp),
+                    label = { Text("✕ ${L.reset}", fontSize = 11.sp, maxLines = 1) }
+                )
+            }
         }
-        AnimatedVisibility(visible = effectiveToolsOpen) {
+
+        AnimatedVisibility(visible = effectiveToolsOpen && !compactCollapsed) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -171,38 +302,6 @@ fun CatalogToolbar(
                     label = { Text(PanIndiaStrings.biText(filter.viewMode.labelEn, filter.viewMode.labelTa), fontSize = 11.sp) },
                     leadingIcon = { Icon(Icons.Default.GridView, null, Modifier.size(15.dp)) }
                 )
-                FilterChip(
-                    selected = filter.sortOption != SortOption.CATALOG_ID_ASC,
-                    onClick = onOpenSortSheet,
-                    label = {
-                        Text(
-                            if (filter.sortOption == SortOption.CATALOG_ID_ASC) PanIndiaStrings.biText("Sort", "வரிசை")
-                            else PanIndiaStrings.biText(filter.sortOption.labelEn, filter.sortOption.labelTa),
-                            fontSize = 11.sp,
-                            maxLines = 1
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(15.dp)) }
-                )
-                FilterChip(
-                    selected = activeFacetCount > 0,
-                    onClick = onOpenFilterSheet,
-                    label = {
-                        Text(
-                            if (activeFacetCount > 0) "${PanIndiaStrings.biText("Filter", "வடிகட்டி")} ($activeFacetCount)"
-                            else PanIndiaStrings.biText("Filter", "வடிகட்டி"),
-                            fontSize = 11.sp,
-                            maxLines = 1
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(15.dp)) }
-                )
-                if (activeFilterCount > 0) {
-                    AssistChip(
-                        onClick = { onUpdateFilter { it.resetFacets().copy(sortOption = SortOption.CATALOG_ID_ASC) } },
-                        label = { Text("✕ ${L.reset}", fontSize = 11.sp, maxLines = 1) }
-                    )
-                }
                 AssistChip(
                     onClick = onOpenCustomizeDialog,
                     label = { Text(PanIndiaStrings.biText("UI", "தோற்றம்"), fontSize = 11.sp) },
@@ -237,7 +336,8 @@ fun MultiViewCatalogBrowser(
     undoLabel: String? = null,
     onUndo: (() -> Unit)? = null,
     showAdvancedControls: Boolean = false,
-    onBuyerOpenVariants: ((CatalogDisplayItem) -> Boolean)? = null
+    onBuyerOpenVariants: ((CatalogDisplayItem) -> Boolean)? = null,
+    onHeaderCollapseChange: ((Boolean) -> Unit)? = null
 ) {
     var expandedId by remember { mutableStateOf<Int?>(null) }
     var zoomedItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
@@ -298,10 +398,52 @@ fun MultiViewCatalogBrowser(
             else gridState.animateScrollToItem(nxt)
         }
     }
-    val hideKb = remember(kb) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val collapseThresholdPx = remember(density) { with(density) { 24.dp.toPx() } }
+    val expandThresholdPx = remember(density) { with(density) { 16.dp.toPx() } }
+    var headerCollapsed by remember(role) { mutableStateOf(false) }
+    val scrollAccumState = remember(role) { mutableStateOf(0f) }
+    val canCollapseHeader = displayItems.size > pageItems
+    val canCollapseRef = rememberUpdatedState(canCollapseHeader)
+    val onCollapseRef = rememberUpdatedState(onHeaderCollapseChange)
+
+    LaunchedEffect(liveFirst, canCollapseHeader) {
+        if ((!canCollapseHeader || liveFirst == 0) && headerCollapsed) {
+            headerCollapsed = false
+            scrollAccumState.value = 0f
+            onCollapseRef.value?.invoke(false)
+        }
+    }
+    DisposableEffect(role) {
+        onDispose { onCollapseRef.value?.invoke(false) }
+    }
+
+    val hideKb = remember(kb, collapseThresholdPx, expandThresholdPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.Drag) kb?.hide()
+                if (source == NestedScrollSource.Drag) {
+                    kb?.hide()
+                    if (onCollapseRef.value != null && canCollapseRef.value) {
+                        val dy = available.y
+                        if (dy < 0f) {
+                            val acc = if (scrollAccumState.value > 0f) dy else scrollAccumState.value + dy
+                            scrollAccumState.value = acc
+                            if (acc <= -collapseThresholdPx && !headerCollapsed) {
+                                headerCollapsed = true
+                                scrollAccumState.value = 0f
+                                onCollapseRef.value?.invoke(true)
+                            }
+                        } else if (dy > 0f) {
+                            val acc = if (scrollAccumState.value < 0f) dy else scrollAccumState.value + dy
+                            scrollAccumState.value = acc
+                            if (acc >= expandThresholdPx && headerCollapsed) {
+                                headerCollapsed = false
+                                scrollAccumState.value = 0f
+                                onCollapseRef.value?.invoke(false)
+                            }
+                        }
+                    }
+                }
                 return Offset.Zero
             }
         }
