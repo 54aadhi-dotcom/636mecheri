@@ -78,6 +78,47 @@ object DualAxisNavigationEngine {
         isContiguousSort: Boolean
     ): Boolean = isContiguousSort && nowMs >= lockUntilMs
 
+    private val TAXONOMY_PRIORITY: Map<String, Int> =
+        CatalogTaxonomyRegistry.PREFERRED_CATEGORY_ORDER
+            .withIndex()
+            .associate { (idx, code) -> code.trim().uppercase() to idx }
+
+    fun orderSubCategoryCodes(codes: Iterable<String>): List<String> =
+        codes.map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sortedWith(
+                compareBy<String> { TAXONOMY_PRIORITY[it.uppercase()] ?: Int.MAX_VALUE }
+                    .thenBy { it.uppercase() }
+            )
+
+    fun resolveHorizontalAfterFilterApply(
+        currentHorizontal: String,
+        selectedSubCategories: Set<String>
+    ): String {
+        val cleanCur = currentHorizontal.trim().uppercase().ifEmpty { ALL_SHOP_TYPE }
+        if (selectedSubCategories.isEmpty()) return cleanCur
+        val parents = selectedSubCategories
+            .mapNotNull { parentShopTypeForCategory(it) }
+            .distinct()
+        return when (parents.size) {
+            1 -> parents.first()
+            else -> ALL_SHOP_TYPE
+        }
+    }
+
+    fun reconcileSelectedSubCategories(
+        selectedSubCategories: Set<String>,
+        nextHorizontal: String
+    ): Set<String> {
+        if (selectedSubCategories.isEmpty()) return emptySet()
+        val cleanNext = nextHorizontal.trim().uppercase().ifEmpty { ALL_SHOP_TYPE }
+        if (cleanNext == ALL_SHOP_TYPE) return emptySet()
+        return selectedSubCategories.filterTo(LinkedHashSet()) { code ->
+            parentShopTypeForCategory(code).equals(cleanNext, ignoreCase = true)
+        }
+    }
+
     fun <T> computeShopTypeCounts(
         items: List<T>,
         categoryCodeSelector: (T) -> String

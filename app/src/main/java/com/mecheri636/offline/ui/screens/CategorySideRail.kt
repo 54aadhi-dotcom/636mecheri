@@ -111,7 +111,7 @@ private fun CategoryRailTile(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                if (selected) MaterialTheme.colorScheme.surface
+                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                 else Color.Transparent
             )
             .clickable(onClick = onClick)
@@ -120,11 +120,11 @@ private fun CategoryRailTile(
     ) {
         Box(
             modifier = Modifier
-                .width(3.dp)
-                .height(34.dp)
+                .width(4.dp)
+                .height(38.dp)
                 .background(
-                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)
+                    if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                    RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
                 )
         )
         Column(

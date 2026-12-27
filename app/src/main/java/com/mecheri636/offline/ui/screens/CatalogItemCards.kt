@@ -481,7 +481,7 @@ internal fun GridProductCard(
             ProductVectorIcon(item.productId, item.nameEn, gridIconDp, item.categoryCode, item.nameTa, item.iconResName)
             Spacer(Modifier.height(3.dp))
             val gDispName = PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)
-            Text(gDispName, fontSize = if (mini) 11.sp else 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text(gDispName, fontSize = if (mini) 11.sp else 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             if (!mini && PanIndiaProduceNames.shouldShowEnglishSubtitle(gDispName, item.nameEn, LocalIndiaLang.current.code, customization.language == AppLanguage.BILINGUAL)) {
                 Text(item.nameEn, fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
@@ -521,6 +521,8 @@ internal fun GridProductCard(
                 }
             } else if (role == UserRole.BUYER && !unavail) {
                 InPlaceBuyerStepper(item, mini, onBuyerSetQty, onTap)
+            } else if (role == UserRole.BUYER && unavail) {
+                Spacer(Modifier.height(if (mini) 26.dp else 30.dp))
             }
         }
     }

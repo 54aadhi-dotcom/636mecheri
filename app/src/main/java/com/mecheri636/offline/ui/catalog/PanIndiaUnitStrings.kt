@@ -54,7 +54,9 @@ object PanIndiaUnitStrings {
         "Clamped" to mapOf("en" to "Clamped", "ta" to "குறைப்பு", "hi" to "सीमित", "te" to "తగ్గింపు", "kn" to "ಮಿತಿ", "ml" to "കുറച്ചത്", "bn" to "সীমিত", "mr" to "मर्यादित", "gu" to "મર્યાદિત", "pa" to "ਸੀਮਤ", "or" to "ସୀମିତ", "ur" to "محدود"),
         "Bulk Rate" to mapOf("en" to "Bulk Rate", "ta" to "மொத்த விலை", "hi" to "थोक भाव", "te" to "హోల్‌సేల్", "kn" to "ಸಗಟು ದರ", "ml" to "മൊത്തവില", "bn" to "পাইকারি দর", "mr" to "घाऊक दर", "gu" to "જથ્થાબંધ ભાવ", "pa" to "ਥੋਕ ਰੇਟ", "or" to "ପାଇକାରୀ ଦର", "ur" to "تھوک قیمت"),
         "Sold Out" to mapOf("en" to "Sold Out", "ta" to "முடிந்தது", "hi" to "खत्म", "te" to "అయిపోయింది", "kn" to "ಮುಗಿದಿದೆ", "ml" to "തീർന്നു", "bn" to "শেষ", "mr" to "संपले", "gu" to "ખલાસ", "pa" to "ਖਤਮ", "or" to "ସରିଗଲା", "ur" to "ختم"),
-        "Max" to mapOf("en" to "Max", "ta" to "அதிகம்", "hi" to "अधिकतम", "te" to "గరిష్టం", "kn" to "ಗರಿಷ್ಠ", "ml" to "പരമാവധി", "bn" to "সর্বোচ্চ", "mr" to "कमाल", "gu" to "મહત્તમ", "pa" to "ਵੱਧ ਤੋਂ ਵੱਧ", "or" to "ସର୍ବାଧିକ", "ur" to "زیادہ")
+        "Max" to mapOf("en" to "Max", "ta" to "அதிகம்", "hi" to "अधिकतम", "te" to "గరిష్టం", "kn" to "ಗರಿಷ್ಠ", "ml" to "പരമാവധി", "bn" to "সর্বোচ্চ", "mr" to "कमाल", "gu" to "મહત્તમ", "pa" to "ਵੱਧ ਤੋਂ ਵੱਧ", "or" to "ସର୍ବାଧିକ", "ur" to "زیادہ"),
+        "Show" to mapOf("en" to "Show", "ta" to "காட்டு", "hi" to "दिखाएं", "te" to "చూపు", "kn" to "ತೋರಿಸು", "ml" to "കാണുക", "bn" to "দেখান", "mr" to "दाखवा", "gu" to "બતાવો", "pa" to "ਵੇਖੋ", "or" to "ଦେଖାନ୍ତୁ", "ur" to "دکھائیں"),
+        "Show All" to mapOf("en" to "Show All", "ta" to "அனைத்தும்", "hi" to "सभी दिखाएं", "te" to "అన్నీ చూపు", "kn" to "ಎಲ್ಲಾ ತೋರಿಸು", "ml" to "എല്ലാം കാണുക", "bn" to "সব দেখান", "mr" to "सर्व दाखवा", "gu" to "બધું બતાવો", "pa" to "ਸਭ ਵੇਖੋ", "or" to "ସବୁ ଦେଖାନ୍ତୁ", "ur" to "سب دکھائیں")
     )
 
     private val DPAD_MAP: Map<String, Map<String, String>> = mapOf(

@@ -138,6 +138,15 @@ fun MecheriRootApp(
     var showCrashDialog by remember { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
     var showFilter by remember { mutableStateOf(false) }
+    val dualAxisCtx = androidx.compose.ui.platform.LocalContext.current
+    val dualAxisPrefs = remember(dualAxisCtx) { dualAxisCtx.getSharedPreferences("mecheri_ui_prefs", android.content.Context.MODE_PRIVATE) }
+    var sellerBrowseShopType by remember { mutableStateOf(com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE) }
+    var sellerRailOpen by remember { mutableStateOf(dualAxisPrefs.getBoolean("seller_side_rail_open", false)) }
+    var sellerSyncedSubCat by remember { mutableStateOf<String?>(null) }
+    var buyerShopType by remember { mutableStateOf(com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE) }
+    var buyerRailOpen by remember { mutableStateOf(dualAxisPrefs.getBoolean("buyer_side_rail_open", false)) }
+    var buyerSyncedSubCat by remember { mutableStateOf<String?>(null) }
+    var lastBuyerShopForDualAxis by remember { mutableStateOf<String?>(null) }
     var showCustom by remember { mutableStateOf(false) }
     var simpleRateItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
     var variantMatrixItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
@@ -349,10 +358,7 @@ fun MecheriRootApp(
                     ) { pad ->
                         Box(Modifier.fillMaxSize().padding(pad)) {
                             if (role == UserRole.SELLER) {
-                                val sellerNavPrefs = remember(appCtx) { appCtx.getSharedPreferences("mecheri_ui_prefs", android.content.Context.MODE_PRIVATE) }
-                                var sellerBrowseShopType by remember { mutableStateOf(com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE) }
-                                var sellerRailOpen by remember { mutableStateOf(sellerNavPrefs.getBoolean("seller_side_rail_open", false)) }
-                                var sellerSyncedSubCat by remember { mutableStateOf<String?>(null) }
+                                val sellerNavPrefs = dualAxisPrefs
                                 val prof = sellerProfile
                                 if (prof == null) {
                                     SellerShopSetupCard(null, { n, a, u, p -> vm.createOrUpdateShop(n, a, u, p) }, { n, a, u, p, st -> vm.createOrUpdateShop(n, a, u, p, st) })
@@ -435,10 +441,22 @@ fun MecheriRootApp(
                                                     FilterChip(
                                                         selected = allLocked,
                                                         onClick = {
-                                                            sellerBrowseShopType = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE
+                                                            val nextSt = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE
+                                                            sellerBrowseShopType = nextSt
                                                             sellerSyncedSubCat = null
+                                                            if (filter.selectedCategories.isNotEmpty()) {
+                                                                vm.updateFilter { it.copy(selectedCategories = emptySet()) }
+                                                            }
                                                         },
                                                         modifier = Modifier.heightIn(min = 32.dp),
+                                                        border = FilterChipDefaults.filterChipBorder(
+                                                            enabled = true,
+                                                            selected = allLocked,
+                                                            borderColor = MaterialTheme.colorScheme.outline,
+                                                            selectedBorderColor = MaterialTheme.colorScheme.onSurface,
+                                                            borderWidth = 1.dp,
+                                                            selectedBorderWidth = 2.dp
+                                                        ),
                                                         label = {
                                                             Text(
                                                                 "${if (allLocked) "✓ " else ""}🏪 ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All", "அனைத்து")}",
@@ -455,13 +473,33 @@ fun MecheriRootApp(
                                                     val opt = sellerShopOpts[idx]
                                                     val isLocked = sellerBrowseShopType == opt.code
                                                     val isSynced = !isLocked && sellerSyncedParent == opt.code
+                                                    val chipActive = isLocked || isSynced
                                                     FilterChip(
-                                                        selected = isLocked || isSynced,
+                                                        selected = chipActive,
                                                         onClick = {
-                                                            sellerBrowseShopType = if (isLocked) com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE else opt.code
+                                                            val nextSt = if (isLocked) com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE else opt.code
+                                                            sellerBrowseShopType = nextSt
                                                             sellerSyncedSubCat = null
+                                                            if (filter.selectedCategories.isNotEmpty()) {
+                                                                vm.updateFilter { cur ->
+                                                                    cur.copy(
+                                                                        selectedCategories = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.reconcileSelectedSubCategories(
+                                                                            cur.selectedCategories,
+                                                                            nextSt
+                                                                        )
+                                                                    )
+                                                                }
+                                                            }
                                                         },
                                                         modifier = Modifier.heightIn(min = 32.dp),
+                                                        border = FilterChipDefaults.filterChipBorder(
+                                                            enabled = true,
+                                                            selected = chipActive,
+                                                            borderColor = MaterialTheme.colorScheme.outline,
+                                                            selectedBorderColor = MaterialTheme.colorScheme.onSurface,
+                                                            borderWidth = 1.dp,
+                                                            selectedBorderWidth = if (isLocked) 2.dp else 1.5.dp
+                                                        ),
                                                         label = {
                                                             val prefix = if (isLocked) "✓ " else if (isSynced) "▸ " else ""
                                                             Text(
@@ -533,7 +571,12 @@ fun MecheriRootApp(
                                             },
                                             sideRailOpen = sellerRailOpen,
                                             activeHorizontalShopType = sellerBrowseShopType,
-                                            onActiveSubCategorySync = { subCat -> sellerSyncedSubCat = subCat }
+                                            onActiveSubCategorySync = { subCat -> sellerSyncedSubCat = subCat },
+                                            onResetAllFilters = {
+                                                sellerBrowseShopType = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE
+                                                sellerSyncedSubCat = null
+                                                vm.updateFilter { it.resetFacets().copy(searchQuery = "", sellerShowAddedOnly = false) }
+                                            }
                                         )
                                     }
                                     1 -> {
@@ -562,10 +605,14 @@ fun MecheriRootApp(
                                 val buyerCatMap = remember(rawBuyerItems) { rawBuyerItems.associateBy { it.productId } }
                                 val activeShop = savedShops.firstOrNull { it.shopId == selectedShopId }
                                 val isHomeList = selectedShopId.isNullOrBlank() || selectedShopId == HOME_MARKET_SHOP_ID
-                                val buyerNavPrefs = remember(appCtx) { appCtx.getSharedPreferences("mecheri_ui_prefs", android.content.Context.MODE_PRIVATE) }
-                                var buyerShopType by remember(selectedShopId) { mutableStateOf(com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE) }
-                                var buyerRailOpen by remember { mutableStateOf(buyerNavPrefs.getBoolean("buyer_side_rail_open", false)) }
-                                var buyerSyncedSubCat by remember(selectedShopId) { mutableStateOf<String?>(null) }
+                                val buyerNavPrefs = dualAxisPrefs
+                                LaunchedEffect(selectedShopId) {
+                                    if (lastBuyerShopForDualAxis != null && lastBuyerShopForDualAxis != selectedShopId) {
+                                        buyerShopType = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE
+                                        buyerSyncedSubCat = null
+                                    }
+                                    lastBuyerShopForDualAxis = selectedShopId
+                                }
                                 when (selectedTab) {
                                     0 -> Column(Modifier.fillMaxSize()) {
                                         val mtVer by BuyerMultiTierCartStore.version.collectAsState()
@@ -625,10 +672,22 @@ fun MecheriRootApp(
                                                     FilterChip(
                                                         selected = allLocked,
                                                         onClick = {
-                                                            buyerShopType = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE
+                                                            val nextSt = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE
+                                                            buyerShopType = nextSt
                                                             buyerSyncedSubCat = null
+                                                            if (filter.selectedCategories.isNotEmpty()) {
+                                                                vm.updateFilter { it.copy(selectedCategories = emptySet()) }
+                                                            }
                                                         },
                                                         modifier = Modifier.heightIn(min = 32.dp),
+                                                        border = FilterChipDefaults.filterChipBorder(
+                                                            enabled = true,
+                                                            selected = allLocked,
+                                                            borderColor = MaterialTheme.colorScheme.outline,
+                                                            selectedBorderColor = MaterialTheme.colorScheme.onSurface,
+                                                            borderWidth = 1.dp,
+                                                            selectedBorderWidth = 2.dp
+                                                        ),
                                                         label = {
                                                             Text(
                                                                 "${if (allLocked) "✓ " else ""}🏪 ${com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All", "அனைத்து")}",
@@ -645,13 +704,33 @@ fun MecheriRootApp(
                                                     val opt = buyerShopOpts[idx]
                                                     val isLocked = buyerShopType == opt.code
                                                     val isSynced = !isLocked && buyerSyncedParent == opt.code
+                                                    val chipActive = isLocked || isSynced
                                                     FilterChip(
-                                                        selected = isLocked || isSynced,
+                                                        selected = chipActive,
                                                         onClick = {
-                                                            buyerShopType = if (isLocked) com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE else opt.code
+                                                            val nextSt = if (isLocked) com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE else opt.code
+                                                            buyerShopType = nextSt
                                                             buyerSyncedSubCat = null
+                                                            if (filter.selectedCategories.isNotEmpty()) {
+                                                                vm.updateFilter { cur ->
+                                                                    cur.copy(
+                                                                        selectedCategories = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.reconcileSelectedSubCategories(
+                                                                            cur.selectedCategories,
+                                                                            nextSt
+                                                                        )
+                                                                    )
+                                                                }
+                                                            }
                                                         },
                                                         modifier = Modifier.heightIn(min = 32.dp),
+                                                        border = FilterChipDefaults.filterChipBorder(
+                                                            enabled = true,
+                                                            selected = chipActive,
+                                                            borderColor = MaterialTheme.colorScheme.outline,
+                                                            selectedBorderColor = MaterialTheme.colorScheme.onSurface,
+                                                            borderWidth = 1.dp,
+                                                            selectedBorderWidth = if (isLocked) 2.dp else 1.5.dp
+                                                        ),
                                                         label = {
                                                             val prefix = if (isLocked) "✓ " else if (isSynced) "▸ " else ""
                                                             Text(
@@ -776,7 +855,12 @@ fun MecheriRootApp(
                                             },
                                             sideRailOpen = buyerRailOpen,
                                             activeHorizontalShopType = buyerShopType,
-                                            onActiveSubCategorySync = { subCat -> buyerSyncedSubCat = subCat }
+                                            onActiveSubCategorySync = { subCat -> buyerSyncedSubCat = subCat },
+                                            onResetAllFilters = {
+                                                buyerShopType = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE
+                                                buyerSyncedSubCat = null
+                                                vm.updateFilter { it.resetFacets().copy(searchQuery = "") }
+                                            }
                                         )
                                     }
                                     else -> SimpleBuyerCartScreen(
@@ -991,7 +1075,23 @@ fun MecheriRootApp(
                         )
                     }
                     if (showSort) SortDialog(filter.sortOption, { o -> vm.updateFilter { it.copy(sortOption = o) } }, { showSort = false }, role = role)
-                    if (showFilter) FilterDialog(filter, { u -> vm.updateFilter { u } }, { showFilter = false }, role = role, allItems = if (role == com.mecheri636.offline.ui.catalog.UserRole.SELLER) rawSellerItems else rawBuyerItems)
+                    if (showFilter) FilterDialog(
+                        filter = filter,
+                        onApply = { u -> vm.updateFilter { u } },
+                        onDismiss = { showFilter = false },
+                        role = role,
+                        allItems = if (role == com.mecheri636.offline.ui.catalog.UserRole.SELLER) rawSellerItems else rawBuyerItems,
+                        activeShopType = if (role == com.mecheri636.offline.ui.catalog.UserRole.SELLER) sellerBrowseShopType else buyerShopType,
+                        onActiveShopTypeChange = { nextSt ->
+                            if (role == com.mecheri636.offline.ui.catalog.UserRole.SELLER) {
+                                sellerBrowseShopType = nextSt
+                                sellerSyncedSubCat = null
+                            } else {
+                                buyerShopType = nextSt
+                                buyerSyncedSubCat = null
+                            }
+                        }
+                    )
                     if (showCustom) VisualCustomizationDialog(customization, vm::updateCustomization, { showCustom = false })
                 }
 

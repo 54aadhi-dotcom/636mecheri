@@ -190,7 +190,9 @@ fun FilterDialog(
     onApply: (CatalogFilterState) -> Unit,
     onDismiss: () -> Unit,
     role: UserRole = UserRole.BUYER,
-    allItems: List<CatalogDisplayItem> = emptyList()
+    allItems: List<CatalogDisplayItem> = emptyList(),
+    activeShopType: String = DualAxisNavigationEngine.ALL_SHOP_TYPE,
+    onActiveShopTypeChange: ((String) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val parentNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -200,25 +202,31 @@ fun FilterDialog(
     val langCode = LocalIndiaLang.current.code
 
     var draft by remember(filter) { mutableStateOf(filter) }
+    var draftShopType by remember(activeShopType) {
+        mutableStateOf(activeShopType.trim().uppercase().ifEmpty { DualAxisNavigationEngine.ALL_SHOP_TYPE })
+    }
     var activeTab by remember { mutableStateOf(FilterFacetTab.CATEGORY) }
     var catQuery by remember { mutableStateOf("") }
 
+    val scopedItems = remember(allItems, draftShopType) {
+        if (draftShopType == DualAxisNavigationEngine.ALL_SHOP_TYPE) allItems
+        else allItems.filter { ShopTypeRegistry.matchesProduct(draftShopType, it.categoryCode, it.productId) }
+    }
+
     // Dynamic max price ceiling for RangeSlider (minimum ₹500, rounded cleanly to ₹50)
-    val maxPriceRs = remember(allItems) {
-        val rawMaxRs = (allItems.maxOfOrNull { it.pricePaise } ?: 0L) / 100L
+    val maxPriceRs = remember(scopedItems) {
+        val rawMaxRs = (scopedItems.maxOfOrNull { it.pricePaise } ?: 0L) / 100L
         val target = maxOf(500L, rawMaxRs)
         ((target + 49L) / 50L) * 50L
     }
     val maxPriceF = maxPriceRs.toFloat()
 
-    val categoryOptions = remember(allItems) {
-        if (allItems.isEmpty()) {
+    val categoryOptions = remember(scopedItems) {
+        if (scopedItems.isEmpty()) {
             FALLBACK_CATEGORIES
         } else {
-            val grouped = allItems.groupBy { it.categoryCode }
-            val orderedCodes = (
-                FALLBACK_CATEGORIES.map { it.code } + grouped.keys.sorted()
-            ).distinct().filter { it in grouped }
+            val grouped = scopedItems.groupBy { it.categoryCode }
+            val orderedCodes = DualAxisNavigationEngine.orderSubCategoryCodes(grouped.keys)
             orderedCodes.map { code ->
                 val sample = grouped[code]!!.first()
                 CategoryOptionRow(code, sample.categoryEn.ifBlank { code }, sample.categoryTa.ifBlank { sample.categoryEn })
@@ -227,8 +235,8 @@ fun FilterDialog(
     }
 
     // Precompute lowercase searchable text per category (includes localized display labels, aliases, and item names)
-    val categorySearchIndex = remember(categoryOptions, allItems, langCode) {
-        val itemsByCat = allItems.groupBy { it.categoryCode }
+    val categorySearchIndex = remember(categoryOptions, scopedItems, langCode) {
+        val itemsByCat = scopedItems.groupBy { it.categoryCode }
         categoryOptions.associate { cat ->
             val dispCurrent = PanIndiaStrings.categoryLabel(cat.code, cat.labelEn, cat.labelTa, langCode)
             val dispEn = PanIndiaStrings.categoryLabel(cat.code, cat.labelEn, cat.labelTa, "en")
@@ -241,12 +249,12 @@ fun FilterDialog(
         }
     }
 
-    val unitOptions = remember(allItems) {
+    val unitOptions = remember(scopedItems) {
         val preferred = listOf("kg", "L", "pc", "bn", "set", "tray")
-        if (allItems.isEmpty()) {
+        if (scopedItems.isEmpty()) {
             preferred
         } else {
-            val present = allItems.map { it.unit.trim() }.filter { it.isNotEmpty() }.toSet()
+            val present = scopedItems.map { it.unit.trim() }.filter { it.isNotEmpty() }.toSet()
             (preferred.filter { it in present } + present.filter { it !in preferred }.sorted())
         }
     }
@@ -270,51 +278,51 @@ fun FilterDialog(
     }
 
     // Live match count computed via the real CatalogFilterEngine
-    val liveMatchCount = remember(allItems, role, draft) {
-        if (allItems.isEmpty()) -1 else CatalogFilterEngine.apply(allItems, role, draft).size
+    val liveMatchCount = remember(scopedItems, role, draft) {
+        if (allItems.isEmpty()) -1 else CatalogFilterEngine.apply(scopedItems, role, draft).size
     }
 
     // Live cross-facet counts across ALL 5 discrete facets so every tab updates immediately
-    val categoryCounts = remember(allItems, role, draft) {
-        if (allItems.isEmpty()) emptyMap()
-        else CatalogFilterEngine.apply(allItems, role, draft.copy(selectedCategories = emptySet()))
+    val categoryCounts = remember(scopedItems, role, draft) {
+        if (scopedItems.isEmpty()) emptyMap()
+        else CatalogFilterEngine.apply(scopedItems, role, draft.copy(selectedCategories = emptySet()))
             .groupingBy { it.categoryCode }.eachCount()
     }
-    val dietCounts = remember(allItems, role, draft) {
-        if (allItems.isEmpty()) emptyMap()
-        else CatalogFilterEngine.apply(allItems, role, draft.copy(selectedDiets = emptySet()))
+    val dietCounts = remember(scopedItems, role, draft) {
+        if (scopedItems.isEmpty()) emptyMap()
+        else CatalogFilterEngine.apply(scopedItems, role, draft.copy(selectedDiets = emptySet()))
             .groupingBy { CatalogFilterEngine.inferDiet(it) }.eachCount()
     }
-    val unitCounts = remember(allItems, role, draft) {
-        if (allItems.isEmpty()) emptyMap()
-        else CatalogFilterEngine.apply(allItems, role, draft.copy(selectedUnits = emptySet()))
+    val unitCounts = remember(scopedItems, role, draft) {
+        if (scopedItems.isEmpty()) emptyMap()
+        else CatalogFilterEngine.apply(scopedItems, role, draft.copy(selectedUnits = emptySet()))
             .groupingBy { it.unit }.eachCount()
     }
-    val statusCounts = remember(allItems, role, draft, statusOptions) {
-        if (allItems.isEmpty()) emptyMap()
+    val statusCounts = remember(scopedItems, role, draft, statusOptions) {
+        if (scopedItems.isEmpty()) emptyMap()
         else statusOptions.associateWith { st ->
-            CatalogFilterEngine.apply(allItems, role, draft.copy(availabilityFilter = st)).size
+            CatalogFilterEngine.apply(scopedItems, role, draft.copy(availabilityFilter = st)).size
         }
     }
-    val typeCounts = remember(allItems, role, draft) {
-        if (allItems.isEmpty()) emptyMap()
+    val typeCounts = remember(scopedItems, role, draft) {
+        if (scopedItems.isEmpty()) emptyMap()
         else FreshnessFilter.values().associateWith { fr ->
-            CatalogFilterEngine.apply(allItems, role, draft.copy(freshnessFilter = fr)).size
+            CatalogFilterEngine.apply(scopedItems, role, draft.copy(freshnessFilter = fr)).size
         }
     }
 
     // Dynamically keep only categories/diets/units that match active filters (or are currently selected)
-    val visibleCategories = remember(categoryOptions, categoryCounts, draft.selectedCategories, allItems) {
-        if (allItems.isEmpty()) categoryOptions
+    val visibleCategories = remember(categoryOptions, categoryCounts, draft.selectedCategories, scopedItems) {
+        if (scopedItems.isEmpty()) categoryOptions
         else categoryOptions.filter { (categoryCounts[it.code] ?: 0) > 0 || it.code in draft.selectedCategories }.distinctBy { it.code }
     }
-    val visibleDiets = remember(dietCounts, draft.selectedDiets, allItems) {
+    val visibleDiets = remember(dietCounts, draft.selectedDiets, scopedItems) {
         val allD = DietFilter.values().toList()
-        if (allItems.isEmpty()) allD
+        if (scopedItems.isEmpty()) allD
         else allD.filter { (dietCounts[it] ?: 0) > 0 || it in draft.selectedDiets }
     }
-    val visibleUnits = remember(unitOptions, unitCounts, draft.selectedUnits, allItems) {
-        if (allItems.isEmpty()) unitOptions
+    val visibleUnits = remember(unitOptions, unitCounts, draft.selectedUnits, scopedItems) {
+        if (scopedItems.isEmpty()) unitOptions
         else unitOptions.filter { (unitCounts[it] ?: 0) > 0 || it in draft.selectedUnits }.distinct()
     }
 
@@ -476,6 +484,87 @@ fun FilterDialog(
                                 }
                             }
                             Column(Modifier.fillMaxSize()) {
+                                if (onActiveShopTypeChange != null) {
+                                    val filterShopOpts = remember { ShopTypeOption.values().toList() }
+                                    val scopeStripState = androidx.compose.foundation.lazy.rememberLazyListState()
+                                    LaunchedEffect(draftShopType) {
+                                        val idx = DualAxisNavigationEngine.horizontalStripIndex(draftShopType, filterShopOpts)
+                                        scopeStripState.animateScrollToItem((idx - 1).coerceAtLeast(0))
+                                    }
+                                    androidx.compose.foundation.lazy.LazyRow(
+                                        state = scopeStripState,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        item(key = "FLT_ST_ALL") {
+                                            val isAll = draftShopType == DualAxisNavigationEngine.ALL_SHOP_TYPE
+                                            FilterChip(
+                                                selected = isAll,
+                                                onClick = {
+                                                    draftShopType = DualAxisNavigationEngine.ALL_SHOP_TYPE
+                                                    draft = draft.copy(selectedCategories = emptySet())
+                                                },
+                                                modifier = Modifier.heightIn(min = 32.dp),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    enabled = true,
+                                                    selected = isAll,
+                                                    borderColor = MaterialTheme.colorScheme.outline,
+                                                    selectedBorderColor = MaterialTheme.colorScheme.onSurface,
+                                                    borderWidth = 1.dp,
+                                                    selectedBorderWidth = 2.dp
+                                                ),
+                                                label = {
+                                                    Text(
+                                                        "${if (isAll) "✓ " else ""}🏪 ${PanIndiaStrings.biText("All", "அனைத்து")}",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = if (isAll) FontWeight.Bold else FontWeight.Normal,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            )
+                                        }
+                                        items(count = filterShopOpts.size, key = { idx -> "FLT_ST_${filterShopOpts[idx].code}" }) { idx ->
+                                            val opt = filterShopOpts[idx]
+                                            val isSel = draftShopType == opt.code
+                                            FilterChip(
+                                                selected = isSel,
+                                                onClick = {
+                                                    val nextSt = if (isSel) DualAxisNavigationEngine.ALL_SHOP_TYPE else opt.code
+                                                    draftShopType = nextSt
+                                                    draft = draft.copy(
+                                                        selectedCategories = DualAxisNavigationEngine.reconcileSelectedSubCategories(
+                                                            draft.selectedCategories,
+                                                            nextSt
+                                                        )
+                                                    )
+                                                },
+                                                modifier = Modifier.heightIn(min = 32.dp),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    enabled = true,
+                                                    selected = isSel,
+                                                    borderColor = MaterialTheme.colorScheme.outline,
+                                                    selectedBorderColor = MaterialTheme.colorScheme.onSurface,
+                                                    borderWidth = 1.dp,
+                                                    selectedBorderWidth = 2.dp
+                                                ),
+                                                label = {
+                                                    Text(
+                                                        "${if (isSel) "✓ " else ""}${opt.icon} ${PanIndiaStrings.shopTypeText(opt.code)}",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    }
+                                    HorizontalDivider(thickness = 0.5.dp)
+                                }
                                 if (visibleCategories.size >= 4 || catQuery.isNotEmpty()) {
                                     OutlinedTextField(
                                         value = catQuery,
@@ -896,38 +985,48 @@ fun FilterDialog(
                     onClick = {
                         val cleared = filter.resetFacets()
                         draft = cleared
+                        draftShopType = DualAxisNavigationEngine.ALL_SHOP_TYPE
                         catQuery = ""
+                        onActiveShopTypeChange?.invoke(DualAxisNavigationEngine.ALL_SHOP_TYPE)
                         onApply(cleared)
                         onDismiss()
                     },
                     modifier = Modifier
-                        .weight(0.36f)
+                        .weight(0.38f)
                         .defaultMinSize(minHeight = 46.dp)
                 ) {
                     Text(
                         PanIndiaStrings.current().reset,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 Button(
                     onClick = {
+                        val syncedHorizontal = DualAxisNavigationEngine.resolveHorizontalAfterFilterApply(
+                            draftShopType,
+                            draft.selectedCategories
+                        )
+                        onActiveShopTypeChange?.invoke(syncedHorizontal)
                         onApply(draft)
                         onDismiss()
                     },
                     modifier = Modifier
-                        .weight(0.64f)
+                        .weight(0.62f)
                         .defaultMinSize(minHeight = 46.dp)
                 ) {
                     val ctaText = if (liveMatchCount >= 0) {
-                        PanIndiaStrings.biText("Show $liveMatchCount items", "$liveMatchCount பொருட்கள் காட்டு")
+                        "${PanIndiaUnitStrings.quickText("Show")} ($liveMatchCount)"
                     } else {
                         PanIndiaStrings.biText("Apply", "பயன்படுத்து")
                     }
                     Text(
                         text = ctaText,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

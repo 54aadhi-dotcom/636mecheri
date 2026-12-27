@@ -145,12 +145,30 @@ fun CatalogToolbar(
                         FilterChip(
                             selected = filter.sellerShowAddedOnly,
                             onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } },
-                            label = { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 12.sp, maxLines = 1) }
+                            modifier = Modifier.heightIn(min = 32.dp),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = filter.sellerShowAddedOnly,
+                                borderColor = MaterialTheme.colorScheme.outline,
+                                selectedBorderColor = MaterialTheme.colorScheme.onSurface,
+                                borderWidth = 1.dp,
+                                selectedBorderWidth = 2.dp
+                            ),
+                            label = { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 11.sp, fontWeight = if (filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                         )
                         FilterChip(
                             selected = !filter.sellerShowAddedOnly,
                             onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } },
-                            label = { Text("${PanIndiaStrings.biText("All Items", "அனைத்தும்")} (${allItems.size})", fontSize = 12.sp, maxLines = 1) }
+                            modifier = Modifier.heightIn(min = 32.dp),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = !filter.sellerShowAddedOnly,
+                                borderColor = MaterialTheme.colorScheme.outline,
+                                selectedBorderColor = MaterialTheme.colorScheme.onSurface,
+                                borderWidth = 1.dp,
+                                selectedBorderWidth = 2.dp
+                            ),
+                            label = { Text("${PanIndiaStrings.biText("All", "அனைத்தும்")} (${allItems.size})", fontSize = 11.sp, fontWeight = if (!filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                         )
                     } else {
                         buyerMiddleSlot?.invoke(this)
@@ -214,10 +232,12 @@ fun CatalogToolbar(
                     selected = sideRailOpen,
                     onClick = onToggleSideRail,
                     modifier = Modifier.heightIn(min = 32.dp),
+                    border = FilterChipDefaults.filterChipBorder(enabled = true, selected = sideRailOpen, borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.onSurface, borderWidth = 1.dp, selectedBorderWidth = 2.dp),
                     label = {
                         Text(
                             text = if (sideRailOpen) "◀" else "◧",
                             fontSize = 12.sp,
+                            fontWeight = if (sideRailOpen) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -228,12 +248,14 @@ fun CatalogToolbar(
                 selected = activeFacetCount > 0,
                 onClick = onOpenFilterSheet,
                 modifier = Modifier.heightIn(min = 32.dp),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = activeFacetCount > 0, borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.onSurface, borderWidth = 1.dp, selectedBorderWidth = 2.dp),
                 leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(14.dp)) },
                 label = {
                     Text(
                         if (activeFacetCount > 0) "${com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Filter")} ($activeFacetCount)"
                         else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Filter"),
                         fontSize = 11.sp,
+                        fontWeight = if (activeFacetCount > 0) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
                         softWrap = false,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -244,12 +266,14 @@ fun CatalogToolbar(
                 selected = filter.sortOption != SortOption.CATALOG_ID_ASC,
                 onClick = onOpenSortSheet,
                 modifier = Modifier.heightIn(min = 32.dp),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = filter.sortOption != SortOption.CATALOG_ID_ASC, borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.onSurface, borderWidth = 1.dp, selectedBorderWidth = 2.dp),
                 leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(14.dp)) },
                 label = {
                     Text(
                         if (filter.sortOption == SortOption.CATALOG_ID_ASC) com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Sort")
                         else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickTextOrFallback(filter.sortOption.labelEn, filter.sortOption.labelTa),
                         fontSize = 11.sp,
+                        fontWeight = if (filter.sortOption != SortOption.CATALOG_ID_ASC) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
                         softWrap = false,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -265,10 +289,12 @@ fun CatalogToolbar(
                     }
                 },
                 modifier = Modifier.heightIn(min = 32.dp),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = isVegOn, borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.onSurface, borderWidth = 1.dp, selectedBorderWidth = 2.dp),
                 label = {
                     Text(
                         "🟢 ${com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Veg")}",
                         fontSize = 11.sp,
+                        fontWeight = if (isVegOn) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
                         softWrap = false,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -284,11 +310,13 @@ fun CatalogToolbar(
                     }
                 },
                 modifier = Modifier.heightIn(min = 32.dp),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = isAvailQuickOn, borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.onSurface, borderWidth = 1.dp, selectedBorderWidth = 2.dp),
                 label = {
                     Text(
                         if (role == UserRole.SELLER) com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("ON Only")
                         else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("In Cart"),
                         fontSize = 11.sp,
+                        fontWeight = if (isAvailQuickOn) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
                         softWrap = false,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -306,6 +334,7 @@ fun CatalogToolbar(
                     }
                 },
                 modifier = Modifier.heightIn(min = 32.dp),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = isPriceAsc, borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = MaterialTheme.colorScheme.onSurface, borderWidth = 1.dp, selectedBorderWidth = 2.dp),
                 label = {
                     Text(
                         com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("₹ Low"),
@@ -405,7 +434,8 @@ fun MultiViewCatalogBrowser(
     sideRailOpen: Boolean = false,
     onSideRailAvailabilityChange: ((Boolean) -> Unit)? = null,
     activeHorizontalShopType: String = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE,
-    onActiveSubCategorySync: ((String?) -> Unit)? = null
+    onActiveSubCategorySync: ((String?) -> Unit)? = null,
+    onResetAllFilters: (() -> Unit)? = null
 ) {
     var expandedId by remember { mutableStateOf<Int?>(null) }
     var zoomedItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
@@ -742,13 +772,29 @@ fun MultiViewCatalogBrowser(
 
         if (safeDisplayItems.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    if (role == UserRole.SELLER && filter.sellerShowAddedOnly && items.isEmpty())
-                        PanIndiaStrings.biText("No items added yet.", "பொருட்கள் இல்லை.")
-                    else
-                        PanIndiaStrings.biText("No matching items found.", "பொருந்தும் பொருட்கள் இல்லை."),
-                    textAlign = TextAlign.Center
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        if (role == UserRole.SELLER && filter.sellerShowAddedOnly && items.isEmpty())
+                            PanIndiaStrings.biText("No items added yet.", "பொருட்கள் இல்லை.")
+                        else
+                            PanIndiaStrings.biText("No matching items found.", "பொருந்தும் பொருட்கள் இல்லை."),
+                        textAlign = TextAlign.Center
+                    )
+                    if (onResetAllFilters != null) {
+                        FilledTonalButton(
+                            onClick = onResetAllFilters,
+                            modifier = Modifier.heightIn(min = 36.dp)
+                        ) {
+                            Text(
+                                com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Show All"),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         } else {
             val showRailNow = sideRailOpen && canShowRail
