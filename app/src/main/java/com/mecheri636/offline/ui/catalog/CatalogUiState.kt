@@ -153,6 +153,7 @@ object CatalogFilterEngine {
                 1 -> return DietFilter.VEG
                 2 -> return DietFilter.EGG
                 3 -> return DietFilter.NON_VEG
+                else -> Unit
             }
         }
         val cat = item.categoryCode.uppercase()
