@@ -177,7 +177,8 @@ object PanIndiaStrings {
 
     fun shopTypeLabel(shopTypeCode: String, langCode: String?): String {
         val base = resolveBaseLang(langCode)
-        val entry = SHOP_TYPE_MAP[shopTypeCode.uppercase()]
+        val key = shopTypeCode.trim().uppercase()
+        val entry = SHOP_TYPE_MAP[key] ?: PanIndiaTaxonomyStrings.shopTypeMap(key)
         return entry?.get(base) ?: entry?.get("en") ?: shopTypeCode
     }
 
@@ -209,10 +210,12 @@ object PanIndiaStrings {
 
     fun categoryLabel(categoryCode: String, fallbackEn: String, fallbackTa: String, langCode: String?): String {
         val raw = langCode?.lowercase().orEmpty()
-        if (raw == "ta") return CATEGORY_MAP[categoryCode.uppercase()]?.get("ta") ?: fallbackTa.ifBlank { fallbackEn }
-        if (raw == "en") return CATEGORY_MAP[categoryCode.uppercase()]?.get("en") ?: fallbackEn.ifBlank { fallbackTa }
+        val key = categoryCode.trim().uppercase()
+        val entry = CATEGORY_MAP[key] ?: PanIndiaTaxonomyStrings.subCategoryMap(key)
+        if (raw == "ta") return entry?.get("ta") ?: fallbackTa.ifBlank { fallbackEn }
+        if (raw == "en") return entry?.get("en") ?: fallbackEn.ifBlank { fallbackTa }
         val base = resolveBaseLang(raw)
-        return CATEGORY_MAP[categoryCode.uppercase()]?.get(base) ?: fallbackEn.ifBlank { fallbackTa }
+        return entry?.get(base) ?: entry?.get("en") ?: fallbackEn.ifBlank { fallbackTa }
     }
 
     @Composable

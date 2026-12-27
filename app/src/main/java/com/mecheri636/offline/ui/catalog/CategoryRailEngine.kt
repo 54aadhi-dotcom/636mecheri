@@ -30,69 +30,14 @@ data class CategoryRailIndex<T>(
  * Scales seamlessly from 18 categories today to 69 or 500+ future categories.
  */
 object CategoryRailEngine {
-    val PREFERRED_CATEGORY_ORDER: List<String> = listOf(
-        "VEG", "BEAN", "TUBER", "GREEN", "FRUIT",
-        "GROC_RICE", "GROC_SPICE", "GROC_OIL", "GROC_SNACK", "GROC_HOME",
-        "DAIRY", "BAKERY",
-        "HOTEL_TIFFIN", "HOTEL_MEAL", "HOTEL_DRINK",
-        "MEAT", "FISH", "EGG"
-    )
+    val PREFERRED_CATEGORY_ORDER: List<String> = CatalogTaxonomyRegistry.PREFERRED_CATEGORY_ORDER
 
     private val PRIORITY_MAP: Map<String, Int> = PREFERRED_CATEGORY_ORDER
         .withIndex()
         .associate { (idx, code) -> code to idx }
 
-    private val EXACT_ICONS: Map<String, String> = mapOf(
-        "VEG" to "🥬",
-        "BEAN" to "🫛",
-        "TUBER" to "🥔",
-        "GREEN" to "🌿",
-        "FRUIT" to "🍎",
-        "GROC_RICE" to "🌾",
-        "GROC_SPICE" to "🌶️",
-        "GROC_OIL" to "🫗",
-        "GROC_SNACK" to "🍪",
-        "GROC_HOME" to "🧼",
-        "DAIRY" to "🥛",
-        "BAKERY" to "🍞",
-        "HOTEL_TIFFIN" to "🥞",
-        "HOTEL_MEAL" to "🍛",
-        "HOTEL_DRINK" to "☕",
-        "MEAT" to "🍗",
-        "FISH" to "🐟",
-        "EGG" to "🥚"
-    )
-
-    fun iconForCategory(categoryCode: String): String {
-        val code = categoryCode.trim().uppercase()
-        EXACT_ICONS[code]?.let { return it }
-        return when {
-            code.contains("FISH") || code.contains("SEAFOOD") || code.contains("KARUVADU") -> "🐟"
-            code.contains("EGG") -> "🥚"
-            code.contains("MEAT") || code.contains("POULTRY") || code.contains("MUTTON") ||
-                code.contains("CHICKEN") || code.contains("BEEF") || code.contains("PORK") -> "🍗"
-            code.contains("FLOWER") -> "🌺"
-            code.contains("POOJA") -> "🪔"
-            code.contains("DAIRY") || code.contains("MILK") || code.contains("CURD") -> "🥛"
-            code.contains("BAKERY") || code.contains("SWEET") || code.contains("ICE") -> "🍞"
-            code.contains("TIFFIN") || code.contains("DOSA") || code.contains("PAROTTA") -> "🥞"
-            code.contains("MEAL") || code.contains("BIRYANI") || code.contains("HOTEL") -> "🍛"
-            code.contains("DRINK") || code.contains("TEA") || code.contains("COFFEE") || code.contains("JUICE") -> "☕"
-            code.contains("OIL") || code.contains("GHEE") -> "🫗"
-            code.contains("SPICE") || code.contains("MASALA") || code.contains("DRY_FRUIT") -> "🌶️"
-            code.contains("RICE") || code.contains("DAL") || code.contains("FLOUR") || code.contains("MILLET") -> "🌾"
-            code.contains("SNACK") -> "🍪"
-            code.contains("HOME") || code.contains("CLEAN") || code.contains("UTILITY") -> "🧼"
-            code.contains("PERSONAL") || code.contains("CARE") -> "🧴"
-            code.contains("GREEN") || code.contains("KEERAI") || code.contains("LEAF") -> "🌿"
-            code.contains("TUBER") || code.contains("ROOT") -> "🥔"
-            code.contains("BEAN") || code.contains("POD") || code.contains("MUSHROOM") -> "🫛"
-            code.contains("FRUIT") -> "🍎"
-            code.contains("VEG") || code.contains("GOURD") -> "🥬"
-            code.contains("AGRO") || code.contains("FEED") || code.contains("FUEL") -> "🌱"
-            else -> "📦"
-        }
-    }
+    fun iconForCategory(categoryCode: String): String =
+        CatalogTaxonomyRegistry.iconForCategory(categoryCode)
 
     /**
      * Computes crash-safe, overlap-free grid columns from the actual available pane width (dp).
