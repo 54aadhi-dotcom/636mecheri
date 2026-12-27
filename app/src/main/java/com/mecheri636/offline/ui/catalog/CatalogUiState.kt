@@ -139,7 +139,22 @@ object CatalogFilterEngine {
     )
     private val EGG_CATS = setOf("EGG", "EGG_SPECIALTY")
 
+    @Volatile
+    private var mpakMetaById: Map<Int, com.mecheri636.offline.data.db.MpakItemMeta> = emptyMap()
+
+    fun registerMpakMetadata(meta: Map<Int, com.mecheri636.offline.data.db.MpakItemMeta>) {
+        if (meta.isNotEmpty()) mpakMetaById = meta
+    }
+
     fun inferDiet(item: CatalogDisplayItem): DietFilter {
+        mpakMetaById[item.productId]?.let { meta ->
+            when (meta.dietDot) {
+                0 -> return DietFilter.NON_FOOD
+                1 -> return DietFilter.VEG
+                2 -> return DietFilter.EGG
+                3 -> return DietFilter.NON_VEG
+            }
+        }
         val cat = item.categoryCode.uppercase()
         val nm = item.nameEn.lowercase()
         if (cat in NON_FOOD_CATS) {

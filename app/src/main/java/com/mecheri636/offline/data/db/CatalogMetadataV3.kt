@@ -21,7 +21,14 @@ object CatalogMetadataV3 {
     // TN half-piece items specified in V2_MASTER_SPEC Section 3A
     private val HALF_ALLOWED_IDS = setOf(16, 17, 26, 27, 73, 122, 125)
 
-    private val FINE_GRAM_CATS = setOf("GROC_SPICE", "GROC_SNACK", "BAKERY", "KARUVADU")
+    private val FINE_GRAM_CATS = setOf(
+        "GROC_SPICE", "GROC_SNACK", "BAKERY", "KARUVADU",
+        "SPICE_DAILY_CHILLI", "SPICE_GARAM_AROMATIC", "MASALA_CURRY_POWDER",
+        "PODI_INSTANT_MIX", "SIDDHA_EDIBLE", "DRY_FRUIT_NUT_SEED",
+        "DRY_FISH_KARUVADU", "SAVOURY_CHIPS_SNACK", "SNACKS_TN_TRADITIONAL",
+        "TRADITIONAL_TN_SWEETS", "SWEETS_FESTIVAL_MILK", "VATHAL_APPALAM",
+        "BAKERY_BREAD_PUFFS", "CAKES_ICE_CONFECTION"
+    )
 
     fun resolveStepMode(productId: Int, defaultUnit: String, categoryCode: String = ""): String = when {
         productId in HALF_ALLOWED_IDS -> STEP_HALF_ALLOWED_PC

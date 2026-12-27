@@ -492,19 +492,31 @@ internal fun GridProductCard(
                 } else Modifier
             ) {
                 Text(
-                    ratePrev ?: priceTxt,
+                    com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.ltrAmount(ratePrev ?: priceTxt),
                     Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
                     fontSize = if (mini) 10.sp else 11.sp,
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                     color = if (ratePrev != null) Color.White else MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Spacer(Modifier.height(3.dp))
             if (!mini && role == UserRole.SELLER) {
-                FilledTonalButton({ onSellerToggleEnable(item.productId, !item.isEnabledInShop) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) {
-                    Text(if (item.isEnabledInShop) PanIndiaStrings.biText("Hide", "மறை") else PanIndiaStrings.biText("+ Add", "+ சேர்"), fontSize = 11.sp)
+                FilledTonalButton(
+                    onClick = { onSellerToggleEnable(item.productId, !item.isEnabledInShop) },
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                    modifier = Modifier.height(28.dp).fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (item.isEnabledInShop) PanIndiaStrings.biText("Hide", "மறை") else PanIndiaStrings.biText("+ Add", "+ சேர்"),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             } else if (role == UserRole.BUYER && !unavail) {
                 InPlaceBuyerStepper(item, mini, onBuyerSetQty, onTap)

@@ -24,7 +24,8 @@ data class LoadedCatalogPack(
     val packVersion: Int,
     val products: List<MasterProductEntity>,
     val translations: Map<Int, Map<String, String>>,
-    val metadataById: Map<Int, MpakItemMeta> = emptyMap()
+    val metadataById: Map<Int, MpakItemMeta> = emptyMap(),
+    val archivedIds: List<Int> = emptyList()
 )
 
 data class PackLoadResult(
@@ -239,6 +240,14 @@ object OfflineCatalogPackLoader {
                 }
             }
         }
-        return LoadedCatalogPack(packVer, products, translations, metadata)
+        val archivedArr = root.optJSONArray("archivedIds")
+        val archivedIds = ArrayList<Int>(archivedArr?.length() ?: 0)
+        if (archivedArr != null) {
+            for (i in 0 until archivedArr.length()) {
+                val aid = archivedArr.optInt(i, -1)
+                if (aid in 1..9999) archivedIds.add(aid)
+            }
+        }
+        return LoadedCatalogPack(packVer, products, translations, metadata, archivedIds)
     }
 }

@@ -96,7 +96,7 @@ interface CatalogDao {
             unit_step_mode = :unitStepMode, is_archived = 0,
             group_id = :groupId, safety_class = :safetyClass, cold_chain_class = :coldChainClass,
             diet_dot = :dietDot, base_root_id = :baseRootId, gst_bits = :gstBits
-        WHERE product_id = :productId AND product_id BETWEEN 1001 AND 9999
+        WHERE product_id = :productId AND product_id BETWEEN 1 AND 9999
         """
     )
     suspend fun updatePackProductRow(
@@ -129,8 +129,14 @@ interface CatalogDao {
     )
     suspend fun deleteUnreferencedStalePackRows(maxValidPackId: Int)
 
+    @Query("UPDATE master_products SET is_archived = 1 WHERE product_id IN (:archivedIds) AND product_id BETWEEN 1 AND 9999")
+    suspend fun archiveSpecificPackRows(archivedIds: List<Int>)
+
     @Transaction
-    suspend fun upsertPackProductsSafely(items: List<MasterProductEntity>) {
+    suspend fun upsertPackProductsSafely(
+        items: List<MasterProductEntity>,
+        archivedIds: List<Int> = emptyList()
+    ) {
         if (items.isEmpty()) return
         items.chunked(300).forEach { chunk -> insertMasterProducts(chunk) }
         items.forEach { m ->
@@ -145,6 +151,11 @@ interface CatalogDao {
         val maxId = items.maxOf { it.productId }
         archiveStalePackRows(maxId)
         deleteUnusedStaleSellerRows(maxId)
+        if (archivedIds.isNotEmpty()) {
+            archivedIds.distinct().chunked(400).forEach { chunk ->
+                archiveSpecificPackRows(chunk)
+            }
+        }
     }
 
     @Query("SELECT * FROM master_products WHERE is_archived = 0 ORDER BY product_id ASC")

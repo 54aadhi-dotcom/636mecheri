@@ -651,14 +651,18 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
                 if (pack != null) {
                     com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.mergeTranslations(pack.translations)
                     com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.registerMpakRoots(pack.metadataById.mapValues { it.value.baseRootId })
+                    com.mecheri636.offline.ui.catalog.CatalogFilterEngine.registerMpakMetadata(pack.metadataById)
                     com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.loadActiveMpakLanguage(getApplication(), indiaLangCode.value)
                     val firstId = pack.products.firstOrNull()?.productId
+                    val lastId = pack.products.lastOrNull()?.productId
+                    val existingMaster = if (prefs.getInt("catalog_pack_version", 0) < pack.packVersion) emptyList() else dao.getAllMasterProducts()
                     val needSeed = pack.products.isNotEmpty() && (
                         prefs.getInt("catalog_pack_version", 0) < pack.packVersion ||
-                        (firstId != null && dao.getAllMasterProducts().none { it.productId == firstId })
+                        (firstId != null && existingMaster.none { it.productId == firstId }) ||
+                        (lastId != null && existingMaster.none { it.productId == lastId })
                     )
                     if (needSeed) {
-                        dao.upsertPackProductsSafely(pack.products)
+                        dao.upsertPackProductsSafely(pack.products, pack.archivedIds)
                         val maxPackId = pack.products.maxOfOrNull { it.productId } ?: 1000
                         runCatching { dao.deleteUnreferencedStalePackRows(maxPackId) }
                         dao.initializeAllHiddenForSeller()
