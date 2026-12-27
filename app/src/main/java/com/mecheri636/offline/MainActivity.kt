@@ -292,7 +292,7 @@ fun MecheriRootApp(
                             TopAppBar(
                                 title = {
                                     Column {
-                                        Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                        Text(com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.brandText(), fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                         Text(
                                             if (role == UserRole.SELLER) uiStr.seller else uiStr.buyer,
                                             style = MaterialTheme.typography.labelSmall,
@@ -927,7 +927,7 @@ private fun RoleChoiceStartScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("636mecheri", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+                title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.brandText(), fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                 actions = {
                     IconButton(onClick = onOpenLegal) {
                         Text("🛡️", fontSize = 16.sp)

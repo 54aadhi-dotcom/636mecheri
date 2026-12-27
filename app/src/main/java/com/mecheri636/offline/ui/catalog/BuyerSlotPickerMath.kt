@@ -130,6 +130,32 @@ object BuyerSlotPickerMath {
      * Clean 1-line price summary for CompactProductRow and GridProductCard.
      * Example: "₹14–₹33 (3)" or "₹200/kg".
      */
+    fun cardPriceSummary(item: CatalogDisplayItem, pt: EmojiVisualCodec.ParsedTiers, langCode: String?): String {
+        if (langCode.isNullOrBlank() || langCode.equals("en", ignoreCase = true)) {
+            return cardPriceSummary(item, pt)
+        }
+        val locItemUnit = PanIndiaUnitStrings.localizeUnit(item.unit, langCode)
+        val raw = if (!pt.isV2) {
+            "${CatalogFilterEngine.formatRsClean(item.pricePaise)}/$locItemUnit"
+        } else {
+            val liveSlots = visibleShopSlots(item, pt).filter { it.isAvail && it.pricePaise > 0L }
+            when {
+                liveSlots.isEmpty() -> "${CatalogFilterEngine.formatRsClean(item.pricePaise)}/$locItemUnit"
+                liveSlots.size == 1 -> {
+                    val s = liveSlots.first()
+                    "₹${SellerSlotEditorMath.formatPaiseCompact(s.pricePaise)}/${PanIndiaUnitStrings.localizeUnit(s.unit, langCode)}"
+                }
+                else -> {
+                    val minP = liveSlots.minOf { it.pricePaise }
+                    val maxP = liveSlots.maxOf { it.pricePaise }
+                    if (minP == maxP) "₹${SellerSlotEditorMath.formatPaiseCompact(minP)} (${liveSlots.size})"
+                    else "₹${SellerSlotEditorMath.formatPaiseCompact(minP)}–₹${SellerSlotEditorMath.formatPaiseCompact(maxP)} (${liveSlots.size})"
+                }
+            }
+        }
+        return if (PanIndiaLanguageEngine.byCode(langCode).isRtl) PanIndiaLanguageEngine.ltrAmount(raw) else raw
+    }
+
     fun cardPriceSummary(item: CatalogDisplayItem, pt: EmojiVisualCodec.ParsedTiers): String {
         if (!pt.isV2) {
             return "${CatalogFilterEngine.formatRsClean(item.pricePaise)}/${item.unit}"

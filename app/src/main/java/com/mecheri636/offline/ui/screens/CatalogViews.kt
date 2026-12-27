@@ -227,28 +227,32 @@ fun CatalogToolbar(
             FilterChip(
                 selected = activeFacetCount > 0,
                 onClick = onOpenFilterSheet,
-                modifier = Modifier.height(32.dp),
+                modifier = Modifier.heightIn(min = 32.dp),
                 leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(14.dp)) },
                 label = {
                     Text(
-                        if (activeFacetCount > 0) "${PanIndiaStrings.biText("Filter", "வடிகட்டி")} ($activeFacetCount)"
-                        else PanIndiaStrings.biText("Filter", "வடிகட்டி"),
+                        if (activeFacetCount > 0) "${com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Filter")} ($activeFacetCount)"
+                        else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Filter"),
                         fontSize = 11.sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             )
             FilterChip(
                 selected = filter.sortOption != SortOption.CATALOG_ID_ASC,
                 onClick = onOpenSortSheet,
-                modifier = Modifier.height(32.dp),
+                modifier = Modifier.heightIn(min = 32.dp),
                 leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(14.dp)) },
                 label = {
                     Text(
-                        if (filter.sortOption == SortOption.CATALOG_ID_ASC) PanIndiaStrings.biText("Sort", "வரிசை")
-                        else PanIndiaStrings.biText(filter.sortOption.labelEn, filter.sortOption.labelTa),
+                        if (filter.sortOption == SortOption.CATALOG_ID_ASC) com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Sort")
+                        else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickTextOrFallback(filter.sortOption.labelEn, filter.sortOption.labelTa),
                         fontSize = 11.sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             )
@@ -260,8 +264,16 @@ fun CatalogToolbar(
                         cur.copy(selectedDiets = nextDiets)
                     }
                 },
-                modifier = Modifier.height(32.dp),
-                label = { Text("🟢 ${PanIndiaStrings.biText("Veg", "சைவம்")}", fontSize = 11.sp, maxLines = 1) }
+                modifier = Modifier.heightIn(min = 32.dp),
+                label = {
+                    Text(
+                        "🟢 ${com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Veg")}",
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
             )
             FilterChip(
                 selected = isAvailQuickOn,
@@ -271,13 +283,15 @@ fun CatalogToolbar(
                         cur.copy(availabilityFilter = if (cur.availabilityFilter == target) AvailabilityFilter.ALL else target)
                     }
                 },
-                modifier = Modifier.height(32.dp),
+                modifier = Modifier.heightIn(min = 32.dp),
                 label = {
                     Text(
-                        if (role == UserRole.SELLER) PanIndiaStrings.biText("ON Only", "ON மட்டும்")
-                        else PanIndiaStrings.biText("In Cart", "பையில்"),
+                        if (role == UserRole.SELLER) com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("ON Only")
+                        else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("In Cart"),
                         fontSize = 11.sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             )
@@ -291,14 +305,30 @@ fun CatalogToolbar(
                         )
                     }
                 },
-                modifier = Modifier.height(32.dp),
-                label = { Text(PanIndiaStrings.biText("₹ Low", "₹ குறைவு"), fontSize = 11.sp, maxLines = 1) }
+                modifier = Modifier.heightIn(min = 32.dp),
+                label = {
+                    Text(
+                        com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("₹ Low"),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
             )
             if (activeFilterCount > 0) {
                 AssistChip(
                     onClick = { onUpdateFilter { it.resetFacets().copy(sortOption = SortOption.CATALOG_ID_ASC) } },
-                    modifier = Modifier.height(32.dp),
-                    label = { Text("✕ ${L.reset}", fontSize = 11.sp, maxLines = 1) }
+                    modifier = Modifier.heightIn(min = 32.dp),
+                    label = {
+                        Text(
+                            "✕ ${L.reset}",
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
                 )
             }
         }
@@ -317,12 +347,28 @@ fun CatalogToolbar(
                         val m = ViewMode.values()
                         onUpdateFilter { it.copy(viewMode = m[(it.viewMode.ordinal + 1) % m.size]) }
                     },
-                    label = { Text(PanIndiaStrings.biText(filter.viewMode.labelEn, filter.viewMode.labelTa), fontSize = 11.sp) },
+                    label = {
+                        Text(
+                            com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickTextOrFallback(filter.viewMode.labelEn, filter.viewMode.labelTa),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Default.GridView, null, Modifier.size(15.dp)) }
                 )
                 AssistChip(
                     onClick = onOpenCustomizeDialog,
-                    label = { Text(PanIndiaStrings.biText("UI", "தோற்றம்"), fontSize = 11.sp) },
+                    label = {
+                        Text(
+                            com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("UI"),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Default.Palette, null, Modifier.size(15.dp)) }
                 )
             }

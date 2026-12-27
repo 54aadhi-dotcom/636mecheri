@@ -225,6 +225,12 @@ object PanIndiaStrings {
     // 3. Comprehensive phrase map covering ALL Toolbar, Filter, Dialog, Card & Role-Choice labels across 23 languages
     private val PHRASE_MAP: Map<String, Map<String, String>> = mapOf(
         "All" to mapOf("hi" to "सभी", "te" to "అన్నీ", "kn" to "ಎಲ್ಲಾ", "ml" to "എല്ലാം", "bn" to "সব", "mr" to "सर्व", "gu" to "બધું", "pa" to "ਸਭ", "or" to "ସବୁ", "ur" to "سب"),
+        "Veg" to mapOf("hi" to "शाकाहारी", "te" to "శాకాహారం", "kn" to "ಸಸ್ಯಹಾರಿ", "ml" to "സസ്യം", "bn" to "নিরামিষ", "mr" to "शाकाहारी", "gu" to "શાકાહારી", "pa" to "ਸ਼ਾਕਾਹਾਰੀ", "or" to "ନିରାମିଷ", "ur" to "سبزی خور"),
+        "ON Only" to mapOf("hi" to "उपलब्ध", "te" to "ఉన్నవి", "kn" to "ಲಭ್ಯ", "ml" to "ലഭ്യമായവ", "bn" to "উপলব্ধ", "mr" to "उपलब्ध", "gu" to "ઉપલબ્ધ", "pa" to "ਉਪਲਬਧ", "or" to "ଉପଲବ୍ଧ", "ur" to "دستیاب"),
+        "In Cart" to mapOf("hi" to "झोले में", "te" to "సంచిలో", "kn" to "ಚೀಲದಲ್ಲಿ", "ml" to "സഞ്ചിയിൽ", "bn" to "ব্যাগে", "mr" to "पिशवीत", "gu" to "થેલીમાં", "pa" to "ਥੈਲੇ ਵਿੱਚ", "or" to "ଥଳିରେ", "ur" to "تھیلے میں"),
+        "₹ Low" to mapOf("hi" to "₹ कम", "te" to "₹ తక్కువ", "kn" to "₹ ಕಡಿಮೆ", "ml" to "₹ കുറവ്", "bn" to "₹ কম", "mr" to "₹ कमी", "gu" to "₹ ઓછું", "pa" to "₹ ਘੱਟ", "or" to "₹ କମ୍", "ur" to "₹ کم"),
+        "Picked" to mapOf("hi" to "चुना गया", "te" to "ఎంపిక", "kn" to "ಆಯ್ಕೆ", "ml" to "തിരഞ്ഞെടുത്തു", "bn" to "নির্বাচিত", "mr" to "निवडले", "gu" to "પસંદ", "pa" to "ਚੁਣਿਆ", "or" to "ବଛା", "ur" to "منتخب"),
+        "636mecheri" to mapOf("hi" to "636मेचेरी", "te" to "636మెచేరి", "kn" to "636ಮೆಚೇರಿ", "ml" to "636മെച്ചേരി", "bn" to "636মেচেরি", "mr" to "636मेचेरी", "gu" to "636મેચેરી", "pa" to "636ਮੇਚੇਰੀ", "or" to "636ମେଚେରୀ", "ur" to "636میچیری"),
         "All Items" to mapOf("hi" to "सभी सामान", "te" to "అన్ని వస్తువులు", "kn" to "ಎಲ್ಲಾ ವಸ್ತು", "ml" to "എല്ലാ ഇനവും", "bn" to "সব পণ্য", "mr" to "सर्व वस्तू", "gu" to "બધી વસ્તુઓ", "pa" to "ਸਭ ਸਮਾਨ", "or" to "ସବୁ ସାମଗ୍ରୀ", "ur" to "تمام اشیاء"),
         "Items" to mapOf("hi" to "सामान", "te" to "వస్తువులు", "kn" to "ವಸ್ತುಗಳು", "ml" to "ഇനങ്ങൾ", "bn" to "পণ্য", "mr" to "वस्तू", "gu" to "વસ્તુઓ", "pa" to "ਸਮਾਨ", "or" to "ସାମଗ୍ରୀ", "ur" to "اشیاء"),
         "Categories" to mapOf("hi" to "श्रेणियां", "te" to "విభాగాలు", "kn" to "ವಿಭಾಗಗಳು", "ml" to "വിഭാഗങ്ങൾ", "bn" to "বিভাগ", "mr" to "विभाग", "gu" to "વિભાગો", "pa" to "ਸ਼੍ਰੇਣੀਆਂ", "or" to "ବିଭାଗ", "ur" to "اقسام"),

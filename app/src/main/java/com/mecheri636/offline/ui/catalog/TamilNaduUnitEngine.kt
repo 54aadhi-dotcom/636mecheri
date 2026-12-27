@@ -240,6 +240,33 @@ object TamilNaduUnitEngine {
             TnUnitKind.PACK_FIXED, TnUnitKind.COUNT_WHOLE -> COUNT_PRESETS
         }
 
+    fun formatQty(milli: Long, unit: String, langCode: String?): String {
+        if (langCode.isNullOrBlank() || langCode.equals("en", ignoreCase = true)) {
+            return formatQty(milli, unit)
+        }
+        val safe = milli.coerceAtLeast(0L)
+        val u = unit.trim().ifBlank { "pc" }
+        val raw = when {
+            u == "kg" -> {
+                if (safe < 1000L) "$safe ${PanIndiaUnitStrings.localizeUnit("g", langCode)}"
+                else "${String.format(Locale.US, "%.3f", safe / 1000.0).trimEnd('0').trimEnd('.')} ${PanIndiaUnitStrings.localizeUnit("kg", langCode)}"
+            }
+            u == "L" -> {
+                if (safe < 1000L) "$safe ${PanIndiaUnitStrings.localizeUnit("ml", langCode)}"
+                else "${String.format(Locale.US, "%.3f", safe / 1000.0).trimEnd('0').trimEnd('.')} ${PanIndiaUnitStrings.localizeUnit("L", langCode)}"
+            }
+            isFixedPackUnit(u) -> {
+                val cnt = String.format(Locale.US, "%.3f", safe / 1000.0).trimEnd('0').trimEnd('.')
+                "${cnt}×${PanIndiaUnitStrings.localizeUnit(u, langCode)}"
+            }
+            else -> {
+                val cnt = String.format(Locale.US, "%.3f", safe / 1000.0).trimEnd('0').trimEnd('.')
+                "$cnt ${PanIndiaUnitStrings.localizeUnit(u, langCode)}"
+            }
+        }
+        return if (PanIndiaLanguageEngine.byCode(langCode).isRtl) PanIndiaLanguageEngine.ltrAmount(raw) else raw
+    }
+
     fun formatQty(milli: Long, unit: String): String {
         val safe = milli.coerceAtLeast(0L)
         val u = unit.trim().ifBlank { "pc" }

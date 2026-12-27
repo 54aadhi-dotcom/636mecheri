@@ -442,20 +442,21 @@ internal fun GridProductCard(
 ) {
     val unavail = role == UserRole.BUYER && !item.isEnabledInShop
     val gHomeWord = PanIndiaStrings.simpleCurrent().home
-    val gSetPrice = PanIndiaStrings.biText("Set ₹", "விலை வை")
+    val gSetPrice = com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Set ₹")
+    val gLangCode = LocalIndiaLang.current.code
     var ratePrev by remember { mutableStateOf<String?>(null) }
     val pt = remember(item.varietyTag, item.stockQtyMilli) { EmojiVisualCodec.decode(item.varietyTag, item.stockQtyMilli) }
     val variantMaps = LocalCatalogVariantMaps.current
     val variantPriceStr = remember(item.productId, role, variantMaps) {
         formatCatalogCardVariantPrice(item.productId, role, variantMaps)
     }
-    val priceTxt = remember(item.pricePaise, item.unit, item.varietyTag, unavail, role, gHomeWord, gSetPrice, variantPriceStr) {
+    val priceTxt = remember(item.pricePaise, item.unit, item.varietyTag, unavail, role, gHomeWord, gSetPrice, variantPriceStr, gLangCode) {
         when {
             unavail -> "—"
             variantPriceStr != null -> variantPriceStr
             role == UserRole.BUYER && item.pricePaise == 0L -> gHomeWord
             role == UserRole.SELLER && item.pricePaise <= 0L -> gSetPrice
-            else -> BuyerSlotPickerMath.cardPriceSummary(item, pt)
+            else -> BuyerSlotPickerMath.cardPriceSummary(item, pt, gLangCode)
         }
     }
     val gridIconDp = when {
@@ -507,11 +508,11 @@ internal fun GridProductCard(
             if (!mini && role == UserRole.SELLER) {
                 FilledTonalButton(
                     onClick = { onSellerToggleEnable(item.productId, !item.isEnabledInShop) },
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                    modifier = Modifier.height(28.dp).fillMaxWidth()
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.heightIn(min = 28.dp).fillMaxWidth()
                 ) {
                     Text(
-                        text = if (item.isEnabledInShop) PanIndiaStrings.biText("Hide", "மறை") else PanIndiaStrings.biText("+ Add", "+ சேர்"),
+                        text = if (item.isEnabledInShop) com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Hide") else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("+ Add"),
                         fontSize = 11.sp,
                         maxLines = 1,
                         softWrap = false,
@@ -556,7 +557,7 @@ internal fun ExpandedProductDetailPanel(
         Spacer(Modifier.height(4.dp))
         val expDispName = PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)
         Text("#${item.productId}  $expDispName", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (PanIndiaProduceNames.shouldShowEnglishSubtitle(expDispName, item.nameEn, LocalIndiaLang.current.code, true)) {
+        if (PanIndiaProduceNames.shouldShowEnglishSubtitle(expDispName, item.nameEn, LocalIndiaLang.current.code, false)) {
             Text(item.nameEn, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(

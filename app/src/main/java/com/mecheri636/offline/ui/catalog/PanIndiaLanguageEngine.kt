@@ -24,7 +24,12 @@ enum class IndiaRegion(val title: String, val icon: String) {
     NORTH("North & Central (7)", "🏔️"),
     WEST("West (4)", "🌅"),
     EAST("East & NE (7)", "🌾"),
-    GLOBAL("English (1)", "🔤")
+    GLOBAL("English (1)", "🔤");
+
+    fun localizedTitle(langCode: String?): String = PanIndiaUnitStrings.regionLabel(name, langCode)
+
+    @Composable
+    fun displayTitle(): String = localizedTitle(LocalIndiaLang.current.code)
 }
 
 data class IndiaLangSpec(
@@ -50,25 +55,25 @@ object PanIndiaLanguageEngine {
         IndiaLangSpec("ml", "മലയാളം", "Malayalam", IndiaRegion.SOUTH, "ml", false, "വിൽപ്പനക്കാരൻ", "വാങ്ങുന്നയാൾ", "ബിൽ", "സേവ്", "ക്യുആർ"),
         // North & Central (7)
         IndiaLangSpec("hi", "हिन्दी", "Hindi", IndiaRegion.NORTH, "hi", false, "दुकानदार", "ग्राहक", "बिल", "सेव", "क्यूआर"),
-        IndiaLangSpec("pa", "ਪੰਜਾਬੀ", "Punjabi", IndiaRegion.NORTH, "pa", false, "ਦੁਕਾਨਦਾਰ", "ਗਾਹਕ", "ਬਿੱਲ", "ਸੇਵ", "QR"),
-        IndiaLangSpec("ur", "اردو", "Urdu", IndiaRegion.NORTH, "ur", true, "دکاندار", "گاہک", "بل", "محفوظ", "QR"),
-        IndiaLangSpec("mai", "मैथिली", "Maithili", IndiaRegion.NORTH, "hi", false, "दोकानदार", "ग्राहक", "बिल", "सेव", "QR"),
-        IndiaLangSpec("doi", "डोगरी", "Dogri", IndiaRegion.NORTH, "hi", false, "दुकानदार", "गाहक", "बिल", "सेव", "QR"),
-        IndiaLangSpec("ks", "कश्मीरी", "Kashmiri", IndiaRegion.NORTH, "ur", true, "دکاندار", "گراہک", "بل", "सेव", "QR"),
-        IndiaLangSpec("sa", "संस्कृतम्", "Sanskrit", IndiaRegion.NORTH, "hi", false, "विक्रेता", "क्रेता", "देयम्", "रक्षतु", "QR"),
+        IndiaLangSpec("pa", "ਪੰਜਾਬੀ", "Punjabi", IndiaRegion.NORTH, "pa", false, "ਦੁਕਾਨਦਾਰ", "ਗਾਹਕ", "ਬਿੱਲ", "ਸੇਵ", "ਕਿਊਆਰ"),
+        IndiaLangSpec("ur", "اردو", "Urdu", IndiaRegion.NORTH, "ur", true, "دکاندار", "گاہک", "بل", "محفوظ", "کیو آر"),
+        IndiaLangSpec("mai", "मैथिली", "Maithili", IndiaRegion.NORTH, "hi", false, "दोकानदार", "ग्राहक", "बिल", "सेव", "क्यूआर"),
+        IndiaLangSpec("doi", "डोगरी", "Dogri", IndiaRegion.NORTH, "hi", false, "दुकानदार", "गाहक", "बिल", "सेव", "क्यूआर"),
+        IndiaLangSpec("ks", "کٲشُر", "Kashmiri", IndiaRegion.NORTH, "ur", true, "دکاندار", "گراہک", "بل", "محفوظ", "کیو آر"),
+        IndiaLangSpec("sa", "संस्कृतम्", "Sanskrit", IndiaRegion.NORTH, "hi", false, "विक्रेता", "क्रेता", "देयम्", "रक्षतु", "क्यूआर"),
         // West (4)
-        IndiaLangSpec("mr", "मराठी", "Marathi", IndiaRegion.WEST, "mr", false, "विक्रेता", "ग्राहक", "बिल", "जतन", "QR"),
-        IndiaLangSpec("gu", "ગુજરાતી", "Gujarati", IndiaRegion.WEST, "gu", false, "વેપારી", "ગ્રાહક", "બિલ", "સેવ", "QR"),
-        IndiaLangSpec("kok", "कोंकणी", "Konkani", IndiaRegion.WEST, "mr", false, "विकपी", "गिरायक", "बिल", "जतन", "QR"),
-        IndiaLangSpec("sd", "सिन्धी", "Sindhi", IndiaRegion.WEST, "ur", true, "दुकानदार", "ग्राहक", "बिल", "सेव", "QR"),
+        IndiaLangSpec("mr", "मराठी", "Marathi", IndiaRegion.WEST, "mr", false, "विक्रेता", "ग्राहक", "बिल", "जतन", "क्यूआर"),
+        IndiaLangSpec("gu", "ગુજરાતી", "Gujarati", IndiaRegion.WEST, "gu", false, "વેપારી", "ગ્રાહક", "બિલ", "સેવ", "ક્યુઆર"),
+        IndiaLangSpec("kok", "कोंकणी", "Konkani", IndiaRegion.WEST, "mr", false, "विकपी", "गिरायक", "बिल", "जतन", "क्यूआर"),
+        IndiaLangSpec("sd", "सिन्धी", "Sindhi", IndiaRegion.WEST, "hi", false, "दुकानदार", "ग्राहक", "बिल", "सेव", "क्यूआर"),
         // East & North-East (7) — Devanagari/Bengali safe fallback on Android 7-10
-        IndiaLangSpec("bn", "বাংলা", "Bengali", IndiaRegion.EAST, "bn", false, "বিক্রেতা", "ক্রেতা", "বিল", "সেভ", "QR"),
-        IndiaLangSpec("or", "ଓଡ଼ିଆ", "Odia", IndiaRegion.EAST, "or", false, "ବିକ୍ରେତା", "ଗ୍ରାହକ", "ବିଲ୍", "ସେଭ୍", "QR"),
-        IndiaLangSpec("as", "অসমীয়া", "Assamese", IndiaRegion.EAST, "bn", false, "বিক্ৰেতা", "গ্ৰাহক", "বিল", "ছেভ", "QR"),
-        IndiaLangSpec("ne", "नेपाली", "Nepali", IndiaRegion.EAST, "ne", false, "पसले", "ग्राहक", "बिल", "सेभ", "QR"),
-        IndiaLangSpec("brx", "बोड़ो", "Bodo", IndiaRegion.EAST, "hi", false, "फालिग्रा", "बायग्रा", "बिल", "सेव", "QR"),
-        IndiaLangSpec("mni", "মণিপুরী", "Manipuri", IndiaRegion.EAST, "bn", false, "যোনবা", "লৈবা", "বিল", "সেভ", "QR"),
-        IndiaLangSpec("sat", "संताली", "Santali", IndiaRegion.EAST, "hi", false, "आखरिञिच्", "किरिञिच्", "बिल", "सेव", "QR"),
+        IndiaLangSpec("bn", "বাংলা", "Bengali", IndiaRegion.EAST, "bn", false, "বিক্রেতা", "ক্রেতা", "বিল", "সেভ", "কিউআর"),
+        IndiaLangSpec("or", "ଓଡ଼ିଆ", "Odia", IndiaRegion.EAST, "or", false, "ବିକ୍ରେତା", "ଗ୍ରାହକ", "ବିଲ୍", "ସେଭ୍", "କ୍ୟୁଆର୍"),
+        IndiaLangSpec("as", "অসমীয়া", "Assamese", IndiaRegion.EAST, "bn", false, "বিক্ৰেতা", "গ্ৰাহক", "বিল", "ছেভ", "কিউআৰ"),
+        IndiaLangSpec("ne", "नेपाली", "Nepali", IndiaRegion.EAST, "ne", false, "पसले", "ग्राहक", "बिल", "सेभ", "क्युआर"),
+        IndiaLangSpec("brx", "बोड़ो", "Bodo", IndiaRegion.EAST, "hi", false, "फालिग्रा", "बायग्रा", "बिल", "सेव", "क्यूआर"),
+        IndiaLangSpec("mni", "মণিপুরী", "Manipuri", IndiaRegion.EAST, "bn", false, "যোনবা", "লৈবা", "বিল", "সেভ", "কিউআর"),
+        IndiaLangSpec("sat", "संताली", "Santali", IndiaRegion.EAST, "hi", false, "आखरिञिच्", "किरिञिच्", "बिल", "सेव", "क्यूआर"),
         // Universal English
         IndiaLangSpec("en", "English", "English", IndiaRegion.GLOBAL, "en", false, "Seller", "Buyer", "Pay", "Save", "QR")
     )
