@@ -17,6 +17,8 @@ data class CategoryRailIndex<T>(
 ) {
     fun hasMultiCategories(): Boolean = railEntries.size >= 2
 
+    fun hasAnyCategories(): Boolean = railEntries.isNotEmpty()
+
     fun categoryAtItemIndex(index: Int): String? {
         if (itemCategoryCodes.isEmpty()) return null
         val safeIdx = index.coerceIn(0, itemCategoryCodes.lastIndex)

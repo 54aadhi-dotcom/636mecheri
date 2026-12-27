@@ -213,7 +213,7 @@ fun CatalogToolbar(
                 FilterChip(
                     selected = sideRailOpen,
                     onClick = onToggleSideRail,
-                    modifier = Modifier.height(32.dp),
+                    modifier = Modifier.heightIn(min = 32.dp),
                     label = {
                         Text(
                             text = if (sideRailOpen) "◀" else "◧",
@@ -403,7 +403,9 @@ fun MultiViewCatalogBrowser(
     onBuyerOpenVariants: ((CatalogDisplayItem) -> Boolean)? = null,
     onHeaderCollapseChange: ((Boolean) -> Unit)? = null,
     sideRailOpen: Boolean = false,
-    onSideRailAvailabilityChange: ((Boolean) -> Unit)? = null
+    onSideRailAvailabilityChange: ((Boolean) -> Unit)? = null,
+    activeHorizontalShopType: String = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE,
+    onActiveSubCategorySync: ((String?) -> Unit)? = null
 ) {
     var expandedId by remember { mutableStateOf<Int?>(null) }
     var zoomedItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
@@ -610,13 +612,13 @@ fun MultiViewCatalogBrowser(
                 groupContiguously = isContiguousSort
             )
         }
-        val canShowRail = railIndex.hasMultiCategories() && filter.viewMode != ViewMode.ACCORDION_HEADERS
+        val canShowRail = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.shouldAllowSideRail(filter.viewMode)
         val onRailAvailRef = rememberUpdatedState(onSideRailAvailabilityChange)
         LaunchedEffect(canShowRail) {
             onRailAvailRef.value?.invoke(canShowRail)
         }
 
-        var localRailCategory by remember(role, filter.sortOption, filter.selectedCategories, azLetter) {
+        var localRailCategory by remember(role, filter.sortOption, filter.selectedCategories, azLetter, activeHorizontalShopType) {
             mutableStateOf<String?>(null)
         }
         LaunchedEffect(railIndex.railEntries) {
@@ -635,6 +637,14 @@ fun MultiViewCatalogBrowser(
 
         var tapLockUntilMs by remember(role) { mutableStateOf(0L) }
         var activeRailCategory by remember(role) { mutableStateOf<String?>(null) }
+        LaunchedEffect(activeHorizontalShopType) {
+            tapLockUntilMs = System.currentTimeMillis() + com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.SYNC_LOCK_MS
+            localRailCategory = null
+            activeRailCategory = null
+            targetIdx = 0
+            if (filter.viewMode == ViewMode.COMPACT_LIST) listState.scrollToItem(0)
+            else gridState.scrollToItem(0)
+        }
         val liveVisibleCategory by remember(railIndex, filter.viewMode, isContiguousSort, localRailCategory) {
             derivedStateOf {
                 if (!isContiguousSort) {
@@ -648,14 +658,31 @@ fun MultiViewCatalogBrowser(
         LaunchedEffect(liveVisibleCategory, isContiguousSort, localRailCategory) {
             if (!isContiguousSort) {
                 activeRailCategory = localRailCategory
-            } else if (System.currentTimeMillis() >= tapLockUntilMs) {
+            } else if (com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.shouldAcceptScrollSpy(System.currentTimeMillis(), tapLockUntilMs, isContiguousSort)) {
                 activeRailCategory = liveVisibleCategory
             }
         }
 
+        val syncedSubCatForHorizontal by remember(railIndex, filter.viewMode, isContiguousSort, activeRailCategory) {
+            derivedStateOf {
+                val idx = if (filter.viewMode == ViewMode.COMPACT_LIST) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex
+                com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.resolveSyncedSubCategory(
+                    activeRailCategory = activeRailCategory,
+                    railEntries = railIndex.railEntries,
+                    isContiguousSort = isContiguousSort,
+                    firstVisibleIndex = idx,
+                    categoryAtFirstVisible = railIndex.categoryAtItemIndex(idx)
+                )
+            }
+        }
+        val onSubCatSyncRef = rememberUpdatedState(onActiveSubCategorySync)
+        LaunchedEffect(syncedSubCatForHorizontal) {
+            onSubCatSyncRef.value?.invoke(syncedSubCatForHorizontal)
+        }
+
         val onSelectRailCategory: (String?) -> Unit = { catCode ->
             if (isContiguousSort) {
-                tapLockUntilMs = System.currentTimeMillis() + 450L
+                tapLockUntilMs = System.currentTimeMillis() + com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.SYNC_LOCK_MS
                 activeRailCategory = catCode
                 val destIdx = if (catCode == null) 0 else (railIndex.categoryStartIndex[catCode] ?: 0)
                 val safeDest = destIdx.coerceIn(0, (safeDisplayItems.lastIndex).coerceAtLeast(0))
