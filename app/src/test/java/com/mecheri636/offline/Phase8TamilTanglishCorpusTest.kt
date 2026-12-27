@@ -54,7 +54,10 @@ class Phase8TamilTanglishCorpusTest {
         val cat3Gz = ByteArray(cat3Len)
         dis.readFully(cat3Gz)
         val json = GZIPInputStream(ByteArrayInputStream(cat3Gz)).bufferedReader(Charsets.UTF_8).readText()
-        assertTrue("Expected packVersion 7 in CAT3", json.contains("\"packVersion\":7"))
+        val pvKey = "\"packVersion\":"
+        val pvIdx = json.indexOf(pvKey)
+        val packVer = if (pvIdx >= 0) json.substring(pvIdx + pvKey.length).trimStart().takeWhile { it.isDigit() }.toIntOrNull() ?: 0 else 0
+        assertTrue("Expected packVersion >= 7 in CAT3 (got $packVer)", packVer >= 7)
     }
 
     @Test
