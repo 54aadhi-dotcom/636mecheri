@@ -65,7 +65,7 @@ object PanIndiaLanguageEngine {
         IndiaLangSpec("mr", "मराठी", "Marathi", IndiaRegion.WEST, "mr", false, "विक्रेता", "ग्राहक", "बिल", "जतन", "क्यूआर"),
         IndiaLangSpec("gu", "ગુજરાતી", "Gujarati", IndiaRegion.WEST, "gu", false, "વેપારી", "ગ્રાહક", "બિલ", "સેવ", "ક્યુઆર"),
         IndiaLangSpec("kok", "कोंकणी", "Konkani", IndiaRegion.WEST, "mr", false, "विकपी", "गिरायक", "बिल", "जतन", "क्यूआर"),
-        IndiaLangSpec("sd", "सिन्धी", "Sindhi", IndiaRegion.WEST, "hi", false, "दुकानदार", "ग्राहक", "बिल", "सेव", "क्यूआर"),
+        IndiaLangSpec("sd", "سنڌي", "Sindhi", IndiaRegion.WEST, "ur", true, "دڪاندار", "گراهڪ", "بل", "محفوظ", "ڪيو آر"),
         // East & North-East (7) — Devanagari/Bengali safe fallback on Android 7-10
         IndiaLangSpec("bn", "বাংলা", "Bengali", IndiaRegion.EAST, "bn", false, "বিক্রেতা", "ক্রেতা", "বিল", "সেভ", "কিউআর"),
         IndiaLangSpec("or", "ଓଡ଼ିଆ", "Odia", IndiaRegion.EAST, "or", false, "ବିକ୍ରେତା", "ଗ୍ରାହକ", "ବିଲ୍", "ସେଭ୍", "କ୍ୟୁଆର୍"),

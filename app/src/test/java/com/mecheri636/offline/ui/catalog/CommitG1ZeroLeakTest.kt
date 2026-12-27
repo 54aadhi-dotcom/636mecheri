@@ -59,7 +59,8 @@ class CommitG1ZeroLeakTest {
         assertFalse("ks must not contain Devanagari", ks.saveWord.any { it.code in 0x0900..0x097F })
 
         val sd = PanIndiaLanguageEngine.byCode("sd")
-        assertFalse("Devanagari sd must be LTR", sd.isRtl)
+        assertTrue("Perso-Arabic sd must be RTL", sd.isRtl)
+        assertFalse("sd must not contain Devanagari", sd.saveWord.any { it.code in 0x0900..0x097F })
     }
 
     @Test
