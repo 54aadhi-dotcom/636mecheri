@@ -375,6 +375,11 @@ object PanIndiaStrings {
     fun orgCurrent(): OrganizerLabels = orgForCode(LocalIndiaLang.current.code)
 
     @Composable
-    fun biText(en: String, ta: String): String =
-        bi(en, ta, LocalIndiaLang.current.code)
+    fun biText(en: String, ta: String): String {
+        val code = LocalIndiaLang.current.code
+        if (code.equals("en", ignoreCase = true)) return en
+        if (code.equals("ta", ignoreCase = true)) return ta
+        PanIndiaI18nStore.uiOrNullComposable(code, en)?.takeIf { it.isNotBlank() }?.let { return it }
+        return bi(en, ta, code)
+    }
 }

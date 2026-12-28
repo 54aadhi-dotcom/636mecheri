@@ -100,9 +100,10 @@ fun RuralLegalAndPrivacyStatusSheet(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = if (isTamil) "🛡️ சட்டம், தனியுரிமை & தரவுப் பாதுகாப்பு"
-                    else "🛡️ Legal, Privacy & Data Safety",
-                    style = RuralTypography.ScreenTitle
+                    text = "🛡️ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Legal, Privacy & Data Safety", "சட்டம், தனியுரிமை & தரவுப் பாதுகாப்பு"),
+                    style = RuralTypography.ScreenTitle,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
 
                 Surface(
@@ -116,18 +117,16 @@ fun RuralLegalAndPrivacyStatusSheet(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = if (isTamil) "🌿 100% இலவச ஆஃப்லைன் தகவல் பகிர்வுக் கருவி"
-                            else "🌿 100% Free Offline Info-Sharing Tool",
+                            text = "🌿 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("100% Free Offline Info-Sharing Tool", "100% இலவச ஆஃப்லைன் தகவல் பகிர்வுக் கருவி"),
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = RuralColors.RetailPrimary
                         )
                         Text(
-                            text = if (isTamil) {
+                            text = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(
+                                "0 Servers • 0 Internet Permission • 0 Ads • 0 Payment Handling. All data stays strictly on your own phone.",
                                 "0 சர்வர் • 0 இணைய அனுமதி • 0 விளம்பரம் • 0 பணப் பரிமாற்றம். உங்கள் தரவு உங்கள் போனில் மட்டுமே உள்ளது."
-                            } else {
-                                "0 Servers • 0 Internet Permission • 0 Ads • 0 Payment Handling. All data stays strictly on your own phone."
-                            },
+                            ),
                             fontSize = 13.5.sp,
                             lineHeight = 18.sp,
                             color = RuralColors.TextPrimary
@@ -146,35 +145,34 @@ fun RuralLegalAndPrivacyStatusSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = if (isTamil) "✅ உங்கள் உள்ளூர் உறுதிமொழிப் பதிவு"
-                            else "✅ Local Consent Verification Receipt",
+                            text = "✅ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Local Consent Verification Receipt", "உங்கள் உள்ளூர் உறுதிமொழிப் பதிவு"),
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = RuralColors.TextPrimary
                         )
                         HorizontalDivider(color = RuralColors.CardBorder)
                         LegalReceiptRow(
-                            label = if (isTamil) "கொள்கை பதிப்பு" else "Policy Version",
+                            label = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Policy Version", "கொள்கை பதிப்பு"),
                             value = receipt.policyVersion.ifBlank { CURRENT_LEGAL_POLICY_VERSION }
                         )
                         LegalReceiptRow(
-                            label = if (isTamil) "சரிபார்த்த பெட்டிகள்" else "Verified Boxes",
+                            label = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Verified Boxes", "சரிபார்த்த பெட்டிகள்"),
                             value = "${receipt.verifiedCheckboxKeys.size} / ${ConsentAuditReceipt.REQUIRED_CHECKBOX_KEYS.size}"
                         )
                         LegalReceiptRow(
-                            label = if (isTamil) "மொழி" else "Language",
+                            label = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Language", "மொழி"),
                             value = receipt.langCode.uppercase(Locale.ENGLISH)
                         )
                         LegalReceiptRow(
-                            label = if (isTamil) "கடைசி சரிபார்ப்பு" else "Last Verified",
+                            label = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Last Verified", "கடைசி சரிபார்ப்பு"),
                             value = LegalShareDisclaimerHelper.formatLocalTimestamp(receipt.acceptedEpochMs)
                         )
                         LegalReceiptRow(
-                            label = if (isTamil) "சரிபார்ப்பு முறை" else "Gate Mode",
+                            label = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Gate Mode", "சரிபார்ப்பு முறை"),
                             value = if (gateMode == ConsentGateMode.EVERY_LAUNCH_ALL_CHECKBOXES) {
-                                if (isTamil) "ஒவ்வொரு திறப்பிலும் (5/5)" else "Every Launch (5/5)"
+                                com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Every Launch (5/5)", "ஒவ்வொரு திறப்பிலும் (5/5)")
                             } else {
-                                if (isTamil) "பதிப்பு + விரைவு உறுதி" else "Versioned + Quick Confirm"
+                                com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Versioned + Quick Confirm", "பதிப்பு + விரைவு உறுதி")
                             }
                         )
                     }
@@ -190,8 +188,7 @@ fun RuralLegalAndPrivacyStatusSheet(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = if (isTamil) "📄 முழு விதிமுறைகள் & தனியுரிமைப் படி"
-                            else "📄 Read Full Terms & Privacy Policy",
+                            text = "📄 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Read Full Terms & Privacy Policy", "முழு விதிமுறைகள் & தனியுரிமைப் படி"),
                             style = RuralTypography.PrimaryCtaLabel
                         )
                     }
@@ -211,8 +208,7 @@ fun RuralLegalAndPrivacyStatusSheet(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = if (isTamil) "🔁 5 உறுதிமொழிப் பெட்டிகளை மீண்டும் சரிபார்"
-                            else "🔁 Re-Verify 5 Agreement Boxes Now",
+                            text = "🔁 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Re-Verify 5 Agreement Boxes Now", "5 உறுதிமொழிப் பெட்டிகளை மீண்டும் சரிபார்"),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = RuralColors.RetailPrimary
@@ -234,8 +230,7 @@ fun RuralLegalAndPrivacyStatusSheet(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
-                                text = if (isTamil) "🗑️ அனைத்து உள்ளூர் தரவையும் அழி (DPDPA)"
-                                else "🗑️ Erase All Local Data (DPDPA 2023)",
+                                text = "🗑️ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Erase All Local Data (DPDPA 2023)", "அனைத்து உள்ளூர் தரவையும் அழி (DPDPA)"),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = RuralColors.DangerRed
@@ -254,11 +249,10 @@ fun RuralLegalAndPrivacyStatusSheet(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = if (isTamil) {
-                                    "⚠️ சேமித்த பட்டியல்கள், கடை விலைகள் & உறுதிமொழிப் பதிவுகள் அனைத்தும் இந்த போனிலிருந்து நிரந்தரமாக அழியும். தொடரவா?"
-                                } else {
-                                    "⚠️ All saved lists, seller prices, and local consent records on this phone will be permanently deleted. Continue?"
-                                },
+                                text = "⚠️ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(
+                                    "All saved lists, seller prices, and local consent records on this phone will be permanently deleted. Continue?",
+                                    "சேமித்த பட்டியல்கள், கடை விலைகள் & உறுதிமொழிப் பதிவுகள் அனைத்தும் இந்த போனிலிருந்து நிரந்தரமாக அழியும். தொடரவா?"
+                                ),
                                 fontSize = 14.sp,
                                 lineHeight = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,

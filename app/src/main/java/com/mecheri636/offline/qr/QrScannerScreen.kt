@@ -451,10 +451,10 @@ fun OfflineQrScannerScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
             OutlinedButton({ launchSystemCamera() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                Text("📸 Cam", fontSize = 11.sp, maxLines = 1)
+                Text("📸 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cam", "கேமரா"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             OutlinedButton({ com.mecheri636.offline.security.AppLockManager(context).markExternalAppSwitch(); pickImage.launch(arrayOf("image/*")) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                Text("🖼️ Img", fontSize = 11.sp, maxLines = 1)
+                Text("🖼️ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Img", "படம்"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             TextButton(onClick = onCancel, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) { Text("✕", fontWeight = FontWeight.Bold) }
         }
@@ -471,7 +471,7 @@ fun OfflineQrScannerScreen(
                 FilterChip(
                     selected = glareOn,
                     onClick = { glareOn = !glareOn; touchActivity() },
-                    label = { Text(if (glareOn) "☀ Glare ON" else "☀ Glare", fontSize = 11.sp) }
+                    label = { Text(if (glareOn) "☀ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Glare ON", "ஒளி ஆன்") else "☀ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Glare", "ஒளி"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 )
             }
         }
@@ -479,8 +479,8 @@ fun OfflineQrScannerScreen(
         if (watchdogAlert) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("Dark/blocked lens (>2.5s)", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Button({ switchToFallbackLens() }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("Switch Lens", fontSize = 11.sp) }
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Dark/blocked lens (>2.5s)", "இருட்டான/மறைக்கப்பட்ட லென்ஸ் (>2.5s)"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Button({ switchToFallbackLens() }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Switch Lens", "லென்ஸ் மாற்று"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 }
             }
         }
@@ -490,7 +490,7 @@ fun OfflineQrScannerScreen(
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Text("Frame ${fp.received} of ${fp.total} / பிரேம் ${fp.received}/${fp.total}", fontWeight = FontWeight.Bold)
-                        TextButton({ assembler.reset(); ltfAssembler.reset(); frameProgress = null; statusMsg = "Align QR in frame (100% offline)" }) { Text("Reset") }
+                        TextButton({ assembler.reset(); ltfAssembler.reset(); frameProgress = null; statusMsg = "Align QR in frame (100% offline)" }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Reset", "மீட்டமை")) }
                     }
                     LinearProgressIndicator(progress = { fp.received.toFloat() / fp.total.coerceAtLeast(1).toFloat() }, modifier = Modifier.fillMaxWidth())
                 }
@@ -509,18 +509,18 @@ fun OfflineQrScannerScreen(
                     Text("${u.payeeName} (${u.vpa})", fontWeight = FontWeight.Bold)
                     u.amountPaise?.let { Text("Amt: Rs. ${"%.2f".format(it / 100.0)}") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Payments disabled (offline note tool only)", style = MaterialTheme.typography.bodySmall)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Payments disabled (offline note tool only)", "பணப் பரிமாற்றம் இல்லை (ஆஃப்லைன் குறிப்பேடு மட்டும்)"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         OutlinedButton({
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("UPI", u.vpa))
-                        }) { Text("Copy ID") }
+                        }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Copy ID", "ஐடி நகலெடு"), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                     }
                 }
             }
         }
 
         if (!hasCam) {
-            Button({ reqCam.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth()) { Text("Grant Camera Permission") }
+            Button({ reqCam.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Grant Camera Permission", "கேமரா அனுமதி வழங்கு"), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         } else {
             val ringActive = activeLens.isFront && torchOn
             Box(
@@ -539,8 +539,8 @@ fun OfflineQrScannerScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Camera Paused (40°C Thermal Shield)", color = Color.White, fontWeight = FontWeight.Bold)
-                            Text("Tap anywhere here to Resume", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
+                            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Camera Paused (40°C Thermal Shield)", "கேமரா நிறுத்தப்பட்டது (40°C வெப்ப பாதுகாப்பு)"), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Tap anywhere here to Resume", "தொடர இங்கே எங்காவது தட்டவும்"), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -556,19 +556,19 @@ fun OfflineQrScannerScreen(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton({ torchOn = !torchOn; touchActivity() }, Modifier.weight(1f)) {
-                Text(if (activeLens.isFront) (if (torchOn) "💡 Ring ON" else "💡 Ring") else (if (torchOn) "🔦 ON" else "🔦 Torch"), fontSize = 11.sp)
+                Text(if (activeLens.isFront) (if (torchOn) "💡 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Ring ON", "ரிங் ஆன்") else "💡 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Ring", "ரிங்")) else (if (torchOn) "🔦 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Torch ON", "டார்ச் ஆன்") else "🔦 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Torch", "டார்ச்")), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             OutlinedButton({ zoomVal = if (zoomVal < 1.7f) 2.0f else if (zoomVal < 2.4f) 2.5f else 1.0f; touchActivity() }, Modifier.weight(1f)) {
-                Text("Zoom ${"%.1f".format(zoomVal)}x", fontSize = 11.sp)
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Zoom", "ஜூம்") + " ${"%.1f".format(zoomVal)}x", fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             OutlinedButton({ showManual = !showManual; touchActivity() }, Modifier.weight(1f)) {
-                Text(if (showManual) "Hide" else "Paste", fontSize = 11.sp)
+                Text(if (showManual) com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Hide", "மறை") else com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Paste", "ஒட்டு"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
 
         if (showManual) {
-            OutlinedTextField(manualText, { manualText = it }, label = { Text("QR payload") }, modifier = Modifier.fillMaxWidth(), maxLines = 2)
-            Button({ if (manualText.isNotBlank()) handleRaw(manualText.trim()) }, Modifier.fillMaxWidth()) { Text("Verify & Process") }
+            OutlinedTextField(manualText, { manualText = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("QR payload", "QR தரவு")) }, modifier = Modifier.fillMaxWidth(), maxLines = 2)
+            Button({ if (manualText.isNotBlank()) handleRaw(manualText.trim()) }, Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Verify & Process", "சரிபார்த்து செயலாக்கு")) }
         }
     }
 }

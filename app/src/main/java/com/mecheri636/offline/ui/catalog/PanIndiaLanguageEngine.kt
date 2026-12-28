@@ -168,7 +168,7 @@ fun PanIndiaLanguagePickerDialog(
         Surface(shape = RoundedCornerShape(18.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 580.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("🌐 22 India Languages + EN", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text("🌐 " + PanIndiaStrings.biText("22 India Languages + EN", "22 இந்திய மொழிகள் + EN"), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     TextButton(onDismiss) { Text("✕") }
                 }
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -176,7 +176,7 @@ fun PanIndiaLanguagePickerDialog(
                     Text("${active.nativeName} (${active.enName})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                     FilledTonalButton({ val nxt = PanIndiaLanguageEngine.stepCode(activeCode, 1); onSelect(nxt.code); openRegion = nxt.region }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("→", fontWeight = FontWeight.Bold) }
                 }
-                FilterChip(bilingualEn, onToggleBilingualEn, { Text(if (bilingualEn) "✓ + English Bilingual ON" else "+ English Bilingual OFF", fontSize = 11.sp) })
+                FilterChip(bilingualEn, onToggleBilingualEn, { Text(if (bilingualEn) "✓ " + PanIndiaStrings.biText("+ English Bilingual ON", "+ ஆங்கில இருமொழி ஆன்") else PanIndiaStrings.biText("+ English Bilingual OFF", "+ ஆங்கில இருமொழி ஆஃப்"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
                 Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     IndiaRegion.values().forEach { reg ->
                         val langs = remember(reg) { PanIndiaLanguageEngine.ALL_LANGUAGES.filter { it.region == reg } }
@@ -184,7 +184,7 @@ fun PanIndiaLanguagePickerDialog(
                         Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(Modifier.fillMaxWidth().clickable { openRegion = if (expanded) null else reg }, Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                                    Text("${reg.icon} ${reg.title}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("${reg.icon} ${reg.displayTitle()}", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     Text(if (expanded) "▾" else "▸", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
                                 if (expanded) {
@@ -197,7 +197,7 @@ fun PanIndiaLanguagePickerDialog(
                                                         onSelect(lg.code)
                                                         OfflineVoiceHelper.speak(ctx, lg.nativeName, lg.enName, preferTamil = lg.code == "ta")
                                                     },
-                                                    label = { Text("${lg.nativeName} • ${lg.enName}", fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                                                    label = { Text("${lg.nativeName} • ${lg.enName}", fontSize = 10.5.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                                                     modifier = Modifier.weight(1f)
                                                 )
                                             }

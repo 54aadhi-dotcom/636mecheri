@@ -70,9 +70,9 @@ fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, 
         }
         item {
             if (frames.isEmpty()) {
-                Card(Modifier.fillMaxWidth()) { Text("Add 1+ item with ₹ price > 0 in Catalog to build QR.", Modifier.padding(16.dp)) }
+                Card(Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Add 1+ item with ₹ price > 0 in Catalog to build QR.", "QR உருவாக்க பட்டியலில் 1+ பொருளுக்கு ₹ விலை இடவும்."), Modifier.padding(16.dp)) }
             } else {
-                com.mecheri636.offline.qr.MultiFrameQrBox(frames, "Shop QR", 270.dp, { p -> if (p.startsWith("S1:")) "🏪 Shop QR" else "🏪 Shop QR" }, { c, t -> "Frame $c/$t" }, 512, 12.dp, 4.dp)
+                com.mecheri636.offline.qr.MultiFrameQrBox(frames, L.shopQr, 270.dp, { "🏪 ${L.shopQr}" }, { c, t -> "$c/$t" }, 512, 12.dp, 4.dp)
             }
         }
         item { Button(onClick = onOpenCartScanner, modifier = Modifier.fillMaxWidth()) { Text("📷 ${L.scanCart}") } }
@@ -87,13 +87,13 @@ fun SellerLiveBoardQrScreen(profile: SellerProfileEntity, frames: List<String>, 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Shop UPI ID", "கடை UPI"), fontWeight = FontWeight.Bold); Text(profile.upiVpa.ifBlank { "Not set (Cash only)" }, style = MaterialTheme.typography.bodySmall) }
-                        TextButton({ if (isAdminLocked) onRequestUnlock() else editUpi = !editUpi }) { Text(if (isAdminLocked) "🔒 Edit" else if (editUpi) "Close" else "Edit") }
+                        Column(Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Shop UPI ID", "கடை UPI"), fontWeight = FontWeight.Bold); Text(profile.upiVpa.ifBlank { com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Not set (Cash only)", "அமைக்கவில்லை (ரொக்கம் மட்டும்)") }, style = MaterialTheme.typography.bodySmall) }
+                        TextButton({ if (isAdminLocked) onRequestUnlock() else editUpi = !editUpi }) { Text(if (isAdminLocked) "🔒 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Edit", "திருத்து") else if (editUpi) com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Close", "மூடு") else com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Edit", "திருத்து")) }
                     }
                     if (editUpi && !isAdminLocked) {
-                        SmartSuggestTextField(vpa, { vpa = it }, "UPI ID (shop@bank)", suggestions = remember { AutoSuggestCatalog.buildRanked(SuggestField.UPI_HANDLE) }, onPickSuggestion = { c -> vpa = AutoSuggestCatalog.applyUpiHandle(vpa, c.value) })
-                        OutlinedTextField(payee, { payee = it }, label = { Text("Payee Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Button({ onSaveUpi(vpa, payee); editUpi = false }, modifier = Modifier.fillMaxWidth()) { Text("Save Shop UPI") }
+                        SmartSuggestTextField(vpa, { vpa = it }, com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("UPI ID (shop@bank)", "UPI ஐடி (shop@bank)"), suggestions = remember { AutoSuggestCatalog.buildRanked(SuggestField.UPI_HANDLE) }, onPickSuggestion = { c -> vpa = AutoSuggestCatalog.applyUpiHandle(vpa, c.value) })
+                        OutlinedTextField(payee, { payee = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Payee Name", "பெறுநர் பெயர்")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Button({ onSaveUpi(vpa, payee); editUpi = false }, modifier = Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save Shop UPI", "கடை UPI சேமி")) }
                     }
                 }
             }
