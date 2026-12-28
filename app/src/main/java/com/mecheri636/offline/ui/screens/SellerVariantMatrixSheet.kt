@@ -245,7 +245,7 @@ fun SellerVariantMatrixDialog(
                     FilterChip(
                         selected = activeTab == 0,
                         onClick = { activeTab = 0 },
-                        label = { Text(PanIndiaStrings.biText("List (${variants.size})", "பட்டியல் (${variants.size})"), fontSize = 11.sp) }
+                        label = { Text(PanIndiaStrings.biText("List", "பட்டியல்") + " (${variants.size})", fontSize = 11.sp) }
                     )
                     FilterChip(
                         selected = activeTab == 1,
@@ -351,7 +351,7 @@ fun SellerVariantMatrixDialog(
                                                         .filter { it.isNotBlank() }
                                                         .joinToString(" • ")
                                                     Text(
-                                                        text = head.ifBlank { PanIndiaStrings.biText("Option ${v.variantCode}", "வகை ${v.variantCode}") },
+                                                        text = head.ifBlank { PanIndiaStrings.biText("Option", "வகை") + " ${v.variantCode}" },
                                                         fontWeight = FontWeight.Bold,
                                                         fontSize = 13.sp,
                                                         maxLines = 2,

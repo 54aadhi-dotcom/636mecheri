@@ -51,7 +51,7 @@ fun QuickCustomItemDialog(
                 OutlinedTextField(
                     value = priceStr,
                     onValueChange = { priceStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text(PanIndiaStrings.biText("Sell Price (₹ / $unit)", "விற்பனை விலை (₹ / $unit)")) },
+                    label = { Text(PanIndiaStrings.biText("Sell Price", "விற்பனை விலை") + " (₹ / " + com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(unit, com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code) + ")") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()

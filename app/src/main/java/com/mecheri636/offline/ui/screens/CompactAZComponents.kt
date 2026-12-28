@@ -63,7 +63,8 @@ fun CompactAZLetterGrid(
 ) {
     if (letterCounts.isEmpty()) return
     val totalCount = letterCounts.values.sum()
-    val entries = listOf<Pair<String?, String>>(null to "ALL($totalCount)") +
+    val allWord = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All", "அனை")
+    val entries = listOf<Pair<String?, String>>(null to "$allWord($totalCount)") +
         letterCounts.entries.map { (k, c) -> k to "$k$c" }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         entries.chunked(columns.coerceAtLeast(4)).forEach { row ->
@@ -73,17 +74,17 @@ fun CompactAZLetterGrid(
                     Surface(
                         color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                         shape = RoundedCornerShape(7.dp),
-                        modifier = Modifier.weight(1f).clickable { onSelect(if (active && letterKey != null) null else letterKey) }
+                        modifier = Modifier.weight(if (letterKey == null) 1.55f else 1f).clickable { onSelect(if (active && letterKey != null) null else letterKey) }
                     ) {
                         Box(Modifier.padding(vertical = 5.dp, horizontal = 2.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 lbl,
-                                fontSize = 10.sp,
+                                fontSize = if (letterKey == null) 8.5.sp else 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 softWrap = false,
-                                overflow = TextOverflow.Clip
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -110,7 +111,7 @@ fun CompactSearchAndAZBar(
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
-                placeholder = { Text(placeholder, fontSize = 12.sp, maxLines = 1) },
+                placeholder = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(placeholder, placeholder), fontSize = 12.sp, maxLines = 1) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -120,7 +121,8 @@ fun CompactSearchAndAZBar(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                     modifier = Modifier.height(44.dp)
                 ) {
-                    Text(if (selectedLetter != null) "A-Z:$selectedLetter" else if (showGrid) "A-Z ▴" else "A-Z ▾", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    val azRng = com.mecheri636.offline.ui.catalog.MozhiMuthalEngine.scriptRangeLabel(com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code)
+                    Text(if (selectedLetter != null) "$azRng:$selectedLetter" else if (showGrid) "$azRng ▴" else "$azRng ▾", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

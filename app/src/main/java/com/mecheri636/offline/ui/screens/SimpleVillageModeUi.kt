@@ -308,10 +308,10 @@ fun SimpleBuyerCartScreen(
                                 val ageMs = (System.currentTimeMillis() - lastSyncedAtMs).coerceAtLeast(0L)
                                 val isStale = ageMs > 24L * 3600L * 1000L
                                 val syncLabel = remember(lastSyncedAtMs) {
-                                    SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(lastSyncedAtMs))
+                                    SimpleDateFormat("dd-MM • HH:mm", Locale.US).format(Date(lastSyncedAtMs))
                                 }
                                 Text(
-                                    PanIndiaStrings.biText("Scanned: $syncLabel", "ஸ்கேன்: $syncLabel"),
+                                    PanIndiaStrings.biText("Scanned", "ஸ்கேன்") + ": $syncLabel",
                                     fontSize = 11.sp,
                                     color = if (isStale) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -353,8 +353,10 @@ fun SimpleBuyerCartScreen(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            if (isTamil) "கடை QR ஸ்கேன் செய்து நேரடி விலையைப் பார்த்து, கூடை QR-ஐ விற்பனையாளரிடம் காட்டுங்கள்."
-                            else "Scan a shop's QR for live rates, pick your items and quantity, and show your Cart QR at the counter.",
+                            PanIndiaStrings.biText(
+                                "Scan a shop's QR for live rates, pick your items and quantity, and show your Cart QR at the counter.",
+                                "கடை கியூஆர் ஸ்கேன் செய்து நேரடி விலையைப் பார்த்து, கூடை கியூஆர்-ஐ விற்பனையாளரிடம் காட்டுங்கள்."
+                            ),
                             style = MaterialTheme.typography.bodySmall
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -401,10 +403,11 @@ fun SimpleBuyerCartScreen(
                 }
             } else if (!isHomeList && qrFrames.isNotEmpty()) {
                 item {
-                    CompactSubfolderHeader("📲 ${L.cart} QR", "$activeLineCount", CatalogFilterEngine.formatRs(estTotal), showQrBox, { showQrBox = !showQrBox })
+                    val qrLbl = PanIndiaStrings.biText("QR", "கியூஆர்")
+                    CompactSubfolderHeader("📲 ${L.cart} $qrLbl", "$activeLineCount", CatalogFilterEngine.formatRs(estTotal), showQrBox, { showQrBox = !showQrBox })
                     if (showQrBox) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "Cart QR", 210.dp, { "" }, { c, t -> "$c/$t" }, 512, 6.dp)
+                            com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "${L.cart} $qrLbl", 210.dp, { "" }, { c, t -> "$c/$t" }, 512, 6.dp)
                         }
                     }
                 }
@@ -709,7 +712,10 @@ fun SimpleSellerPackAndPayHome(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("🛍️ $shopName — ${S.packAndPay}", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(
-                        "Scan the buyer's Cart QR to see every item, quality, and exact weight for fast packing.",
+                        PanIndiaStrings.biText(
+                            "Scan the buyer's Cart QR to see every item, quality, and exact weight for fast packing.",
+                            "விரைவாகப் பேக் செய்ய வாங்குபவரின் கூடை கியூஆர்-ஐ ஸ்கேன் செய்து பொருள், தரம் மற்றும் எடையைப் பார்க்கவும்."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -815,7 +821,7 @@ private fun BuyerVariantCartCard(
                         Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (isNonEdible) {
                                 Text(
-                                    PanIndiaStrings.biText("⚠ NON-EDIBLE (${spec.subType.labelEn})", "⚠ சாப்பிடக் கூடாது (${spec.subType.labelTa})"),
+                                    "⚠ " + PanIndiaStrings.biText("NON-EDIBLE", "சாப்பிடக் கூடாது") + " (" + PanIndiaStrings.biText(spec.subType.labelEn, spec.subType.labelTa) + ")",
                                     color = MaterialTheme.colorScheme.error,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp

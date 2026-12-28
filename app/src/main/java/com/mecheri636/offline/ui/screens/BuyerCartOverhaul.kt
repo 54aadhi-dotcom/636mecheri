@@ -565,8 +565,8 @@ internal fun BuyerCartEditDialog(
                             val inputLabel = when {
                                 byRupees -> "₹"
                                 isLooseSlot && inGrams -> subLbl
-                                TamilNaduUnitEngine.isFixedPackUnit(slotUnit) -> PanIndiaStrings.biText("Packs ($slotUnit)", "பேக் ($slotUnit)")
-                                !isLooseSlot -> PanIndiaStrings.biText("Count ($slotUnit)", "எண்ணிக்கை ($slotUnit)")
+                                TamilNaduUnitEngine.isFixedPackUnit(slotUnit) -> PanIndiaStrings.biText("Packs", "பேக்") + " (" + com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(slotUnit, com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code) + ")"
+                                !isLooseSlot -> PanIndiaStrings.biText("Count", "எண்ணிக்கை") + " (" + com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(slotUnit, com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code) + ")"
                                 else -> slotUnit
                             }
                             if (byRupees && isLooseSlot && effUnitP > 0L) {

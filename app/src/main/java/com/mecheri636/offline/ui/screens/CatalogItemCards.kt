@@ -155,7 +155,7 @@ internal fun InPlaceBuyerStepper(
                     PanIndiaStrings.biText("1 picked", "1 தேர்வு")
                 }
             } else {
-                if (mini) "${cartVars.size}×" else PanIndiaStrings.biText("${cartVars.size} picked", "${cartVars.size} தேர்வு")
+                if (mini) "${cartVars.size}×" else "${cartVars.size} " + PanIndiaStrings.biText("picked", "தேர்வு")
             }
             Surface(
                 shape = RoundedCornerShape(8.dp),
@@ -604,7 +604,7 @@ internal fun ExpandedProductDetailPanel(
                         onValueChange = { homeTyped = cleanCardQtyInput(it, allowDot = !homeUseSmall && isMetricFrac) },
                         label = {
                             Text(
-                                PanIndiaStrings.biText("Type qty (${if (homeUseSmall) smallUnit else bigUnit})", "அளவு (${if (homeUseSmall) smallUnit else bigUnit})"),
+                                PanIndiaStrings.biText("Type qty", "அளவு") + " (" + com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(if (homeUseSmall) smallUnit else bigUnit, com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code) + ")",
                                 fontSize = 11.sp
                             )
                         },
@@ -910,9 +910,9 @@ internal fun ExpandedProductDetailPanel(
                     val unitHint = if (isRsMode) "₹" else if (isMetric && slotUseSmall) subU else slotUnit
                     val inputBoxLabel = when {
                         isRsMode -> PanIndiaStrings.biText("Amount (₹)", "தொகை (₹)")
-                        TamilNaduUnitEngine.isFixedPackUnit(slotUnit) -> PanIndiaStrings.biText("Packs ($slotUnit)", "பேக் ($slotUnit)")
-                        !slotIsLoose -> PanIndiaStrings.biText("Count ($slotUnit)", "எண்ணிக்கை ($slotUnit)")
-                        else -> PanIndiaStrings.biText("Custom ($unitHint)", "அளவு ($unitHint)")
+                        TamilNaduUnitEngine.isFixedPackUnit(slotUnit) -> PanIndiaStrings.biText("Packs", "பேக்") + " (" + com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(slotUnit, com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code) + ")"
+                        !slotIsLoose -> PanIndiaStrings.biText("Count", "எண்ணிக்கை") + " (" + com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(slotUnit, com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code) + ")"
+                        else -> PanIndiaStrings.biText("Custom", "அளவு") + " (" + com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(unitHint, com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code) + ")"
                     }
 
                     Spacer(Modifier.height(6.dp))

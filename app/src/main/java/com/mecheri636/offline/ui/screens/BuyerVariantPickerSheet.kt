@@ -369,7 +369,7 @@ fun BuyerVariantPickerDialog(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = titleText.ifBlank { PanIndiaStrings.biText("Option ${spec.variantCode}", "வகை ${spec.variantCode}") },
+                                                text = titleText.ifBlank { PanIndiaStrings.biText("Option", "வகை") + " ${spec.variantCode}" },
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
                                                 maxLines = 2,
@@ -377,15 +377,16 @@ fun BuyerVariantPickerDialog(
                                             )
                                             val metaParts = mutableListOf<String>()
                                             if (comp != null && comp.normalizedPerBasePaise > 0L) {
+                                                val locBaseU = com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(spec.measure.baseUnit, com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code)
                                                 metaParts.add(
-                                                    "₹${ProductVariantEngine.formatPaiseCompact(comp.normalizedPerBasePaise)}/${spec.measure.baseUnit}"
+                                                    "₹${ProductVariantEngine.formatPaiseCompact(comp.normalizedPerBasePaise)}/$locBaseU"
                                                 )
                                             }
                                             if (comp != null && comp.isBestValueInGroup) {
                                                 metaParts.add(PanIndiaStrings.biText("Best Value", "சிறந்த விலை"))
                                             } else if (comp != null && comp.savingsVsRefPaise >= 100L) {
                                                 val sv = ProductVariantEngine.formatPaiseCompact(comp.savingsVsRefPaise)
-                                                metaParts.add(PanIndiaStrings.biText("Save ₹$sv", "₹$sv மிச்சம்"))
+                                                metaParts.add(PanIndiaStrings.biText("Save", "மிச்சம்") + " ₹$sv")
                                             }
                                             // Pure Data Sharing: no stock count badge
                                             if (metaParts.isNotEmpty()) {
@@ -447,7 +448,7 @@ fun BuyerVariantPickerDialog(
                                                         text = if (isFixedPack) {
                                                             PanIndiaStrings.biText("+ Add 1", "+ 1 சேர்")
                                                         } else {
-                                                            PanIndiaStrings.biText("+ Add 250${spec.measure.subUnit}", "+ 250${spec.measure.subUnit}")
+                                                            PanIndiaStrings.biText("+ Add", "+ சேர்") + " 250 " + com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(spec.measure.subUnit, com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code)
                                                         },
                                                         fontSize = 12.sp
                                                     )
@@ -616,7 +617,7 @@ fun BuyerVariantPickerDialog(
                                                 OutlinedTextField(
                                                     value = customInput,
                                                     onValueChange = { customInput = cleanPickerQtyInput(it, allowDot = looseInputMode != 0) },
-                                                    label = { Text(PanIndiaStrings.biText("Type $unitHint", "அளவு ($unitHint)"), fontSize = 10.sp) },
+                                                    label = { Text(PanIndiaStrings.biText("Type qty", "அளவு") + " (" + com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(unitHint, com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code) + ")", fontSize = 10.sp) },
                                                     singleLine = true,
                                                     keyboardOptions = KeyboardOptions(keyboardType = if (looseInputMode == 0) KeyboardType.Number else KeyboardType.Decimal),
                                                     modifier = Modifier.weight(1f)

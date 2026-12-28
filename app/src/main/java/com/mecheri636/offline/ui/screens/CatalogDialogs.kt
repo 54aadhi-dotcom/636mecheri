@@ -602,7 +602,7 @@ fun FilterDialog(
                                     ) {
                                         Text(
                                             text = if (catQuery.isNotBlank()) {
-                                                PanIndiaStrings.biText("No category matches '$catQuery'", "'$catQuery' பிரிவு இல்லை")
+                                                PanIndiaStrings.biText("No category matches", "பிரிவு இல்லை") + " '$catQuery'"
                                             } else {
                                                 PanIndiaStrings.biText("No categories match active filters", "தற்போதைய வடிகட்டிக்கு பிரிவுகள் இல்லை")
                                             },
@@ -693,7 +693,7 @@ fun FilterDialog(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     val rangeTxt = if (!draft.hasPriceFilter()) {
-                                        PanIndiaStrings.biText("All Prices (₹0 – ₹$maxPriceRs+)", "எல்லா விலையும் (₹0 – ₹$maxPriceRs+)")
+                                        PanIndiaStrings.biText("All Prices", "எல்லா விலையும்") + " (₹0 – ₹$maxPriceRs+)"
                                     } else {
                                         "₹${sliderStartF.toLong()}  —  ₹${sliderEndF.toLong()}"
                                     }
@@ -750,7 +750,7 @@ fun FilterDialog(
                                                     )
                                                 },
                                                 label = {
-                                                    Text(br.label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(if (br == PriceBracket.ALL) PanIndiaStrings.biText("All", "அனைத்தும்") + " ₹" else br.label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 },
                                                 modifier = Modifier.weight(1f)
                                             )
@@ -860,7 +860,7 @@ fun FilterDialog(
                                                 }
                                             )
                                             Text(
-                                                text = u,
+                                                text = com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.localizeUnit(u, langCode),
                                                 fontSize = 13.sp,
                                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                                                 maxLines = 1,

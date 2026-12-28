@@ -170,7 +170,7 @@ fun VoiceDisambiguationSheet(
                             Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(
-                                        PanIndiaStrings.biText("✅ Matched (${pv.lines.size})", "✅ பொருந்தியவை (${pv.lines.size})"),
+                                        "✅ " + PanIndiaStrings.biText("Matched", "பொருந்தியவை") + " (${pv.lines.size})",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.primary

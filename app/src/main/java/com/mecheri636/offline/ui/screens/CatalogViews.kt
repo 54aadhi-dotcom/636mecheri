@@ -613,7 +613,7 @@ fun MultiViewCatalogBrowser(
                         FilterChip(
                             azOpen || azLetter != null,
                             { azOpen = !azOpen },
-                            { Text(if (azLetter != null) "🔤 A-Z: $azLetter ${if (azOpen) "▴" else "▾"}" else if (azOpen) "🔤 A-Z ▴" else "🔤 A-Z ▾", fontSize = 10.sp) }
+                            { val azRng = com.mecheri636.offline.ui.catalog.MozhiMuthalEngine.scriptRangeLabel(com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code); Text(if (azLetter != null) "🔤 $azRng: $azLetter ${if (azOpen) "▴" else "▾"}" else if (azOpen) "🔤 $azRng ▴" else "🔤 $azRng ▾", fontSize = 10.sp) }
                         )
                         if (azLetter != null) {
                             AssistChip({ azLetter = null }, { Text(PanIndiaStrings.biText("✕ All", "✕ அனை"), fontSize = 10.sp) })

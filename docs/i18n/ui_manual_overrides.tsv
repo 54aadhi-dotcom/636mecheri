@@ -21,6 +21,17 @@ All	pa	ਸਭ
 All	ta	அனைத்தும்
 All	te	అన్నీ
 All	ur	سب
+All Prices	bn	সব দাম
+All Prices	gu	બધા ભાવ
+All Prices	hi	सभी कीमतें
+All Prices	kn	ಎಲ್ಲಾ ಬೆಲೆಗಳು
+All Prices	ml	എല്ലാ വിലകളും
+All Prices	mr	सर्व किमती
+All Prices	or	ସବୁ ଦର
+All Prices	pa	ਸਾਰੀਆਂ ਕੀਮਤਾਂ
+All Prices	ta	எல்லா விலையும்
+All Prices	te	అన్ని ధరలు
+All Prices	ur	تمام قیمتیں
 Bill ₹	bn	বিল ₹
 Bill ₹	gu	બિલ ₹
 Bill ₹	hi	बिल ₹
@@ -46,6 +57,39 @@ Change	pa	ਖੁੱਲ੍ਹੇ
 Change	ta	சில்லறை
 Change	te	చిల్లర
 Change	ur	چینج
+Count	bn	সংখ্যা
+Count	gu	સંખ્યા
+Count	hi	गिनती
+Count	kn	ಎಣಿಕೆ
+Count	ml	എണ്ണം
+Count	mr	संख्या
+Count	or	ସଂଖ୍ୟା
+Count	pa	ਗਿਣਤੀ
+Count	ta	எண்ணிக்கை
+Count	te	సంఖ్య
+Count	ur	تعداد
+Custom	bn	পরিমাণ
+Custom	gu	માપ
+Custom	hi	मात्रा
+Custom	kn	ಪ್ರಮಾಣ
+Custom	ml	അളവ്
+Custom	mr	प्रमाण
+Custom	or	ପରିମାଣ
+Custom	pa	ਮਾਤਰਾ
+Custom	ta	அளவு
+Custom	te	పరిమాణం
+Custom	ur	مقدار
+Egg	bn	ডিম
+Egg	gu	ઈંડું
+Egg	hi	अंडा
+Egg	kn	ಮೊಟ್ಟೆ
+Egg	ml	മുട്ട
+Egg	mr	अंडे
+Egg	or	ଅଣ୍ଡା
+Egg	pa	ਆਂਡਾ
+Egg	ta	முட்டை
+Egg	te	గుడ్డు
+Egg	ur	انڈا
 Front	bn	সামনে
 Front	gu	આગળ
 Front	hi	फ्रंट
@@ -71,6 +115,17 @@ Given ₹	ur	دیے ₹
 Img	hi	फ़ोटो
 Img	mr	फोटो
 Img	ta	படம்
+In My Cart	bn	আমার ব্যাগে
+In My Cart	gu	મારી થેલીમાં
+In My Cart	hi	मेरे झोले में
+In My Cart	kn	ನನ್ನ ಚೀಲದಲ್ಲಿ
+In My Cart	ml	എന്റെ സഞ്ചിയിൽ
+In My Cart	mr	माझ्या पिशवीत
+In My Cart	or	ମୋ ଥଳିରେ
+In My Cart	pa	ਮੇਰੇ ਥੈਲੇ ਵਿੱਚ
+In My Cart	ta	பையில் உள்ளவை
+In My Cart	te	నా సంచిలో
+In My Cart	ur	میرے تھیلے میں
 Language	bn	ভাষা
 Language	gu	ભાષા
 Language	hi	भाषा
@@ -93,7 +148,183 @@ Letter	pa	ਅੱਖਰ
 Letter	ta	எழுத்து
 Letter	te	అక్షరం
 Letter	ur	حرف
+List	bn	তালিকা
+List	gu	યાદી
+List	hi	सूची
+List	kn	ಪಟ್ಟಿ
+List	ml	പട്ടിക
+List	mr	यादी
+List	or	ତାଲିକା
+List	pa	ਸੂਚੀ
+List	ta	பட்டியல்
+List	te	జాబితా
+List	ur	فہرست
+Matched	bn	মিলেছে
+Matched	gu	મળેલા
+Matched	hi	मिले
+Matched	kn	ಹೊಂದಿದವು
+Matched	ml	പൊരുത്തപ്പെട്ടവ
+Matched	mr	जुळलेले
+Matched	or	ମିଳିଲା
+Matched	pa	ਮਿਲੇ
+Matched	ta	பொருந்தியவை
+Matched	te	సరిపోలినవి
+Matched	ur	ملے
+NON-EDIBLE	bn	অখাদ্য
+NON-EDIBLE	gu	અખાદ્ય
+NON-EDIBLE	hi	अखाद्य
+NON-EDIBLE	kn	ತಿನ್ನಬಾರದು
+NON-EDIBLE	ml	ഭക്ഷ്യയോഗ്യമല്ല
+NON-EDIBLE	mr	अखाद्य
+NON-EDIBLE	or	ଅଖାଦ୍ୟ
+NON-EDIBLE	pa	ਨਾ ਖਾਣਯੋਗ
+NON-EDIBLE	ta	சாப்பிடக் கூடாது
+NON-EDIBLE	te	తినరానిది
+NON-EDIBLE	ur	ناقابل خوراک
+No category matches	bn	কোনো বিভাগ মেলেনি
+No category matches	gu	શ્રેણી મળી નથી
+No category matches	hi	कोई श्रेणी नहीं मिली
+No category matches	kn	ವರ್ಗ ಸಿಗಲಿಲ್ಲ
+No category matches	ml	വിഭാഗം കണ്ടെത്തിയില്ല
+No category matches	mr	श्रेणी सापडली नाही
+No category matches	or	କୌଣସି ବିଭାଗ ମିଳିଲା ନାହିଁ
+No category matches	pa	ਕੋਈ ਸ਼੍ਰੇਣੀ ਨਹੀਂ ਮਿਲੀ
+No category matches	ta	பிரிவு இல்லை
+No category matches	te	వర్గం లేదు
+No category matches	ur	کوئی زمرہ نہیں ملا
+Non-Food	bn	অখাদ্য
+Non-Food	gu	બિન-ખાદ્ય
+Non-Food	hi	गैर-खाद्य
+Non-Food	kn	ಆಹಾರೇತರ
+Non-Food	ml	ഭക്ഷ്യേതര
+Non-Food	mr	अखाद्य
+Non-Food	or	ଅଖାଦ୍ୟ
+Non-Food	pa	ਗੈਰ-ਭੋਜਨ
+Non-Food	ta	உணவல்லாதவை
+Non-Food	te	ఆహారేతర
+Non-Food	ur	غیر خوراکی
+Non-Veg	bn	আমিষ
+Non-Veg	gu	માંસાહારી
+Non-Veg	hi	मांसाहारी
+Non-Veg	kn	ಮಾಂಸಾಹಾರಿ
+Non-Veg	ml	മാംസാഹാരം
+Non-Veg	mr	मांसाहारी
+Non-Veg	or	ଆମିଷ
+Non-Veg	pa	ਮਾਸਾਹਾਰੀ
+Non-Veg	ta	அசைவம்
+Non-Veg	te	మాంసాహారం
+Non-Veg	ur	نان ویج
+OFF • Hidden	bn	বন্ধ • লুকানো
+OFF • Hidden	gu	બંધ • છુપાવેલ
+OFF • Hidden	hi	बंद • छिपा
+OFF • Hidden	kn	ಆಫ್ • ಮರೆಮಾಡಿದೆ
+OFF • Hidden	ml	ഓഫ് • മറച്ചത്
+OFF • Hidden	mr	बंद • लपवलेले
+OFF • Hidden	or	ବନ୍ଦ • ଲୁକ୍କାୟିତ
+OFF • Hidden	pa	ਬੰਦ • ਲੁਕਾਇਆ
+OFF • Hidden	ta	மறைவு
+OFF • Hidden	te	ఆఫ్ • దాచినవి
+OFF • Hidden	ur	آف • پوشیدہ
+ON • Available	bn	চালু • উপলব্ধ
+ON • Available	gu	ચાલુ • ઉપલબ્ધ
+ON • Available	hi	चालू • उपलब्ध
+ON • Available	kn	ಆನ್ • ಲಭ್ಯ
+ON • Available	ml	ഓൺ • ലഭ്യം
+ON • Available	mr	चालू • उपलब्ध
+ON • Available	or	ଚାଲୁ • ଉପଲବ୍ଧ
+ON • Available	pa	ਚਾਲੂ • ਉਪਲਬਧ
+ON • Available	ta	உள்ளது
+ON • Available	te	ఆన్ • అందుబాటు
+ON • Available	ur	آن • دستیاب
+Option	bn	বিকল্প
+Option	gu	વિકલ્પ
+Option	hi	विकल्प
+Option	kn	ಆಯ್ಕೆ
+Option	ml	ഓപ്ഷൻ
+Option	mr	पर्याय
+Option	or	ବିକଳ୍ପ
+Option	pa	ਵਿਕਲਪ
+Option	ta	வகை
+Option	te	ఎంపిక
+Option	ur	آپشن
+Packs	bn	প্যাক
+Packs	gu	પેક
+Packs	hi	पैक
+Packs	kn	ಪ್ಯಾಕ್
+Packs	ml	പാക്ക്
+Packs	mr	पॅक
+Packs	or	ପ୍ୟାକ୍
+Packs	pa	ਪੈਕ
+Packs	ta	பேக்
+Packs	te	ప్యాక్
+Packs	ur	پیک
 Paste	or	ପେଷ୍ଟ କରନ୍ତୁ
+Price Not Set	bn	দাম নেই
+Price Not Set	gu	ભાવ નથી
+Price Not Set	hi	भाव तय नहीं
+Price Not Set	kn	ಬೆಲೆ ಇಲ್ಲ
+Price Not Set	ml	വിലയില്ല
+Price Not Set	mr	दर नाही
+Price Not Set	or	ଦର ନାହିଁ
+Price Not Set	pa	ਭਾਅ ਨਹੀਂ
+Price Not Set	ta	விலை இல்லாதவை
+Price Not Set	te	ధర లేదు
+Price Not Set	ur	قیمت نہیں
+Price Set (₹ > 0)	bn	দাম দেওয়া (₹ > 0)
+Price Set (₹ > 0)	gu	ભાવ મૂકેલ (₹ > 0)
+Price Set (₹ > 0)	hi	भाव तय (₹ > 0)
+Price Set (₹ > 0)	kn	ಬೆಲೆ ಇದೆ (₹ > 0)
+Price Set (₹ > 0)	ml	വില ഉണ്ട് (₹ > 0)
+Price Set (₹ > 0)	mr	दर ठेवला (₹ > 0)
+Price Set (₹ > 0)	or	ଦର ଦିଆଯାଇଛି (₹ > 0)
+Price Set (₹ > 0)	pa	ਭਾਅ ਤੈਅ (₹ > 0)
+Price Set (₹ > 0)	ta	விலை உள்ளவை
+Price Set (₹ > 0)	te	ధర ఉన్నవి (₹ > 0)
+Price Set (₹ > 0)	ur	قیمت مقرر (₹ > 0)
+QR	bn	কিউআর
+QR	gu	ક્યુઆર
+QR	hi	क्यूआर
+QR	kn	ಕ್ಯೂಆರ್
+QR	ml	ക്യുആർ
+QR	mr	क्यूआर
+QR	or	କ୍ୟୁଆର୍
+QR	pa	ਕਿਊਆਰ
+QR	ta	கியூஆர்
+QR	te	క్యూఆర్
+QR	ur	کیو آر
+Save	bn	সাশ্রয়
+Save	gu	બચત
+Save	hi	बचाएं
+Save	kn	ಉಳಿಸಿ
+Save	ml	ലാഭം
+Save	mr	बचत
+Save	or	ସଞ୍ଚୟ
+Save	pa	ਬਚਤ
+Save	ta	மிச்சம்
+Save	te	ఆదా
+Save	ur	بچت
+Scanned	bn	স্ক্যান
+Scanned	gu	સ્કેન
+Scanned	hi	स्कैन
+Scanned	kn	ಸ್ಕ್ಯಾನ್
+Scanned	ml	സ്കാൻ
+Scanned	mr	स्कॅन
+Scanned	or	ସ୍କାନ୍
+Scanned	pa	ਸਕੈਨ
+Scanned	ta	ஸ்கேன்
+Scanned	te	స్కాన్
+Scanned	ur	اسکین
+Sell Price	bn	বিক্রয় মূল্য
+Sell Price	gu	વેચાણ ભાવ
+Sell Price	hi	बिक्री भाव
+Sell Price	kn	ಮಾರಾಟ ಬೆಲೆ
+Sell Price	ml	വിൽപ്പന വില
+Sell Price	mr	विक्री दर
+Sell Price	or	ବିକ୍ରୟ ଦର
+Sell Price	pa	ਵਿਕਰੀ ਭਾਅ
+Sell Price	ta	விற்பனை விலை
+Sell Price	te	అమ్మకపు ధర
+Sell Price	ur	فروخت قیمت
 Sort By	or	ସଜାନ୍ତୁ
 Torch	hi	टॉर्च
 Torch	mr	टॉर्च
@@ -101,6 +332,17 @@ Torch	ta	டார்ச்
 Torch ON	hi	टॉर्च चालू
 Torch ON	mr	टॉर्च चालू
 Torch ON	ta	டார்ச் ஆன்
+Type qty	bn	পরিমাণ লিখুন
+Type qty	gu	માપ લખો
+Type qty	hi	मात्रा लिखें
+Type qty	kn	ಪ್ರಮಾಣ ಬರೆಯಿರಿ
+Type qty	ml	അളവ് നൽകുക
+Type qty	mr	प्रमाण लिहा
+Type qty	or	ପରିମାଣ ଲେଖନ୍ତୁ
+Type qty	pa	ਮਾਤਰਾ ਲਿਖੋ
+Type qty	ta	அளவு
+Type qty	te	పరిమాణం రాయండి
+Type qty	ur	مقدار لکھیں
 Verified	bn	যাচাইকৃত
 Verified	gu	ચકાસેલ
 Verified	hi	सत्यापित
@@ -112,3 +354,14 @@ Verified	pa	ਤਸਦੀਕਸ਼ੁਦਾ
 Verified	ta	சரிபார்த்தவை
 Verified	te	ధృవీకరించినవి
 Verified	ur	تصدیق شدہ
+picked	bn	নির্বাচিত
+picked	gu	પસંદ
+picked	hi	चुने गए
+picked	kn	ಆಯ್ಕೆ
+picked	ml	തിരഞ്ഞെടുത്തു
+picked	mr	निवडले
+picked	or	ବଛା
+picked	pa	ਚੁਣੇ
+picked	ta	தேர்வு
+picked	te	ఎంపిక
+picked	ur	منتخب
