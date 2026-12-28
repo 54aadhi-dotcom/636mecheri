@@ -384,8 +384,6 @@ fun MecheriRootApp(
                                     0 -> Column(Modifier.fillMaxSize()) {
                                         var showAddCustom by remember { mutableStateOf(false) }
                                         var sellerToolsOpen by remember { mutableStateOf(false) }
-                                        var showSellerVoiceSheet by remember { mutableStateOf(false) }
-                                        val sellerSttCorpus = remember(appCtx) { com.mecheri636.offline.domain.TamilTanglishCorpusLoader.loadFromAssets(appCtx) }
                                         val allPosDrafts by vm.allPosDrafts.collectAsStateWithLifecycle()
                                         val parkedBySlot = remember(allPosDrafts) {
                                             allPosDrafts.filter { it.productId > 0 && it.qtyMilli > 0L }.groupBy { it.slotId }.toSortedMap()
@@ -532,21 +530,7 @@ fun MecheriRootApp(
                                             }
                                         }
                                         if (showAddCustom) QuickCustomItemDialog(onSave = { en, ta, u, p -> vm.upsertCustomPosItem(null, en, ta, u, p, 0.0); showAddCustom = false }, onDismiss = { showAddCustom = false })
-                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }, onOpenVoice = { showSellerVoiceSheet = true }, compactCollapsed = sellerHeaderCollapsed, showSideRailToggle = sellerRailAllowed, sideRailOpen = sellerRailOpen, onToggleSideRail = { val next = !sellerRailOpen; sellerRailOpen = next; sellerNavPrefs.edit().putBoolean("seller_side_rail_open", next).apply() }) { it -> simpleRateItem = it }
-                                        if (showSellerVoiceSheet) {
-                                            VoiceDisambiguationSheet(
-                                                initialQuery = filter.searchQuery,
-                                                catalog = rawSellerItems,
-                                                corpusEntries = sellerSttCorpus,
-                                                onConfirmLines = { confirmed ->
-                                                    val firstId = confirmed.firstOrNull()?.productId
-                                                    if (firstId != null) {
-                                                        rawSellerItems.firstOrNull { it.productId == firstId }?.let { simpleRateItem = it }
-                                                    }
-                                                },
-                                                onDismiss = { showSellerVoiceSheet = false }
-                                            )
-                                        }
+                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }, compactCollapsed = sellerHeaderCollapsed, showSideRailToggle = sellerRailAllowed, sideRailOpen = sellerRailOpen, onToggleSideRail = { val next = !sellerRailOpen; sellerRailOpen = next; sellerNavPrefs.edit().putBoolean("seller_side_rail_open", next).apply() }) { it -> simpleRateItem = it }
                                         val vis = remember(shopFilteredSeller, filter) { CatalogFilterEngine.apply(shopFilteredSeller, UserRole.SELLER, filter) }
                                         MultiViewCatalogBrowser(
                                             vis, UserRole.SELLER, filter, customization,
@@ -642,10 +626,8 @@ fun MecheriRootApp(
                                         val bLbl = if (buyerCart.isNotEmpty()) "${uiStr.cart} ${CatalogFilterEngine.formatRs(bTot)} ($bCnt)" else null
                                         val buyerShopOpts = remember { com.mecheri636.offline.ui.catalog.ShopTypeOption.values().toList() }
                                         var buyerToolsOpen by remember { mutableStateOf(false) }
-                                        var showBuyerVoiceSheet by remember { mutableStateOf(false) }
                                         var showHiddenDialog by remember { mutableStateOf(false) }
                                         val buyerHiddenIds by vm.buyerHiddenIds.collectAsStateWithLifecycle()
-                                        val buyerSttCorpus = remember(appCtx) { com.mecheri636.offline.domain.TamilTanglishCorpusLoader.loadFromAssets(appCtx) }
                                         val shopFilteredBuyer = remember(rawBuyerItems, buyerShopType) {
                                             if (buyerShopType == com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE) rawBuyerItems
                                             else rawBuyerItems.filter { com.mecheri636.offline.ui.catalog.ShopTypeRegistry.matchesProduct(buyerShopType, it.categoryCode, it.productId) }
@@ -755,10 +737,6 @@ fun MecheriRootApp(
                                             sideRailOpen = buyerRailOpen,
                                             onToggleSideRail = { val next = !buyerRailOpen; buyerRailOpen = next; buyerNavPrefs.edit().putBoolean("buyer_side_rail_open", next).apply() },
                                             buyerMiddleSlot = {
-                                                AssistChip(
-                                                    onClick = { showBuyerVoiceSheet = true },
-                                                    label = { Text("🎤", fontSize = 12.sp, maxLines = 1) }
-                                                )
                                                 FilterChip(
                                                     selected = isHomeList,
                                                     onClick = { vm.selectBuyerShop(HOME_MARKET_SHOP_ID) },
@@ -810,24 +788,6 @@ fun MecheriRootApp(
                                                     }
                                                 },
                                                 confirmButton = { TextButton({ showHiddenDialog = false }) { Text(uiStr.done) } }
-                                            )
-                                        }
-                                        if (showBuyerVoiceSheet) {
-                                            VoiceDisambiguationSheet(
-                                                initialQuery = filter.searchQuery,
-                                                catalog = rawBuyerItems,
-                                                corpusEntries = buyerSttCorpus,
-                                                onConfirmLines = { confirmed ->
-                                                    val curShop = selectedShopId ?: HOME_MARKET_SHOP_ID
-                                                    confirmed.forEach { ln ->
-                                                        val prod = buyerCatMap[ln.productId]
-                                                        if (prod != null && (isHomeList || prod.isEnabledInShop)) {
-                                                            val tot = BuyerMultiTierCartStore.setTierQty(appCtx, curShop, ln.productId, ln.tierKey, ln.qtyMilli, prod.buyerCartQtyMilli)
-                                                            vm.setBuyerCartQuantity(ln.productId, tot, prod.pricePaise)
-                                                        }
-                                                    }
-                                                },
-                                                onDismiss = { showBuyerVoiceSheet = false }
                                             )
                                         }
                                         val vis = remember(shopFilteredBuyer, filter) { CatalogFilterEngine.apply(shopFilteredBuyer, UserRole.BUYER, filter) }

@@ -4,7 +4,6 @@ import com.mecheri636.offline.data.db.CatalogDisplayItem
 import com.mecheri636.offline.data.db.MasterProductEntity
 import com.mecheri636.offline.data.db.SellerShopItemEntity
 import com.mecheri636.offline.domain.LineStatus
-import com.mecheri636.offline.domain.OfflineVoicePosParser
 import com.mecheri636.offline.domain.SellerOperationsEngine
 import com.mecheri636.offline.domain.TierStockSyncHelper
 import com.mecheri636.offline.qr.BinaryQrCodec
@@ -17,46 +16,6 @@ import org.junit.Test
 
 class Phase8MasterBugFixTest {
 
-    @Test
-    fun voiceParser_neverSplitsSealed100gPackIntoFractional0_05() {
-        val vTagOnly100g = EmojiVisualCodec.encodeV2(
-            variety = "",
-            slots = listOf(
-                EmojiVisualCodec.SlotSpec(key = "A", isAvail = true, packUnit = "100g", directPaise = 3780L, signedBps = 0L, stockMilli = 10_000L, label = "sakthi"),
-                EmojiVisualCodec.SlotSpec(key = "B", isAvail = true, packUnit = "100g", directPaise = 4700L, signedBps = 0L, stockMilli = 10_000L, label = "eastern")
-            ),
-            tracked = true
-        )
-        val prod = CatalogDisplayItem(
-            productId = 220,
-            categoryCode = "GROC_SPICE",
-            categoryEn = "Spices",
-            categoryTa = "மசாலா",
-            nameEn = "Turmeric Powder",
-            nameTa = "மஞ்சள் தூள்",
-            unit = "kg",
-            iconResName = "ic_shop_018",
-            isEnabledInShop = true,
-            pricePaise = 3780L,
-            costPricePaise = 0L,
-            qualityGrade = "A",
-            stockStatus = 1,
-            stockQtyMilli = 20_000L,
-            orderCount = 0,
-            updatedAt = 0L,
-            varietyTag = vTagOnly100g
-        )
-        // Speaking 50g when shop only sells 100g sealed packs MUST pick 1 whole 100g pack (₹37.80), NEVER 0.05 (₹1.89)
-        val res = OfflineVoicePosParser.parse("மஞ்சள் தூள் 50g", listOf(prod))
-        assertEquals(1, res.lines.size)
-        assertEquals("100g", res.lines[0].unit)
-        assertEquals(1000L, res.lines[0].qtyMilli)
-        assertEquals(3780L, res.lines[0].estimatedPaise)
-        assertEquals("1×100g", TamilNaduUnitEngine.formatQty(res.lines[0].qtyMilli, res.lines[0].unit))
-
-        // formatQty must never lie by rounding 0.05 up to 0.1
-        assertEquals("0.05×100g", TamilNaduUnitEngine.formatQty(50L, "100g"))
-    }
 
     @Test
     fun tierStockSync_supportsAll10Slots_deductsExactlyOnce_andProtectsUntrackedStock() {

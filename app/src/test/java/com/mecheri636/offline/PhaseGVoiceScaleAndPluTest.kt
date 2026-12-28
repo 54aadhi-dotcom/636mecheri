@@ -1,7 +1,6 @@
 package com.mecheri636.offline
 
 import com.mecheri636.offline.data.db.CatalogDisplayItem
-import com.mecheri636.offline.domain.OfflineVoicePosParser
 import com.mecheri636.offline.domain.ScaleBarcodeKind
 import com.mecheri636.offline.domain.ScaleBarcodeParser
 import org.junit.Assert.assertEquals
@@ -46,34 +45,5 @@ class PhaseGVoiceScaleAndPluTest {
         assertNull(ScaleBarcodeParser.parse(badCode, catalog))
     }
 
-    @Test
-    fun pluShortCodesParseWeightsTiersAndExactRupees() {
-        val res = OfflineVoicePosParser.parse("1*500, 2*2k, 1@30, 1#3*250", catalog)
-        assertEquals(4, res.lines.size)
-        assertEquals(500L, res.lines[0].qtyMilli)
-        assertEquals(2000L, res.lines[1].qtyMilli)
-        assertEquals(3000L, res.lines[2].overridePaise)
-        assertEquals("C", res.lines[3].tierKey)
-        assertEquals(250L, res.lines[3].qtyMilli)
-    }
 
-    @Test
-    fun multilingualTamilEnglishTanglishVoiceParsesAccurately() {
-        val taRes = OfflineVoicePosParser.parse("2 கிலோ தக்காளி, 500g வெங்காயம், 100 ரூபாய் உருளை", catalog)
-        assertEquals(3, taRes.lines.size)
-        assertEquals(1, taRes.lines[0].productId)
-        assertEquals(2000L, taRes.lines[0].qtyMilli)
-        assertEquals(2, taRes.lines[1].productId)
-        assertEquals(500L, taRes.lines[1].qtyMilli)
-        assertEquals(3, taRes.lines[2].productId)
-        assertEquals(10_000L, taRes.lines[2].overridePaise)
-
-        // No-comma mixed Tanglish + spoken fraction + typo ("takali")
-        val mixRes = OfflineVoicePosParser.parse("half kg takali 2 kattu kothamalli", catalog)
-        assertEquals(2, mixRes.lines.size)
-        assertEquals(1, mixRes.lines[0].productId)
-        assertEquals(500L, mixRes.lines[0].qtyMilli)
-        assertEquals(4, mixRes.lines[1].productId)
-        assertEquals(2000L, mixRes.lines[1].qtyMilli)
-    }
 }

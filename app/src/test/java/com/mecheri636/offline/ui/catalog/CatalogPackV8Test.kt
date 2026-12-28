@@ -36,7 +36,7 @@ class CatalogPackV8Test {
         assertEquals(3, containerVer)
         assertEquals(23, langCount)
         assertTrue("TTS1 chunk must remain intact", tts1Len > 50000)
-        assertTrue("STT1 chunk must remain intact", stt1Len > 50000)
+        assertEquals("STT1 chunk intentionally stripped (Voice plugin removed)", 0, stt1Len)
         assertEquals(20 + cat3Len + tts1Len + stt1Len, raw.size)
 
         val cat3Gz = ByteArray(cat3Len)
