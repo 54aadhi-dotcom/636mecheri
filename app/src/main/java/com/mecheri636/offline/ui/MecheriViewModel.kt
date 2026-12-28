@@ -28,7 +28,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     private val db = (application as MecheriOfflineApp).database
     private val dao = db.catalogDao()
     private val prefs = application.getSharedPreferences("mecheri636_prefs", Context.MODE_PRIVATE)
-    val appLockManager by lazy { AppLockManager(getApplication()) }
     private val _role = MutableStateFlow(runCatching { UserRole.valueOf(prefs.getString("role", "BUYER")!!) }.getOrDefault(UserRole.BUYER))
     val role = _role.asStateFlow()
     private val _customization = MutableStateFlow(loadCustomization())
@@ -60,8 +59,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     val lastReceiptQrFrames = _lastReceiptQrFrames.asStateFlow()
     private val _auditReport = MutableStateFlow<OfflineAuditReport?>(null)
     val auditReport = _auditReport.asStateFlow()
-    private val _isLocked = MutableStateFlow(false)
-    val isLocked = _isLocked.asStateFlow()
     private val _activePosSlot = MutableStateFlow("1")
     val activePosSlot = _activePosSlot.asStateFlow()
     private val _eveningModeOn = MutableStateFlow(loadEveningMode())
@@ -167,249 +164,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun selectProfitRange(range: ProfitRange) { _profitRange.value = range; _selectedReportDayMs.value = null }
     fun selectReportDayMs(epochMs: Long?) { _selectedReportDayMs.value = epochMs }
 
-    private val _activeCashier = MutableStateFlow(prefs.getString("active_cashier_name", "Owner") ?: "Owner")
-    val activeCashier = _activeCashier.asStateFlow()
-    private val _cashierRoster = MutableStateFlow(
-        com.mecheri636.offline.domain.StaffBataAndRadarEngine.migrateRosterPinsToHashes(
-            (prefs.getString("cashier_roster_csv", "Owner|") ?: "Owner|")
-                .split(";").filter { it.contains("|") }.map { val p = it.split("|"); p[0] to p.getOrElse(1) { "" } }
-                .ifEmpty { listOf("Owner" to "") }
-        )
-    )
-    val cashierRoster = _cashierRoster.asStateFlow()
-    private val _pinFailCount = MutableStateFlow(0)
-    private val _pinLockoutUntilMs = MutableStateFlow(0L)
-
-    private val _bataConfig = MutableStateFlow(
-        com.mecheri636.offline.domain.StaffBataAndRadarEngine.deserializeBataConfig(prefs.getString("bata_config_v1", null))
-    )
-    val bataConfig = _bataConfig.asStateFlow()
-    fun updateBataConfig(transform: (com.mecheri636.offline.domain.BataConfig) -> com.mecheri636.offline.domain.BataConfig) {
-        val next = transform(_bataConfig.value)
-        _bataConfig.value = next
-        prefs.edit().putString("bata_config_v1", com.mecheri636.offline.domain.StaffBataAndRadarEngine.serializeBataConfig(next)).apply()
-    }
-
-    private fun logStaffAudit(action: String, refId: String, summary: String) {
-        viewModelScope.launch {
-            dao.insertAuditLog(
-                com.mecheri636.offline.data.db.AuditLogEntity(
-                    actionType = action,
-                    refId = refId.take(24),
-                    summary = summary.take(120),
-                    deltaPaise = 0L,
-                    createdAt = System.currentTimeMillis()
-                )
-            )
-        }
-    }
-
-    fun pinLockoutRemainingSec(): Long {
-        val rem = com.mecheri636.offline.domain.StaffBataAndRadarEngine.checkLockoutRemainingMs(
-            _pinFailCount.value, _pinLockoutUntilMs.value, System.currentTimeMillis()
-        )
-        return (rem + 999L) / 1000L
-    }
-
-    private fun recordPinResult(targetName: String, ok: Boolean) {
-        if (ok) {
-            _pinFailCount.value = 0
-            _pinLockoutUntilMs.value = 0L
-        } else {
-            val next = _pinFailCount.value + 1
-            _pinFailCount.value = next
-            if (next >= com.mecheri636.offline.domain.StaffBataAndRadarEngine.MAX_PIN_ATTEMPTS) {
-                _pinLockoutUntilMs.value = System.currentTimeMillis() + com.mecheri636.offline.domain.StaffBataAndRadarEngine.LOCKOUT_DURATION_MS
-            }
-            logStaffAudit("STAFF_PIN_FAIL", targetName, "Wrong PIN attempt #$next for $targetName")
-        }
-    }
-
-    fun isOwnerPinConfigured(): Boolean =
-        com.mecheri636.offline.domain.StaffBataAndRadarEngine.isOwnerPinConfigured(_cashierRoster.value)
-
-    fun verifyOwnerPinForOverride(enteredPin: String, actionLabel: String = "OVERRIDE"): Pair<Boolean, String> {
-        if (!isOwnerPinConfigured()) return true to "OK"
-        val lockSec = pinLockoutRemainingSec()
-        if (lockSec > 0L) return false to "Too many wrong PINs. Wait ${lockSec}s"
-        val ownerEntry = _cashierRoster.value.firstOrNull() ?: return true to "OK"
-        val ok = com.mecheri636.offline.domain.StaffBataAndRadarEngine.verifyPin(enteredPin, ownerEntry.second)
-        recordPinResult(ownerEntry.first, ok)
-        if (!ok) {
-            val rem = pinLockoutRemainingSec()
-            return false to if (rem > 0L) "Locked ${rem}s (5 failed tries)" else "Wrong Owner PIN"
-        }
-        logStaffAudit("OWNER_OVERRIDE", _activeCashier.value, "${_activeCashier.value} approved by ${ownerEntry.first}: $actionLabel")
-        return true to "Approved"
-    }
-
-    fun verifyCashierPin(name: String, enteredPin: String): Boolean {
-        if (pinLockoutRemainingSec() > 0L) return false
-        val entry = _cashierRoster.value.firstOrNull {
-            com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(it.first) ==
-                com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(name)
-        } ?: return false
-        val ok = com.mecheri636.offline.domain.StaffBataAndRadarEngine.verifyPin(enteredPin, entry.second)
-        recordPinResult(entry.first, ok)
-        return ok
-    }
-
-    fun saveCashierRoster(list: List<Pair<String, String>>) {
-        val clean = list.map { com.mecheri636.offline.domain.StaffBataAndRadarEngine.sanitizeName(it.first) to it.second.trim() }
-            .filter { it.first.isNotBlank() }
-            .ifEmpty { listOf("Owner" to "") }
-        _cashierRoster.value = clean
-        prefs.edit().putString("cashier_roster_csv", clean.joinToString(";") { "${it.first}|${it.second}" }).apply()
-    }
-
-    fun setupOrUpdateOwnerAccount(currentOwnerPin: String, newName: String, newPin: String): Pair<Boolean, String> {
-        if (pinLockoutRemainingSec() > 0L) return false to "Locked ${pinLockoutRemainingSec()}s after wrong PINs"
-        val oldOwner = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
-        val res = com.mecheri636.offline.domain.StaffBataAndRadarEngine.setupOrUpdateOwner(_cashierRoster.value, currentOwnerPin, newName, newPin)
-        if (!res.ok) {
-            if (res.message.contains("Wrong")) recordPinResult(oldOwner, false)
-            return false to res.message
-        }
-        recordPinResult(oldOwner, true)
-        res.updatedRoster?.let { r ->
-            saveCashierRoster(r)
-            if (com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(_activeCashier.value) ==
-                com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(oldOwner)
-            ) {
-                val updatedOwner = r.first().first
-                _activeCashier.value = updatedOwner
-                prefs.edit().putString("active_cashier_name", updatedOwner).apply()
-            }
-        }
-        if (res.auditAction != null && res.auditSummary != null) logStaffAudit(res.auditAction, newName, res.auditSummary)
-        _statusMessage.value = res.message
-        return true to res.message
-    }
-
-    fun addStaffWithOwnerPin(ownerPin: String, staffName: String, staffPin: String): Pair<Boolean, String> {
-        if (pinLockoutRemainingSec() > 0L) return false to "Locked ${pinLockoutRemainingSec()}s after wrong PINs"
-        val ownerNm = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
-        val res = com.mecheri636.offline.domain.StaffBataAndRadarEngine.addStaffByOwner(_cashierRoster.value, ownerPin, staffName, staffPin)
-        if (!res.ok) {
-            if (res.message.contains("Wrong")) recordPinResult(ownerNm, false)
-            return false to res.message
-        }
-        recordPinResult(ownerNm, true)
-        res.updatedRoster?.let { saveCashierRoster(it) }
-        if (res.auditAction != null && res.auditSummary != null) logStaffAudit(res.auditAction, staffName, res.auditSummary)
-        _statusMessage.value = res.message
-        return true to res.message
-    }
-
-    fun editStaffWithOwnerPin(ownerPin: String, oldName: String, newName: String, newPinOrBlank: String): Pair<Boolean, String> {
-        if (pinLockoutRemainingSec() > 0L) return false to "Locked ${pinLockoutRemainingSec()}s after wrong PINs"
-        val ownerNm = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
-        val res = com.mecheri636.offline.domain.StaffBataAndRadarEngine.editStaffByOwner(_cashierRoster.value, ownerPin, oldName, newName, newPinOrBlank)
-        if (!res.ok) {
-            if (res.message.contains("Wrong")) recordPinResult(ownerNm, false)
-            return false to res.message
-        }
-        recordPinResult(ownerNm, true)
-        res.updatedRoster?.let { r ->
-            saveCashierRoster(r)
-            if (com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(_activeCashier.value) ==
-                com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(oldName)
-            ) {
-                val cleanNew = com.mecheri636.offline.domain.StaffBataAndRadarEngine.sanitizeName(newName)
-                _activeCashier.value = cleanNew
-                prefs.edit().putString("active_cashier_name", cleanNew).apply()
-            }
-        }
-        if (res.auditAction != null && res.auditSummary != null) logStaffAudit(res.auditAction, newName, res.auditSummary)
-        _statusMessage.value = res.message
-        return true to res.message
-    }
-
-    fun removeStaffWithOwnerPin(ownerPin: String, targetName: String): Pair<Boolean, String> {
-        if (pinLockoutRemainingSec() > 0L) return false to "Locked ${pinLockoutRemainingSec()}s after wrong PINs"
-        val ownerNm = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
-        val res = com.mecheri636.offline.domain.StaffBataAndRadarEngine.removeStaffByOwner(_cashierRoster.value, ownerPin, targetName)
-        if (!res.ok) {
-            if (res.message.contains("Wrong")) recordPinResult(ownerNm, false)
-            return false to res.message
-        }
-        recordPinResult(ownerNm, true)
-        res.updatedRoster?.let { saveCashierRoster(it) }
-        if (com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(_activeCashier.value) ==
-            com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(targetName)
-        ) {
-            _activeCashier.value = ownerNm
-            prefs.edit().putString("active_cashier_name", ownerNm).apply()
-        }
-        if (res.auditAction != null && res.auditSummary != null) logStaffAudit(res.auditAction, targetName, res.auditSummary)
-        _statusMessage.value = res.message
-        return true to res.message
-    }
-
-    fun changeOwnStaffPin(staffName: String, oldPin: String, newPin: String): Pair<Boolean, String> {
-        if (pinLockoutRemainingSec() > 0L) return false to "Locked ${pinLockoutRemainingSec()}s after wrong PINs"
-        val res = com.mecheri636.offline.domain.StaffBataAndRadarEngine.changeOwnStaffPin(_cashierRoster.value, staffName, oldPin, newPin)
-        if (!res.ok) {
-            if (res.message.contains("Wrong")) recordPinResult(staffName, false)
-            return false to res.message
-        }
-        recordPinResult(staffName, true)
-        res.updatedRoster?.let { saveCashierRoster(it) }
-        if (res.auditAction != null && res.auditSummary != null) logStaffAudit(res.auditAction, staffName, res.auditSummary)
-        _statusMessage.value = res.message
-        return true to res.message
-    }
-
-    fun switchCashierWithPin(targetName: String, enteredPin: String): Pair<Boolean, String> {
-        val lockSec = pinLockoutRemainingSec()
-        if (lockSec > 0L) return false to "Too many wrong PINs. Wait ${lockSec}s"
-        val entry = _cashierRoster.value.firstOrNull {
-            com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(it.first) ==
-                com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(targetName)
-        } ?: return false to "Staff not found"
-        val ok = com.mecheri636.offline.domain.StaffBataAndRadarEngine.verifyPin(enteredPin, entry.second)
-        recordPinResult(entry.first, ok)
-        if (!ok) {
-            val rem = pinLockoutRemainingSec()
-            return false to if (rem > 0L) "Locked ${rem}s (5 failed tries)" else "Wrong PIN"
-        }
-        val prev = _activeCashier.value
-        if (!prev.equals(entry.first, ignoreCase = true)) {
-            _activeCashier.value = entry.first
-            prefs.edit().putString("active_cashier_name", entry.first).apply()
-            logStaffAudit("SHIFT_SWITCH", entry.first, "Shift: $prev -> ${entry.first}")
-        }
-        _statusMessage.value = "Active Cashier: ${entry.first}"
-        return true to "Switched to ${entry.first}"
-    }
-
-    fun addOrUpdateCashier(name: String, pin: String) {
-        val n = com.mecheri636.offline.domain.StaffBataAndRadarEngine.sanitizeName(name); if (n.isBlank()) return
-        if (com.mecheri636.offline.domain.StaffBataAndRadarEngine.hasDuplicateName(_cashierRoster.value, n)) {
-            _statusMessage.value = "Name '$n' already exists"
-            return
-        }
-        val storedPin = if (com.mecheri636.offline.domain.StaffBataAndRadarEngine.isValidPinFormat(pin)) {
-            com.mecheri636.offline.domain.StaffBataAndRadarEngine.hashPin(pin)
-        } else ""
-        saveCashierRoster(_cashierRoster.value + (n to storedPin))
-    }
-    fun removeCashier(name: String) {
-        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
-        if (name.equals(ownerName, ignoreCase = true)) return
-        saveCashierRoster(_cashierRoster.value.filterNot { it.first.equals(name, ignoreCase = true) })
-        if (_activeCashier.value.equals(name, ignoreCase = true)) switchCashier(ownerName)
-    }
-    fun switchCashier(name: String) {
-        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
-        val prev = _activeCashier.value
-        val clean = com.mecheri636.offline.domain.StaffBataAndRadarEngine.sanitizeName(name).ifBlank { ownerName }
-        _activeCashier.value = clean
-        prefs.edit().putString("active_cashier_name", clean).apply()
-        if (!prev.equals(clean, ignoreCase = true)) logStaffAudit("SHIFT_SWITCH", clean, "Shift: $prev -> $clean")
-        _statusMessage.value = "Active Cashier: $clean"
-    }
-
     val itemwiseSalesReport = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
         val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
         dao.observeItemwiseSalesBetween(sMs, eMs)
@@ -471,87 +225,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
 
     private val _coOccurrenceSnapshot = MutableStateFlow(Triple(emptyList<CoOccurrencePairRow>(), emptyMap<Int, Int>(), 0))
     val coOccurrenceSnapshot = _coOccurrenceSnapshot.asStateFlow()
-
-    fun buildCurrentZReportInput(): ZReportInput {
-        val prof = sellerProfile.value
-        val dayMs = _selectedReportDayMs.value
-        val periodLbl = if (dayMs != null) AccountingMath.istDayKey(dayMs) else _profitRange.value.name
-        val orders = reportOrders.value.ifEmpty { recentOrders.value }
-        val lines = reportStaffLines.value
-        val totExp = reportExpenses.value.sumOf { it.amountPaise }.takeIf { it > 0L } ?: profitReport.value.totalExpensesPaise
-        val totWst = reportWaste.value.sumOf { it.lossPaise }.takeIf { it > 0L } ?: profitReport.value.totalWasteLossPaise
-        val latestZ = cashZReports.value.firstOrNull { it.dayKey == AccountingMath.istDayKey(dayMs ?: System.currentTimeMillis()) }
-        return ZReportInput(
-            shopName = prof?.shopName?.ifBlank { "636mecheri Shop" } ?: "636mecheri Shop",
-            shopId = prof?.shopId ?: "MCH636",
-            shopArea = prof?.shopArea ?: "Mecheri",
-            shopMobile = _sellerMobile.value,
-            periodLabel = periodLbl,
-            generatedBy = _activeCashier.value,
-            openingFloatPaise = latestZ?.openingFloatPaise ?: prof?.openingCashFloatPaise ?: xReport.value.openingFloatPaise,
-            countedCashPaise = latestZ?.countedCashPaise,
-            cashExpensesPaise = xReport.value.cashExpensesPaise,
-            totalExpensesPaise = totExp,
-            wasteLossPaise = totWst,
-            orders = orders,
-            joinedLines = lines,
-            auditLogs = reportAuditLogs.value.ifEmpty { auditLogs.value },
-            customers = customerUdhaar.value,
-            roster = _cashierRoster.value,
-            bataConfig = _bataConfig.value,
-            catalogPriceByProduct = rawSellerCatalog.value.associate { it.productId to it.pricePaise }
-        )
-    }
-
-    fun buildFull9BlockZReportText(paper: ExportPaperSize = ExportPaperSize.THERMAL_80MM): String {
-        val cols = when (paper) {
-            ExportPaperSize.THERMAL_58MM -> 32
-            ExportPaperSize.THERMAL_80MM -> 48
-            else -> 64
-        }
-        return OfflineBiInsightsEngine.build9BlockZReportText(buildCurrentZReportInput(), cols)
-    }
-
-    fun buildFull9BlockZReportHtmlRows(): List<Pair<String, String>> =
-        OfflineBiInsightsEngine.build9BlockZReportHtmlRows(buildCurrentZReportInput())
-
-    fun buildStaffBataCsvBytes(staffFilter: String? = null, dateLabel: String = _profitRange.value.name): ByteArray {
-        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
-        val cfg = _bataConfig.value
-        val allRows = com.mecheri636.offline.domain.StaffBataAndRadarEngine.computeStaffItemBataRows(reportStaffLines.value, cfg, ownerName)
-        val filtered = if (staffFilter.isNullOrBlank() || staffFilter == "ALL") allRows
-            else allRows.filter { com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(it.staffName) == com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(staffFilter) }
-        val (headers, data) = com.mecheri636.offline.domain.StaffBataAndRadarEngine.buildStaffBataCsvTable(dateLabel, filtered, cfg.taxGstPct)
-        return com.mecheri636.offline.ui.screens.OfflineExportEngine.buildUtf8BomCsvBytes(headers, data)
-    }
-
-    fun buildStaffBataPdfBytes(staffFilter: String? = null, dateLabel: String = _profitRange.value.name): ByteArray {
-        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
-        val cfg = _bataConfig.value
-        val shop = sellerProfile.value?.shopName?.ifBlank { "636mecheri" } ?: "636mecheri"
-        val allRows = com.mecheri636.offline.domain.StaffBataAndRadarEngine.computeStaffItemBataRows(reportStaffLines.value, cfg, ownerName)
-        val filtered = if (staffFilter.isNullOrBlank() || staffFilter == "ALL") allRows
-            else allRows.filter { com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(it.staffName) == com.mecheri636.offline.domain.StaffBataAndRadarEngine.normalizeCompareKey(staffFilter) }
-        val summaries = com.mecheri636.offline.domain.StaffBataAndRadarEngine.computeStaffSummaries(reportOrders.value, allRows, _cashierRoster.value, cfg)
-        val body = buildString {
-            appendLine("$shop — Staff Sales & Collection Bata")
-            appendLine("Period: $dateLabel | Base: ${cfg.basePct}% | GST Excl: ${cfg.taxGstPct}% | Udhaar: ${if (cfg.excludeUnpaidUdhaar) "Excluded" else "Included"}")
-            appendLine("----------------------------------------")
-            appendLine("STAFF PAYOUT SUMMARY:")
-            summaries.forEach { s ->
-                appendLine("• ${s.staffName}: ${s.completedBills} bills | Net ${CatalogFilterEngine.formatRs(s.netExclTaxPaise)} | Bata ${CatalogFilterEngine.formatRs(s.bataPayablePaise)}")
-            }
-            appendLine("TOTAL PAYABLE BATA: ${CatalogFilterEngine.formatRs(summaries.sumOf { it.bataPayablePaise })}")
-            appendLine("----------------------------------------")
-            appendLine("STAFF x ITEM BREAKDOWN (${filtered.size}):")
-            filtered.take(120).forEach { r ->
-                appendLine("${r.staffName} | ${r.itemName} (${CatalogFilterEngine.formatQty(r.netQtyMilli, r.unit)}) | Net ${CatalogFilterEngine.formatRs(r.netExclTaxPaise)} | ${"%.1f".format(r.appliedBataPct)}% = ${CatalogFilterEngine.formatRs(r.bataPayablePaise)}")
-            }
-            appendLine("")
-            appendLine("Owner Sign: ____________   Staff Sign: ____________")
-        }
-        return com.mecheri636.offline.ui.screens.OfflineExportEngine.buildTextPdfBytes("$shop Bata Sheet", body, com.mecheri636.offline.ui.screens.ExportPaperSize.A4)
-    }
 
     suspend fun getOrderItemsOnce(orderId: Long): List<SellerOrderItemEntity> = withContext(Dispatchers.IO) { dao.getOrderItems(orderId) }
 
@@ -676,13 +349,12 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             checkClockDrift()
             refreshOfflineAudit()
             refreshSuggestionScores()
-            if (!_featureConfig.value.eveningModeEnabled && _eveningModeOn.value) { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply() }
             launch { while (true) { delay(AccountingMath.msUntilNextIstMidnight(System.currentTimeMillis()) + 500L); refreshIstDayClock() } }
         }
     }
     private fun todayDayKey(): String = AccountingMath.istDayKey(System.currentTimeMillis(), compact = true)
     private fun loadEveningMode(): Boolean = prefs.getString("evening_day", "") == todayDayKey() && prefs.getBoolean("evening_on", false)
-    fun toggleEveningMode() { if (!_featureConfig.value.eveningModeEnabled) { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply(); return }; val next = !_eveningModeOn.value; _eveningModeOn.value = next; prefs.edit().putString("evening_day", todayDayKey()).putBoolean("evening_on", next).apply() }
+    fun toggleEveningMode() { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply() }
     fun selectPosSlot(slotId: String) { if (slotId in setOf("1", "2", "3")) _activePosSlot.value = slotId }
     private fun checkClockDrift() { val lastMs = prefs.getLong("last_order_epoch_ms", 0L); _clockDriftDetected.value = lastMs > 0L && System.currentTimeMillis() < lastMs }
     fun switchRole(newRole: UserRole) { _role.value = newRole; _filter.value = _filter.value.copy(searchQuery = ""); prefs.edit().putString("role", newRole.name).apply() }
@@ -840,11 +512,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         PosSoundFeedback.beepAdd()
         _statusMessage.value = "Loaded ${valid.size} items from ${buyerAlias}'s last bill"
     }
-    fun buildFilteredExplorerCsvBytes(filteredOrders: List<SellerOrderEntity>): ByteArray {
-        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
-        val (headers, rows) = OfflineBiInsightsEngine.buildMasterTransactionCsvTable(filteredOrders, reportStaffLines.value, customerUdhaar.value, ownerName)
-        return OfflineExportEngine.buildUtf8BomCsvBytes(headers, rows)
-    }
     fun addUdhaarCustomerImmediate(alias: String, area: String, onCreated: (Long) -> Unit) = viewModelScope.launch {
         val clean = alias.trim(); if (clean.isBlank()) return@launch
         val id = dao.upsertCustomerUdhaar(CustomerUdhaarEntity(alias = clean, areaNote = area.trim(), balancePaise = 0L, riskTag = "NORMAL", updatedAt = System.currentTimeMillis()))
@@ -853,7 +520,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun completePosCheckout(slotId: String, payMode: String, cashPaise: Long, upiPaise: Long, customerId: Long, utrLast4: String, eveningActive: Boolean) = viewModelScope.launch {
         val prof = sellerProfile.value ?: return@launch; val rows = dao.getPosDraftsForSlotOnce(slotId); if (rows.isEmpty()) return@launch
         val now = System.currentTimeMillis(); if (now > prefs.getLong("last_order_epoch_ms", 0L)) prefs.edit().putLong("last_order_epoch_ms", now).apply()
-        val cfg = _featureConfig.value; val eveOn = eveningActive && cfg.eveningModeEnabled; val evePct = cfg.eveningDiscountPercent.coerceIn(1, 90); var eveApplied = false
+        val eveOn = false; val evePct = 15; var eveApplied = false
         val catMap = rawSellerCatalog.value.associateBy { it.productId }
         val lineItems = rows.mapNotNull { r ->
             val rawLine = r.overrideLineTotalPaise ?: SellerOperationsEngine.computeLinePaise(r.qtyMilli, r.unitPricePaise)
@@ -870,7 +537,7 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         val nextSeq = maxOf(prof.lastOrderSeq, dao.getTotalOrderCount()) + 1; val code = "ORD%04d".format(nextSeq)
         val effCashP = if (payMode == "CASH") cashPaise.coerceAtLeast(totalP) else cashPaise
         val collP = when (payMode) { "UDHAAR" -> 0L; "SPLIT" -> cashPaise + upiPaise; "CASH" -> effCashP; else -> totalP }
-        val order = SellerOrderEntity(receiptCode = code, buyerAlias = if (customerId > 0L) "UDH#$customerId" else "WALKIN", totalPaise = totalP, cogsPaise = cogsP, itemCount = lineItems.size, createdAt = now, originalTotalPaise = totalP, collectedPaise = collP, cashPaise = effCashP, upiPaise = if (payMode == "UPI") totalP else upiPaise, variancePaise = (totalP - collP).coerceAtLeast(0L), varianceReason = if (payMode == "UDHAAR") "UDHAAR_DUE" else "EXACT", paymentStatus = if (payMode == "UDHAAR") "PENDING_PAYMENT" else "PAID", paymentMode = payMode, utrNote = buildString { if (utrLast4.isNotBlank()) append(utrLast4.trim()); if (eveApplied) append(" [Eve -${evePct}%]"); append(" [Staff: ${_activeCashier.value}]") }.trim(), cartNonce = "POS_${slotId}_${now}", orderStatus = "COMPLETED", utrLast4 = utrLast4, customerId = customerId)
+        val order = SellerOrderEntity(receiptCode = code, buyerAlias = if (customerId > 0L) "UDH#$customerId" else "WALKIN", totalPaise = totalP, cogsPaise = cogsP, itemCount = lineItems.size, createdAt = now, originalTotalPaise = totalP, collectedPaise = collP, cashPaise = effCashP, upiPaise = if (payMode == "UPI") totalP else upiPaise, variancePaise = (totalP - collP).coerceAtLeast(0L), varianceReason = if (payMode == "UDHAAR") "UDHAAR_DUE" else "EXACT", paymentStatus = if (payMode == "UDHAAR") "PENDING_PAYMENT" else "PAID", paymentMode = payMode, utrNote = buildString { if (utrLast4.isNotBlank()) append(utrLast4.trim()); if (eveApplied) append(" [Eve -${evePct}%]"); append(" [Staff: Owner]") }.trim(), cartNonce = "POS_${slotId}_${now}", orderStatus = "COMPLETED", utrLast4 = utrLast4, customerId = customerId)
         dao.commitSaleAtomically(order, lineItems, now)
         dao.updateLastOrderSeq(nextSeq); dao.insertAuditLog(AuditLogEntity(actionType = "SALE", refId = code, summary = if (eveApplied) "POS/$payMode Eve-${evePct}%" else "POS/$payMode", deltaPaise = collP, createdAt = now)); refreshSuggestionScores()
         if (payMode == "UDHAAR" && customerId > 0L) customerUdhaar.value.firstOrNull { it.customerId == customerId }?.let { ex -> dao.upsertCustomerUdhaar(ex.copy(balancePaise = ex.balancePaise + totalP, updatedAt = now)) }
@@ -1462,35 +1129,11 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun observeProductComparison(id: Int): Flow<List<ShopPriceComparisonRow>> = dao.observeComparisonForProduct(id)
     fun computeQtyForRupees(rs: Double, unitPriceP: Long): Long = SellerOperationsEngine.rupeesToMilliQty((rs * 100).roundToLong(), unitPriceP)
     fun refreshOfflineAudit() = viewModelScope.launch { _auditReport.value = OfflineTrustVerifier.runLiveAudit(getApplication()) }
-    fun checkAppLock() { _isLocked.value = appLockManager.isLockEnabled() && appLockManager.getConfig().scope == LockScope.FULL_APP }
-    fun lockAfterBackground(lastActiveMs: Long) { if (appLockManager.getConfig().scope == LockScope.FULL_APP && appLockManager.shouldLockAfterBackground(lastActiveMs)) _isLocked.value = true }
-    fun unlockApp() { _isLocked.value = false }
     private val _lastSosChunk = MutableStateFlow<QrCodec.SosRelayChunk?>(null); val lastSosChunk = _lastSosChunk.asStateFlow(); fun clearLastSos() { _lastSosChunk.value = null }
     fun buildSosQrFrames(kind: String): List<String> { val m = System.currentTimeMillis() / 60000L; val sid = "SOS${m % 10000}"; return when (kind) { "X1", "X1_FULL" -> { val p = sellerProfile.value ?: return emptyList(); val all = rawSellerCatalog.value.filter { it.isEnabledInShop && it.pricePaise > 0L }; val picked = if (kind == "X1_FULL") all else all.take(25); val body = picked.joinToString(",") { "${it.productId}:${it.pricePaise}" }; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("X1", sid, p.shopId, p.shopName, p.upiVpa, m, body)) }; "B1" -> { val shopId = activeBuyerShopKey(); val shop = savedShops.value.firstOrNull { it.shopId == shopId }; val cart = activeBuyerCart.value; if (cart.isEmpty()) return emptyList(); val body = cart.joinToString(",") { "${it.productId}:${it.qtyMilli}" }; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("B1", sid, shopId, shop?.shopName ?: shopId, shop?.upiVpa ?: "", m, body)) }; else -> { val p = sellerProfile.value ?: return emptyList(); val r = profitReport.value; val body = "ORD=${r.completedOrders},CASH=${r.cashPaise},UPI=${r.upiPaise},NET=${r.trueNetProfitPaise}"; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("X3", sid, p.shopId, p.shopName, p.upiVpa, m, body)) } } }
     fun handleScannedSosQr(qrText: String) = viewModelScope.launch { try { val c = QrCodec.decodeSosChunk(qrText); _lastSosChunk.value = c; val now = System.currentTimeMillis(); when (c.kind) { "B1" -> { val pairs = c.body.split(",").mapNotNull { t -> val s = t.split(":"); if (s.size == 2) s[0].toIntOrNull()?.let { id -> s[1].toLongOrNull()?.let { q -> id to q } } else null }; if (pairs.isNotEmpty()) { selectBuyerShop(c.shopId); pairs.forEach { (id, q) -> val pr = rawBuyerCatalog.value.firstOrNull { it.productId == id }?.pricePaise ?: 0L; dao.upsertCartItem(BuyerCartItemEntity(c.shopId, id, q, pr, now)) }; _statusMessage.value = "SOS Cart (${pairs.size} items) imported!" } }; "X1" -> { val prices = c.body.split(",").mapNotNull { t -> val s = t.split(":"); if (s.size == 2) s[0].toIntOrNull()?.let { id -> s[1].toLongOrNull()?.let { pr -> BuyerShopPriceEntity(c.shopId, id, pr, "A", 1) } } else null }; if (prices.isNotEmpty()) { dao.replaceShopCatalogSnapshot(BuyerSavedShopEntity(c.shopId, c.shopName, 1, now, "SOS", false, 0L, c.upiVpa), prices); selectBuyerShop(c.shopId); _statusMessage.value = "SOS Shop '${c.shopName}' (${prices.size} items) loaded!" } }; "X3" -> { dao.insertAuditLog(AuditLogEntity(actionType = "SOS_X3", refId = c.relaySessionId, summary = "${c.shopName}: ${c.body}", createdAt = now)); _statusMessage.value = "SOS Return Sync logged (${c.relaySessionId})" } } } catch (e: Exception) { _statusMessage.value = "Invalid SOS QR: ${e.message}" } }
 
-    private val featureStore = ShopFeatureConfigStore(application)
-    private val _featureConfig = MutableStateFlow(featureStore.load().also { PosSoundFeedback.soundEnabled = it.soundFeedbackEnabled })
-    val featureConfig = _featureConfig.asStateFlow()
     val customProducts = dao.observeCustomProducts().stateIn(viewModelScope, st, emptyList())
-
-    fun updateFeatureConfig(transform: (ShopFeatureConfig) -> ShopFeatureConfig) {
-        val next = transform(_featureConfig.value)
-        featureStore.save(next); _featureConfig.value = next; PosSoundFeedback.soundEnabled = next.soundFeedbackEnabled
-        if (!next.eveningModeEnabled && _eveningModeOn.value) { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply() }
-    }
-
-    fun applyShopPreset(preset: ShopPreset) {
-        val next = ShopFeatureConfig.forPreset(preset)
-        featureStore.save(next); _featureConfig.value = next; PosSoundFeedback.soundEnabled = next.soundFeedbackEnabled
-        if (!next.eveningModeEnabled && _eveningModeOn.value) { _eveningModeOn.value = false; prefs.edit().putBoolean("evening_on", false).apply() }
-        _statusMessage.value = "Preset applied: ${preset.labelEn}"
-    }
-
-    fun resetFeatureDefaults() {
-        val def = featureStore.resetDefaults(); _featureConfig.value = def; PosSoundFeedback.soundEnabled = def.soundFeedbackEnabled
-        _statusMessage.value = "Feature settings reset to defaults."
-    }
 
     fun upsertCustomPosItem(existingId: Int?, nameEn: String, nameTa: String, unit: String, priceRs: Double, costRs: Double) = viewModelScope.launch {
         val cleanEn = nameEn.trim().take(36); val cleanTa = nameTa.trim().ifBlank { cleanEn }.take(36)
@@ -1705,12 +1348,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         return OfflineExportEngine.buildMultiFrameQrPosterPdfBytes("${prof.shopName}\n${prof.shopArea}", sub, bmps, paper)
     }
 
-    fun buildSalesCsvBytes(): ByteArray {
-        val ownerName = _cashierRoster.value.firstOrNull()?.first ?: "Owner"
-        val orders = reportOrders.value.ifEmpty { recentOrders.value }
-        val (headers, rows) = OfflineBiInsightsEngine.buildMasterTransactionCsvTable(orders, reportStaffLines.value, customerUdhaar.value, ownerName)
-        return OfflineExportEngine.buildUtf8BomCsvBytes(headers, rows)
-    }
     fun toggleHoldCartItem(productId: Int) {
         val key = "buyer_held_ids_${BuyerMultiTierCartStore.normShop(activeBuyerShopKey())}"
         val cur = prefs.getStringSet(key, emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()

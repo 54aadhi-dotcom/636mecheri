@@ -8,8 +8,6 @@ import com.mecheri636.offline.domain.SellerOperationsEngine
 import com.mecheri636.offline.domain.StockWarningLevel
 import com.mecheri636.offline.qr.QrCodec
 import com.mecheri636.offline.ui.catalog.EmojiVisualCodec
-import com.mecheri636.offline.ui.catalog.ShopFeatureConfig
-import com.mecheri636.offline.ui.catalog.ShopPreset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -51,14 +49,6 @@ class PhaseBStockLockTest {
         assertEquals(1, summary.lines.size)
         assertEquals(600L, summary.lines[0].qtyMilli)
         assertEquals(LineStatus.PARTIAL_CLAMPED, summary.lines[0].status)
-    }
-
-    @Test
-    fun kooruDefaultsOffAcrossAllPresets() {
-        assertFalse(ShopFeatureConfig().kooruButtonsEnabled)
-        ShopPreset.values().forEach { p ->
-            assertFalse(ShopFeatureConfig.forPreset(p).kooruButtonsEnabled)
-        }
     }
 
     @Test

@@ -3,13 +3,7 @@ package com.mecheri636.offline
 import com.mecheri636.offline.domain.ChangeCalcState
 import com.mecheri636.offline.domain.SellerOperationsEngine
 import com.mecheri636.offline.domain.ShopFloorPowerMath
-import com.mecheri636.offline.domain.StaffBataAndRadarEngine
-import com.mecheri636.offline.ui.screens.OfflineAccountStore
-import com.mecheri636.offline.ui.screens.OfflineUserAccount
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,33 +43,4 @@ class PhaseGP0BugGuardTest {
         assertEquals(8_100L to 50L, SellerOperationsEngine.computeIndianRoundOff(8_050L, 100L))
     }
 
-    @Test
-    fun offlineAccountsBlockDuplicateAndInvalidMobileNumbers() {
-        assertTrue(OfflineAccountStore.isValidIndianMobileOrBlank(""))
-        assertTrue(OfflineAccountStore.isValidIndianMobileOrBlank("7092586855"))
-        assertFalse(OfflineAccountStore.isValidIndianMobileOrBlank("1234567890")) // invalid prefix
-        assertFalse(OfflineAccountStore.isValidIndianMobileOrBlank("70925"))      // too short
-
-        val existing = listOf(
-            OfflineUserAccount("a", "BUYER", "h1", "A", "7092586855", "Mecheri", "")
-        )
-        // Account 'b' trying to use 'a's mobile is blocked
-        val conflict = OfflineAccountStore.findMobileConflict(existing, "7092586855", excludeLoginId = null)
-        assertNotNull(conflict)
-        assertEquals("a", conflict!!.loginId)
-
-        // Account 'a' editing its own profile keeps its own mobile cleanly
-        assertNull(OfflineAccountStore.findMobileConflict(existing, "7092586855", excludeLoginId = "a"))
-    }
-
-    @Test
-    fun staffAttributionTagCannotBeRewrittenViaBillNote() {
-        val original = "[Staff: a] early morning"
-        assertEquals("early morning", StaffBataAndRadarEngine.stripStaffTag(original))
-
-        // Dishonest attempt to overwrite [Staff: a] -> [Staff: b] is neutralized
-        val tampered = StaffBataAndRadarEngine.preserveStaffTag(original, "[Staff: b] cash verified")
-        assertEquals("[Staff: a] cash verified", tampered)
-        assertEquals("a", StaffBataAndRadarEngine.extractStaffName(tampered))
-    }
 }
