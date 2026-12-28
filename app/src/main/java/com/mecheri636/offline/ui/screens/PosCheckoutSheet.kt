@@ -64,7 +64,7 @@ fun PosCheckoutDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Checkout", fontWeight = FontWeight.Bold)
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Checkout", "Checkout"), fontWeight = FontWeight.Bold)
                 Text(CatalogFilterEngine.formatRs(billPaise), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
         },
@@ -86,17 +86,17 @@ fun PosCheckoutDialog(
                         splitUpiStr = PillSliderMath.formatCleanDecimal(uP / 100.0)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(splitCashStr, { splitCashStr = it; if (splitLocked) splitLocked = false }, label = { Text("Cash ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(splitUpiStr, { splitUpiStr = it; if (splitLocked) splitLocked = false }, label = { Text("UPI ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(splitCashStr, { splitCashStr = it; if (splitLocked) splitLocked = false }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cash ₹", "Cash ₹")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(splitUpiStr, { splitUpiStr = it; if (splitLocked) splitLocked = false }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("UPI ₹", "UPI ₹")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
                     }
                 } else if (mode == "UDHAAR") {
-                    Text("Select Udhaar Customer (Required):", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Select Udhaar Customer (Required):", "Select Udhaar Customer (Required):"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         customers.take(15).forEach { c -> FilterChip(selectedCustomerId == c.customerId, { selectedCustomerId = c.customerId }, { Text("${c.alias} (${CatalogFilterEngine.formatRs(c.balancePaise)})") }) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(quickCustName, { quickCustName = it }, label = { Text("New Name") }, singleLine = true, modifier = Modifier.weight(1f))
-                        Button({ if (quickCustName.isNotBlank()) { onAddUdhaarCustomer(quickCustName.trim(), "") { newId -> selectedCustomerId = newId }; quickCustName = "" } }) { Text("+ Add") }
+                        OutlinedTextField(quickCustName, { quickCustName = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("New Name", "New Name")) }, singleLine = true, modifier = Modifier.weight(1f))
+                        Button({ if (quickCustName.isNotBlank()) { onAddUdhaarCustomer(quickCustName.trim(), "") { newId -> selectedCustomerId = newId }; quickCustName = "" } }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("+ Add", "+ Add")) }
                     }
                 }
                 if (mode == "UPI" || mode == "SPLIT") {
@@ -104,11 +104,11 @@ fun PosCheckoutDialog(
                     upiUri?.let { uri ->
                         com.mecheri636.offline.qr.AsyncQrImageBox(uri, "UPI QR", 150.dp, 400, 6.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
                     }
-                    if (upiAmtPaise > 50_000L) OutlinedTextField(utrLast4, { if (it.length <= 4) utrLast4 = it.filter { ch -> ch.isLetterOrDigit() } }, label = { Text("UPI > ₹500: Last 4 UTR") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (upiAmtPaise > 50_000L) OutlinedTextField(utrLast4, { if (it.length <= 4) utrLast4 = it.filter { ch -> ch.isLetterOrDigit() } }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("UPI > ₹500: Last 4 UTR", "UPI > ₹500: Last 4 UTR")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) } },
         confirmButton = {
             Button({
                 when (mode) {
@@ -117,7 +117,7 @@ fun PosCheckoutDialog(
                     "SPLIT" -> onConfirmCheckout("SPLIT", splitCashPaise, upiAmtPaise, 0L, utrLast4)
                     else -> onConfirmCheckout("CASH", (billPaise + coinSubPaise).coerceAtLeast(billPaise), 0L, 0L, if (coinSubPaise > 0L) "CoinSub+Rs${coinSubPaise / 100}" else "")
                 }
-            }, enabled = canConfirm) { Text("Confirm") }
+            }, enabled = canConfirm) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Confirm", "Confirm")) }
         }
     )
 }

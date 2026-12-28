@@ -130,7 +130,7 @@ fun MultiFrameQrBox(
                     { idx = if (safeIdx <= 0) frames.lastIndex else safeIdx - 1; paused = true },
                     contentPadding = pad,
                     modifier = Modifier.height(32.dp)
-                ) { Text("◀ Prev", fontSize = 11.sp) }
+                ) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("◀ Prev", "◀ Prev"), fontSize = 11.sp) }
                 FilledTonalButton(
                     { paused = !paused },
                     contentPadding = pad,
@@ -140,7 +140,7 @@ fun MultiFrameQrBox(
                     { idx = (safeIdx + 1) % frames.size; paused = true },
                     contentPadding = pad,
                     modifier = Modifier.height(32.dp)
-                ) { Text("Next ▶", fontSize = 11.sp) }
+                ) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Next ▶", "Next ▶"), fontSize = 11.sp) }
                 OutlinedButton(
                     { slowMode = !slowMode },
                     contentPadding = pad,

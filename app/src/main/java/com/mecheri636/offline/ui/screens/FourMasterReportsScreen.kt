@@ -187,10 +187,10 @@ private fun ItemwiseReportPane(rows: List<ItemwiseSalesRow>, enabledItems: List<
         }
         item { CompactSearchAndAZBar(query, { query = it }, letters, selLetter, { selLetter = it }, "🔍 Search Item A-Z") }
         item {
-            CompactSubfolderHeader("Sold Items (A-Z)", "${filtered.size}", fmtRs(filtered.sumOf { it.grossSalesPaise }), soldOpen, { soldOpen = !soldOpen })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Sold Items (A-Z)", "Sold Items (A-Z)"), "${filtered.size}", fmtRs(filtered.sumOf { it.grossSalesPaise }), soldOpen, { soldOpen = !soldOpen })
         }
         if (soldOpen) {
-            if (filtered.isEmpty()) item { Text("No sold items match.", fontSize = 12.sp, modifier = Modifier.padding(6.dp)) }
+            if (filtered.isEmpty()) item { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("No sold items match.", "No sold items match."), fontSize = 12.sp, modifier = Modifier.padding(6.dp)) }
             items(filtered, key = { it.productId }) { r ->
                 val qtyStr = if (r.unit == "kg") String.format(Locale.US, "%.2f kg", r.netQtyMilli / 1000.0) else "${r.netQtyMilli / 1000L} ${r.unit}"
                 Card(Modifier.fillMaxWidth()) {
@@ -209,7 +209,7 @@ private fun ItemwiseReportPane(rows: List<ItemwiseSalesRow>, enabledItems: List<
         }
         if (deadStock.isNotEmpty()) {
             item {
-                CompactSubfolderHeader("Zero-Sale Stock (A-Z)", "${filteredDead.size}", "Idle", deadOpen, { deadOpen = !deadOpen })
+                CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Zero-Sale Stock (A-Z)", "Zero-Sale Stock (A-Z)"), "${filteredDead.size}", "Idle", deadOpen, { deadOpen = !deadOpen })
             }
             if (deadOpen) {
                 items(filteredDead, key = { "dead_${it.productId}" }) { d ->
@@ -279,7 +279,7 @@ private fun BillwiseRegisterPane(
         }
         item { CompactSearchAndAZBar(search, { search = it }, letters, selLetter, { selLetter = it }, "🔍 Bill # / Staff / Buyer") }
         if (groupedByStaff.isEmpty()) {
-            item { Text("No bills match.", fontSize = 12.sp, modifier = Modifier.padding(8.dp)) }
+            item { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("No bills match.", "No bills match."), fontSize = 12.sp, modifier = Modifier.padding(8.dp)) }
         }
         groupedByStaff.forEach { (staff, list) ->
             val isOpen = staffFolderOverride[staff] ?: (forceOpen || openStaffFolder == staff)
@@ -371,7 +371,7 @@ private fun DaywiseStockPane(enabledItems: List<CatalogDisplayItem>, ledger: Lis
         item { CompactSearchAndAZBar(search, { search = it }, stockLetters, selLetter, { selLetter = it }, "🔍 Search Stock A-Z") }
 
         item {
-            CompactSubfolderHeader("📦 Live Stock (A-Z)", "${filteredStock.size}", fmtRs(totalVal), liveOpen, { liveOpen = !liveOpen })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("📦 Live Stock (A-Z)", "📦 Live Stock (A-Z)"), "${filteredStock.size}", fmtRs(totalVal), liveOpen, { liveOpen = !liveOpen })
         }
         if (liveOpen) {
             items(filteredStock, key = { "stk_${it.productId}" }) { item ->
@@ -400,7 +400,7 @@ private fun DaywiseStockPane(enabledItems: List<CatalogDisplayItem>, ledger: Lis
         }
 
         item {
-            CompactSubfolderHeader("🔄 Stock Moves by Product (A-Z)", "${groupedMoves.size} items", "${ledger.size} logs", movesOpen, { movesOpen = !movesOpen })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔄 Stock Moves by Product (A-Z)", "🔄 Stock Moves by Product (A-Z)"), "${groupedMoves.size} items", "${ledger.size} logs", movesOpen, { movesOpen = !movesOpen })
         }
         if (movesOpen) {
             items(groupedMoves, key = { "mv_${it.first}" }) { (pid, _, entries) ->

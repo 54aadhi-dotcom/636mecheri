@@ -98,7 +98,7 @@ fun PosShiftSwitcherDialog(
                 Button({
                     val (ok, msg) = onSwitchWithPin(picked!!.first, pin)
                     if (ok) onDismiss() else err = msg
-                }) { Text("✅ Switch") }
+                }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✅ Switch", "✅ Switch")) }
             }
         }
     )
@@ -230,7 +230,7 @@ fun StaffSecurityAndBataHubPane(
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        label = { Text("4-6 Digit PIN") },
+                        label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("4-6 Digit PIN", "4-6 Digit PIN")) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     pinErr?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
@@ -241,7 +241,7 @@ fun StaffSecurityAndBataHubPane(
                 Button({
                     val (ok, msg) = onSwitchCashierWithPin(nm, enteredPin)
                     if (ok) switchTarget = null else pinErr = msg
-                }) { Text("✅ Unlock") }
+                }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✅ Unlock", "✅ Unlock")) }
             }
         )
     }
@@ -259,9 +259,9 @@ fun StaffSecurityAndBataHubPane(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (needsOld) {
-                        OutlinedTextField(oldP, { oldP = it.filter { c -> c.isDigit() }.take(6); msg = null }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), label = { Text("Current PIN") })
+                        OutlinedTextField(oldP, { oldP = it.filter { c -> c.isDigit() }.take(6); msg = null }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Current PIN", "Current PIN")) })
                     }
-                    OutlinedTextField(newP, { newP = it.filter { c -> c.isDigit() }.take(6); msg = null }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), label = { Text("New 4-6 Digit PIN") })
+                    OutlinedTextField(newP, { newP = it.filter { c -> c.isDigit() }.take(6); msg = null }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("New 4-6 Digit PIN", "New 4-6 Digit PIN")) })
                     msg?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                 }
             },
@@ -270,7 +270,7 @@ fun StaffSecurityAndBataHubPane(
                 Button({
                     val (ok, res) = onChangeOwnPin(activeCashier, oldP, newP)
                     if (ok) showSelfPinDlg = false else msg = res
-                }) { Text("✅ Save") }
+                }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✅ Save", "✅ Save")) }
             }
         )
     }
@@ -328,12 +328,12 @@ private fun StaffPayoutPane(
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Text(if (activeCashier.equals(ownerName, true)) "👑 $activeCashier" else "👤 $activeCashier", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            OutlinedButton(onOpenSelfPin, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("🔑 PIN", fontSize = 10.sp) }
-                            FilledTonalButton(onOpenManage, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("⚙️ Owner / Bata", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                            OutlinedButton(onOpenSelfPin, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔑 PIN", "🔑 PIN"), fontSize = 10.sp) }
+                            FilledTonalButton(onOpenManage, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚙️ Owner / Bata", "⚙️ Owner / Bata"), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                     if (!ownerHasPin) {
-                        Text("⚠ Set Owner PIN in '⚙️ Owner / Bata' to lock staff roster against tampering.", fontSize = 10.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚠ Set Owner PIN in '⚙️ Owner / Bata' to lock staff roster against tampering.", "⚠ Set Owner PIN in '⚙️ Owner / Bata' to lock staff roster against tampering."), fontSize = 10.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         roster.forEachIndexed { idx, entry ->
@@ -362,8 +362,8 @@ private fun StaffPayoutPane(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(onExportCsv, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("CSV", fontSize = 10.sp) }
-                        OutlinedButton(onExportPdf, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("PDF", fontSize = 10.sp) }
+                        OutlinedButton(onExportCsv, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("CSV", "CSV"), fontSize = 10.sp) }
+                        OutlinedButton(onExportPdf, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("PDF", "PDF"), fontSize = 10.sp) }
                     }
                 }
             }
@@ -457,8 +457,8 @@ private fun StaffItemBataPane(
                 OutlinedButton({ sortMode = (sortMode + 1) % 3 }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) {
                     Text(when (sortMode) { 1 -> "Sort: Bata"; 2 -> "Sort: Qty"; else -> "Sort: A-Z" }, fontSize = 10.sp)
                 }
-                OutlinedButton({ onExportCsv(if (staffFilter == "ALL") null else staffFilter) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("CSV", fontSize = 10.sp) }
-                OutlinedButton({ onExportPdf(if (staffFilter == "ALL") null else staffFilter) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("PDF", fontSize = 10.sp) }
+                OutlinedButton({ onExportCsv(if (staffFilter == "ALL") null else staffFilter) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("CSV", "CSV"), fontSize = 10.sp) }
+                OutlinedButton({ onExportPdf(if (staffFilter == "ALL") null else staffFilter) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("PDF", "PDF"), fontSize = 10.sp) }
             }
         }
         item {
@@ -475,7 +475,7 @@ private fun StaffItemBataPane(
         }
         if (listOpen) {
             if (displayRows.isEmpty()) {
-                item { Text("No item sales for this filter.", fontSize = 12.sp, modifier = Modifier.padding(8.dp)) }
+                item { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("No item sales for this filter.", "No item sales for this filter."), fontSize = 12.sp, modifier = Modifier.padding(8.dp)) }
             }
             items(displayRows, key = { "${it.staffName}_${it.productId}" }) { r ->
                 val rk = "${r.staffName}_${r.productId}"
@@ -519,7 +519,7 @@ private fun LeakageRadarPane(report: LeakageRadarReport, fmtRs: (Long) -> String
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("🛡️ Leakage & Discount Radar", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🛡️ Leakage & Discount Radar", "🛡️ Leakage & Discount Radar"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("Voids: ${fmtRs(report.totalVoidPaise)} • Returns: ${fmtRs(report.totalReturnPaise)}", fontSize = 11.sp)
                     Text("Short-Pay: ${fmtRs(report.totalShortPayPaise)} • Discount Erosion: ${fmtRs(report.totalDiscountErosionPaise)}", fontSize = 11.sp, color = if (report.totalShortPayPaise > 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -600,7 +600,7 @@ private fun HourlyHeatmapPane(
             }
         }
         if (buckets.isEmpty()) {
-            item { Card(Modifier.fillMaxWidth()) { Text("No completed bills in this IST range.", Modifier.padding(12.dp), fontSize = 12.sp) } }
+            item { Card(Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("No completed bills in this IST range.", "No completed bills in this IST range."), Modifier.padding(12.dp), fontSize = 12.sp) } }
         }
         items(buckets, key = { it.hour24 }) { b ->
             val frac = (b.revenuePaise.toFloat() / maxRev.toFloat()).coerceIn(0.06f, 1f)
@@ -665,12 +665,12 @@ private fun OwnerRosterAndBataDialog(
         Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth(0.95f).imePadding().heightIn(max = 640.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("⚙️ Owner Security & Bata", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚙️ Owner Security & Bata", "⚙️ Owner Security & Bata"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     TextButton(onDismiss) { Text("✕") }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(tab == 0, { tab = 0 }, { Text("🔒 Staff Roster", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
-                    FilterChip(tab == 1, { tab = 1 }, { Text("🏆 Collection Bata", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
+                    FilterChip(tab == 0, { tab = 0 }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔒 Staff Roster", "🔒 Staff Roster"), fontSize = 11.sp) }, modifier = Modifier.weight(1f))
+                    FilterChip(tab == 1, { tab = 1 }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🏆 Collection Bata", "🏆 Collection Bata"), fontSize = 11.sp) }, modifier = Modifier.weight(1f))
                 }
                 if (ownerHasPin) {
                     OutlinedTextField(
@@ -679,7 +679,7 @@ private fun OwnerRosterAndBataDialog(
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        label = { Text("Owner PIN (Required for Changes)") },
+                        label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Owner PIN (Required for Changes)", "Owner PIN (Required for Changes)")) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -691,27 +691,27 @@ private fun OwnerRosterAndBataDialog(
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(if (ownerHasPin) "👑 Update Owner Name / PIN" else "👑 Step 1: Set Mandatory Owner PIN", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                OutlinedTextField(ownName, { ownName = it }, singleLine = true, label = { Text("Owner Name") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(ownName, { ownName = it }, singleLine = true, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Owner Name", "Owner Name")) }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(newOwnPin, { newOwnPin = it.filter { c -> c.isDigit() }.take(6) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), label = { Text(if (ownerHasPin) "New Owner PIN (Blank = Keep)" else "New 4-6 Digit Owner PIN") }, modifier = Modifier.fillMaxWidth())
                                 Button({
                                     val (ok, msg) = onSetupOwner(ownerPin, ownName, newOwnPin)
                                     statusMsg = msg
                                     if (ok) { if (newOwnPin.isNotBlank()) ownerPin = newOwnPin; newOwnPin = "" }
-                                }, Modifier.fillMaxWidth()) { Text("✅ Save Owner") }
+                                }, Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✅ Save Owner", "✅ Save Owner")) }
                             }
                         }
 
                         // Add Staff (Owner PIN required)
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("+ Add Staff (Mandatory PIN, No Duplicates)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                OutlinedTextField(staffName, { staffName = it }, singleLine = true, label = { Text("Staff Name") }, modifier = Modifier.fillMaxWidth())
-                                OutlinedTextField(staffPin, { staffPin = it.filter { c -> c.isDigit() }.take(6) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), label = { Text("Staff 4-6 Digit PIN") }, modifier = Modifier.fillMaxWidth())
+                                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("+ Add Staff (Mandatory PIN, No Duplicates)", "+ Add Staff (Mandatory PIN, No Duplicates)"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                OutlinedTextField(staffName, { staffName = it }, singleLine = true, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Staff Name", "Staff Name")) }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(staffPin, { staffPin = it.filter { c -> c.isDigit() }.take(6) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Staff 4-6 Digit PIN", "Staff 4-6 Digit PIN")) }, modifier = Modifier.fillMaxWidth())
                                 Button({
                                     val (ok, msg) = onAddStaff(ownerPin, staffName, staffPin)
                                     statusMsg = msg
                                     if (ok) { staffName = ""; staffPin = "" }
-                                }, enabled = ownerHasPin, modifier = Modifier.fillMaxWidth()) { Text("✅ Add Staff") }
+                                }, enabled = ownerHasPin, modifier = Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✅ Add Staff", "✅ Add Staff")) }
                             }
                         }
 
@@ -724,7 +724,7 @@ private fun OwnerRosterAndBataDialog(
                                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                                             Text("👤 $nm 🔒", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
                                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                OutlinedButton({ editTarget = nm; editNewName = nm; editNewPin = "" }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("✎ Reset", fontSize = 10.sp) }
+                                                OutlinedButton({ editTarget = nm; editNewName = nm; editNewPin = "" }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✎ Reset", "✎ Reset"), fontSize = 10.sp) }
                                                 TextButton({
                                                     val (_, msg) = onRemoveStaff(ownerPin, nm)
                                                     statusMsg = msg
@@ -735,15 +735,15 @@ private fun OwnerRosterAndBataDialog(
                                     editTarget?.let { oldNm ->
                                         HorizontalDivider()
                                         Text("Edit / Reset PIN: $oldNm", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                        OutlinedTextField(editNewName, { editNewName = it }, singleLine = true, label = { Text("New Name") }, modifier = Modifier.fillMaxWidth())
-                                        OutlinedTextField(editNewPin, { editNewPin = it.filter { c -> c.isDigit() }.take(6) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), label = { Text("New PIN (Blank = Keep)") }, modifier = Modifier.fillMaxWidth())
+                                        OutlinedTextField(editNewName, { editNewName = it }, singleLine = true, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("New Name", "New Name")) }, modifier = Modifier.fillMaxWidth())
+                                        OutlinedTextField(editNewPin, { editNewPin = it.filter { c -> c.isDigit() }.take(6) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("New PIN (Blank = Keep)", "New PIN (Blank = Keep)")) }, modifier = Modifier.fillMaxWidth())
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Button({
                                                 val (ok, msg) = onEditStaff(ownerPin, oldNm, editNewName, editNewPin)
                                                 statusMsg = msg
                                                 if (ok) editTarget = null
-                                            }) { Text("✅ Update") }
-                                            TextButton({ editTarget = null }) { Text("Cancel") }
+                                            }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✅ Update", "✅ Update")) }
+                                            TextButton({ editTarget = null }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) }
                                         }
                                     }
                                 }
@@ -752,12 +752,12 @@ private fun OwnerRosterAndBataDialog(
                     } else {
                         // Collection Bata Config
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Text("Enable Collection Bata", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Enable Collection Bata", "Enable Collection Bata"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Switch(bataConfig.enabled, { on -> onUpdateBataConfig { it.copy(enabled = on) } })
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedTextField(basePctStr, { basePctStr = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("Base Bata %") }, modifier = Modifier.weight(1f))
-                            OutlinedTextField(gstPctStr, { gstPctStr = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("Excl. GST %") }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(basePctStr, { basePctStr = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Base Bata %", "Base Bata %")) }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(gstPctStr, { gstPctStr = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Excl. GST %", "Excl. GST %")) }, modifier = Modifier.weight(1f))
                         }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             listOf("0", "5", "12", "18").forEach { g ->
@@ -765,25 +765,25 @@ private fun OwnerRosterAndBataDialog(
                             }
                         }
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Text("Exclude Unpaid Udhaar (Anti-Cheat)", fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Exclude Unpaid Udhaar (Anti-Cheat)", "Exclude Unpaid Udhaar (Anti-Cheat)"), fontSize = 12.sp, modifier = Modifier.weight(1f))
                             Switch(bataConfig.excludeUnpaidUdhaar, { on -> onUpdateBataConfig { it.copy(excludeUnpaidUdhaar = on) } })
                         }
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Text("Exclude Short-Paid / Disputed Bills", fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Exclude Short-Paid / Disputed Bills", "Exclude Short-Paid / Disputed Bills"), fontSize = 12.sp, modifier = Modifier.weight(1f))
                             Switch(bataConfig.excludeShortPaid, { on -> onUpdateBataConfig { it.copy(excludeShortPaid = on) } })
                         }
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Text("Exclude Owner From Bata Payroll", fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Exclude Owner From Bata Payroll", "Exclude Owner From Bata Payroll"), fontSize = 12.sp, modifier = Modifier.weight(1f))
                             Switch(bataConfig.excludeOwnerFromPayroll, { on -> onUpdateBataConfig { it.copy(excludeOwnerFromPayroll = on) } })
                         }
-                        Text("Daily Target Slabs (Optional Bonus %)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Daily Target Slabs (Optional Bonus %)", "Daily Target Slabs (Optional Bonus %)"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedTextField(s1RsStr, { s1RsStr = it.filter { c -> c.isDigit() } }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("Slab1 ₹") }, modifier = Modifier.weight(1f))
-                            OutlinedTextField(s1PctStr, { s1PctStr = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("+Bonus %") }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(s1RsStr, { s1RsStr = it.filter { c -> c.isDigit() } }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Slab1 ₹", "Slab1 ₹")) }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(s1PctStr, { s1PctStr = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("+Bonus %", "+Bonus %")) }, modifier = Modifier.weight(1f))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedTextField(s2RsStr, { s2RsStr = it.filter { c -> c.isDigit() } }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("Slab2 ₹") }, modifier = Modifier.weight(1f))
-                            OutlinedTextField(s2PctStr, { s2PctStr = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("+Bonus %") }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(s2RsStr, { s2RsStr = it.filter { c -> c.isDigit() } }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Slab2 ₹", "Slab2 ₹")) }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(s2PctStr, { s2PctStr = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("+Bonus %", "+Bonus %")) }, modifier = Modifier.weight(1f))
                         }
                         Button({
                             onUpdateBataConfig {
@@ -797,10 +797,10 @@ private fun OwnerRosterAndBataDialog(
                                 )
                             }
                             statusMsg = "Bata rules saved"
-                        }, Modifier.fillMaxWidth()) { Text("✅ Save Bata Rules") }
+                        }, Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✅ Save Bata Rules", "✅ Save Bata Rules")) }
 
                         // Category Bata Overrides
-                        Text("Category Bata Overrides", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Category Bata Overrides", "Category Bata Overrides"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             listOf("VEG", "FRUIT", "GREEN", "BEAN", "TUBER").forEach { cat ->
                                 val cur = bataConfig.categoryPctMap[cat]
@@ -816,8 +816,8 @@ private fun OwnerRosterAndBataDialog(
                         }
 
                         // Per-Product Bata Override (A-Z searchable)
-                        Text("Per-Product Bata % (A-Z Pick)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        OutlinedTextField(prodPctStr, { prodPctStr = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("Override % to apply on tap") }, modifier = Modifier.fillMaxWidth())
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Per-Product Bata % (A-Z Pick)", "Per-Product Bata % (A-Z Pick)"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        OutlinedTextField(prodPctStr, { prodPctStr = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Override % to apply on tap", "Override % to apply on tap")) }, modifier = Modifier.fillMaxWidth())
                         val pLetters = remember(enabledItems) { AZIndexHelper.letterCounts(enabledItems, { it.nameEn }, { it.nameTa }) }
                         CompactSearchAndAZBar(prodSearch, { prodSearch = it }, pLetters, prodLetter, { prodLetter = it }, "🔍 Pick Product A-Z")
                         if (prodSearch.isNotBlank() || prodLetter != null || bataConfig.productPctMap.isNotEmpty()) {
@@ -860,7 +860,7 @@ fun OwnerPinOverrideDialog(
     var err by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("🔒 Owner PIN Required", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+        title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔒 Owner PIN Required", "🔒 Owner PIN Required"), fontWeight = FontWeight.Bold, fontSize = 15.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(actionTitle, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
@@ -870,18 +870,18 @@ fun OwnerPinOverrideDialog(
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    label = { Text("Enter Owner 4-6 Digit PIN") },
+                    label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Enter Owner 4-6 Digit PIN", "Enter Owner 4-6 Digit PIN")) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) } },
         confirmButton = {
             Button({
                 val (ok, msg) = onVerify(pin)
                 if (ok) { onDismiss(); onApproved() } else err = msg
-            }) { Text("✅ Authorize") }
+            }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✅ Authorize", "✅ Authorize")) }
         }
     )
 }

@@ -46,18 +46,18 @@ fun BuyerSavedShopsScreen(
     LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onScanNewShopQr, Modifier.weight(1f)) { Text("📷 Scan Shop QR", fontSize = 12.sp, maxLines = 1) }
-                OutlinedButton(onOpenHomeList, Modifier.weight(1f)) { Text("🏠 Home List", fontSize = 12.sp, maxLines = 1) }
+                Button(onScanNewShopQr, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("📷 Scan Shop QR", "📷 Scan Shop QR"), fontSize = 12.sp, maxLines = 1) }
+                OutlinedButton(onOpenHomeList, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🏠 Home List", "🏠 Home List"), fontSize = 12.sp, maxLines = 1) }
             }
         }
         if (shops.isNotEmpty()) {
             item { CompactSearchAndAZBar(search, { search = it }, letters, selLetter, { selLetter = it }, "🔍 Search Shops A–Z") }
         }
         item {
-            CompactSubfolderHeader("🏪 Saved Mecheri Shops (A–Z)", "${filteredShops.size}", if (selectedShopId != null) "Active" else "", shopsOpen, { shopsOpen = !shopsOpen })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🏪 Saved Mecheri Shops (A–Z)", "🏪 Saved Mecheri Shops (A–Z)"), "${filteredShops.size}", if (selectedShopId != null) "Active" else "", shopsOpen, { shopsOpen = !shopsOpen })
         }
         if (shops.isEmpty()) {
-            item { Card(Modifier.fillMaxWidth()) { Text("Make your list in 'Home List', then scan any shop's QR at the entrance!", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall) } }
+            item { Card(Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Make your list in 'Home List', then scan any shop's QR at the entrance!", "Make your list in 'Home List', then scan any shop's QR at the entrance!"), Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall) } }
         } else if (shopsOpen) {
             items(filteredShops, key = { it.shopId }) { shop ->
                 val isSel = shop.shopId == selectedShopId; val isFresh = (now - shop.lastSyncedAt) <= SAVINGS_FRESHNESS_MAX_MS
@@ -80,8 +80,8 @@ fun BuyerSavedShopsScreen(
             }
         }
     }
-    renameTarget?.let { sh -> var nm by remember(sh) { mutableStateOf(sh.shopName) }; AlertDialog({ renameTarget = null }, title = { Text("Rename Shop") }, text = { OutlinedTextField(nm, { nm = it }, label = { Text("Shop Name") }, singleLine = true) }, dismissButton = { TextButton({ renameTarget = null }) { Text("Cancel") } }, confirmButton = { Button({ if (nm.isNotBlank()) onRenameShop(sh.shopId, nm); renameTarget = null }) { Text("Save") } }) }
-    deleteTarget?.let { sh -> AlertDialog({ deleteTarget = null }, title = { Text("Remove ${sh.shopName}?") }, text = { Text("Removes saved shop price board & its cart items locally.") }, dismissButton = { TextButton({ deleteTarget = null }) { Text("Cancel") } }, confirmButton = { Button({ onDeleteShop(sh.shopId); deleteTarget = null }) { Text("Delete") } }) }
+    renameTarget?.let { sh -> var nm by remember(sh) { mutableStateOf(sh.shopName) }; AlertDialog({ renameTarget = null }, title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Rename Shop", "Rename Shop")) }, text = { OutlinedTextField(nm, { nm = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Shop Name", "Shop Name")) }, singleLine = true) }, dismissButton = { TextButton({ renameTarget = null }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) } }, confirmButton = { Button({ if (nm.isNotBlank()) onRenameShop(sh.shopId, nm); renameTarget = null }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save", "Save")) } }) }
+    deleteTarget?.let { sh -> AlertDialog({ deleteTarget = null }, title = { Text("Remove ${sh.shopName}?") }, text = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Removes saved shop price board & its cart items locally.", "Removes saved shop price board & its cart items locally.")) }, dismissButton = { TextButton({ deleteTarget = null }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) } }, confirmButton = { Button({ onDeleteShop(sh.shopId); deleteTarget = null }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Delete", "Delete")) } }) }
 }
 
 @Composable
@@ -156,8 +156,8 @@ fun BuyerCartAndQrScreen(
         item {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(if (isHomeList) "Pre-Shop Home List" else "Cart: $shopName", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (activeCart.size >= 2) OutlinedButton({ showBudgetSplit = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("₹ Split", fontSize = 11.sp) }
-                FilledTonalButton({ showAddPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("+ Add", fontSize = 11.sp) }
+                if (activeCart.size >= 2) OutlinedButton({ showBudgetSplit = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("₹ Split", "₹ Split"), fontSize = 11.sp) }
+                FilledTonalButton({ showAddPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("+ Add", "+ Add"), fontSize = 11.sp) }
                 TextButton({ showProfileDlg = true }) { Text(buyerProfile?.buyerAlias ?: "B636", fontSize = 11.sp) }
             }
         }
@@ -170,9 +170,9 @@ fun BuyerCartAndQrScreen(
             }
         }
         if (cartItems.isEmpty()) item {
-            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Cart is empty. Tap '+ Add' or pick items in 'Browse'.", style = MaterialTheme.typography.bodySmall); Button({ showAddPicker = true }) { Text("+ Add Item / பொருள் சேர்") } } }
+            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cart is empty. Tap '+ Add' or pick items in 'Browse'.", "Cart is empty. Tap '+ Add' or pick items in 'Browse'."), style = MaterialTheme.typography.bodySmall); Button({ showAddPicker = true }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("+ Add Item / பொருள் சேர்", "+ Add Item / பொருள் சேர்")) } } }
         } else if (isHomeList) item {
-            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Home List Ready (${activeCart.size}/${cartItems.size} active)", fontWeight = FontWeight.Bold, fontSize = 13.sp); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onScanShopQr, Modifier.weight(1f)) { Text("Scan Shop QR") }; OutlinedButton(onClearCart) { Text("Clear") } } } }
+            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Home List Ready (${activeCart.size}/${cartItems.size} active)", fontWeight = FontWeight.Bold, fontSize = 13.sp); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onScanShopQr, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Scan Shop QR", "Scan Shop QR")) }; OutlinedButton(onClearCart) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Clear", "Clear")) } } } }
         } else if (qrFrames.isEmpty()) item {
             Card(Modifier.fillMaxWidth()) { Text("No active items for Counter QR (${cartItems.size} held/unavailable).", Modifier.padding(12.dp), fontSize = 12.sp) }
         } else if (mismatchItems.isNotEmpty()) item {
@@ -186,7 +186,7 @@ fun BuyerCartAndQrScreen(
                             else onSetCartQty(ci.productId, fixed.first, fixed.second)
                         }
                         gradeTick++
-                    }, Modifier.fillMaxWidth()) { Text("✅ Auto-Fix & Unlock 📲 QR") }
+                    }, Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✅ Auto-Fix & Unlock 📲 QR", "✅ Auto-Fix & Unlock 📲 QR")) }
                 }
             }
         } else item {
@@ -202,10 +202,10 @@ fun BuyerCartAndQrScreen(
                 }
                 if (showQrOpts) {
                     HorizontalDivider(thickness = 0.5.dp)
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("👤 Mobile in QR", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f)); Switch(checked = includeIdentityInQr, onCheckedChange = onToggleIncludeIdentity) }
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("👤 Mobile in QR", "👤 Mobile in QR"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f)); Switch(checked = includeIdentityInQr, onCheckedChange = onToggleIncludeIdentity) }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton({ useLegacyQr = !useLegacyQr }, Modifier.weight(1f)) { Text(if (useLegacyQr) "Fast QR" else "Old QR", fontSize = 11.sp) }
-                        OutlinedButton({ BuyerMultiTierCartStore.clearShop(ctxB, activeCart.firstOrNull()?.shopId ?: HOME_MARKET_SHOP_ID); onClearCart() }, Modifier.weight(1f)) { Text("🗑️ Clear", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
+                        OutlinedButton({ BuyerMultiTierCartStore.clearShop(ctxB, activeCart.firstOrNull()?.shopId ?: HOME_MARKET_SHOP_ID); onClearCart() }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🗑️ Clear", "🗑️ Clear"), fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
                     }
                 }
             } }
@@ -215,7 +215,7 @@ fun BuyerCartAndQrScreen(
         if (cartItems.isNotEmpty()) {
     val forceCart = cartSearch.isNotBlank() || cartLetter != null
             item {
-                LaunchedEffect(forceCart) { if (forceCart) cartOpen = true }; CompactSubfolderHeader("C • Cart Items (A–Z)", "${cartItems.size}", if (isHomeList) "${activeCart.size} active" else CatalogFilterEngine.formatRs(estTotal), cartOpen, { cartOpen = !cartOpen })
+                LaunchedEffect(forceCart) { if (forceCart) cartOpen = true }; CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("C • Cart Items (A–Z)", "C • Cart Items (A–Z)"), "${cartItems.size}", if (isHomeList) "${activeCart.size} active" else CatalogFilterEngine.formatRs(estTotal), cartOpen, { cartOpen = !cartOpen })
             }
             if (cartOpen) {
                 if (cartItems.size > 3) item { CompactSearchAndAZBar(cartSearch, { cartSearch = it }, cartLetters, cartLetter, { cartLetter = it }, "🔍 Search Cart A–Z") }
@@ -228,13 +228,13 @@ fun BuyerCartAndQrScreen(
 
         // M: Monthly Offline Expenses
         item {
-            CompactSubfolderHeader("M • Monthly Expenses (R2)", "${monthExp.receiptCount}", CatalogFilterEngine.formatRs(monthExp.monthTotalPaise), expOpen, { expOpen = !expOpen })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("M • Monthly Expenses (R2)", "M • Monthly Expenses (R2)"), "${monthExp.receiptCount}", CatalogFilterEngine.formatRs(monthExp.monthTotalPaise), expOpen, { expOpen = !expOpen })
             if (expOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("This Month: ${CatalogFilterEngine.formatRs(monthExp.monthTotalPaise)} (${monthExp.receiptCount} receipts)", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text("Top Shop: ${monthExp.topShopName} (${CatalogFilterEngine.formatRs(monthExp.topShopPaise)})", style = MaterialTheme.typography.bodySmall)
                     val bud = buyerProfile?.monthlyBudgetPaise ?: 0L; if (bud > 0L) Text("Monthly Budget: ${CatalogFilterEngine.formatRs(bud)}", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onScanReceiptQr, Modifier.fillMaxWidth()) { Text("📷 Scan Seller Receipt QR") }
+                    OutlinedButton(onScanReceiptQr, Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("📷 Scan Seller Receipt QR", "📷 Scan Seller Receipt QR")) }
                 }
             }
         }
@@ -242,7 +242,7 @@ fun BuyerCartAndQrScreen(
         // R: Receipts by Shop (A-Z)
         item {
             val forceRct = rctSearch.isNotBlank() || rctLetter != null
-            LaunchedEffect(forceRct) { if (forceRct) rctOpen = true }; CompactSubfolderHeader("R • Receipts by Shop (A–Z)", "${receipts.size}", "", rctOpen, { rctOpen = !rctOpen })
+            LaunchedEffect(forceRct) { if (forceRct) rctOpen = true }; CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("R • Receipts by Shop (A–Z)", "R • Receipts by Shop (A–Z)"), "${receipts.size}", "", rctOpen, { rctOpen = !rctOpen })
         }
         if (rctOpen) {
             item { OutlinedButton(onScanReceiptQr, Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("📷 Scan Seller Receipt QR", "📷 விற்பனையாளர் ரசீது QR")) } }
@@ -269,20 +269,20 @@ fun BuyerCartAndQrScreen(
         // T: Saved Shopping Templates (A-Z)
         item {
             val forceTpl = tplSearch.isNotBlank() || tplLetter != null
-            LaunchedEffect(forceTpl) { if (forceTpl) tplOpen = true }; CompactSubfolderHeader("T • Saved Templates (A–Z)", "${savedTemplates.size}", "", tplOpen, { tplOpen = !tplOpen })
+            LaunchedEffect(forceTpl) { if (forceTpl) tplOpen = true }; CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("T • Saved Templates (A–Z)", "T • Saved Templates (A–Z)"), "${savedTemplates.size}", "", tplOpen, { tplOpen = !tplOpen })
             if (tplOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (cartItems.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         SmartSuggestTextField(tplName, { tplName = it }, "Template Name", modifier = Modifier.weight(1f), suggestions = remember(tplName) { AutoSuggestCatalog.buildRanked(SuggestField.TEMPLATE_NAME, query = tplName) }, showFocusJump = false)
-                        Button({ if (tplName.isNotBlank()) { onSaveTemplate(tplName); tplName = "" } }) { Text("Save") }
+                        Button({ if (tplName.isNotBlank()) { onSaveTemplate(tplName); tplName = "" } }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save", "Save")) }
                     }
                     if (savedTemplates.size > 3) CompactSearchAndAZBar(tplSearch, { tplSearch = it }, tplLetters, tplLetter, { tplLetter = it }, "🔍 Search Templates")
-                    if (sortedTemplates.isEmpty()) Text("No saved templates yet.", style = MaterialTheme.typography.bodySmall)
+                    if (sortedTemplates.isEmpty()) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("No saved templates yet.", "No saved templates yet."), style = MaterialTheme.typography.bodySmall)
                     else sortedTemplates.forEach { tpl ->
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                             Text("${tpl.name} (${tpl.items.size})", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                FilledTonalButton({ onApplyTemplate(tpl) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) { Text("Load", fontSize = 10.sp) }
+                                FilledTonalButton({ onApplyTemplate(tpl) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Load", "Load"), fontSize = 10.sp) }
                                 if (cartItems.isNotEmpty()) TextButton({ onSaveTemplate(tpl.name) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("↻") }
                                 TextButton({ renameTarget = tpl.name }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✎") }
                                 TextButton({ onDeleteTemplate(tpl.name) }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(26.dp)) { Text("✕") }
@@ -294,10 +294,10 @@ fun BuyerCartAndQrScreen(
         }
     }
     if (showBudgetSplit) BudgetSplitDialog(activeCart, catalogMap, { list -> list.forEach { (pid, qM, r) -> onSetCartQty(pid, qM, r) } }) { showBudgetSplit = false }
-    if (showAddPicker) BuyerCartPickerDialog(if (isTamil) "பொருள் சேர்" else "Add Item to Cart", allBuyerItems, buyerScores, isTamil, { it -> val st = if (it.unit == "kg") 250L else 1000L; onSetCartQty(it.productId, it.buyerCartQtyMilli + st, it.pricePaise) }, { showAddPicker = false })
+    if (showAddPicker) BuyerCartPickerDialog(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biAuto("Add Item to Cart", "பொருள் சேர்"), allBuyerItems, buyerScores, isTamil, { it -> val st = if (it.unit == "kg") 250L else 1000L; onSetCartQty(it.productId, it.buyerCartQtyMilli + st, it.pricePaise) }, { showAddPicker = false })
     swapTarget?.let { old ->
         val swapList = if (isHomeList) allBuyerItems else allBuyerItems.filter { it.isEnabledInShop && it.stockStatus != 0 }
-        BuyerCartPickerDialog(if (isTamil) "🔍 மாற்று பொருள் தேர்வு" else "🔍 Swap Substitute", swapList, buyerScores, isTamil, { nxt ->
+        BuyerCartPickerDialog(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biAuto("🔍 Swap Substitute", "🔍 மாற்று பொருள் தேர்வு"), swapList, buyerScores, isTamil, { nxt ->
             val oldU = catalogMap[old.productId]?.unit ?: "kg"
             val sameU = oldU == nxt.unit
             val oldTier = BuyerMultiTierCartStore.resolveLines(ctxB, old).firstOrNull()?.tierKey ?: "A"
@@ -322,6 +322,6 @@ fun BuyerCartAndQrScreen(
         var mStr by remember(buyerMobile) { mutableStateOf(buyerMobile) }
         var areaStr by remember(buyerArea) { mutableStateOf(buyerArea) }
         var bStr by remember(buyerProfile) { mutableStateOf(if ((buyerProfile?.monthlyBudgetPaise ?: 0L) > 0L) "${buyerProfile!!.monthlyBudgetPaise / 100.0}" else "") }
-        AlertDialog(onDismissRequest = { showProfileDlg = false }, title = { Text("Buyer Profile & Budget") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(aStr, { aStr = it }, label = { Text("Buyer Alias (max 12 chars)") }, singleLine = true); OutlinedTextField(mStr, { mStr = it }, label = { Text("Mobile (10-digit, Optional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true); SmartSuggestTextField(areaStr, { areaStr = it }, "Area / Landmark", suggestions = remember(areaStr) { AutoSuggestCatalog.buildRanked(SuggestField.BUYER_AREA, query = areaStr) }); SmartSuggestTextField(bStr, { bStr = it }, "Monthly Budget ₹ (Optional)", suggestions = listOf("2000", "5000", "10000").map { SuggestChip("₹$it", it) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), forceShowControls = true, sliderSlot = { TenStopCapsuleSlider("Budget", bStr.toDoubleOrNull() ?: 0.0, 0.0, 25000.0, 500.0, 0.0, "₹", onValueCommitted = { v -> bStr = PillSliderMath.formatCleanDecimal(v) }) }) } }, dismissButton = { TextButton({ showProfileDlg = false }) { Text("Cancel") } }, confirmButton = { Button({ onSaveBuyerProfile(aStr, bStr.toDoubleOrNull() ?: 0.0); onSaveBuyerContact(mStr, areaStr); showProfileDlg = false }) { Text("Save") } })
+        AlertDialog(onDismissRequest = { showProfileDlg = false }, title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Buyer Profile & Budget", "Buyer Profile & Budget")) }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(aStr, { aStr = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Buyer Alias (max 12 chars)", "Buyer Alias (max 12 chars)")) }, singleLine = true); OutlinedTextField(mStr, { mStr = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Mobile (10-digit, Optional)", "Mobile (10-digit, Optional)")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true); SmartSuggestTextField(areaStr, { areaStr = it }, "Area / Landmark", suggestions = remember(areaStr) { AutoSuggestCatalog.buildRanked(SuggestField.BUYER_AREA, query = areaStr) }); SmartSuggestTextField(bStr, { bStr = it }, "Monthly Budget ₹ (Optional)", suggestions = listOf("2000", "5000", "10000").map { SuggestChip("₹$it", it) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), forceShowControls = true, sliderSlot = { TenStopCapsuleSlider("Budget", bStr.toDoubleOrNull() ?: 0.0, 0.0, 25000.0, 500.0, 0.0, "₹", onValueCommitted = { v -> bStr = PillSliderMath.formatCleanDecimal(v) }) }) } }, dismissButton = { TextButton({ showProfileDlg = false }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) } }, confirmButton = { Button({ onSaveBuyerProfile(aStr, bStr.toDoubleOrNull() ?: 0.0); onSaveBuyerContact(mStr, areaStr); showProfileDlg = false }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save", "Save")) } })
     }
 }

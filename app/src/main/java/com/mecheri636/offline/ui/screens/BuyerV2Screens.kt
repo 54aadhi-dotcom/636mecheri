@@ -51,11 +51,11 @@ import kotlinx.coroutines.flow.Flow
             if (savingsPaise > 0L) Text("Fresh (<48h) Savings: Save up to ${CatalogFilterEngine.formatRs(savingsPaise)}/$unit", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 Button({ pickOpen = true }, Modifier.weight(1f)) { Text("🔍 Pick Item (${allProducts.size})", fontSize = 12.sp) }
-                if (cheapest != null) { val cq = if (targetRs > 0.0) computeQty(targetRs, cheapest.pricePaise) else (if (unit == "kg") 500L else 1000L); FilledTonalButton({ if (cq > 0L) onAddFromCompare(cheapest.shopId, cheapest.productId, cq, cheapest.pricePaise) }) { Text("★ Cheapest", fontSize = 12.sp) } }
+                if (cheapest != null) { val cq = if (targetRs > 0.0) computeQty(targetRs, cheapest.pricePaise) else (if (unit == "kg") 500L else 1000L); FilledTonalButton({ if (cq > 0L) onAddFromCompare(cheapest.shopId, cheapest.productId, cq, cheapest.pricePaise) }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("★ Cheapest", "★ Cheapest"), fontSize = 12.sp) } }
             }
-            OutlinedTextField(targetRsStr, { targetRsStr = it }, label = { Text("Budget ₹ for Weight Calc (e.g. ₹20)") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(targetRsStr, { targetRsStr = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Budget ₹ for Weight Calc (e.g. ₹20)", "Budget ₹ for Weight Calc (e.g. ₹20)")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
         } } }
-        if (rows.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("No synced shop sells this item yet. Scan Shop QR first.", Modifier.padding(14.dp)) } }
+        if (rows.isEmpty()) item { Card(Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("No synced shop sells this item yet. Scan Shop QR first.", "No synced shop sells this item yet. Scan Shop QR first."), Modifier.padding(14.dp)) } }
         else items(rows, key = { "${it.shopId}_${it.productId}" }) { r ->
             val isFresh = (now - r.lastSyncedAt) <= SAVINGS_FRESHNESS_MAX_MS; val isBest = cheapest?.shopId == r.shopId
             val qM = if (targetRs > 0.0 && r.pricePaise > 0L) computeQty(targetRs, r.pricePaise) else 0L
@@ -65,12 +65,12 @@ import kotlinx.coroutines.flow.Flow
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(if (isBest) "★ ${r.shopName}" else r.shopName, fontWeight = FontWeight.Bold); Text("${CatalogFilterEngine.formatRs(r.pricePaise)}/$unit", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
                     Text("Grade ${r.qualityGrade} • $st • ${if (isFresh) "Fresh <48h" else ">48h Old"}", style = MaterialTheme.typography.bodySmall)
                     if (qM > 0L) Text("₹$targetRsStr → ${CatalogFilterEngine.formatQty(qM, unit)}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { if (qM > 0L && r.stockStatus > 0) Button({ onAddFromCompare(r.shopId, r.productId, qM, r.pricePaise) }) { Text("+ Cart (${CatalogFilterEngine.formatQty(qM, unit)})") }; OutlinedButton({ onSelectShop(r.shopId) }) { Text("Open Shop") } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { if (qM > 0L && r.stockStatus > 0) Button({ onAddFromCompare(r.shopId, r.productId, qM, r.pricePaise) }) { Text("+ Cart (${CatalogFilterEngine.formatQty(qM, unit)})") }; OutlinedButton({ onSelectShop(r.shopId) }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Open Shop", "Open Shop")) } }
                 }
             }
         }
     }
-    if (pickOpen) BuyerCartPickerDialog(if (isTamil) "ஒப்பிட பொருள் தேர்வு" else "Pick Product to Compare", allProducts, scores, isTamil, { it -> selId = it.productId }, { pickOpen = false })
+    if (pickOpen) BuyerCartPickerDialog(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biAuto("Pick Product to Compare", "ஒப்பிட பொருள் தேர்வு"), allProducts, scores, isTamil, { it -> selId = it.productId }, { pickOpen = false })
 }
 @Composable
 private fun BatterySosRelayPanel(
@@ -85,8 +85,8 @@ private fun BatterySosRelayPanel(
     LazyColumn(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Battery-SOS Emergency QR Relay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Phone low battery? Hand off Cart or Shop offline via QR.", style = MaterialTheme.typography.bodySmall)
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Battery-SOS Emergency QR Relay", "Battery-SOS Emergency QR Relay"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Phone low battery? Hand off Cart or Shop offline via QR.", "Phone low battery? Hand off Cart or Shop offline via QR."), style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("B1" to "B1 Cart", "X1" to "X1 Fast-25", "X1_FULL" to "X1 Full Board", "X3" to "X3 Sync").forEach { (k, l) -> FilterChip(kind == k, { kind = k }, { Text(l) }) }
                 }
@@ -99,14 +99,14 @@ private fun BatterySosRelayPanel(
                 com.mecheri636.offline.qr.MultiFrameQrBox(frames, "SOS QR", 230.dp, { p -> "SOS $kind (${p.length}B)" }, { c, t -> "SOS $kind $c/$t" }, 512, 10.dp)
             }
         }
-        item { Button(onClick = onScanSosQr, modifier = Modifier.fillMaxWidth()) { Text("Scan Incoming SOS QR (X1 / B1 / X3)") } }
+        item { Button(onClick = onScanSosQr, modifier = Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Scan Incoming SOS QR (X1 / B1 / X3)", "Scan Incoming SOS QR (X1 / B1 / X3)")) } }
         lastSos?.let { s ->
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                             Text("Last SOS: ${s.kind} (${s.relaySessionId})", fontWeight = FontWeight.Bold)
-                            TextButton(onClick = onClearSos) { Text("Clear") }
+                            TextButton(onClick = onClearSos) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Clear", "Clear")) }
                         }
                         Text("Shop: ${s.shopName} (${s.shopId})", style = MaterialTheme.typography.bodySmall)
                         Text(s.body.take(120), style = MaterialTheme.typography.bodySmall)

@@ -188,8 +188,8 @@ fun HardwareSurvivalDialog(
             ) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("180° Screen Flip", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("Avoid cracked lower touch", style = MaterialTheme.typography.bodySmall)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("180° Screen Flip", "180° Screen Flip"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Avoid cracked lower touch", "Avoid cracked lower touch"), style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = config.flip180, onCheckedChange = { onUpdateConfig(config.copy(flip180 = it)) })
                 }
@@ -209,22 +209,22 @@ fun HardwareSurvivalDialog(
 
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Edge Flash & Haptics (180ms)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("For broken speaker / loud market", style = MaterialTheme.typography.bodySmall)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Edge Flash & Haptics (180ms)", "Edge Flash & Haptics (180ms)"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("For broken speaker / loud market", "For broken speaker / loud market"), style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = config.edgeFlashEnabled, onCheckedChange = { onUpdateConfig(config.copy(edgeFlashEnabled = it)) })
                 }
                 OutlinedButton(
                     onClick = { EdgeFlashBus.emit(EdgeFlashType.PAID_GREEN) },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Test Green Edge Flash", fontSize = 12.sp) }
+                ) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Test Green Edge Flash", "Test Green Edge Flash"), fontSize = 12.sp) }
 
                 HorizontalDivider()
 
                 Button(
                     onClick = { onDismiss(); onEnableOledCurtain() },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("OLED Dim Curtain (Power Btn)", fontSize = 12.sp) }
+                ) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("OLED Dim Curtain (Power Btn)", "OLED Dim Curtain (Power Btn)"), fontSize = 12.sp) }
 
                 HorizontalDivider()
 
@@ -245,17 +245,17 @@ fun HardwareSurvivalDialog(
                             }
                         },
                         modifier = Modifier.weight(1f)
-                    ) { Text("1-SMS Owner", fontSize = 11.sp) }
+                    ) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("1-SMS Owner", "1-SMS Owner"), fontSize = 11.sp) }
                 }
                 OutlinedButton(
                     onClick = { onDismiss(); onOpenVaultBackup() },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Open Backup Vault (0% Net Tab)", fontSize = 11.sp) }
+                ) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Open Backup Vault (0% Net Tab)", "Open Backup Vault (0% Net Tab)"), fontSize = 11.sp) }
 
                 if (showSosQr && sosFrames.isNotEmpty()) {
                     MultiFrameQrBox(sosFrames, "SOS Shop QR", 190.dp, { "SOS X1 (${it.length}B)" }, { c, t -> "SOS $c/$t" }, 420, 8.dp)
                 } else if (showSosQr) {
-                    Text("Add 1+ priced item to build SOS Shop QR.", style = MaterialTheme.typography.bodySmall)
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Add 1+ priced item to build SOS Shop QR.", "Add 1+ priced item to build SOS Shop QR."), style = MaterialTheme.typography.bodySmall)
                 }
             }
         },

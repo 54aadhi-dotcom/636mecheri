@@ -83,7 +83,7 @@ fun AppLockGateScreen(
         ) {
             Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
-            Text("100% Offline Vault Lock", style = MaterialTheme.typography.bodySmall)
+            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("100% Offline Vault Lock", "100% Offline Vault Lock"), style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(16.dp))
             if (lockoutSec > 0) {
                 Text("Locked for ${lockoutSec}s", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
@@ -96,17 +96,17 @@ fun AppLockGateScreen(
                 OutlinedTextField(
                     value = recoveryInput,
                     onValueChange = { recoveryInput = it.uppercase() },
-                    label = { Text("Paper Recovery Code (636M-XXXX-XXXX)") },
+                    label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Paper Recovery Code (636M-XXXX-XXXX)", "Paper Recovery Code (636M-XXXX-XXXX)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = { showRecovery = false; errorMsg = null }) { Text("Back") }
+                    OutlinedButton(onClick = { showRecovery = false; errorMsg = null }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Back", "Back")) }
                     Button(onClick = {
                         if (lockManager.verifyRecoveryAndReset(recoveryInput)) onUnlocked()
                         else errorMsg = "Invalid recovery code"
-                    }) { Text("Reset Lock") }
+                    }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Reset Lock", "Reset Lock")) }
                 }
             } else if (lockoutSec == 0) {
                 when (config.type) {
@@ -125,14 +125,14 @@ fun AppLockGateScreen(
                         OutlinedTextField(
                             value = passInput,
                             onValueChange = { passInput = it },
-                            label = { Text("Passphrase") },
+                            label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Passphrase", "Passphrase")) },
                             visualTransformation = PasswordVisualTransformation(),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(12.dp))
                         Button(onClick = { if (passInput.length >= 4) submitSecret(passInput) }) {
-                            Text("Unlock")
+                            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Unlock", "Unlock"))
                         }
                     }
                     LockType.NONE -> LaunchedEffect(Unit) { onUnlocked() }
@@ -144,11 +144,11 @@ fun AppLockGateScreen(
                 if (config.biometricEnabled && lockManager.hasBiometricHardware() && lockoutSec == 0) {
                     FilledTonalButton(onClick = {
                         launchNativeFingerprint(context, title, "Touch sensor to unlock", onUnlocked) { errorMsg = it }
-                    }) { Text("Fingerprint") }
+                    }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Fingerprint", "Fingerprint")) }
                 }
                 if (!showRecovery) {
                     TextButton(onClick = { showRecovery = true; errorMsg = null }) {
-                        Text("Forgot? Recovery Code")
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Forgot? Recovery Code", "Forgot? Recovery Code"))
                     }
                 }
             }
@@ -197,7 +197,7 @@ fun PinKeypadBlock(
                 Text(digits[9], fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Button(onClick = onSubmit, enabled = pin.length >= 4, modifier = Modifier.size(64.dp), shape = CircleShape) {
-                Text("OK", fontSize = 13.sp)
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("OK", "OK"), fontSize = 13.sp)
             }
         }
     }
@@ -275,7 +275,7 @@ fun PatternLockGrid(
             drawCircle(if (active) primary else Color.Gray, radius = 10f, center = c)
         }
     }
-    Text("Draw pattern (min 4 dots)", style = MaterialTheme.typography.bodySmall)
+    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Draw pattern (min 4 dots)", "Draw pattern (min 4 dots)"), style = MaterialTheme.typography.bodySmall)
 }
 
 private fun launchNativeFingerprint(

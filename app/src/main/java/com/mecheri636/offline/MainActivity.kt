@@ -594,7 +594,7 @@ fun MecheriRootApp(
                                                     OfflineExportEngine.printPdfLocally(posterCtx, "636mecheri_Wall_Poster", pdfBytes)
                                                         .onFailure { err -> vm.showStatus("Poster PDF failed: ${err.message}") }
                                                 } else {
-                                                    vm.showStatus("Add 1+ priced item in Rates to create Wall Poster PDF.")
+                                                    vm.showStatus(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biAuto("Add 1+ priced item in Rates to create Wall Poster PDF.", "Add 1+ priced item in Rates to create Wall Poster PDF."))
                                                 }
                                             }
                                         )

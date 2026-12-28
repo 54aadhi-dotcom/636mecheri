@@ -141,17 +141,17 @@ fun OfflineAccountManagerDialog(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(mode == "LOGIN", { mode = "LOGIN"; pwStr = ""; err = "" }, { Text("Login") })
-                    FilterChip(mode == "REGISTER", { mode = "REGISTER"; idStr = ""; pwStr = ""; err = "" }, { Text("+ New ID") })
-                    if (activeAcc != null) FilterChip(mode == "EDIT", { mode = "EDIT"; pwStr = ""; err = "" }, { Text("Edit Profile") })
+                    FilterChip(mode == "LOGIN", { mode = "LOGIN"; pwStr = ""; err = "" }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Login", "Login")) })
+                    FilterChip(mode == "REGISTER", { mode = "REGISTER"; idStr = ""; pwStr = ""; err = "" }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("+ New ID", "+ New ID")) })
+                    if (activeAcc != null) FilterChip(mode == "EDIT", { mode = "EDIT"; pwStr = ""; err = "" }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Edit Profile", "Edit Profile")) })
                 }
-                OutlinedTextField(idStr, { idStr = it.replace("|", "") }, label = { Text("Login ID (e.g. karthik01)") }, enabled = mode != "EDIT", singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(idStr, { idStr = it.replace("|", "") }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Login ID (e.g. karthik01)", "Login ID (e.g. karthik01)")) }, enabled = mode != "EDIT", singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(pwStr, { pwStr = it }, label = { Text(if (mode == "EDIT") "Current Password / PIN" else "Password / PIN") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (mode == "EDIT") OutlinedTextField(newPwStr, { newPwStr = it }, label = { Text("New Password / PIN (Optional)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (mode == "EDIT") OutlinedTextField(newPwStr, { newPwStr = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("New Password / PIN (Optional)", "New Password / PIN (Optional)")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (mode != "LOGIN") {
                     OutlinedTextField(nmStr, { nmStr = it.replace("|", "") }, label = { Text(if (role == "BUYER") "Full Name / Alias" else "Shop / Staff Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(mbStr, { mbStr = it.filter(Char::isDigit).take(10); err = "" }, label = { Text("Unique 10-Digit Mobile (6-9...)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(arStr, { arStr = it.replace("|", "") }, label = { Text("Area / Landmark") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(mbStr, { mbStr = it.filter(Char::isDigit).take(10); err = "" }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Unique 10-Digit Mobile (6-9...)", "Unique 10-Digit Mobile (6-9...)")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(arStr, { arStr = it.replace("|", "") }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Area / Landmark", "Area / Landmark")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(exStr, { exStr = it.replace("|", "") }, label = { Text(if (role == "BUYER") "Monthly Budget ₹ (Optional)" else "Shop UPI ID (Optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 if (err.isNotEmpty()) Text(err, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -159,7 +159,7 @@ fun OfflineAccountManagerDialog(
                     OutlinedButton({
                         if (requireOwnerPinOnLogout && onVerifyOwnerPin != null) pendingLogoutAction = { performLogout() }
                         else performLogout()
-                    }) { Text("Log Out") }
+                    }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Log Out", "Log Out")) }
                     if (mode == "EDIT") TextButton({
                         val doDel: () -> Unit = {
                             store.delete(role, activeAcc.loginId)
@@ -170,7 +170,7 @@ fun OfflineAccountManagerDialog(
                         }
                         if (requireOwnerPinOnLogout && onVerifyOwnerPin != null) pendingLogoutAction = doDel
                         else doDel()
-                    }) { Text("Delete Account", color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                    }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Delete Account", "Delete Account"), color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                 }
             }
         },

@@ -83,8 +83,8 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
     val billPaise = remember(draftRows, eveningModeOn, catalogMap) { draftRows.sumOf(::effectiveRowPaise) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { Text("POS", fontWeight = FontWeight.Bold, fontSize = 15.sp); if (onSwitchCashierWithPin != null) OutlinedButton({ showShiftDlg = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("👤 $activeCashier", fontSize = 11.sp, maxLines = 1) } }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { FilledTonalButton({ showPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)) { Text("🔍 Pick All", fontSize = 11.sp) }; TextButton(onExitPos) { Text("← Catalog") } }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("POS", "POS"), fontWeight = FontWeight.Bold, fontSize = 15.sp); if (onSwitchCashierWithPin != null) OutlinedButton({ showShiftDlg = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text("👤 $activeCashier", fontSize = 11.sp, maxLines = 1) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { FilledTonalButton({ showPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔍 Pick All", "🔍 Pick All"), fontSize = 11.sp) }; TextButton(onExitPos) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("← Catalog", "← Catalog")) } }
         }
         PosSlotBar(activeSlot, slotCounts, eveningModeEnabled && eveningModeOn, clockDriftDetected, onSelectSlot, { if (eveningModeEnabled) onToggleEveningMode() }, { showMisc = true }, { if (buyerFlipViewEnabled) showFlipView = true }, draftRows.isNotEmpty() && buyerFlipViewEnabled, eveningModeEnabled, eveningDiscountPercent)
         if (onOpenBarcodeScanner != null || onRepeatLastBill != null) {
@@ -188,7 +188,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
                 }
             }
         }
-        Surface(tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Column { Text("Total (${draftRows.size} items)", style = MaterialTheme.typography.labelSmall); Text(CatalogFilterEngine.formatRs(billPaise), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ onClearSlot(activeSlot) }, enabled = draftRows.isNotEmpty()) { Text("Clear") }; Button({ if (slotExceeds.isNotEmpty()) showForceSellDialog = true else showCheckout = true }, enabled = draftRows.isNotEmpty() && billPaise > 0L) { Text(if (slotExceeds.isNotEmpty()) "⛔ Stock" else com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Pay", "பில்"), fontWeight = FontWeight.Bold) } } } }
+        Surface(tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Column { Text("Total (${draftRows.size} items)", style = MaterialTheme.typography.labelSmall); Text(CatalogFilterEngine.formatRs(billPaise), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ onClearSlot(activeSlot) }, enabled = draftRows.isNotEmpty()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Clear", "Clear")) }; Button({ if (slotExceeds.isNotEmpty()) showForceSellDialog = true else showCheckout = true }, enabled = draftRows.isNotEmpty() && billPaise > 0L) { Text(if (slotExceeds.isNotEmpty()) "⛔ Stock" else com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Pay", "பில்"), fontWeight = FontWeight.Bold) } } } }
     }
     if (showPicker) {
         var useAz by remember { mutableStateOf(!isTamil) }
@@ -200,7 +200,7 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
             Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Text(if (isTamil) "பொருள் தேர்வு" else "Pick POS Item", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Pick POS Item", "பொருள் தேர்வு"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             FilterChip(useAz, { useAz = !useAz }, { Text(if (useAz) "A-Z" else "அ-ன", fontSize = 10.sp) })
                             TextButton({ showPicker = false }, contentPadding = PaddingValues(0.dp)) { Text("✕") }
@@ -265,24 +265,24 @@ private val DAY_1_STAPLE_IDS = listOf(1, 3, 4, 5, 7, 11, 14, 28, 35, 61, 66, 77)
             title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("➕ Misc ₹", "➕ இதர ₹")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(mLabel, { mLabel = it }, label = { Text("Label (e.g. Bag / Carry)") }, singleLine = true)
-                    OutlinedTextField(mRs, { mRs = it }, label = { Text("Amount ₹") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(mLabel, { mLabel = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Label (e.g. Bag / Carry)", "Label (e.g. Bag / Carry)")) }, singleLine = true)
+                    OutlinedTextField(mRs, { mRs = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Amount ₹", "Amount ₹")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 }
             },
-            dismissButton = { TextButton({ showMisc = false }) { Text("Cancel") } },
+            dismissButton = { TextButton({ showMisc = false }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) } },
             confirmButton = {
-                Button({ val p = AccountingMath.safeRsToPaise(AccountingMath.safeParseDecimal(mRs) ?: 0.0); if (p > 0L) { onAddMiscItem(mLabel.trim().ifBlank { "இதர" }, p); PosSoundFeedback.beepAdd(); showMisc = false } }) { Text("Add") }
+                Button({ val p = AccountingMath.safeRsToPaise(AccountingMath.safeParseDecimal(mRs) ?: 0.0); if (p > 0L) { onAddMiscItem(mLabel.trim().ifBlank { "இதர" }, p); PosSoundFeedback.beepAdd(); showMisc = false } }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Add", "Add")) }
             }
         )
     }
-    if (showForceSellDialog) AlertDialog({ showForceSellDialog = false }, title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚠ Stock Shortfall", "⚠ இருப்பு குறைவு")) }, text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text("Open POS slots exceed logged stock:", style = MaterialTheme.typography.bodySmall); slotExceeds.forEach { (pr, chk) -> Text("• ${PanIndiaProduceNames.displayName(pr.productId, pr.nameEn, pr.nameTa)}: Short ${CatalogFilterEngine.formatQty(chk.shortfallMilli, pr.unit)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) }; Text("Reduce quantity or restock before billing.", style = MaterialTheme.typography.labelSmall) } }, confirmButton = { Button({ showForceSellDialog = false }) { Text("OK") } })
+    if (showForceSellDialog) AlertDialog({ showForceSellDialog = false }, title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚠ Stock Shortfall", "⚠ இருப்பு குறைவு")) }, text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Open POS slots exceed logged stock:", "Open POS slots exceed logged stock:"), style = MaterialTheme.typography.bodySmall); slotExceeds.forEach { (pr, chk) -> Text("• ${PanIndiaProduceNames.displayName(pr.productId, pr.nameEn, pr.nameTa)}: Short ${CatalogFilterEngine.formatQty(chk.shortfallMilli, pr.unit)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) }; Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Reduce quantity or restock before billing.", "Reduce quantity or restock before billing."), style = MaterialTheme.typography.labelSmall) } }, confirmButton = { Button({ showForceSellDialog = false }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("OK", "OK")) } })
     if (showCheckout) {
         PosCheckoutDialog(billPaise, customers, buildUpiQr, onAddUdhaarCustomer, { mode, cashP, upiP, custId, utr -> onCheckout(activeSlot, mode, cashP, upiP, custId, utr, eveningModeOn); showCheckout = false }, { showCheckout = false })
     }
     if (showRepeatDlg && onRepeatLastBill != null) {
         AlertDialog(
             onDismissRequest = { showRepeatDlg = false },
-            title = { Text("↻ Repeat Customer's Last Bill", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("↻ Repeat Customer's Last Bill", "↻ Repeat Customer's Last Bill"), fontWeight = FontWeight.Bold, fontSize = 15.sp) },
             text = {
                 LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     items(customers, key = { it.customerId }) { c ->

@@ -395,7 +395,7 @@ fun SimpleBuyerCartScreen(
                                     }
                                 }
                                 gradeTick++
-                            }, Modifier.fillMaxWidth()) { Text("✅ Auto-Fix & QR") }
+                            }, Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✅ Auto-Fix & QR", "✅ Auto-Fix & QR")) }
                         }
                     }
                 }
@@ -459,6 +459,7 @@ fun SimpleBuyerCartScreen(
                             isTamilMode = langCode.equals("ta", ignoreCase = true),
                             showShapeToggle = false,
                             tamilLabel = { catalogMap[it.productId]?.nameTa ?: "#${it.productId}" },
+                            displayLabel = { val p = catalogMap[it.productId]; if (p != null) com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode(langCode, p.productId, p.nameEn, p.nameTa) else "#${it.productId}" },
                             englishLabel = { catalogMap[it.productId]?.nameEn ?: "#${it.productId}" },
                             categoryCode = { catalogMap[it.productId]?.categoryCode ?: "CUSTOM" },
                             shapeCode = { catalogMap[it.productId]?.shapeCode ?: "ROUND" },
@@ -719,7 +720,7 @@ fun SimpleSellerPackAndPayHome(
             }
         }
         item {
-            Text("💵 ₹ Change", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("💵 ₹ Change", "💵 ₹ Change"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Spacer(Modifier.height(4.dp))
             ChangeReturnToolCard()
         }
@@ -735,18 +736,18 @@ fun SimpleTrustInfoDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("🛡️ 100% Offline • 0% Net", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+        title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🛡️ 100% Offline • 0% Net", "🛡️ 100% Offline • 0% Net"), fontWeight = FontWeight.Bold, fontSize = 15.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("636mecheri uses 0% Mobile Data, 0% Wi-Fi, and 0 cloud servers.", style = MaterialTheme.typography.bodySmall)
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("636mecheri uses 0% Mobile Data, 0% Wi-Fi, and 0 cloud servers.", "636mecheri uses 0% Mobile Data, 0% Wi-Fi, and 0 cloud servers."), style = MaterialTheme.typography.bodySmall)
                 if (report != null) {
                     Text(if (report.isManifestZeroNetwork) "PASS ✅ Zero Network Permissions" else "Check Manifest", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     Text(report.kernelSocketProofMessage, fontSize = 11.sp)
                 }
             }
         },
-        dismissButton = { TextButton(onReRun) { Text("Re-Check") } },
-        confirmButton = { Button(onDismiss) { Text("OK") } }
+        dismissButton = { TextButton(onReRun) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Re-Check", "Re-Check")) } },
+        confirmButton = { Button(onDismiss) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("OK", "OK")) } }
     )
 }
 

@@ -583,6 +583,7 @@ fun MultiViewCatalogBrowser(
         // Power tools (MozhiMuthal Wheel + A-Z Strip) stay cleanly hidden until user taps Tools
         AnimatedVisibility(visible = showAdvancedControls && items.isNotEmpty()) {
             Column(Modifier.fillMaxWidth()) {
+                val wheelDispLang = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code
                 MozhiMuthalWheelPanel(
                     items,
                     LocalIndiaLang.current.code == "ta",
@@ -599,7 +600,8 @@ fun MultiViewCatalogBrowser(
                     if (role == UserRole.SELLER) "sellerWheelExpanded" else "buyerWheelExpanded",
                     false,
                     onStatusToast
-                )
+                ,
+                    displayLabel = { com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode(wheelDispLang, it.productId, it.nameEn, it.nameTa) })
                 Row(
                     Modifier
                         .fillMaxWidth()

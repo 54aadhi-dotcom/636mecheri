@@ -125,7 +125,7 @@ object PanIndiaUnitStrings {
     @Composable
     fun quickTextOrFallback(enKey: String, taFallback: String): String {
         val code = LocalIndiaLang.current.code
-        return quickLabelOrNull(enKey, code) ?: PanIndiaStrings.bi(enKey, taFallback, code)
+        return quickLabelOrNull(enKey, code) ?: PanIndiaStrings.biText(enKey, taFallback)
     }
 
     fun dpadTag(slot: String, langCode: String?): String {

@@ -46,7 +46,7 @@ fun SellerShopSetupCard(existing: SellerProfileEntity?, onSave: (String, String,
             OutlinedTextField(name, { name = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Shop Name", "கடை பெயர்")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             SmartSuggestTextField(area, { area = it }, com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Area", "பகுதி"), suggestions = remember(area) { AutoSuggestCatalog.buildRanked(SuggestField.SHOP_AREA, query = area) })
             SmartSuggestTextField(upi, { upi = it }, "Shop UPI ID (Optional, e.g. shop@okaxis)", suggestions = remember { AutoSuggestCatalog.buildRanked(SuggestField.UPI_HANDLE) }, onPickSuggestion = { c -> upi = AutoSuggestCatalog.applyUpiHandle(upi, c.value) })
-            OutlinedTextField(payee, { payee = it }, label = { Text("UPI Payee Name (Optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(payee, { payee = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("UPI Payee Name (Optional)", "UPI Payee Name (Optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Button(onClick = { val st = com.mecheri636.offline.ui.catalog.ShopTypeRegistry.encodeCodes(selectedTypes); if (onSaveWithType != null) onSaveWithType(name, area, upi, payee, st) else onSave(name, area, upi, payee) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                 Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save Shop (100% Offline)", "கடையைச் சேமி (100% Offline)"))
             }
@@ -319,6 +319,7 @@ fun SellerCounterPackingScreen(
                         isTamilMode = langCode.equals("ta", ignoreCase = true),
                         showShapeToggle = false,
                         tamilLabel = { it.nameTa.substringBefore(" • ") },
+                        displayLabel = { com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode(langCode, it.productId, it.nameEn, it.nameTa).substringBefore(" • ") },
                         englishLabel = { it.nameEn.substringBefore(" • ") },
                         categoryCode = { itemMetaMap[it.productId]?.categoryCode ?: "CUSTOM" },
                         shapeCode = { itemMetaMap[it.productId]?.shapeCode ?: "ROUND" },
@@ -535,9 +536,9 @@ fun SellerBusinessOpsScreen(
         if (openMod == "EXP") item {
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("MANDI", "AUTO", "BAGS", "RENT").forEach { t -> FilterChip(expType == t, { expType = t }, { Text(t, fontSize = 11.sp) }) } }
-                OutlinedTextField(expAmt, { expAmt = it }, label = { Text("Amount ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(expAmt, { expAmt = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Amount ₹", "Amount ₹")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
                 SmartSuggestTextField(expNote, { expNote = it }, com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Note", "குறிப்பு"), suggestions = remember(expNote) { AutoSuggestCatalog.buildRanked(SuggestField.EXPENSE_NOTE, query = expNote) })
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(expCash, { expCash = true }, { Text("💵 Cash") }); FilterChip(!expCash, { expCash = false }, { Text("📱 UPI") }) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { FilterChip(expCash, { expCash = true }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("💵 Cash", "💵 Cash")) }); FilterChip(!expCash, { expCash = false }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("📱 UPI", "📱 UPI")) }) }
                 Button({ expAmt.toDoubleOrNull()?.let { onAddExpense(expType, it, expNote, expCash); expAmt = ""; expNote = "" } }, Modifier.fillMaxWidth()) { Text("✅ ${L.save}") }
                 recentExpenses.take(6).forEach { e -> Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteExpense(e.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("${e.expenseType}: ${CatalogFilterEngine.formatRs(e.amountPaise)}${if (e.note.isNotBlank()) " (${e.note})" else ""}", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editExp = e }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 34.dp)) { Text("✎") }; TextButton({ onDeleteExpense(e.id) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 34.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }
             } }
@@ -545,7 +546,7 @@ fun SellerBusinessOpsScreen(
         if (openMod == "WASTE") item {
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton({ pickFor = "WASTE" }, Modifier.fillMaxWidth()) { Text("📦 $pLbl (${enabledItems.size})") }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(wQty, { wQty = it }, label = { Text("Spoiled Qty") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(wLoss, { wLoss = it }, label = { Text("Loss ₹") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(wQty, { wQty = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Spoiled Qty", "Spoiled Qty")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(wLoss, { wLoss = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Loss ₹", "Loss ₹")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) }
                 Button({ val q = wQty.toDoubleOrNull() ?: 0.0; val l = wLoss.toDoubleOrNull() ?: 0.0; if (q > 0 || l > 0) { onAddWaste(selId, q, l, "Spoiled"); wQty = ""; wLoss = "" } }, Modifier.fillMaxWidth()) { Text("✅ ${L.save}") }
                 recentWaste.take(6).forEach { w -> val nm = itemMap[w.productId]?.nameTa ?: "#${w.productId}"; Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteWaste(w.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("$nm: ${w.wastedQtyMilli / 1000.0} (${CatalogFilterEngine.formatRs(w.lossPaise)})", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editW = w }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 34.dp)) { Text("✎") }; TextButton({ onDeleteWaste(w.id) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 34.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }
             } }
@@ -553,13 +554,13 @@ fun SellerBusinessOpsScreen(
         if (openMod == "IN") item {
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton({ pickFor = "INWARD" }, Modifier.fillMaxWidth()) { Text("📦 $pLbl (${enabledItems.size})") }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(inQty, { inQty = it }, label = { Text("Added Qty") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(inCost, { inCost = it }, label = { Text("Cost ₹/unit") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { OutlinedTextField(inQty, { inQty = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Added Qty", "Added Qty")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)); OutlinedTextField(inCost, { inCost = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cost ₹/unit", "Cost ₹/unit")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f)) }
                 Button({ val q = inQty.toDoubleOrNull() ?: 0.0; val c = inCost.toDoubleOrNull() ?: 0.0; if (q > 0) { onAddStockInward(selId, q, c, "Mandi"); inQty = ""; inCost = "" } }, Modifier.fillMaxWidth()) { Text("✅ ${L.save}") }
                 inwardRows.forEach { st -> val nm = itemMap[st.productId]?.nameTa ?: "#${st.productId}"; Row(Modifier.fillMaxWidth().safeEdgeSwipeActions(onSwipeLeft = { onDeleteStockInward(st.id) }).padding(vertical = 2.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text("$nm: +${st.deltaMilli / 1000.0} @ ${CatalogFilterEngine.formatRs(st.unitCostPaise)}", fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton({ editIn = st }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 34.dp)) { Text("✎") }; TextButton({ onDeleteStockInward(st.id) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.defaultMinSize(minHeight = 34.dp)) { Text("✕", color = MaterialTheme.colorScheme.error) } } }
             } }
         }
     }
-    if (pickFor != null) SellerOpsItemPickerDialog(if (isTamil) "பொருள் தேர்வு" else "Pick Product", enabledItems, sellerScores, isTamil, { prodId = it.productId }, { pickFor = null })
+    if (pickFor != null) SellerOpsItemPickerDialog(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biAuto("Pick Product", "பொருள் தேர்வு"), enabledItems, sellerScores, isTamil, { prodId = it.productId }, { pickFor = null })
     editExp?.let { e -> EditExpenseDialog(e, { t, r, n -> onEditExpense(e.id, t, r, n) }, { onDeleteExpense(e.id) }) { editExp = null } }
     editW?.let { w -> EditWasteDialog(w, itemMap[w.productId]?.nameTa ?: "#${w.productId}", { q, l, r -> onEditWaste(w.id, q, l, r) }, { onDeleteWaste(w.id) }) { editW = null } }
     editIn?.let { st -> EditStockInwardDialog(st, itemMap[st.productId]?.nameTa ?: "#${st.productId}", { q, c, n -> onEditStockInward(st.id, q, c, n) }, { onDeleteStockInward(st.id) }) { editIn = null } }

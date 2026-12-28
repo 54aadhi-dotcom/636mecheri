@@ -139,7 +139,7 @@ fun TapToExplainDialog(onDismiss: () -> Unit) {
         Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 580.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("🔊👁️ Tap Any Symbol / தொட்டு கேளுங்கள்", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔊👁️ Tap Any Symbol / தொட்டு கேளுங்கள்", "🔊👁️ Tap Any Symbol / தொட்டு கேளுங்கள்"), fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
                     TextButton(onDismiss) { Text("✕") }
                 }
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {

@@ -465,7 +465,14 @@ fun OfflineQrScannerScreen(
                     FilterChip(
                         selected = activeLens.key == l.key,
                         onClick = { activeLensKey = l.key; zoomVal = l.targetZoom; isPaused = false; touchActivity() },
-                        label = { Text(l.label, fontSize = 11.sp) }
+                        label = {
+                            val dispLens = when {
+                                l.label.equals("Front", ignoreCase = true) -> com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Front", "முன்பக்கம்")
+                                l.label.equals("Macro", ignoreCase = true) -> com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Macro", "மேக்ரோ")
+                                else -> l.label.replace("x", "×")
+                            }
+                            Text(dispLens, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
                     )
                 }
                 FilterChip(
@@ -549,7 +556,7 @@ fun OfflineQrScannerScreen(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp)
                 ) {
-                    Text(statusMsg, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall)
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText(statusMsg, statusMsg), modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -559,7 +566,7 @@ fun OfflineQrScannerScreen(
                 Text(if (activeLens.isFront) (if (torchOn) "💡 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Ring ON", "ரிங் ஆன்") else "💡 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Ring", "ரிங்")) else (if (torchOn) "🔦 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Torch ON", "டார்ச் ஆன்") else "🔦 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Torch", "டார்ச்")), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             OutlinedButton({ zoomVal = if (zoomVal < 1.7f) 2.0f else if (zoomVal < 2.4f) 2.5f else 1.0f; touchActivity() }, Modifier.weight(1f)) {
-                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Zoom", "ஜூம்") + " ${"%.1f".format(zoomVal)}x", fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Zoom", "ஜூம்") + " ${"%.1f".format(zoomVal)}×", fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             OutlinedButton({ showManual = !showManual; touchActivity() }, Modifier.weight(1f)) {
                 Text(if (showManual) com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Hide", "மறை") else com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Paste", "ஒட்டு"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

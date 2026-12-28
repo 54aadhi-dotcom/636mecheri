@@ -273,7 +273,7 @@ fun RuralLegalAndPrivacyStatusSheet(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
-                                            text = if (isTamil) "இல்லை (ரத்து)" else "No, Cancel",
+                                            text = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biAuto("No, Cancel", "இல்லை (ரத்து)"),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = RuralColors.TextPrimary
@@ -294,7 +294,7 @@ fun RuralLegalAndPrivacyStatusSheet(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
-                                            text = if (isTamil) "ஆம், அழி" else "Yes, Erase All",
+                                            text = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biAuto("Yes, Erase All", "ஆம், அழி"),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = RuralColors.TextOnDark

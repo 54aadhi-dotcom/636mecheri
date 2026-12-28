@@ -94,7 +94,7 @@ fun AdminControlPanelScreen(
                             FilterChip(config.preset == p, { onApplyPreset(p) }, { Text("${idx + 1}${p.labelEn}", fontSize = 10.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
                         }
                     }
-                    OutlinedTextField(settingSearch, { settingSearch = it }, placeholder = { Text("🔍 Search Admin Settings...", fontSize = 12.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(settingSearch, { settingSearch = it }, placeholder = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔍 Search Admin Settings...", "🔍 Search Admin Settings..."), fontSize = 12.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -102,18 +102,18 @@ fun AdminControlPanelScreen(
         // Subfolder B: Billing, POS & Features (A-Z toggles)
         if (matchSec("billing pos features audio evening flip kooru morning sound strict stock tare udhaar")) item {
             val isOpen = secOverride["B"] ?: (q.isNotEmpty() || openSec == "B")
-            CompactSubfolderHeader("B • Billing, POS & Features", "9", config.preset.labelEn, isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("B" to !isOpen) else openSec = if (openSec == "B") null else "B" })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("B • Billing, POS & Features", "B • Billing, POS & Features"), "9", config.preset.labelEn, isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("B" to !isOpen) else openSec = if (openSec == "B") null else "B" })
             if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FeatureToggleRow("🔊 Audio Beep / பீப் ஒலி", config.soundFeedbackEnabled) { v -> onUpdateConfig { it.copy(soundFeedbackEnabled = v) } }
-                    FeatureToggleRow("🌙 Evening % / மாலை தள்ளுபடி", config.eveningModeEnabled) { v -> onUpdateConfig { it.copy(eveningModeEnabled = v) } }
-                    FeatureToggleRow("🖥️ Giant Buyer Bill / பெரிய பில்", config.buyerFlipViewEnabled) { v -> onUpdateConfig { it.copy(buyerFlipViewEnabled = v) } }
-                    FeatureToggleRow("🧺 Kooru / கூறு (1-Tap ₹→g)", config.kooruButtonsEnabled) { v -> onUpdateConfig { it.copy(kooruButtonsEnabled = v) } }
-                    FeatureToggleRow("☀️ Morning Rate / காலை விலை", config.morningRateSweepEnabled) { v -> onUpdateConfig { it.copy(morningRateSweepEnabled = v) } }
-                    FeatureToggleRow("✋ Strict Stock / இருப்பு எச்சரிக்கை", strictStockMode, onToggleStrictStockMode)
-                    FeatureToggleRow("📒 Udhaar Ledger / கடன் கணக்கு", config.udhaarLedgerEnabled) { v -> onUpdateConfig { it.copy(udhaarLedgerEnabled = v) } }
-                    FeatureToggleRow("🥣 Vessel Tare / பாத்திர எடை", config.tareWeightEnabled) { v -> onUpdateConfig { it.copy(tareWeightEnabled = v) } }
-                    FeatureToggleRow("⚡ Walk-In POS / நேரடி பில்", config.walkInPosEnabled) { v -> onUpdateConfig { it.copy(walkInPosEnabled = v) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔊 Audio Beep / பீப் ஒலி", "🔊 Audio Beep / பீப் ஒலி"), config.soundFeedbackEnabled) { v -> onUpdateConfig { it.copy(soundFeedbackEnabled = v) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🌙 Evening % / மாலை தள்ளுபடி", "🌙 Evening % / மாலை தள்ளுபடி"), config.eveningModeEnabled) { v -> onUpdateConfig { it.copy(eveningModeEnabled = v) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🖥️ Giant Buyer Bill / பெரிய பில்", "🖥️ Giant Buyer Bill / பெரிய பில்"), config.buyerFlipViewEnabled) { v -> onUpdateConfig { it.copy(buyerFlipViewEnabled = v) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🧺 Kooru / கூறு (1-Tap ₹→g)", "🧺 Kooru / கூறு (1-Tap ₹→g)"), config.kooruButtonsEnabled) { v -> onUpdateConfig { it.copy(kooruButtonsEnabled = v) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("☀️ Morning Rate / காலை விலை", "☀️ Morning Rate / காலை விலை"), config.morningRateSweepEnabled) { v -> onUpdateConfig { it.copy(morningRateSweepEnabled = v) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("✋ Strict Stock / இருப்பு எச்சரிக்கை", "✋ Strict Stock / இருப்பு எச்சரிக்கை"), strictStockMode, onToggleStrictStockMode)
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("📒 Udhaar Ledger / கடன் கணக்கு", "📒 Udhaar Ledger / கடன் கணக்கு"), config.udhaarLedgerEnabled) { v -> onUpdateConfig { it.copy(udhaarLedgerEnabled = v) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🥣 Vessel Tare / பாத்திர எடை", "🥣 Vessel Tare / பாத்திர எடை"), config.tareWeightEnabled) { v -> onUpdateConfig { it.copy(tareWeightEnabled = v) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚡ Walk-In POS / நேரடி பில்", "⚡ Walk-In POS / நேரடி பில்"), config.walkInPosEnabled) { v -> onUpdateConfig { it.copy(walkInPosEnabled = v) } }
                 }
             }
         }
@@ -121,18 +121,18 @@ fun AdminControlPanelScreen(
         // Subfolder C: Collection Bata & Staff Plugins
         if (matchSec("collection bata staff commission gst udhaar pin plugin payroll")) item {
             val isOpen = secOverride["C"] ?: (q.isNotEmpty() || openSec == "C")
-            CompactSubfolderHeader("C • Collection Bata & Staff Plugin", if (bataConfig.enabled) "ON" else "OFF", "${bataConfig.basePct}%", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("C" to !isOpen) else openSec = if (openSec == "C") null else "C" })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("C • Collection Bata & Staff Plugin", "C • Collection Bata & Staff Plugin"), if (bataConfig.enabled) "ON" else "OFF", "${bataConfig.basePct}%", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("C" to !isOpen) else openSec = if (openSec == "C") null else "C" })
             if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FeatureToggleRow("🏆 Collection Bata Commission", bataConfig.enabled) { on -> onUpdateBataConfig { it.copy(enabled = on) } }
-                    FeatureToggleRow("🛡️ Exclude Unpaid Udhaar from Bata", bataConfig.excludeUnpaidUdhaar) { on -> onUpdateBataConfig { it.copy(excludeUnpaidUdhaar = on) } }
-                    FeatureToggleRow("👑 Exclude Owner from Bata Payroll", bataConfig.excludeOwnerFromPayroll) { on -> onUpdateBataConfig { it.copy(excludeOwnerFromPayroll = on) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🏆 Collection Bata Commission", "🏆 Collection Bata Commission"), bataConfig.enabled) { on -> onUpdateBataConfig { it.copy(enabled = on) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🛡️ Exclude Unpaid Udhaar from Bata", "🛡️ Exclude Unpaid Udhaar from Bata"), bataConfig.excludeUnpaidUdhaar) { on -> onUpdateBataConfig { it.copy(excludeUnpaidUdhaar = on) } }
+                    FeatureToggleRow(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("👑 Exclude Owner from Bata Payroll", "👑 Exclude Owner from Bata Payroll"), bataConfig.excludeOwnerFromPayroll) { on -> onUpdateBataConfig { it.copy(excludeOwnerFromPayroll = on) } }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf(0.0, 5.0, 12.0, 18.0).forEach { g ->
                             FilterChip(bataConfig.taxGstPct == g, { onUpdateBataConfig { it.copy(taxGstPct = g) } }, { Text("GST ${g.toInt()}%", fontSize = 10.sp) })
                         }
                     }
-                    Text("Set Owner/Staff PINs, per-product Bata %, and view Leakage/Hourly Radar in Profit → 4 Reports → Staff.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Set Owner/Staff PINs, per-product Bata %, and view Leakage/Hourly Radar in Profit → 4 Reports → Staff.", "Set Owner/Staff PINs, per-product Bata %, and view Leakage/Hourly Radar in Profit → 4 Reports → Staff."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -140,17 +140,17 @@ fun AdminControlPanelScreen(
         // Subfolder I: Items (Custom #10001+ A-Z)
         if (matchSec("items custom product add edit archive")) item {
             val isOpen = secOverride["I"] ?: (q.isNotEmpty() || openSec == "I")
-            CompactSubfolderHeader("I • Items (Custom A–Z)", "${customItems.size}", "", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("I" to !isOpen) else openSec = if (openSec == "I") null else "I" })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("I • Items (Custom A–Z)", "I • Items (Custom A–Z)"), "${customItems.size}", "", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("I" to !isOpen) else openSec = if (openSec == "I") null else "I" })
             if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(cNameEn, { cNameEn = it }, label = { Text("Name (English)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(cNameEn, { cNameEn = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Name (English)", "Name (English)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(cNameTa, { cNameTa = it }, label = { Text("தமிழ் பெயர்") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("kg", "L", "pc", "bn").forEach { u -> FilterChip(cUnit == u, { cUnit = u }, { Text(u, fontSize = 11.sp) }) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(cSell, { cSell = it }, label = { Text("Sell ₹") }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(cCost, { cCost = it }, label = { Text("Cost ₹") }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(cSell, { cSell = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Sell ₹", "Sell ₹")) }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(cCost, { cCost = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cost ₹", "Cost ₹")) }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.weight(1f))
                     }
                     Button({
                         if (cNameEn.isNotBlank()) {
@@ -175,13 +175,13 @@ fun AdminControlPanelScreen(
         // Subfolder P: Presets (Evening % & Tare g)
         if (matchSec("presets evening discount tare grams")) item {
             val isOpen = secOverride["P"] ?: (q.isNotEmpty() || openSec == "P")
-            CompactSubfolderHeader("P • Presets (Evening & Tare)", "${config.eveningDiscountPercent}%", "${config.tarePreset1Grams}/${config.tarePreset2Grams}g", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("P" to !isOpen) else openSec = if (openSec == "P") null else "P" })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("P • Presets (Evening & Tare)", "P • Presets (Evening & Tare)"), "${config.eveningDiscountPercent}%", "${config.tarePreset1Grams}/${config.tarePreset2Grams}g", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("P" to !isOpen) else openSec = if (openSec == "P") null else "P" })
             if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(evePct, { evePct = it.filter(Char::isDigit).take(2) }, label = { Text("Eve %") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(t1, { t1 = it.filter(Char::isDigit).take(4) }, label = { Text("Tare1 g") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(t2, { t2 = it.filter(Char::isDigit).take(4) }, label = { Text("Tare2 g") }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(evePct, { evePct = it.filter(Char::isDigit).take(2) }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Eve %", "Eve %")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(t1, { t1 = it.filter(Char::isDigit).take(4) }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Tare1 g", "Tare1 g")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(t2, { t2 = it.filter(Char::isDigit).take(4) }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Tare2 g", "Tare2 g")) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.weight(1f))
                     }
                     Button({
                         onUpdateConfig {
@@ -199,7 +199,7 @@ fun AdminControlPanelScreen(
         // Subfolder R: Reports, Print & Export
         if (matchSec("reports print export pdf csv poster qr thermal a4")) item {
             val isOpen = secOverride["R"] ?: (q.isNotEmpty() || openSec == "R")
-            CompactSubfolderHeader("R • Reports, Print & Export", paper.name, "PDF/CSV", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("R" to !isOpen) else openSec = if (openSec == "R") null else "R" })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("R • Reports, Print & Export", "R • Reports, Print & Export"), paper.name, "PDF/CSV", isOpen, { if (q.isNotEmpty()) secOverride = secOverride + ("R" to !isOpen) else openSec = if (openSec == "R") null else "R" })
             if (isOpen) Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -209,23 +209,23 @@ fun AdminControlPanelScreen(
                         Button({
                             val bytes = buildDailyPdf(paper)
                             exportMsg = OfflineExportEngine.printPdfLocally(ctx, "636mecheri-report", bytes).fold({ "Print opened (${paper.label})" }, { "Error: ${it.message}" })
-                        }, Modifier.weight(1f)) { Text("🖨️ Report", fontSize = 12.sp) }
+                        }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🖨️ Report", "🖨️ Report"), fontSize = 12.sp) }
                         OutlinedButton({
                             pendingBytes = buildDailyPdf(paper)
                             AppLockManager(ctx).markExternalAppSwitch()
                             saveDocLauncher.launch(OfflineExportEngine.createLocalOnlySaveIntent("application/pdf", "636mecheri-report-${paper.name}.pdf"))
-                        }, Modifier.weight(1f)) { Text("📄 PDF", fontSize = 12.sp) }
+                        }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("📄 PDF", "📄 PDF"), fontSize = 12.sp) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton({
                             val bytes = buildQrPosterPdf(paper)
                             exportMsg = if (bytes == null) "Add 1+ priced item first." else OfflineExportEngine.printPdfLocally(ctx, "636mecheri-qr-poster", bytes).fold({ "QR Poster opened" }, { "Error: ${it.message}" })
-                        }, Modifier.weight(1f)) { Text("📲 Poster", fontSize = 12.sp) }
+                        }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("📲 Poster", "📲 Poster"), fontSize = 12.sp) }
                         OutlinedButton({
                             pendingBytes = buildSalesCsv()
                             AppLockManager(ctx).markExternalAppSwitch()
                             saveDocLauncher.launch(OfflineExportEngine.createLocalOnlySaveIntent("text/csv", "636mecheri-sales.csv"))
-                        }, Modifier.weight(1f)) { Text("📊 CSV", fontSize = 12.sp) }
+                        }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("📊 CSV", "📊 CSV"), fontSize = 12.sp) }
                     }
                     exportMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 }

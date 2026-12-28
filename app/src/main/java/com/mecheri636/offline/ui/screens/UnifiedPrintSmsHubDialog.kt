@@ -82,10 +82,10 @@ fun UnifiedPrintSmsHubDialog(
         Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 8.dp, modifier = Modifier.fillMaxWidth(0.95f).heightIn(max = 640.dp)) {
             Column(Modifier.padding(14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("Print, PDF & Zero-Perm SMS Hub", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Print, PDF & Zero-Perm SMS Hub", "Print, PDF & Zero-Perm SMS Hub"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     TextButton(onDismiss) { Text("Close") }
                 }
-                OutlinedTextField(phone, { phone = it }, label = { Text("Phone (Optional for SMS / Dial)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(phone, { phone = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Phone (Optional for SMS / Dial)", "Phone (Optional for SMS / Dial)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("RECEIPT" to "Receipt", "UDHAAR_DUE" to "Udhaar+", "UDHAAR_REPAY" to "Repay-", "Z_REPORT" to "Z-Report", "TOP_RATES" to "Rates", "ORDER_READY" to "Ready", "LOW_STOCK" to "Mandi").forEach { (k, l) ->
                         FilterChip(workflow == k, { workflow = k }, { Text(l, fontSize = 11.sp) })
@@ -101,13 +101,13 @@ fun UnifiedPrintSmsHubDialog(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button({ ZeroPermShareLauncher.openSms(ctx, phone, smsText) }, Modifier.weight(1f), contentPadding = PaddingValues(6.dp)) { Text("SMS", fontSize = 11.sp) }
-                    FilledTonalButton({ ZeroPermShareLauncher.shareText(ctx, shopName, smsText) }, Modifier.weight(1f), contentPadding = PaddingValues(6.dp)) { Text("Share", fontSize = 11.sp) }
-                    OutlinedButton({ ZeroPermShareLauncher.copy(ctx, shopName, smsText) }, Modifier.weight(1f), contentPadding = PaddingValues(6.dp)) { Text("Copy", fontSize = 11.sp) }
-                    OutlinedButton({ ZeroPermShareLauncher.dial(ctx, phone) }, Modifier.weight(1f), contentPadding = PaddingValues(6.dp)) { Text("Dial", fontSize = 11.sp) }
+                    Button({ ZeroPermShareLauncher.openSms(ctx, phone, smsText) }, Modifier.weight(1f), contentPadding = PaddingValues(6.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("SMS", "SMS"), fontSize = 11.sp) }
+                    FilledTonalButton({ ZeroPermShareLauncher.shareText(ctx, shopName, smsText) }, Modifier.weight(1f), contentPadding = PaddingValues(6.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Share", "Share"), fontSize = 11.sp) }
+                    OutlinedButton({ ZeroPermShareLauncher.copy(ctx, shopName, smsText) }, Modifier.weight(1f), contentPadding = PaddingValues(6.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Copy", "Copy"), fontSize = 11.sp) }
+                    OutlinedButton({ ZeroPermShareLauncher.dial(ctx, phone) }, Modifier.weight(1f), contentPadding = PaddingValues(6.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Dial", "Dial"), fontSize = 11.sp) }
                 }
                 HorizontalDivider()
-                Text("Offline Print / PDF / HTML (0 Permissions)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Offline Print / PDF / HTML (0 Permissions)", "Offline Print / PDF / HTML (0 Permissions)"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("RECEIPT" to "Receipt", "Z_REPORT" to "Z-Report", "UDHAAR_PASSBOOK" to "Passbook", "RATE_POSTER" to "Poster", "SHELF_TAGS" to "Tags", "RECOVERY_SHEET" to "Recovery").forEach { (k, l) ->
                         FilterChip(tpl == k, { tpl = k }, { Text(l, fontSize = 11.sp) })
@@ -115,14 +115,14 @@ fun UnifiedPrintSmsHubDialog(
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ExportPaperSize.values().forEach { p -> FilterChip(paper == p, { paper = p }, { Text(p.label, fontSize = 11.sp) }) }
-                    FilterChip(inkBw, { inkBw = !inkBw }, { Text("Ink-Saver B&W", fontSize = 11.sp) })
+                    FilterChip(inkBw, { inkBw = !inkBw }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Ink-Saver B&W", "Ink-Saver B&W"), fontSize = 11.sp) })
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ ZeroPermShareLauncher.printPdf(ctx, "${shopName}_$tpl", printBody, paper) }, Modifier.weight(1f)) { Text("🖨 Print / PDF", fontSize = 12.sp) }
+                    Button({ ZeroPermShareLauncher.printPdf(ctx, "${shopName}_$tpl", printBody, paper) }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🖨 Print / PDF", "🖨 Print / PDF"), fontSize = 12.sp) }
                     OutlinedButton({
                         val htmlRows = if (tpl == "Z_REPORT" && zReportHtmlRows.isNotEmpty()) zReportHtmlRows else listOf("Orders" to "$todayOrders", "Net" to OfflineSmsAndPrintMath.formatRsGsm(todayNetPaise)); val html = OfflineSmsAndPrintMath.buildOfflineHtmlDossier(shopName, tpl, htmlRows, inkBw)
                         ZeroPermShareLauncher.copy(ctx, "HTML", html)
-                    }, Modifier.weight(1f)) { Text("Copy .HTML", fontSize = 12.sp) }
+                    }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Copy .HTML", "Copy .HTML"), fontSize = 12.sp) }
                 }
             }
         }

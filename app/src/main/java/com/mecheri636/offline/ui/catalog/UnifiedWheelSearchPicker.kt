@@ -49,7 +49,8 @@ import com.mecheri636.offline.domain.SmartSuggestionEngine
             Text("${PanIndiaStrings.biText("Pick Item", "பொருள் தேர்வு")} (${matched.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         }
         if (open) CollapsibleSearchInput(q, { q = it }, { open = false }, items, scores, isTamil) { onPickItem(it); open = false }
-        MozhiMuthalWheelPanel(items, isTamil, showShapeToggle, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it.nameTa }, { it.nameEn }, { it.categoryCode }, { it.shapeCode }, { wItems = it })
+        val curWheelLang = LocalIndiaLang.current.code
+        MozhiMuthalWheelPanel(items, isTamil, showShapeToggle, volumeKeyStepEnabled, onToggleVolumeKeyStep, volumeStepEvent, { it.nameTa }, { it.nameEn }, { it.categoryCode }, { it.shapeCode }, { wItems = it }, displayLabel = { PanIndiaProduceNames.nameForCode(curWheelLang, it.productId, it.nameEn, it.nameTa) })
         InlineSuggestionStrip(matched, scores, q, isTamil, onPickItem)
     }
 }

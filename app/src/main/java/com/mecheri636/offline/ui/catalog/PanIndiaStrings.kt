@@ -313,8 +313,13 @@ object PanIndiaStrings {
 
     fun bi(en: String, ta: String, code: String?): String {
         val rawCode = code?.lowercase().orEmpty()
-        if (rawCode == "ta") return ta
         if (rawCode == "en" || rawCode.isBlank()) return en
+        if (rawCode == "ta") {
+            if (ta.isNotBlank() && ta != en) return ta
+            PanIndiaI18nStore.uiOrNull("ta", en)?.takeIf { it.isNotBlank() }?.let { return it }
+            return ta
+        }
+        PanIndiaI18nStore.uiOrNull(rawCode, en)?.takeIf { it.isNotBlank() }?.let { return it }
         val base = resolveBaseLang(rawCode)
         PHRASE_MAP[en]?.get(base)?.let { return it }
         if (en.startsWith("Headers")) {
@@ -374,11 +379,20 @@ object PanIndiaStrings {
     @Composable
     fun orgCurrent(): OrganizerLabels = orgForCode(LocalIndiaLang.current.code)
 
+    fun biAuto(en: String, ta: String): String {
+        val code = PanIndiaI18nStore.activeLang().ifBlank { "ta" }
+        return bi(en, ta, code)
+    }
+
     @Composable
     fun biText(en: String, ta: String): String {
         val code = LocalIndiaLang.current.code
         if (code.equals("en", ignoreCase = true)) return en
-        if (code.equals("ta", ignoreCase = true)) return ta
+        if (code.equals("ta", ignoreCase = true)) {
+            if (ta.isNotBlank() && ta != en) return ta
+            PanIndiaI18nStore.uiOrNullComposable("ta", en)?.takeIf { it.isNotBlank() }?.let { return it }
+            return ta
+        }
         PanIndiaI18nStore.uiOrNullComposable(code, en)?.takeIf { it.isNotBlank() }?.let { return it }
         return bi(en, ta, code)
     }

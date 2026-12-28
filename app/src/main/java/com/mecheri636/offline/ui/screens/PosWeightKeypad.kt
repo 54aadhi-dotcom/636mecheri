@@ -171,9 +171,9 @@ fun PosWeightKeypadDialog(
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (unitPricePaise <= 0L) Text("⚠️ 🏷️₹0 — Set Selling Rate First", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                if (unitPricePaise <= 0L) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚠️ 🏷️₹0 — Set Selling Rate First", "⚠️ 🏷️₹0 — Set Selling Rate First"), color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 if (curEval.exceeds) Text("⛔ Exceeds Tier $selKey stock (Left: ${CatalogFilterEngine.formatQty(curEval.remStk, unit)})", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                else if (anyExceeds) Text("⛔ One of the selected qualities exceeds stock", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                else if (anyExceeds) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⛔ One of the selected qualities exceeds stock", "⛔ One of the selected qualities exceeds stock"), color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
 
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column {
@@ -223,7 +223,7 @@ fun PosWeightKeypadDialog(
                 if (isWeight && unitPricePaise > 0L) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         FilterChip(!byRs && !inputInKg, { byRsByTier[selKey] = false; inKgByTier[selKey] = false; rawByTier[selKey] = "" }, { Text("⚖️ g", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
-                        FilterChip(!byRs && inputInKg, { byRsByTier[selKey] = false; inKgByTier[selKey] = true; rawByTier[selKey] = "" }, { Text("⚖️ kg", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
+                        FilterChip(!byRs && inputInKg, { byRsByTier[selKey] = false; inKgByTier[selKey] = true; rawByTier[selKey] = "" }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚖️ kg", "⚖️ kg"), fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
                         FilterChip(byRs, { if (tierOnlyPaise > 0L) { byRsByTier[selKey] = true; rawByTier[selKey] = "" } }, { Text("₹➡️⚖️", fontSize = 11.sp, maxLines = 1) }, enabled = tierOnlyPaise > 0L, modifier = Modifier.weight(1f))
                     }
                 }

@@ -107,7 +107,7 @@ fun ControlCenterOverlayDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    AssistChip({ showSymbolGuide = true }, { Text("🔊👁️ Guide", fontSize = 11.sp, maxLines = 1) })
+                    AssistChip({ showSymbolGuide = true }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔊👁️ Guide", "🔊👁️ Guide"), fontSize = 11.sp, maxLines = 1) })
                     FilterChip(
                         selected = openSec == "CRASH" || hasLocalCrash,
                         onClick = { openSec = if (openSec == "CRASH") null else "CRASH" },
@@ -119,8 +119,8 @@ fun ControlCenterOverlayDialog(
                             )
                         }
                     )
-                    AssistChip({ onOpenSurvival(); onDismiss() }, { Text("🛠 Survival", fontSize = 11.sp, maxLines = 1) })
-                    AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text("🔒 Lock", fontSize = 11.sp, maxLines = 1) })
+                    AssistChip({ onOpenSurvival(); onDismiss() }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🛠 Survival", "🛠 Survival"), fontSize = 11.sp, maxLines = 1) })
+                    AssistChip({ ScannerCameraHelper.setWindowBrightness(ctx, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE); onLockNow(); onDismiss() }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔒 Lock", "🔒 Lock"), fontSize = 11.sp, maxLines = 1) })
                 }
 
                 // Pop-on-Touch Active Section (only 1 expanded at a time)
@@ -200,7 +200,7 @@ fun ControlCenterOverlayDialog(
                     "DISP" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                                Text("☀️ QR Lux", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("☀️ QR Lux", "☀️ QR Lux"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     FilledTonalButton({ qrBrightPct = (qrBrightPct - 15).coerceIn(20, 100); ScannerCameraHelper.setWindowBrightness(ctx, qrBrightPct / 100f) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("←") }
                                     Text("$qrBrightPct%", fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -208,16 +208,16 @@ fun ControlCenterOverlayDialog(
                                 }
                             }
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(oledDarkOn, onToggleOled, { Text("OLED Black", fontSize = 11.sp) })
+                                FilterChip(oledDarkOn, onToggleOled, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("OLED Black", "OLED Black"), fontSize = 11.sp) })
                                 FilterChip(soundOn, { soundOn = !soundOn; PosSoundFeedback.soundEnabled = soundOn }, { Text(if (soundOn) "🔊 On" else "🔇 Off", fontSize = 11.sp) })
-                                FilterChip(flip180On, onToggleFlip180, { Text("180° Flip", fontSize = 11.sp) })
-                                if (role == UserRole.SELLER) FilterChip(eveningModeOn, onToggleEvening, { Text("🌙 Eve", fontSize = 11.sp) })
+                                FilterChip(flip180On, onToggleFlip180, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("180° Flip", "180° Flip"), fontSize = 11.sp) })
+                                if (role == UserRole.SELLER) FilterChip(eveningModeOn, onToggleEvening, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🌙 Eve", "🌙 Eve"), fontSize = 11.sp) })
                             }
                         }
                     }
                     "TOOLS" -> Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val toolList = listOf("CHANGE" to "₹ Change", "DRAWER" to "💵 Tally", "MANDI" to "🚚 Mandi", "LOYALTY" to "★ Stamps", "FLIP" to "💬 Flip", "PRINT" to "🖨 SMS/PDF")
+                            val toolList = listOf("CHANGE" to ("₹ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Change", "சில்லறை")), "DRAWER" to ("💵 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Tally", "கணக்கு")), "MANDI" to ("🚚 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Mandi", "மண்டி")), "LOYALTY" to ("★ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Stamps", "முத்திரை")), "FLIP" to ("💬 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Flip", "திருப்பு")), "PRINT" to ("🖨 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("SMS/PDF", "எஸ்எம்எஸ்/பிடிஎஃப்")))
                             toolList.chunked(3).forEach { row ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     row.forEach { (k, lbl) ->
@@ -282,17 +282,17 @@ private fun CcTile(icon: String, label: String, active: Boolean, modifier: Modif
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(bill, { bill = it }, label = { Text("Bill ₹") }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(recv, { recv = it }, label = { Text("Given ₹") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(bill, { bill = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Bill ₹", "Bill ₹")) }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(recv, { recv = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Given ₹", "Given ₹")) }, singleLine = true, modifier = Modifier.weight(1f))
             }
             if (bP > 0L && rP > 0L) {
                 when (res.state) {
                     com.mecheri636.offline.domain.ChangeCalcState.SHORTFALL -> {
                         Text(ShopFloorPowerMath.formatChangeResult(res), fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
-                        Text("Customer gave less than bill total.", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Customer gave less than bill total.", "Customer gave less than bill total."), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                     }
                     com.mecheri636.offline.domain.ChangeCalcState.EXACT -> {
-                        Text("Return: ₹0.00", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Return: ₹0.00", "Return: ₹0.00"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Text(ShopFloorPowerMath.formatChangeResult(res), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     }
                     com.mecheri636.offline.domain.ChangeCalcState.CHANGE_DUE -> {
@@ -320,7 +320,7 @@ private fun CcTile(icon: String, label: String, active: Boolean, modifier: Modif
                     }
                 }
             }
-            TextButton({ counts.clear() }) { Text("↺ Reset", fontSize = 11.sp) }
+            TextButton({ counts.clear() }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("↺ Reset", "↺ Reset"), fontSize = 11.sp) }
         }
     }
 }
@@ -330,7 +330,7 @@ private fun CcTile(icon: String, label: String, active: Boolean, modifier: Modif
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("🚚 Mandi Reorder (${list.size})", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            if (list.isEmpty()) Text("All items stocked.", fontSize = 12.sp)
+            if (list.isEmpty()) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All items stocked.", "All items stocked."), fontSize = 12.sp)
             list.forEach { r -> Text("• ${r.name}: ${"%.1f".format(r.suggestedBuyMilli / 1000.0)} ${r.unit}", fontSize = 12.sp) }
         }
     }

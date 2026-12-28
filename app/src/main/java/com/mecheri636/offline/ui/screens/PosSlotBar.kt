@@ -75,7 +75,7 @@ fun PosSlotBar(
                     onClick = onOpenBuyerFlipView,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                     modifier = Modifier.height(32.dp)
-                ) { Text("👁 Bill", fontSize = 12.sp) }
+                ) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("👁 Bill", "👁 Bill"), fontSize = 12.sp) }
             }
         }
     }

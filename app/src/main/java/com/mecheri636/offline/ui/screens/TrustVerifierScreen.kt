@@ -98,16 +98,16 @@ fun TrustVerifierScreen(
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("🛡️ 100% Offline Vault & Audit (A–Z)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("0% Upload & 0% Download • Tap any A–Z folder below.", style = MaterialTheme.typography.bodySmall, fontSize = 11.sp)
-                    if (backupDue) Text("⚠ Reminder: Export an offline .m636 backup (7-day check).", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🛡️ 100% Offline Vault & Audit (A–Z)", "🛡️ 100% Offline Vault & Audit (A–Z)"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("0% Upload & 0% Download • Tap any A–Z folder below.", "0% Upload & 0% Download • Tap any A–Z folder below."), style = MaterialTheme.typography.bodySmall, fontSize = 11.sp)
+                    if (backupDue) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚠ Reminder: Export an offline .m636 backup (7-day check).", "⚠ Reminder: Export an offline .m636 backup (7-day check)."), color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
         // A: AppLock & Staff Mode
         item {
-            CompactSubfolderHeader("A • AppLock & Staff Mode", if (lockOn) "ON" else "OFF", if (cfg.staffModeEnabled) "STAFF" else "", openSec == "A", { openSec = if (openSec == "A") null else "A" })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("A • AppLock & Staff Mode", "A • AppLock & Staff Mode"), if (lockOn) "ON" else "OFF", if (cfg.staffModeEnabled) "STAFF" else "", openSec == "A", { openSec = if (openSec == "A") null else "A" })
             if (openSec == "A") Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (lockOn) "Status: ON (${cfg.type.name} • ${cfg.scope.name}${if (cfg.staffModeEnabled) " • STAFF" else ""})" else "Status: OFF (Unlocked)", style = MaterialTheme.typography.bodySmall)
@@ -122,25 +122,25 @@ fun TrustVerifierScreen(
                         OutlinedTextField(secret, { secret = it }, label = { Text("New ${chosenType.name} (min 4)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(cfg.scope == LockScope.FULL_APP, { applySettings(scope = LockScope.FULL_APP) }, { Text("Full App") })
-                        FilterChip(cfg.scope == LockScope.PROFIT_AND_VAULT_ONLY, { applySettings(scope = LockScope.PROFIT_AND_VAULT_ONLY) }, { Text("Profit+Vault") })
+                        FilterChip(cfg.scope == LockScope.FULL_APP, { applySettings(scope = LockScope.FULL_APP) }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Full App", "Full App")) })
+                        FilterChip(cfg.scope == LockScope.PROFIT_AND_VAULT_ONLY, { applySettings(scope = LockScope.PROFIT_AND_VAULT_ONLY) }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Profit+Vault", "Profit+Vault")) })
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0L to "0s", 30_000L to "30s", 120_000L to "2m", 300_000L to "5m").forEach { (ms, l) -> FilterChip(cfg.timeoutMs == ms, { applySettings(tMs = ms) }, { Text("Auto $l") }) }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.staffModeEnabled, { applySettings(staff = it) }); Spacer(Modifier.width(8.dp)); Text("Staff Mode (Lock Admin, Prices, Profit & Vault)", fontSize = 12.sp) }
-                    if (hasBio) Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.biometricEnabled, { applySettings(bio = it) }); Spacer(Modifier.width(8.dp)); Text("Fingerprint / கைரேகை", fontSize = 12.sp) }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.shuffleKeypad, { applySettings(shuf = it) }); Spacer(Modifier.width(8.dp)); Text("Shuffle PIN Keypad", fontSize = 12.sp) }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.hidePatternLine, { applySettings(hideP = it) }); Spacer(Modifier.width(8.dp)); Text("Hide Pattern Line", fontSize = 12.sp) }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.flagSecureEnabled, { applySettings(fSec = it) }); Spacer(Modifier.width(8.dp)); Text("Anti-Screenshot (FLAG_SECURE)", fontSize = 12.sp) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.staffModeEnabled, { applySettings(staff = it) }); Spacer(Modifier.width(8.dp)); Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Staff Mode (Lock Admin, Prices, Profit & Vault)", "Staff Mode (Lock Admin, Prices, Profit & Vault)"), fontSize = 12.sp) }
+                    if (hasBio) Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.biometricEnabled, { applySettings(bio = it) }); Spacer(Modifier.width(8.dp)); Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Fingerprint / கைரேகை", "Fingerprint / கைரேகை"), fontSize = 12.sp) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.shuffleKeypad, { applySettings(shuf = it) }); Spacer(Modifier.width(8.dp)); Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Shuffle PIN Keypad", "Shuffle PIN Keypad"), fontSize = 12.sp) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.hidePatternLine, { applySettings(hideP = it) }); Spacer(Modifier.width(8.dp)); Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Hide Pattern Line", "Hide Pattern Line"), fontSize = 12.sp) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(cfg.flagSecureEnabled, { applySettings(fSec = it) }); Spacer(Modifier.width(8.dp)); Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Anti-Screenshot (FLAG_SECURE)", "Anti-Screenshot (FLAG_SECURE)"), fontSize = 12.sp) }
                     Button({
                         runCatching { lockManager.setupLock(chosenType, secret.toCharArray(), cfg.scope, cfg.biometricEnabled) }
                             .onSuccess { c -> lockOn = true; cfg = lockManager.getConfig(); recCode = c; secret = ""; lockMsg = "AppLock ON / பூட்டு இயக்கப்பட்டது" }
                             .onFailure { lockMsg = it.message }
                     }, Modifier.fillMaxWidth()) { Text(if (lockOn) "Update Lock / மாற்று" else "Enable AppLock / இயக்கு") }
                     if (lockOn) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onLockNow, Modifier.weight(1f)) { Text("Lock Now") }
-                        OutlinedButton({ lockManager.disableLock(); lockOn = false; cfg = lockManager.getConfig(); recCode = null; lockMsg = "Lock OFF" }, Modifier.weight(1f)) { Text("Disable") }
+                        Button(onLockNow, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Lock Now", "Lock Now")) }
+                        OutlinedButton({ lockManager.disableLock(); lockOn = false; cfg = lockManager.getConfig(); recCode = null; lockMsg = "Lock OFF" }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Disable", "Disable")) }
                     }
                     recCode?.let { Text("Recovery Code: $it", fontWeight = FontWeight.Bold) }
                     lockMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -150,10 +150,10 @@ fun TrustVerifierScreen(
 
         // B: BackupVault (.m636)
         item {
-            CompactSubfolderHeader("B • BackupVault (.m636)", if (backupDue) "Due ⚠" else "Safe ✅", "DB+Prefs", openSec == "B", { openSec = if (openSec == "B") null else "B" })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("B • BackupVault (.m636)", "B • BackupVault (.m636)"), if (backupDue) "Due ⚠" else "Safe ✅", "DB+Prefs", openSec == "B", { openSec = if (openSec == "B") null else "B" })
             if (openSec == "B") Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(vaultPass, { vaultPass = it }, label = { Text("Passphrase (min 4)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(vaultPass, { vaultPass = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Passphrase (min 4)", "Passphrase (min 4)")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({ if (vaultPass.length < 4) vaultMsg = "Min 4 chars" else { lockManager.markExternalAppSwitch(); expL.launch(OfflineExportEngine.createLocalOnlySaveIntent("application/octet-stream", "636mecheri.m636")) } }, Modifier.weight(1f), enabled = !vaultBusy) { Text(if (vaultBusy) "..." else "Export .m636") }
                         OutlinedButton({ if (vaultPass.length < 4) vaultMsg = "Min 4 chars" else { lockManager.markExternalAppSwitch(); impL.launch(arrayOf("*/*")) } }, Modifier.weight(1f), enabled = !vaultBusy) { Text(if (vaultBusy) "..." else "Restore") }
@@ -165,12 +165,12 @@ fun TrustVerifierScreen(
 
         // K: Kernel Socket & SHA-256 Proof
         item {
-            CompactSubfolderHeader("K • Kernel Socket & SHA-256", if (report != null) "Ready" else "...", "", openSec == "K", { openSec = if (openSec == "K") null else "K" })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("K • Kernel Socket & SHA-256", "K • Kernel Socket & SHA-256"), if (report != null) "Ready" else "...", "", openSec == "K", { openSec = if (openSec == "K") null else "K" })
             if (openSec == "K") Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (report == null) CircularProgressIndicator() else {
                         Text(report.kernelSocketProofMessage, style = MaterialTheme.typography.bodySmall)
-                        Text("RFC 5737 self-test IP 192.0.2.1:80 (0 bytes leave device).", style = MaterialTheme.typography.labelSmall)
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("RFC 5737 self-test IP 192.0.2.1:80 (0 bytes leave device).", "RFC 5737 self-test IP 192.0.2.1:80 (0 bytes leave device)."), style = MaterialTheme.typography.labelSmall)
                         Text("SHA-256: ${report.apkSha256}", style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = onReRunAudit, modifier = Modifier.fillMaxWidth()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Re-Run Audit", "மீண்டும் சோதி")) }
                     }
@@ -181,7 +181,7 @@ fun TrustVerifierScreen(
         // M: Manifest 0% Network Audit
         item {
             val badge = when { report == null -> "..."; report.isManifestZeroNetwork -> "PASS ✅"; else -> "FAIL" }
-            CompactSubfolderHeader("M • Manifest Permission Audit", badge, "", openSec == "M", { openSec = if (openSec == "M") null else "M" })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("M • Manifest Permission Audit", "M • Manifest Permission Audit"), badge, "", openSec == "M", { openSec = if (openSec == "M") null else "M" })
             if (openSec == "M") Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (report == null) CircularProgressIndicator() else {
@@ -197,7 +197,7 @@ fun TrustVerifierScreen(
         AlertDialog(
             onDismissRequest = {},
             title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Backup Restored", "பேக்கப் மீட்கப்பட்டது")) },
-            text = { Text("Database verified & replaced safely. Tap below to relaunch 636mecheri cleanly.") },
+            text = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Database verified & replaced safely. Tap below to relaunch 636mecheri cleanly.", "Database verified & replaced safely. Tap below to relaunch 636mecheri cleanly.")) },
             confirmButton = {
                 Button({
                     showRelaunchDialog = false
@@ -205,7 +205,7 @@ fun TrustVerifierScreen(
                         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK); ctx.startActivity(i)
                     }
                     (ctx as? Activity)?.finishAffinity()
-                }) { Text("Relaunch App") }
+                }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Relaunch App", "Relaunch App")) }
             }
         )
     }

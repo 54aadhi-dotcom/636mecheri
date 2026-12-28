@@ -162,11 +162,11 @@ fun InsightsBiCanvasPane(
 
         // A. ABC Margin Matrix
         item {
-            CompactSubfolderHeader("A • ABC Margin Matrix", "${abcRows.size}", "${abcRows.count { it.quadrant == AbcQuadrant.WASTE_BLEEDER }} 🩸", openKey == "A", { toggle("A") })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("A • ABC Margin Matrix", "A • ABC Margin Matrix"), "${abcRows.size}", "${abcRows.count { it.quadrant == AbcQuadrant.WASTE_BLEEDER }} 🩸", openKey == "A", { toggle("A") })
             if (openKey == "A") {
                 Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (abcRows.isEmpty()) Text("No 30-day item data yet.", fontSize = 12.sp)
+                        if (abcRows.isEmpty()) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("No 30-day item data yet.", "No 30-day item data yet."), fontSize = 12.sp)
                         abcRows.take(25).forEach { r ->
                             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -181,7 +181,7 @@ fun InsightsBiCanvasPane(
                                         }
                                         Toast.makeText(ctx, "+2% Bata added for ${r.nameEn}", Toast.LENGTH_SHORT).show()
                                     }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(26.dp)) {
-                                        Text("+2% Bata", fontSize = 10.sp)
+                                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("+2% Bata", "+2% Bata"), fontSize = 10.sp)
                                     }
                                 }
                             }
@@ -200,12 +200,12 @@ fun InsightsBiCanvasPane(
                 AZIndexHelper.filterAndSortAZ(namedBuyers, buyerLetter, buyerQuery, { it.displayName }, { it.areaNote })
             }
             val dormantCnt = remember(namedBuyers) { namedBuyers.count { it.status == BuyerStatusTag.DORMANT_30D } }
-            CompactSubfolderHeader("B • Buyer LTV Directory (A-Z)", "${namedBuyers.size}", if (dormantCnt > 0) "⏳ $dormantCnt" else "30d", openKey == "B", { toggle("B") })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("B • Buyer LTV Directory (A-Z)", "B • Buyer LTV Directory (A-Z)"), "${namedBuyers.size}", if (dormantCnt > 0) "⏳ $dormantCnt" else "30d", openKey == "B", { toggle("B") })
             if (openKey == "B") {
                 Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CompactSearchAndAZBar(buyerQuery, { buyerQuery = it }, bLetters, buyerLetter, { buyerLetter = it }, "🔍 Search Buyer A-Z")
-                        if (filteredBuyers.isEmpty()) Text("No named buyers recorded in last 30 days.", fontSize = 12.sp)
+                        if (filteredBuyers.isEmpty()) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("No named buyers recorded in last 30 days.", "No named buyers recorded in last 30 days."), fontSize = 12.sp)
                         filteredBuyers.take(40).forEach { b ->
                             val badge = when (b.status) {
                                 BuyerStatusTag.VIP -> "👑 VIP"
@@ -231,7 +231,7 @@ fun InsightsBiCanvasPane(
 
         // C. Cash / UPI / Udhaar Mix Donut (Canvas)
         item {
-            CompactSubfolderHeader("C • Cash / UPI / Udhaar Mix", "${String.format(Locale.US, "%.0f", payMix.liquidPct)}% Liq", fmtRs(payMix.totalPaise), openKey == "C", { toggle("C") })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("C • Cash / UPI / Udhaar Mix", "C • Cash / UPI / Udhaar Mix"), "${String.format(Locale.US, "%.0f", payMix.liquidPct)}% Liq", fmtRs(payMix.totalPaise), openKey == "C", { toggle("C") })
             if (openKey == "C") {
                 Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     PaymentMixDonutCanvasCard(payMix, fmtRs)
@@ -242,12 +242,12 @@ fun InsightsBiCanvasPane(
         // H. Hourly IST Rush & Staff Overlay (Canvas)
         item {
             val peakLbl = hourlyAll.firstOrNull { it.isPeak }?.label ?: "—"
-            CompactSubfolderHeader("H • Hourly IST Rush & Staff", "${hourlyAll.size} hrs", "🔥 $peakLbl", openKey == "H", { toggle("H") })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("H • Hourly IST Rush & Staff", "H • Hourly IST Rush & Staff"), "${hourlyAll.size} hrs", "🔥 $peakLbl", openKey == "H", { toggle("H") })
             if (openKey == "H") {
                 Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            FilterChip(hourStaffFilter == "ALL", { hourStaffFilter = "ALL" }, { Text("All Staff", fontSize = 10.sp) })
+                            FilterChip(hourStaffFilter == "ALL", { hourStaffFilter = "ALL" }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All Staff", "All Staff"), fontSize = 10.sp) })
                             roster.forEach { (nm, _) ->
                                 FilterChip(hourStaffFilter == nm, { hourStaffFilter = nm }, { Text(nm, fontSize = 10.sp) })
                             }
@@ -260,7 +260,7 @@ fun InsightsBiCanvasPane(
 
         // L. Leakage 180° Radar Gauge (Canvas)
         item {
-            CompactSubfolderHeader("L • Leakage Radar Gauge", leakGauge.risk.name, "${String.format(Locale.US, "%.1f", leakGauge.leakagePct)}%", openKey == "L", { toggle("L") })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("L • Leakage Radar Gauge", "L • Leakage Radar Gauge"), leakGauge.risk.name, "${String.format(Locale.US, "%.1f", leakGauge.leakagePct)}%", openKey == "L", { toggle("L") })
             if (openKey == "L") {
                 Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     LeakageGaugeCanvasCard(leakGauge, fmtRs) { barKey ->
@@ -277,12 +277,12 @@ fun InsightsBiCanvasPane(
 
         // M. Mandi Reorder Forecast & Rate-Hike Alerts
         item {
-            CompactSubfolderHeader("M • Mandi Forecast & Rate Alerts", "${dowForecast.size} buy", if (mandiAlerts.isNotEmpty()) "🚨 ${mandiAlerts.size}" else "OK", openKey == "M", { toggle("M") })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("M • Mandi Forecast & Rate Alerts", "M • Mandi Forecast & Rate Alerts"), "${dowForecast.size} buy", if (mandiAlerts.isNotEmpty()) "🚨 ${mandiAlerts.size}" else "OK", openKey == "M", { toggle("M") })
             if (openKey == "M") {
                 Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (mandiAlerts.isNotEmpty()) {
-                            Text("🚨 Mandi Rate-Hike / Margin Alerts", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFC62828))
+                            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🚨 Mandi Rate-Hike / Margin Alerts", "🚨 Mandi Rate-Hike / Margin Alerts"), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFC62828))
                             mandiAlerts.take(8).forEach { a ->
                                 val tag = when (a.severity) {
                                     MandiAlertSeverity.LOSS_ALERT -> "🚨 LOSS"
@@ -294,7 +294,7 @@ fun InsightsBiCanvasPane(
                             HorizontalDivider()
                         }
                         Text("🚚 Tomorrow (${dowForecast.firstOrNull()?.weekdayLabel ?: "Next"}) Weighted Buy List", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        if (dowForecast.isEmpty()) Text("All items stocked for tomorrow's forecast.", fontSize = 12.sp)
+                        if (dowForecast.isEmpty()) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("All items stocked for tomorrow's forecast.", "All items stocked for tomorrow's forecast."), fontSize = 12.sp)
                         dowForecast.forEach { f ->
                             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                                 Text("${f.quadrant.badge} ${f.name} (Have ${CatalogFilterEngine.formatQty(f.currentStockMilli, f.unit)})", fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -308,14 +308,14 @@ fun InsightsBiCanvasPane(
 
         // P. Profit Waterfall & 7D/30D Dual Trend (Canvas)
         item {
-            CompactSubfolderHeader("P • Profit Waterfall & Trend", "${trendDays}D", fmtRs(waterfall.trueNetProfitPaise), openKey == "P", { toggle("P") })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("P • Profit Waterfall & Trend", "P • Profit Waterfall & Trend"), "${trendDays}D", fmtRs(waterfall.trueNetProfitPaise), openKey == "P", { toggle("P") })
             if (openKey == "P") {
                 Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         ProfitWaterfallCanvasCard(waterfall, fmtRs)
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Text("Sales (Blue) vs Profit (Green)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Sales (Blue) vs Profit (Green)", "Sales (Blue) vs Profit (Green)"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 FilterChip(trendDays == 7, { trendDays = 7 }, { Text("7D", fontSize = 10.sp) })
                                 FilterChip(trendDays == 30, { trendDays = 30 }, { Text("30D", fontSize = 10.sp) })
@@ -329,7 +329,7 @@ fun InsightsBiCanvasPane(
 
         // Q. Quality Tier Mix (1/2/3/4) (Canvas)
         item {
-            CompactSubfolderHeader("Q • Quality Tier Mix (1/2/3/4)", "4 Tiers", fmtRs(tierMix.totalRevenuePaise), openKey == "Q", { toggle("Q") })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Q • Quality Tier Mix (1/2/3/4)", "Q • Quality Tier Mix (1/2/3/4)"), "4 Tiers", fmtRs(tierMix.totalRevenuePaise), openKey == "Q", { toggle("Q") })
             if (openKey == "Q") {
                 Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     TierMixStackedCanvasCard(tierMix, fmtRs)
@@ -339,11 +339,11 @@ fun InsightsBiCanvasPane(
 
         // T. Transaction Explorer (8-Filter Drill-Down + Export)
         item {
-            CompactSubfolderHeader("T • Transaction Explorer", "${explorer.totalBills} bills", fmtRs(explorer.totalSalesPaise), openKey == "T", { toggle("T") })
+            CompactSubfolderHeader(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("T • Transaction Explorer", "T • Transaction Explorer"), "${explorer.totalBills} bills", fmtRs(explorer.totalSalesPaise), openKey == "T", { toggle("T") })
             if (openKey == "T") {
                 Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(expSearch, { expSearch = it }, placeholder = { Text("🔍 Bill #, Buyer, Staff, Item, UTR", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(expSearch, { expSearch = it }, placeholder = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔍 Bill #, Buyer, Staff, Item, UTR", "🔍 Bill #, Buyer, Staff, Item, UTR"), fontSize = 11.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf("ALL", "CASH", "UPI", "SPLIT", "UDHAAR").forEach { m -> FilterChip(expMode == m, { expMode = m }, { Text(m, fontSize = 10.sp) }) }
                         }
@@ -353,7 +353,7 @@ fun InsightsBiCanvasPane(
                         }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf("ALL", "SHORT", "DISCOUNT", "OVERPAID").forEach { v -> FilterChip(expVar == v, { expVar = v }, { Text(v, fontSize = 10.sp) }) }
-                            if (expBuyerKey != "ALL") AssistChip({ expBuyerKey = "ALL" }, { Text("Buyer✕", fontSize = 10.sp) })
+                            if (expBuyerKey != "ALL") AssistChip({ expBuyerKey = "ALL" }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Buyer✕", "Buyer✕"), fontSize = 10.sp) })
                             if (expStaff != "ALL") AssistChip({ expStaff = "ALL" }, { Text("Staff:$expStaff✕", fontSize = 10.sp) })
                         }
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -364,7 +364,7 @@ fun InsightsBiCanvasPane(
                                     AppLockManager(ctx).markExternalAppSwitch()
                                     saveCsvLauncher.launch("636mecheri_explorer.csv")
                                 }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) {
-                                    Text("CSV", fontSize = 10.sp)
+                                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("CSV", "CSV"), fontSize = 10.sp)
                                 }
                             }
                         }
@@ -510,7 +510,7 @@ private fun PaymentMixDonutCanvasCard(pm: PaymentMixModel, fmtRs: (Long) -> Stri
 private fun TierMixStackedCanvasCard(tm: TierMixModel, fmtRs: (Long) -> String) {
     val cols = mapOf("A" to Color(0xFF2E7D32), "B" to Color(0xFFF9A825), "C" to Color(0xFFEF6C00), "D" to Color(0xFF6D4C41))
     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Top: Revenue Share %  •  Bottom: Weight Share %", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Top: Revenue Share %  •  Bottom: Weight Share %", "Top: Revenue Share %  •  Bottom: Weight Share %"), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Canvas(Modifier.fillMaxWidth().height(42.dp)) {
             var xRev = 0f
             var xQty = 0f
@@ -533,7 +533,7 @@ private fun TierMixStackedCanvasCard(tm: TierMixModel, fmtRs: (Long) -> String) 
 
 @Composable
 private fun DualTrendSparklineCanvas(points: List<DailyTrendPoint>, fmtRs: (Long) -> String) {
-    if (points.size < 2) { Text("Need at least 2 days for trend.", fontSize = 11.sp); return }
+    if (points.size < 2) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Need at least 2 days for trend.", "Need at least 2 days for trend."), fontSize = 11.sp); return }
     var selIdx by remember(points) { mutableIntStateOf(points.lastIndex) }
     val sel = points.getOrElse(selIdx) { points.last() }
     val maxY = remember(points) { maxOf(points.maxOf { it.salesPaise }, points.maxOf { it.profitPaise }, 100L).toFloat() }
@@ -588,7 +588,7 @@ private fun DualTrendSparklineCanvas(points: List<DailyTrendPoint>, fmtRs: (Long
 
 @Composable
 private fun HourlyRushHeatmapCanvasCard(allHours: List<HourlySalesBucket>, staffHours: List<HourlySalesBucket>, fmtRs: (Long) -> String) {
-    if (allHours.isEmpty()) { Text("No hourly orders in this period.", fontSize = 11.sp); return }
+    if (allHours.isEmpty()) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("No hourly orders in this period.", "No hourly orders in this period."), fontSize = 11.sp); return }
     val maxRev = remember(allHours) { allHours.maxOf { it.revenuePaise }.coerceAtLeast(1L).toFloat() }
     val maxCnt = remember(allHours) { allHours.maxOf { it.orderCount }.coerceAtLeast(1).toFloat() }
     val staffMap = remember(staffHours) { staffHours.associateBy { it.hour24 } }

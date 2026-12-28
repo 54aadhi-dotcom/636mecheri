@@ -9,10 +9,10 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
 /**
- * Commit G2A + G2C + G3: O(1) per-language gzipped/AAPT2-plain catalog AND UI string store.
+ * Commit G2A + G2C + G3 + G3B: O(1) per-language gzipped/AAPT2-plain catalog AND UI string store.
  * Reads assets/i18n/items_<lang>.tsv(.gz) and assets/i18n/ui_<lang>.tsv(.gz) on Dispatchers.IO.
- * Keeps ONLY 1 active language in RAM (< 150 KB) and frees the previous language immediately on switch.
- * Adding item #1,923..#10,000 or language #24..#50 requires only updating asset files — zero Kotlin changes.
+ * Keeps ONLY 1 active language in RAM (< 180 KB) and frees the previous language immediately on switch.
+ * Tamil ("ta") uses built-in Room nameTa for items and loads ui_ta.tsv(.gz) for newly wrapped UI keys.
  */
 object PanIndiaI18nStore {
     private const val ASSET_PREFIX = "i18n/items_"
@@ -32,6 +32,9 @@ object PanIndiaI18nStore {
 
     fun loadedUiCount(): Int = activeUi.size
 
+    @Composable
+    fun currentRevision(): Int = revisionFlow.collectAsState().value
+
     fun clear() {
         activeLangCode = ""
         activeBaseCode = ""
@@ -43,12 +46,23 @@ object PanIndiaI18nStore {
     fun loadActiveLanguage(ctx: Context, langCode: String): Boolean {
         val clean = langCode.trim().lowercase().ifBlank { "ta" }
         val base = PanIndiaStrings.resolveBaseLang(clean)
-        if (clean == "en" || clean == "ta") {
+        if (clean == "en") {
             val changed = activeItems.isNotEmpty() || activeUi.isNotEmpty() || activeLangCode != clean
             activeLangCode = clean
             activeBaseCode = base
             activeItems = emptyMap()
             activeUi = emptyMap()
+            if (changed) revisionFlow.value = revisionFlow.value + 1
+            return changed
+        }
+        if (clean == "ta") {
+            if (activeLangCode == "ta" && activeItems.isEmpty() && activeUi.isNotEmpty()) return false
+            val loadedUi = loadUiAssetForCandidates(ctx, listOf("ta"))
+            val changed = activeItems.isNotEmpty() || activeLangCode != "ta" || loadedUi != null
+            activeLangCode = "ta"
+            activeBaseCode = "ta"
+            activeItems = emptyMap()
+            activeUi = loadedUi ?: emptyMap()
             if (changed) revisionFlow.value = revisionFlow.value + 1
             return changed
         }
@@ -75,8 +89,18 @@ object PanIndiaI18nStore {
             if (loadedItems != null) break
         }
 
-        var loadedUi: Map<String, String>? = null
-        var loadedUiBase: String = loadedItemsBase
+        val loadedUi = loadUiAssetForCandidates(ctx, candidates)
+        val hadAny = activeItems.isNotEmpty() || activeUi.isNotEmpty()
+        activeLangCode = clean
+        activeBaseCode = if (loadedItems != null) loadedItemsBase else base
+        activeItems = loadedItems ?: emptyMap()
+        activeUi = loadedUi ?: emptyMap()
+        val changed = hadAny || activeItems.isNotEmpty() || activeUi.isNotEmpty()
+        if (changed) revisionFlow.value = revisionFlow.value + 1
+        return changed
+    }
+
+    private fun loadUiAssetForCandidates(ctx: Context, candidates: List<String>): Map<String, String>? {
         for (cand in candidates) {
             val paths = listOf("$UI_ASSET_PREFIX$cand.tsv", "$UI_ASSET_PREFIX$cand$ASSET_SUFFIX")
             for (assetPath in paths) {
@@ -86,22 +110,11 @@ object PanIndiaI18nStore {
                     }
                 }.getOrNull()
                 if (parsed != null && parsed.isNotEmpty()) {
-                    loadedUi = parsed
-                    loadedUiBase = cand
-                    break
+                    return parsed
                 }
             }
-            if (loadedUi != null) break
         }
-
-        val hadAny = activeItems.isNotEmpty() || activeUi.isNotEmpty()
-        activeLangCode = clean
-        activeBaseCode = if (loadedItems != null) loadedItemsBase else loadedUiBase
-        activeItems = loadedItems ?: emptyMap()
-        activeUi = loadedUi ?: emptyMap()
-        val changed = hadAny || activeItems.isNotEmpty() || activeUi.isNotEmpty()
-        if (changed) revisionFlow.value = revisionFlow.value + 1
-        return changed
+        return null
     }
 
     fun readAutoStreamText(raw: InputStream): String {
@@ -161,7 +174,7 @@ object PanIndiaI18nStore {
     }
 
     private fun parseStringTsv(tsvText: String): Map<String, String> {
-        val out = HashMap<String, String>(512)
+        val out = HashMap<String, String>(1024)
         val tab = 9.toChar()
         tsvText.lineSequence().forEach { line ->
             if (line.isBlank()) return@forEach
@@ -190,7 +203,7 @@ object PanIndiaI18nStore {
         val ui = activeUi
         if (ui.isEmpty()) return null
         val clean = langCode?.trim()?.lowercase().orEmpty()
-        if (clean.isEmpty() || clean == "en" || clean == "ta") return null
+        if (clean.isEmpty() || clean == "en") return null
         val base = PanIndiaStrings.resolveBaseLang(clean)
         if (clean == activeLangCode || clean == activeBaseCode || base == activeBaseCode) {
             return ui[keyEn]

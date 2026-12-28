@@ -711,10 +711,10 @@ internal fun TemplateRenameDialog(oldName: String, onRename: (String) -> Unit, o
     var name by remember(oldName) { mutableStateOf(oldName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rename Template") },
-        text = { OutlinedTextField(name, { name = it }, label = { Text("New Name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
-        confirmButton = { Button({ if (name.isNotBlank()) onRename(name); onDismiss() }) { Text("Rename") } }
+        title = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Rename Template", "Rename Template")) },
+        text = { OutlinedTextField(name, { name = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("New Name", "New Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+        dismissButton = { TextButton(onDismiss) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) } },
+        confirmButton = { Button({ if (name.isNotBlank()) onRename(name); onDismiss() }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Rename", "Rename")) } }
     )
 }
 
@@ -771,10 +771,10 @@ internal fun BudgetSplitDialog(
                 }
                 OutlinedTextField(budgetStr, { budgetStr = cleanBlankNum(it) }, label = { Text(C.budgetCap) }, keyboardOptions = numKb, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(!equalWeight, { equalWeight = false }, { Text("Equal ₹") }, Modifier.weight(1f))
-                    FilterChip(equalWeight, { equalWeight = true }, { Text("Equal ⚖️") }, Modifier.weight(1f))
+                    FilterChip(!equalWeight, { equalWeight = false }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Equal ₹", "Equal ₹")) }, Modifier.weight(1f))
+                    FilterChip(equalWeight, { equalWeight = true }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Equal ⚖️", "Equal ⚖️")) }, Modifier.weight(1f))
                 }
-                if (priced.isEmpty()) Text("Scan Shop QR first to load live item rates.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (priced.isEmpty()) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Scan Shop QR first to load live item rates.", "Scan Shop QR first to load live item rates."), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 else breakdown.forEach { (tr, gr) ->
                     val (pid, qM, r) = tr
                     val item = catalogMap[pid]

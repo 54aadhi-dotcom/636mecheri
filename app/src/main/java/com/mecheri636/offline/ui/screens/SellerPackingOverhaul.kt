@@ -40,12 +40,12 @@ import kotlin.math.roundToLong
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text("${line.nameTa} • ${line.nameEn}", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    FilterChip(showSliders, { showSliders = !showSliders }, { Text("Sliders", fontSize = 11.sp) })
+                    FilterChip(showSliders, { showSliders = !showSliders }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Sliders", "Sliders"), fontSize = 11.sp) })
                 }
                 Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isKg) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(useG, { useG = true; qStr = "$qM" }, { Text("Grams (g)") })
-                        FilterChip(!useG, { useG = false; qStr = "${qM / 1000.0}" }, { Text("kg") })
+                        FilterChip(useG, { useG = true; qStr = "$qM" }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Grams (g)", "Grams (g)")) })
+                        FilterChip(!useG, { useG = false; qStr = "${qM / 1000.0}" }, { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("kg", "kg")) })
                         AssistChip({ val nq = (qM + 40L).coerceAtLeast(0L); qStr = if (useG) "$nq" else "${nq / 1000.0}" }, { Text("+40g") })
                         listOf(10L,20L,30L,50L).forEach { rs -> AssistChip({ if (uP > 0L) { useG = true; qStr = "${SellerOperationsEngine.rupeesToMilliQty(rs * 100L, uP).coerceAtLeast(10L)}" } }, { Text("₹$rs→g") }) }
                     }
@@ -57,13 +57,13 @@ import kotlin.math.roundToLong
                     })
                     Text("Live Line Total: ${CatalogFilterEngine.formatRs(totP)}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton({ onOutOfStock(); onDismiss() }, Modifier.weight(1f)) { Text("Out (0g)", fontSize = 11.sp) }
-                        OutlinedButton({ onDelete(); onDismiss() }, Modifier.weight(1f)) { Text("Delete", fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
+                        OutlinedButton({ onOutOfStock(); onDismiss() }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Out (0g)", "Out (0g)"), fontSize = 11.sp) }
+                        OutlinedButton({ onDelete(); onDismiss() }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Delete", "Delete"), fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), Arrangement.End) {
-                    TextButton(onDismiss) { Text("Cancel") }; Spacer(Modifier.width(8.dp))
-                    Button({ onSave(qM, uP); onDismiss() }) { Text("Save") }
+                    TextButton(onDismiss) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) }; Spacer(Modifier.width(8.dp))
+                    Button({ onSave(qM, uP); onDismiss() }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save", "Save")) }
                 }
             }
         }
@@ -71,5 +71,5 @@ import kotlin.math.roundToLong
 }
 
 @Composable internal fun SellerPackingAddPickerDialog(items: List<CatalogDisplayItem>, scores: Map<Int, Int>, isTamil: Boolean, onPick: (CatalogDisplayItem) -> Unit, onDismiss: () -> Unit) {
-    BuyerCartPickerDialog(if (isTamil) "கூடுதல் பொருள் சேர்" else "Add Packing Item", items, scores, isTamil, onPick, onDismiss)
+    BuyerCartPickerDialog(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biAuto("Add Packing Item", "கூடுதல் பொருள் சேர்"), items, scores, isTamil, onPick, onDismiss)
 }

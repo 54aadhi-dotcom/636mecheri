@@ -54,7 +54,7 @@ fun OrderPaymentReconcileDialog(
                 Spacer(Modifier.height(6.dp))
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (zReported) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))) {
-                        Text("⚠ IST day already Z-Reported! Re-check Cash Drawer after saving.", Modifier.padding(8.dp), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE65100))
+                        Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("⚠ IST day already Z-Reported! Re-check Cash Drawer after saving.", "⚠ IST day already Z-Reported! Re-check Cash Drawer after saving."), Modifier.padding(8.dp), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE65100))
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("CASH", "UPI", "SPLIT", "UDHAAR").forEach { m ->
@@ -66,10 +66,10 @@ fun OrderPaymentReconcileDialog(
                             }, { Text(m, fontSize = 12.sp) })
                         }
                     }
-                    if (mode == "CASH" || mode == "SPLIT") OutlinedTextField(cashStr, { cashStr = it }, label = { Text("Cash ₹") }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (mode == "CASH" || mode == "SPLIT") OutlinedTextField(cashStr, { cashStr = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cash ₹", "Cash ₹")) }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (mode == "UPI" || mode == "SPLIT") {
-                        OutlinedTextField(upiStr, { upiStr = it }, label = { Text("UPI ₹") }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(utr4, { utr4 = it.take(4) }, label = { Text("UTR Last 4 Digits") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(upiStr, { upiStr = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("UPI ₹", "UPI ₹")) }, keyboardOptions = decKb, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(utr4, { utr4 = it.take(4) }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("UTR Last 4 Digits", "UTR Last 4 Digits")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                     if (calc.isOverpaid) Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1))) {
                         Text("⚠ Overpayment (+${CatalogFilterEngine.formatRs(-calc.variancePaise)}). Logged as OVERPAID.", Modifier.padding(8.dp), fontSize = 11.sp, color = Color(0xFFE65100), fontWeight = FontWeight.SemiBold)
@@ -86,26 +86,26 @@ fun OrderPaymentReconcileDialog(
                             TextButton({ showNewCust = !showNewCust }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(if (showNewCust) "Close" else "+ New") }
                         }
                         if (showNewCust) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(newAlias, { newAlias = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.weight(1f))
-                            OutlinedTextField(newArea, { newArea = it }, label = { Text("Area") }, singleLine = true, modifier = Modifier.weight(1f))
-                            Button({ val a = newAlias.trim(); if (a.isNotBlank()) onAddUdhaarCustomer(a, newArea.trim()) { id -> custId = id; custAlias = a; showNewCust = false; newAlias = ""; newArea = "" } }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("Add") }
+                            OutlinedTextField(newAlias, { newAlias = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Name", "Name")) }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(newArea, { newArea = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Area", "Area")) }, singleLine = true, modifier = Modifier.weight(1f))
+                            Button({ val a = newAlias.trim(); if (a.isNotBlank()) onAddUdhaarCustomer(a, newArea.trim()) { id -> custId = id; custAlias = a; showNewCust = false; newAlias = ""; newArea = "" } }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Add", "Add")) }
                         }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             customers.forEach { c -> FilterChip(custId == c.customerId, { custId = c.customerId; custAlias = c.alias }, { Text("${c.alias} (${CatalogFilterEngine.formatRs(c.balancePaise)})", fontSize = 11.sp) }) }
                         }
-                        if (needsCust) Text("Select or add a customer before saving Udhaar.", fontSize = 11.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                        if (needsCust) Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Select or add a customer before saving Udhaar.", "Select or add a customer before saving Udhaar."), fontSize = 11.sp, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedTextField(note, { note = it }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Note", "குறிப்பு")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text("Result: ${calc.paymentStatus} • ${calc.varianceReason} • Collected ${CatalogFilterEngine.formatRs(calc.collectedPaise)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) {
-                    TextButton(onDismiss) { Text("Cancel") }; Spacer(Modifier.width(8.dp))
+                    TextButton(onDismiss) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) }; Spacer(Modifier.width(8.dp))
                     Button({
                         val lockedNote = StaffBataAndRadarEngine.preserveStaffTag(order.utrNote, note)
                         onSave(mode, cashP / 100.0, upiP / 100.0, reason, if (mode == "UDHAAR") custId else order.customerId, custAlias, utr4, lockedNote)
                         onDismiss()
-                    }, enabled = !needsCust) { Text("Save Bill") }
+                    }, enabled = !needsCust) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save Bill", "Save Bill")) }
                 }
             }
         }

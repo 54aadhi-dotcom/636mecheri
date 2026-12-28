@@ -121,7 +121,7 @@ internal fun SellerTierPopPanel(
                 }
                 if (tierKey != "A") {
                     TenStopCapsuleSlider("Discount %", dPct.toDouble(), 0.0, 100.0, 5.0, 0.0, "%", { v -> onDiscChange(if (v <= 0.0) "" else "${v.toInt()}") })
-                    OutlinedTextField(discPctStr, { onDiscChange(cleanBlankDec(it).substringBefore(".")) }, label = { Text("Discount -%") }, keyboardOptions = kb, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(discPctStr, { onDiscChange(cleanBlankDec(it).substringBefore(".")) }, label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Discount -%", "Discount -%")) }, keyboardOptions = kb, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (costRateD > 0.0 && baseRateD > 0.0 && effRate < costRateD) {
                         Text("⚠️📉 < 🚜₹${PillSliderMath.formatCleanDecimal(costRateD)}", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
