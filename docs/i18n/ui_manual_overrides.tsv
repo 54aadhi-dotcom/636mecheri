@@ -57,6 +57,17 @@ Change	pa	ਖੁੱਲ੍ਹੇ
 Change	ta	சில்லறை
 Change	te	చిల్లర
 Change	ur	چینج
+Close	bn	বন্ধ করুন
+Close	gu	બંધ કરો
+Close	hi	बंद करें
+Close	kn	ಮುಚ್ಚಿ
+Close	ml	അടയ്ക്കുക
+Close	mr	बंद करा
+Close	or	ବନ୍ଦ କରନ୍ତୁ
+Close	pa	ਬੰਦ ਕਰੋ
+Close	ta	மூடு
+Close	te	మూసివేయి
+Close	ur	بند کریں
 Count	bn	সংখ্যা
 Count	gu	સંખ્યા
 Count	hi	गिनती
@@ -90,6 +101,17 @@ Egg	pa	ਆਂਡਾ
 Egg	ta	முட்டை
 Egg	te	గుడ్డు
 Egg	ur	انڈا
+English	bn	ইংরেজি
+English	gu	અંગ્રેજી
+English	hi	अंग्रेज़ी
+English	kn	ಇಂಗ್ಲಿಷ್
+English	ml	ഇംഗ്ലീഷ്
+English	mr	इंग्रजी
+English	or	ଇଂରାଜୀ
+English	pa	ਅੰਗਰੇਜ਼ੀ
+English	ta	ஆங்கிலம்
+English	te	ఇంగ్లీష్
+English	ur	انگریزی
 Front	bn	সামনে
 Front	gu	આગળ
 Front	hi	फ्रंट
@@ -281,6 +303,17 @@ Price Set (₹ > 0)	pa	ਭਾਅ ਤੈਅ (₹ > 0)
 Price Set (₹ > 0)	ta	விலை உள்ளவை
 Price Set (₹ > 0)	te	ధర ఉన్నవి (₹ > 0)
 Price Set (₹ > 0)	ur	قیمت مقرر (₹ > 0)
+Profit	bn	লাভ
+Profit	gu	નફો
+Profit	hi	लाभ
+Profit	kn	ಲಾಭ
+Profit	ml	ലാഭം
+Profit	mr	नफा
+Profit	or	ଲାଭ
+Profit	pa	ਮੁਨਾਫ਼ਾ
+Profit	ta	லாபம்
+Profit	te	లాభం
+Profit	ur	منافع
 QR	bn	কিউআর
 QR	gu	ક્યુઆર
 QR	hi	क्यूआर
@@ -326,6 +359,17 @@ Sell Price	ta	விற்பனை விலை
 Sell Price	te	అమ్మకపు ధర
 Sell Price	ur	فروخت قیمت
 Sort By	or	ସଜାନ୍ତୁ
+Terms & Privacy Policy	bn	শর্তাবলী ও গোপনীয়তা নীতি
+Terms & Privacy Policy	gu	શરતો અને ગોપનીયતા નીતિ
+Terms & Privacy Policy	hi	शर्तें और गोपनीयता नीति
+Terms & Privacy Policy	kn	ನಿಯಮಗಳು & ಗೌಪ್ಯತಾ ನೀತಿ
+Terms & Privacy Policy	ml	നിബന്ധനകളും സ്വകാര്യതയും
+Terms & Privacy Policy	mr	अटी व गोपनीयता धोरण
+Terms & Privacy Policy	or	ସର୍ତ୍ତାବଳୀ ଓ ଗୋପନୀୟତା ନୀତି
+Terms & Privacy Policy	pa	ਸ਼ਰਤਾਂ ਅਤੇ ਗੋਪਨੀਯਤਾ ਨੀਤੀ
+Terms & Privacy Policy	ta	விதிமுறைகள் & தனியுரிமை
+Terms & Privacy Policy	te	నిబంధనలు & గోప్యతా విధానం
+Terms & Privacy Policy	ur	شرائط اور رازداری کی پالیسی
 Torch	hi	टॉर्च
 Torch	mr	टॉर्च
 Torch	ta	டார்ச்
@@ -354,6 +398,17 @@ Verified	pa	ਤਸਦੀਕਸ਼ੁਦਾ
 Verified	ta	சரிபார்த்தவை
 Verified	te	ధృవీకరించినవి
 Verified	ur	تصدیق شدہ
+Wheel	bn	চাকা
+Wheel	gu	ચક્ર
+Wheel	hi	चक्र
+Wheel	kn	ಚಕ್ರ
+Wheel	ml	ചക്രം
+Wheel	mr	चक्र
+Wheel	or	ଚକ୍ର
+Wheel	pa	ਚੱਕਰ
+Wheel	ta	சக்கரம்
+Wheel	te	చక్రం
+Wheel	ur	چکر
 picked	bn	নির্বাচিত
 picked	gu	પસંદ
 picked	hi	चुने गए

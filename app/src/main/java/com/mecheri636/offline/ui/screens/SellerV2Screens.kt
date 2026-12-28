@@ -109,7 +109,7 @@ import java.util.*
             if (list.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.End) {
-                        FilterChip(useWheel, { useWheel = !useWheel }, { Text(if (useWheel) "அ-ன Wheel" else "🔤 A-Z", fontSize = 10.sp) })
+                        FilterChip(useWheel, { useWheel = !useWheel }, { val azRng = com.mecheri636.offline.ui.catalog.MozhiMuthalEngine.scriptRangeLabel(com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code); Text(if (useWheel) com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Wheel", "சக்கரம்") else azRng, fontSize = 10.sp) })
                     }
                     if (useWheel) {
                         MozhiMuthalWheelPanel(items = list, isTamilMode = isTamilMode, showShapeToggle = false, volumeKeyStepEnabled = volumeKeyStepEnabled, onToggleVolumeKeyStep = onToggleVolumeKeyStep, volumeStepEvent = volumeStepEvent, tamilLabel = { it.alias }, englishLabel = { it.alias }, categoryCode = { it.riskTag }, onFilteredChange = { wheelFiltered = it })

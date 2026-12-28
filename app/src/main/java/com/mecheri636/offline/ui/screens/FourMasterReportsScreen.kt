@@ -182,7 +182,7 @@ private fun ItemwiseReportPane(rows: List<ItemwiseSalesRow>, enabledItems: List<
         item {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text("Sold: ${rows.size} • ${fmtRs(totalGross)}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                FilterChip(sortByProfit, { sortByProfit = !sortByProfit }, { Text(if (sortByProfit) "📈 Profit" else "🔤 A-Z", fontSize = 10.sp) })
+                FilterChip(sortByProfit, { sortByProfit = !sortByProfit }, { val azRng = com.mecheri636.offline.ui.catalog.MozhiMuthalEngine.scriptRangeLabel(com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code); Text(if (sortByProfit) "📈 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Profit", "லாபம்") else azRng, fontSize = 10.sp) })
             }
         }
         item { CompactSearchAndAZBar(query, { query = it }, letters, selLetter, { selLetter = it }, "🔍 Search Item A-Z") }

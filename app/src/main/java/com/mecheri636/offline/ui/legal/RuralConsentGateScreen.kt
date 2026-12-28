@@ -622,7 +622,22 @@ fun FullOfflineLegalBottomSheetContent(
     policyVersion: String = CURRENT_LEGAL_POLICY_VERSION,
     onClose: () -> Unit
 ) {
-    var showTamil by remember { mutableStateOf(initialTamil) }
+    val activeSpec = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current
+    val activeCode = activeSpec.code.lowercase()
+    val isAppEnglish = activeCode == "en"
+    var viewEnglish by remember(activeCode, initialTamil) { mutableStateOf(isAppEnglish && !initialTamil) }
+    val showTamilOnly = !viewEnglish && (activeCode == "ta" || (isAppEnglish && initialTamil))
+
+    fun legalStr(en: String, ta: String): String =
+        if (viewEnglish) en
+        else if (showTamilOnly) ta
+        else com.mecheri636.offline.ui.catalog.PanIndiaStrings.bi(en, ta, activeCode)
+
+    val rev = com.mecheri636.offline.ui.catalog.PanIndiaI18nStore.currentRevision()
+    if (rev < 0) return
+
+    val primaryTabLabel = if (isAppEnglish) "தமிழ்" else activeSpec.nativeName
+    val englishTabLabel = if (isAppEnglish) "English" else com.mecheri636.offline.ui.catalog.PanIndiaStrings.bi("English", "ஆங்கிலம்", activeCode)
 
     Column(
         modifier = Modifier
@@ -633,56 +648,67 @@ fun FullOfflineLegalBottomSheetContent(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = if (showTamil) "📄 விதிமுறைகள் & தனியுரிமை" else "📄 Terms & Privacy Policy",
-                style = RuralTypography.SectionHeader
+                text = "📄 " + legalStr("Terms & Privacy Policy", "விதிமுறைகள் & தனியுரிமை"),
+                style = RuralTypography.SectionHeader,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Surface(
                     shape = RuralShapes.Pill,
-                    color = if (showTamil) RuralColors.RetailPrimary else RuralColors.WarmCanvas,
+                    color = if (!viewEnglish) RuralColors.RetailPrimary else RuralColors.WarmCanvas,
                     border = BorderStroke(1.5.dp, RuralColors.RetailPrimary),
                     modifier = Modifier
                         .height(36.dp)
-                        .clickable(role = Role.Tab) { showTamil = true }
+                        .clickable(role = Role.Tab) { viewEnglish = false }
                 ) {
-                    Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "தமிழ்",
-                            fontSize = 13.sp,
+                            text = primaryTabLabel,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (showTamil) RuralColors.TextOnDark else RuralColors.RetailPrimary
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            color = if (!viewEnglish) RuralColors.TextOnDark else RuralColors.RetailPrimary
                         )
                     }
                 }
                 Surface(
                     shape = RuralShapes.Pill,
-                    color = if (!showTamil) RuralColors.WholesalePrimary else RuralColors.WarmCanvas,
+                    color = if (viewEnglish) RuralColors.WholesalePrimary else RuralColors.WarmCanvas,
                     border = BorderStroke(1.5.dp, RuralColors.WholesalePrimary),
                     modifier = Modifier
                         .height(36.dp)
-                        .clickable(role = Role.Tab) { showTamil = false }
+                        .clickable(role = Role.Tab) { viewEnglish = true }
                 ) {
-                    Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "English",
-                            fontSize = 13.sp,
+                            text = englishTabLabel,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (!showTamil) RuralColors.TextOnDark else RuralColors.WholesalePrimary
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            color = if (viewEnglish) RuralColors.TextOnDark else RuralColors.WholesalePrimary
                         )
                     }
                 }
             }
         }
 
+        val brandTxt = if (viewEnglish) "com.mecheri636.offline" else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.brandName(if (showTamilOnly) "ta" else activeCode)
+        val cleanVer = if (viewEnglish) "v$policyVersion" else policyVersion.replace("v", "")
         Text(
-            text = "com.mecheri636.offline • Policy v$policyVersion",
+            text = "$brandTxt • " + legalStr("Policy Version", "கொள்கை பதிப்பு") + ": $cleanVer",
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Bold,
             color = RuralColors.TextSecondary,
-            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+            modifier = Modifier.padding(top = 6.dp, bottom = 8.dp)
         )
 
         HorizontalDivider(color = RuralColors.CardBorder)
@@ -695,21 +721,48 @@ fun FullOfflineLegalBottomSheetContent(
                 .padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (showTamil) {
-                LegalParagraph("1. ஆஃப்லைன் தகவல் பகிர்வுக் கருவி மட்டுமே", "636mecheri வாழ்நாள் முழுவதும் 100% இலவசமான, இணையம் இல்லாமல் இயங்கும் டிஜிட்டல் குறிப்பேடு (Notepad) & QR கருவி மட்டுமே. இது கடை, தரகர், டெலிவரி நிறுவனம், வங்கி அல்லது பணம் வாங்கும் செயலி அல்ல.")
-                LegalParagraph("2. முழுப் பொறுப்புத் துறப்பு (Zero Liability)", "இந்தச் செயலி 'உள்ளபடியே' (AS IS) வழங்கப்படுகிறது. பண இழப்பு, தொழில் நஷ்டம், லாபம், கடன் பாக்கி, உணவுத் தரம், கலப்படம், ஒவ்வாமை, எடை குறைவு, சைவம்/அசைவம் தவறு, FSSAI/GST விதிகள் அல்லது ஏமாற்றத்தால் ஏற்படும் எந்தப் பாதிப்புக்கும் செயலியை உருவாக்கியவருக்கு எவ்விதப் பொறுப்பும் இல்லை.")
-                LegalParagraph("3. நேரடிச் சரிபார்ப்பு கடமை", "QR அல்லது WhatsApp மூலம் பகிரப்படும் பட்டியல் ஒரு சாதாரண தகவல் குறிப்பு மட்டுமே (சட்ட ஒப்பந்தமோ வரி பில்லோ அல்ல). வாங்குபவரும் விற்பவரும் பொருளின் தரம், எடை, சைவம்/அசைவம் மற்றும் விலையை நேரடியாகப் பார்த்து உறுதி செய்ய வேண்டும்.")
-                LegalParagraph("4. பொதுப் பட்டியல் & மூலிகை துறப்பு", "பட்டியல் பெயர்கள், ORG1 மூலப்பொருள் தகவல்கள், வடிகட்டிகள், GI குறிப்புகள் மற்றும் சித்த/மூலிகை உணவுப் பெயர்கள் பொதுவான அறிமுகத் தகவல் மட்டுமே — ஆய்வகச் சான்றிதழோ மருத்துவ ஆலோசனையோ அல்ல.")
-                LegalParagraph("5. 100% ஆஃப்லைன் தனியுரிமை (DPDPA 2023)", "இந்தச் செயலிக்கு இணைய அனுமதி இல்லை; சர்வர் இல்லை; விளம்பரம்/கண்காணிப்பு இல்லை. உங்கள் தரவு உங்கள் போனில் மட்டுமே இருக்கும். கேமரா (QR) மற்றும் மைக் (குரல் தேடல்) அந்த பட்டனை அழுத்தும்போது மட்டுமே தற்காலிகமாகப் பயன்படுத்தப்படும். 1 தட்டில் அனைத்துத் தரவையும் நிரந்தரமாக அழிக்கலாம்.")
-                LegalParagraph("6. வயது, சட்டப் பயன்பாடு & நீதிமன்ற வரம்பு", "18 வயதுக்குட்பட்டோர் பெற்றோர்/பாதுகாவலர் மேற்பார்வையில் மட்டுமே பயன்படுத்த வேண்டும். வாங்குபவர்–விற்பவர் தகராறுகள் அவர்களுக்குள் மட்டுமே தீர்க்கப்பட வேண்டும். சட்ட வரம்பு: சேலம், தமிழ்நாடு, இந்தியா.")
-            } else {
-                LegalParagraph("1. Pure Offline Data-Sharing Tool Only", "636mecheri is a 100% free-forever, offline digital notepad and QR/text formatting utility. It is NOT a shop, seller, buyer, broker, e-commerce marketplace, Food Business Operator (FBO), delivery service, or payment platform.")
-                LegalParagraph("2. Complete Zero-Liability & 'AS IS' Disclaimer", "Provided strictly 'AS IS' without any warranty. The developer has ZERO responsibility or liability for any financial, business, personal, health, food spoilage, allergen, Veg/Non-Veg, weight, pricing, Udhaar/credit, tax/GST, FSSAI, Legal Metrology, or fraud loss or gain.")
-                LegalParagraph("3. Mandatory Direct Verification Duty", "Any QR code or WhatsApp text created in 636mecheri is an informal draft note only — NOT a binding contract, tax invoice, or payment receipt. Buyers and sellers must directly verify quality, ingredients, weight, and final price face-to-face.")
-                LegalParagraph("4. Catalog Reference & Non-Medical Disclaimer", "Bundled product names, ORG1 origins, purity filters, extraction ratios, GI notes, and Siddha/traditional herb listings are general static educational references only — NOT lab tests, FSSAI/GI certifications, or medical advice.")
-                LegalParagraph("5. 100% Offline Zero-Collection Privacy (DPDPA 2023)", "636mecheri has zero internet permission, zero servers, zero ads, and zero trackers. Zero personal data is collected or transmitted to the developer. Camera (QR) and Microphone (offline voice search) run strictly in transient RAM when tapped. You can permanently erase all local data in 1 tap or by uninstalling.")
-                LegalParagraph("6. Lawful Use, Age & Governing Jurisdiction", "Use strictly for lawful local data sharing. Users under 18 require parent/guardian supervision. Any transaction dispute is strictly between physical buyer and physical seller alone. Governed by Indian law; jurisdiction: Salem, Tamil Nadu, India.")
-            }
+            LegalParagraph(
+                legalStr("1. Pure Offline Data-Sharing Tool Only", "1. ஆஃப்லைன் தகவல் பகிர்வுக் கருவி மட்டுமே"),
+                legalStr(
+                    "636mecheri is a 100% free-forever, offline digital notepad and QR/text formatting utility. It is NOT a shop, seller, buyer, broker, e-commerce marketplace, Food Business Operator (FBO), delivery service, or payment platform.",
+                    "636மேச்சேரி வாழ்நாள் முழுவதும் 100% இலவசமான, இணையம் இல்லாமல் இயங்கும் டிஜிட்டல் குறிப்பேடு & கியூஆர் கருவி மட்டுமே. இது கடை, தரகர், டெலிவரி நிறுவனம், வங்கி அல்லது பணம் வாங்கும் செயலி அல்ல."
+                )
+            )
+            LegalParagraph(
+                legalStr("2. Complete Zero-Liability & 'AS IS' Disclaimer", "2. முழுப் பொறுப்புத் துறப்பு"),
+                legalStr(
+                    "Provided strictly 'AS IS' without any warranty. The developer has ZERO responsibility or liability for any financial, business, personal, health, food spoilage, allergen, Veg/Non-Veg, weight, pricing, Udhaar/credit, tax/GST, FSSAI, Legal Metrology, or fraud loss or gain.",
+                    "இந்தச் செயலி 'உள்ளபடியே' வழங்கப்படுகிறது. பண இழப்பு, தொழில் நஷ்டம், லாபம், கடன் பாக்கி, உணவுத் தரம், கலப்படம், ஒவ்வாமை, எடை குறைவு, சைவம்/அசைவம் தவறு, உணவுப் பாதுகாப்பு/ஜிஎஸ்டி விதிகள் அல்லது ஏமாற்றத்தால் ஏற்படும் எந்தப் பாதிப்புக்கும் செயலியை உருவாக்கியவருக்கு எவ்விதப் பொறுப்பும் இல்லை."
+                )
+            )
+            LegalParagraph(
+                legalStr("3. Mandatory Direct Verification Duty", "3. நேரடிச் சரிபார்ப்பு கடமை"),
+                legalStr(
+                    "Any QR code or WhatsApp text created in 636mecheri is an informal draft note only — NOT a binding contract, tax invoice, or payment receipt. Buyers and sellers must directly verify quality, ingredients, weight, and final price face-to-face.",
+                    "கியூஆர் அல்லது வாட்ஸ்அப் மூலம் பகிரப்படும் பட்டியல் ஒரு சாதாரண தகவல் குறிப்பு மட்டுமே (சட்ட ஒப்பந்தமோ வரி பில்லோ அல்ல). வாங்குபவரும் விற்பவரும் பொருளின் தரம், எடை, சைவம்/அசைவம் மற்றும் விலையை நேரடியாகப் பார்த்து உறுதி செய்ய வேண்டும்."
+                )
+            )
+            LegalParagraph(
+                legalStr("4. Catalog Reference & Non-Medical Disclaimer", "4. பொதுப் பட்டியல் & மூலிகை துறப்பு"),
+                legalStr(
+                    "Bundled product names, ORG1 origins, purity filters, extraction ratios, GI notes, and Siddha/traditional herb listings are general static educational references only — NOT lab tests, FSSAI/GI certifications, or medical advice.",
+                    "பட்டியல் பெயர்கள், மூலப்பொருள் தகவல்கள், வடிகட்டிகள், புவிசார் குறிப்புகள் மற்றும் சித்த/மூலிகை உணவுப் பெயர்கள் பொதுவான அறிமுகத் தகவல் மட்டுமே — ஆய்வகச் சான்றிதழோ மருத்துவ ஆலோசனையோ அல்ல."
+                )
+            )
+            LegalParagraph(
+                legalStr("5. 100% Offline Zero-Collection Privacy (DPDPA 2023)", "5. 100% ஆஃப்லைன் தனியுரிமை (தரவு சட்டம் 2023)"),
+                legalStr(
+                    "636mecheri has zero internet permission, zero servers, zero ads, and zero trackers. Zero personal data is collected or transmitted to the developer. Camera (QR) and Microphone (offline voice search) run strictly in transient RAM when tapped. You can permanently erase all local data in 1 tap or by uninstalling.",
+                    "இந்தச் செயலிக்கு இணைய அனுமதி இல்லை; சர்வர் இல்லை; விளம்பரம்/கண்காணிப்பு இல்லை. உங்கள் தரவு உங்கள் போனில் மட்டுமே இருக்கும். கேமரா (கியூஆர்) மற்றும் மைக் (குரல் தேடல்) அந்த பட்டனை அழுத்தும்போது மட்டுமே தற்காலிகமாகப் பயன்படுத்தப்படும். 1 தட்டில் அனைத்துத் தரவையும் நிரந்தரமாக அழிக்கலாம்."
+                )
+            )
+            LegalParagraph(
+                legalStr("6. Lawful Use, Age & Governing Jurisdiction", "6. வயது, சட்டப் பயன்பாடு & நீதிமன்ற வரம்பு"),
+                legalStr(
+                    "Use strictly for lawful local data sharing. Users under 18 require parent/guardian supervision. Any transaction dispute is strictly between physical buyer and physical seller alone. Governed by Indian law; jurisdiction: Salem, Tamil Nadu, India.",
+                    "18 வயதுக்குட்பட்டோர் பெற்றோர்/பாதுகாவலர் மேற்பார்வையில் மட்டுமே பயன்படுத்த வேண்டும். வாங்குபவர்–விற்பவர் தகராறுகள் அவர்களுக்குள் மட்டுமே தீர்க்கப்பட வேண்டும். சட்ட வரம்பு: சேலம், தமிழ்நாடு, இந்தியா."
+                )
+            )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -724,7 +777,7 @@ fun FullOfflineLegalBottomSheetContent(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
-                    text = if (showTamil) "மூடு (Close)" else "Close",
+                    text = legalStr("Close", "மூடு"),
                     style = RuralTypography.PrimaryCtaLabel
                 )
             }

@@ -132,7 +132,7 @@ fun CatalogToolbar(
                     Modifier
                         .weight(1f)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (role == UserRole.SELLER) {
@@ -154,7 +154,7 @@ fun CatalogToolbar(
                                 borderWidth = 1.dp,
                                 selectedBorderWidth = 2.dp
                             ),
-                            label = { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 11.sp, fontWeight = if (filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                            label = { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 10.5.sp, fontWeight = if (filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                         )
                         FilterChip(
                             selected = !filter.sellerShowAddedOnly,
@@ -168,8 +168,9 @@ fun CatalogToolbar(
                                 borderWidth = 1.dp,
                                 selectedBorderWidth = 2.dp
                             ),
-                            label = { Text("${PanIndiaStrings.biText("All", "அனைத்தும்")} (${allItems.size})", fontSize = 11.sp, fontWeight = if (!filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                            label = { Text("${PanIndiaStrings.biText("All", "அனைத்தும்")} (${allItems.size})", fontSize = 10.5.sp, fontWeight = if (!filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                         )
+                        Spacer(Modifier.width(4.dp))
                     } else {
                         buyerMiddleSlot?.invoke(this)
                     }
@@ -457,10 +458,31 @@ fun MultiViewCatalogBrowser(
     }
 
     val baseItems = if (items.isEmpty()) emptyList() else (if (showAdvancedControls) (wheelFiltered ?: items) else items)
-    val azLetters = remember(baseItems) { AZIndexHelper.letterCounts(baseItems, { it.nameEn }, { it.nameTa }) }
+    val azLangCode = LocalIndiaLang.current.code
+    val azI18nRev = com.mecheri636.offline.ui.catalog.PanIndiaI18nStore.currentRevision()
+    val azBucketOf: (CatalogDisplayItem) -> String = { item ->
+        if (azLangCode.equals("en", ignoreCase = true)) {
+            com.mecheri636.offline.ui.catalog.MozhiMuthalEngine.firstEnglishLetter(item.nameEn)
+        } else {
+            val disp = com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode(azLangCode, item.productId, item.nameEn, item.nameTa)
+            val ch = disp.firstOrNull { it.isLetter() }
+            if (ch == null) "#" else if (ch.code < 128) ch.uppercaseChar().toString() else ch.toString()
+        }
+    }
+    val azLetters = remember(baseItems, azLangCode, azI18nRev) {
+        val counts = linkedMapOf<String, Int>()
+        baseItems.forEach { item ->
+            val k = azBucketOf(item)
+            counts[k] = (counts[k] ?: 0) + 1
+        }
+        val sorted = linkedMapOf<String, Int>()
+        counts.keys.filter { it != "#" }.sorted().forEach { k -> sorted[k] = counts[k]!! }
+        counts["#"]?.let { sorted["#"] = it }
+        sorted
+    }
     LaunchedEffect(azLetters) { if (azLetter != null && azLetter !in azLetters.keys) azLetter = null }
-    val displayItems = remember(baseItems, azLetter) {
-        if (azLetter == null) baseItems else AZIndexHelper.filterAndSortAZ(baseItems, azLetter, "", { it.nameEn }, { it.nameTa })
+    val displayItems = remember(baseItems, azLetter, azLangCode, azI18nRev) {
+        if (azLetter == null) baseItems else baseItems.filter { azBucketOf(it) == azLetter }
     }
     val span = when (filter.viewMode) {
         ViewMode.GRID_2_COL -> 2
@@ -613,7 +635,7 @@ fun MultiViewCatalogBrowser(
                         FilterChip(
                             azOpen || azLetter != null,
                             { azOpen = !azOpen },
-                            { val azRng = com.mecheri636.offline.ui.catalog.MozhiMuthalEngine.scriptRangeLabel(com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code); Text(if (azLetter != null) "🔤 $azRng: $azLetter ${if (azOpen) "▴" else "▾"}" else if (azOpen) "🔤 $azRng ▴" else "🔤 $azRng ▾", fontSize = 10.sp) }
+                            { val azRng = com.mecheri636.offline.ui.catalog.MozhiMuthalEngine.scriptRangeLabel(com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code); Text(if (azLetter != null) "$azRng: $azLetter ${if (azOpen) "▴" else "▾"}" else if (azOpen) "$azRng ▴" else "$azRng ▾", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
                         )
                         if (azLetter != null) {
                             AssistChip({ azLetter = null }, { Text(PanIndiaStrings.biText("✕ All", "✕ அனை"), fontSize = 10.sp) })
