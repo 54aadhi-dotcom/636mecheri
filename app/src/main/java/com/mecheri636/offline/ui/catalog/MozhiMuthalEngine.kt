@@ -197,10 +197,10 @@ object MozhiMuthalEngine {
         val allLbl = PanIndiaStrings.bi("All", "அனைத்தும்", langCode)
         val out = mutableListOf(WheelEntry(ALL_KEY, allLbl, items.size))
         counts.entries
-            .sortedBy { PanIndiaStrings.categoryLabel(it.key, langCode) }
+            .sortedBy { PanIndiaStrings.categoryLabel(it.key, it.key, it.key, langCode) }
             .forEach { (code, c) ->
                 if (c > 0) {
-                    val catLbl = PanIndiaStrings.categoryLabel(code, langCode).ifBlank { code }
+                    val catLbl = PanIndiaStrings.categoryLabel(code, code, code, langCode).ifBlank { code }
                     val localized = if (catLbl == code) PanIndiaStrings.bi(code, code, langCode) else catLbl
                     out.add(WheelEntry(code, localized, c))
                 }
