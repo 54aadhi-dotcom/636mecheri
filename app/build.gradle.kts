@@ -18,6 +18,7 @@ android {
         targetSdk = 36
         versionCode = 12
         versionName = "2.3.1"
+        resourceConfigurations += listOf("en")
     }
 
     androidResources {
@@ -89,6 +90,12 @@ android {
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/*.version"
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/NOTICE*"
+            excludes += "/META-INF/LICENSE*"
+            excludes += "DebugProbesKt.bin"
+            excludes += "kotlin-tooling-metadata.json"
         }
     }
 }
