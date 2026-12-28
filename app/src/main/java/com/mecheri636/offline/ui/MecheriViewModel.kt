@@ -381,53 +381,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             dao.initializeAllHiddenForSeller(); _statusMessage.value = "Shop '$name' saved."
         }
     }
-    fun setPosItemAllTiers(slotId: String, productId: Int, lines: List<com.mecheri636.offline.ui.screens.PosTierBatchLine>) = viewModelScope.launch {
-        val prod = rawSellerCatalog.value.firstOrNull { it.productId == productId } ?: return@launch
-        val pt = EmojiVisualCodec.decode(prod.varietyTag, prod.stockQtyMilli)
-        val isTracked = pt.hasTrackedTierStock || prod.stockQtyMilli > 0L || prod.stockStatus == 0
-        val now = System.currentTimeMillis()
-        var anyCapped = false
-        lines.forEach { ln ->
-            val cleanTier = if (ln.tierKey in EmojiVisualCodec.SLOT_KEYS) ln.tierKey else "A"
-            val tag = if (cleanTier != "A") "@T:$cleanTier" else ""
-            val existing = dao.findPosDraftRow(slotId, productId, tag)
-            val desiredQty = ln.qtyMilli.coerceAtLeast(0L)
-            if (desiredQty <= 0L) {
-                if (existing != null) dao.deletePosDraftById(existing.id)
-            } else {
-                val tierAvail = prod.stockStatus > 0 && EmojiVisualCodec.isTierAvail(pt, cleanTier)
-                val tierStock = if (!tierAvail) 0L else EmojiVisualCodec.tierStockMilli(pt, cleanTier, prod.stockQtyMilli)
-                val otherSlotReserved = allPosDrafts.value.filter { r ->
-                    r.productId == productId && r.slotId != slotId &&
-                        (if (r.customLabel.startsWith("@T:")) r.customLabel.removePrefix("@T:").take(1) else "A") == cleanTier
-                }.sumOf { it.qtyMilli }
-                val maxAllowed = (tierStock - otherSlotReserved).coerceAtLeast(0L)
-                val finalQty = if (isTracked) {
-                    if (maxAllowed <= 0L) { anyCapped = true; 0L }
-                    else if (desiredQty > maxAllowed) { anyCapped = true; maxAllowed }
-                    else desiredQty
-                } else desiredQty
-                if (finalQty <= 0L) {
-                    if (existing != null) dao.deletePosDraftById(existing.id)
-                } else {
-                    val finalOv = if (finalQty == desiredQty && ln.overrideLineTotalPaise != null) {
-                        ln.overrideLineTotalPaise
-                    } else {
-                        val effU = EmojiVisualCodec.unitPriceWithBulkPaise(prod.pricePaise, pt, cleanTier, finalQty, prod.bulkMinQtyMilli, prod.bulkPricePaise).first
-                        val autoP = SellerOperationsEngine.computeLinePaise(finalQty, effU)
-                        val baseP = SellerOperationsEngine.computeLinePaise(finalQty, prod.pricePaise)
-                        if (autoP != baseP) autoP else null
-                    }
-                    if (existing != null) dao.updatePosDraftRow(existing.id, finalQty, prod.pricePaise, finalOv, now)
-                    else dao.upsertPosDraft(PosDraftEntity(slotId = slotId, productId = productId, customLabel = tag, qtyMilli = finalQty, unitPricePaise = prod.pricePaise, overrideLineTotalPaise = finalOv, updatedAt = now))
-                }
-            }
-        }
-        if (anyCapped) {
-            PosSoundFeedback.beepError()
-            _statusMessage.value = "Adjusted to max available tier stock across POS slots"
-        }
-    }
 
     fun addOrUpdatePosItem(slotId: String, productId: Int, qtyMilli: Long, overrideLineTotalPaise: Long?, tierKey: String = "A", mergeAdd: Boolean = false) = viewModelScope.launch {
         if (qtyMilli <= 0L && overrideLineTotalPaise == null && !mergeAdd) return@launch
