@@ -22,7 +22,7 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("mpak", "tflite", "onnx")
+        noCompress += listOf("tflite", "onnx")
     }
 
     if (project.hasProperty("abiSplit")) {

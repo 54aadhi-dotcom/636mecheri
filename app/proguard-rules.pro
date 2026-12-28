@@ -1,10 +1,9 @@
-# 636mecheri Lean Release R8 Keep Rules (DCE Phase 4A)
+# 636mecheri Lean Release R8 Keep Rules (DCE Phase 4B)
 -keepattributes *Annotation*
 
-# Room Database (KSP generates AppDatabase_Impl instantiated via reflection)
--keep class * extends androidx.room.RoomDatabase { *; }
--keep class com.mecheri636.offline.data.db.AppDatabase_Impl { *; }
--keep @androidx.room.Entity class * { *; }
+# Room Database (KSP generates AppDatabase_Impl; only no-arg constructor needs reflection)
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class com.mecheri636.offline.data.db.AppDatabase_Impl { <init>(); }
 -dontwarn androidx.room.paging.**
 
 # CameraX (camera-camera2 DefaultProvider reflection hook; AAR consumer rules handle the rest)
