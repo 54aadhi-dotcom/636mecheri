@@ -121,20 +121,14 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             }
         )
     }.stateIn(viewModelScope, st, emptyMap())
-    val activePosDrafts = _activePosSlot.flatMapLatest { slot -> dao.observePosDraftsForSlot(slot) }.stateIn(viewModelScope, st, emptyList())
     val savedShops = dao.observeBuyerSavedShops().stateIn(viewModelScope, st, emptyList())
     val buyerHiddenIds = dao.observeBuyerHiddenIds().map { it.toSet() }.stateIn(viewModelScope, st, emptySet())
     val rawBuyerCatalog = combine(_selectedBuyerShopId, _filter.map { it.buyerHidePersonalHidden }.distinctUntilChanged()) { s, h -> s to h }
         .flatMapLatest { (s, h) -> if (s.isNullOrBlank() || s == HOME_MARKET_SHOP_ID) dao.observePreShopHomeCatalog(h) else dao.observeBuyerShopCatalogV2(s, h) }
         .stateIn(viewModelScope, st, emptyList())
     val activeBuyerCart = _selectedBuyerShopId.flatMapLatest { s -> dao.observeCartForShop(s?.ifBlank { HOME_MARKET_SHOP_ID } ?: HOME_MARKET_SHOP_ID) }.stateIn(viewModelScope, st, emptyList())
-    val recentOrders = dao.observeRecentOrders().stateIn(viewModelScope, st, emptyList())
-    val recentExpenses = dao.observeRecentExpenses().stateIn(viewModelScope, st, emptyList())
-    val recentWaste = dao.observeRecentWaste().stateIn(viewModelScope, st, emptyList())
     val buyerReceipts = dao.observeBuyerReceipts().stateIn(viewModelScope, st, emptyList())
     val customerUdhaar = dao.observeCustomerUdhaar().stateIn(viewModelScope, st, emptyList())
-    val recentStockLedger = dao.observeRecentStockLedger().stateIn(viewModelScope, st, emptyList())
-    val allCustomProducts = dao.observeAllCustomProducts().stateIn(viewModelScope, st, emptyList())
     val buyerSuggestionScores = combine(_selectedBuyerShopId, rawBuyerCatalog, buyerReceipts, _savedTemplates) { sid, cat, rec, tpl ->
         SmartSuggestionEngine.buildBuyerScores(sid?.ifBlank { HOME_MARKET_SHOP_ID } ?: HOME_MARKET_SHOP_ID, cat, rec, tpl)
     }.stateIn(viewModelScope, st, emptyMap())
@@ -153,75 +147,23 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             }
         }
     }
-    val cashZReports = dao.observeCashZReports().stateIn(viewModelScope, st, emptyList())
-    val auditLogs = dao.observeAuditLogs().stateIn(viewModelScope, st, emptyList())
     private val _istDayTick = MutableStateFlow(AccountingMath.istDayKey(System.currentTimeMillis(), true))
-    val istDayTick = _istDayTick.asStateFlow()
     private val _profitRange = MutableStateFlow(ProfitRange.TODAY)
-    val profitRange = _profitRange.asStateFlow()
     private val _selectedReportDayMs = MutableStateFlow<Long?>(null)
-    val selectedReportDayMs = _selectedReportDayMs.asStateFlow()
     fun selectProfitRange(range: ProfitRange) { _profitRange.value = range; _selectedReportDayMs.value = null }
     fun selectReportDayMs(epochMs: Long?) { _selectedReportDayMs.value = epochMs }
 
-    val itemwiseSalesReport = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
-        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
-        dao.observeItemwiseSalesBetween(sMs, eMs)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val daywiseStockLedger = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
-        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
-        dao.observeStockLedgerBetween(sMs, eMs)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val reportOrders = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
-        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
-        dao.observeOrdersBetween(sMs, eMs)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val reportStaffLines = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
-        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
-        dao.observeStaffOrderLinesBetween(sMs, eMs)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val reportAuditLogs = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
-        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
-        dao.observeAuditLogsBetween(sMs, eMs)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val reportExpenses = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
-        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
-        dao.observeExpensesBetween(sMs, eMs)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val reportWaste = combine(_istDayTick, _profitRange, _selectedReportDayMs) { _, range, dayMs -> range to dayMs }.flatMapLatest { (range, dayMs) ->
-        val (sMs, eMs) = if (dayMs != null) AccountingMath.istDayBoundsMs(dayMs) else AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
-        dao.observeWasteBetween(sMs, eMs)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val bi30dOrders = _istDayTick.flatMapLatest {
-        val now = System.currentTimeMillis()
-        dao.observeOrdersBetween(now - 30L * 86_400_000L, now + 86_400_000L)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val bi30dLines = _istDayTick.flatMapLatest {
-        val now = System.currentTimeMillis()
-        dao.observeStaffOrderLinesBetween(now - 30L * 86_400_000L, now + 86_400_000L)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val bi30dExpenses = _istDayTick.flatMapLatest {
-        val now = System.currentTimeMillis()
-        dao.observeExpensesBetween(now - 30L * 86_400_000L, now + 86_400_000L)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val bi30dWaste = _istDayTick.flatMapLatest {
-        val now = System.currentTimeMillis()
-        dao.observeWasteBetween(now - 30L * 86_400_000L, now + 86_400_000L)
-    }.stateIn(viewModelScope, st, emptyList())
 
-    val bi30dInwards = _istDayTick.flatMapLatest {
-        dao.observeInwardLedgerSince(System.currentTimeMillis() - 30L * 86_400_000L)
-    }.stateIn(viewModelScope, st, emptyList())
 
     private val _coOccurrenceSnapshot = MutableStateFlow(Triple(emptyList<CoOccurrencePairRow>(), emptyMap<Int, Int>(), 0))
     val coOccurrenceSnapshot = _coOccurrenceSnapshot.asStateFlow()
@@ -295,18 +237,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
             checkClockDrift()
         }
     }
-    val profitReport = combine(_istDayTick, _profitRange) { _, range -> range }.flatMapLatest { range ->
-        val (sMs, eMs) = AccountingMath.istRangeBoundsMs(System.currentTimeMillis(), range)
-        combine(dao.observeOrderAggregateBetween(sMs, eMs), dao.observeExpenseSumBetween(sMs, eMs), dao.observeWasteLossSumBetween(sMs, eMs)) { o, exp, wst ->
-            DailyProfitReport(o.totalSalesPaise, o.totalCogsPaise, exp, wst, o.totalSalesPaise - o.totalCogsPaise - exp - wst, o.completedOrders, o.originalBilledPaise, o.cashPaise, o.upiPaise, o.roundOffPaise, o.shortFalsePayPaise, o.shortFalsePayCount, o.udhaarPendingPaise, o.pendingPaymentCount)
-        }
-    }.stateIn(viewModelScope, st, DailyProfitReport(0, 0, 0, 0, 0, 0))
-    val xReport = combine(_istDayTick, sellerProfile) { _, prof -> prof?.openingCashFloatPaise ?: 0L }.flatMapLatest { openP ->
-        val now = System.currentTimeMillis(); val (sMs, eMs) = AccountingMath.istDayBoundsMs(now); val dk = AccountingMath.istDayKey(now)
-        combine(dao.observeOrderAggregateBetween(sMs, eMs), dao.observeCashExpenseSumBetween(sMs, eMs), dao.observeVoidedCountBetween(sMs, eMs)) { o, cExp, vCnt ->
-            MidShiftXReport(dk, openP, o.cashPaise, o.upiPaise, cExp, (openP + o.cashPaise - cExp).coerceAtLeast(0L), o.completedOrders, vCnt)
-        }
-    }.stateIn(viewModelScope, st, MidShiftXReport())
 
     init {
         viewModelScope.launch {
@@ -1083,10 +1013,8 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
     fun computeQtyForRupees(rs: Double, unitPriceP: Long): Long = SellerOperationsEngine.rupeesToMilliQty((rs * 100).roundToLong(), unitPriceP)
     fun refreshOfflineAudit() = viewModelScope.launch { _auditReport.value = OfflineTrustVerifier.runLiveAudit(getApplication()) }
     private val _lastSosChunk = MutableStateFlow<QrCodec.SosRelayChunk?>(null); val lastSosChunk = _lastSosChunk.asStateFlow(); fun clearLastSos() { _lastSosChunk.value = null }
-    fun buildSosQrFrames(kind: String): List<String> { val m = System.currentTimeMillis() / 60000L; val sid = "SOS${m % 10000}"; return when (kind) { "X1", "X1_FULL" -> { val p = sellerProfile.value ?: return emptyList(); val all = rawSellerCatalog.value.filter { it.isEnabledInShop && it.pricePaise > 0L }; val picked = if (kind == "X1_FULL") all else all.take(25); val body = picked.joinToString(",") { "${it.productId}:${it.pricePaise}" }; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("X1", sid, p.shopId, p.shopName, p.upiVpa, m, body)) }; "B1" -> { val shopId = activeBuyerShopKey(); val shop = savedShops.value.firstOrNull { it.shopId == shopId }; val cart = activeBuyerCart.value; if (cart.isEmpty()) return emptyList(); val body = cart.joinToString(",") { "${it.productId}:${it.qtyMilli}" }; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("B1", sid, shopId, shop?.shopName ?: shopId, shop?.upiVpa ?: "", m, body)) }; else -> { val p = sellerProfile.value ?: return emptyList(); val r = profitReport.value; val body = "ORD=${r.completedOrders},CASH=${r.cashPaise},UPI=${r.upiPaise},NET=${r.trueNetProfitPaise}"; QrCodec.encodeSosChunk(QrCodec.SosRelayChunk("X3", sid, p.shopId, p.shopName, p.upiVpa, m, body)) } } }
     fun handleScannedSosQr(qrText: String) = viewModelScope.launch { try { val c = QrCodec.decodeSosChunk(qrText); _lastSosChunk.value = c; val now = System.currentTimeMillis(); when (c.kind) { "B1" -> { val pairs = c.body.split(",").mapNotNull { t -> val s = t.split(":"); if (s.size == 2) s[0].toIntOrNull()?.let { id -> s[1].toLongOrNull()?.let { q -> id to q } } else null }; if (pairs.isNotEmpty()) { selectBuyerShop(c.shopId); pairs.forEach { (id, q) -> val pr = rawBuyerCatalog.value.firstOrNull { it.productId == id }?.pricePaise ?: 0L; dao.upsertCartItem(BuyerCartItemEntity(c.shopId, id, q, pr, now)) }; _statusMessage.value = "SOS Cart (${pairs.size} items) imported!" } }; "X1" -> { val prices = c.body.split(",").mapNotNull { t -> val s = t.split(":"); if (s.size == 2) s[0].toIntOrNull()?.let { id -> s[1].toLongOrNull()?.let { pr -> BuyerShopPriceEntity(c.shopId, id, pr, "A", 1) } } else null }; if (prices.isNotEmpty()) { dao.replaceShopCatalogSnapshot(BuyerSavedShopEntity(c.shopId, c.shopName, 1, now, "SOS", false, 0L, c.upiVpa), prices); selectBuyerShop(c.shopId); _statusMessage.value = "SOS Shop '${c.shopName}' (${prices.size} items) loaded!" } }; "X3" -> { dao.insertAuditLog(AuditLogEntity(actionType = "SOS_X3", refId = c.relaySessionId, summary = "${c.shopName}: ${c.body}", createdAt = now)); _statusMessage.value = "SOS Return Sync logged (${c.relaySessionId})" } } } catch (e: Exception) { _statusMessage.value = "Invalid SOS QR: ${e.message}" } }
 
-    val customProducts = dao.observeCustomProducts().stateIn(viewModelScope, st, emptyList())
 
     fun upsertCustomPosItem(existingId: Int?, nameEn: String, nameTa: String, unit: String, priceRs: Double, costRs: Double) = viewModelScope.launch {
         val cleanEn = nameEn.trim().take(36); val cleanTa = nameTa.trim().ifBlank { cleanEn }.take(36)
