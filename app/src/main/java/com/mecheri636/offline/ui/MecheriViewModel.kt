@@ -1279,11 +1279,6 @@ class MecheriViewModel(application: Application) : AndroidViewModel(application)
         dao.updateLastBackupEpochMs(System.currentTimeMillis())
     }
 
-    fun buildDailySummaryPdfBytes(paper: ExportPaperSize): ByteArray {
-        val shop = sellerProfile.value?.shopName?.ifBlank { "636mecheri Shop" } ?: "636mecheri Shop"
-        val body = buildFull9BlockZReportText(paper)
-        return OfflineExportEngine.buildTextPdfBytes("$shop — 9-Block Z-Report", body, paper)
-    }
 
     private fun formatPosterCategoryLabel(catCode: String): String = when (catCode.trim().uppercase()) {
         "VEG" -> "Vegetables"
