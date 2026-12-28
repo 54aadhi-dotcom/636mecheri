@@ -270,7 +270,6 @@ fun OfflineQrScannerScreen(
             if (f.exists()) f.delete()
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
             statusMsg = "Opening phone camera..."
-            com.mecheri636.offline.security.AppLockManager(context).markExternalAppSwitch()
             takePhoto.launch(uri)
         }.onFailure {
             isPaused = false
@@ -453,7 +452,7 @@ fun OfflineQrScannerScreen(
             OutlinedButton({ launchSystemCamera() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                 Text("📸 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cam", "கேமரா"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            OutlinedButton({ com.mecheri636.offline.security.AppLockManager(context).markExternalAppSwitch(); pickImage.launch(arrayOf("image/*")) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+            OutlinedButton({ pickImage.launch(arrayOf("image/*")) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                 Text("🖼️ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Img", "படம்"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             TextButton(onClick = onCancel, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) { Text("✕", fontWeight = FontWeight.Bold) }
