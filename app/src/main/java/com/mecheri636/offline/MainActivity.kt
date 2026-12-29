@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.horizontalScroll
@@ -49,10 +50,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyStatusBarAppearance(isLightBackground: Boolean) {
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = isLightBackground
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = isLightBackground
+        controller.isAppearanceLightNavigationBars = isLightBackground
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         com.mecheri636.offline.security.OfflineCrashGuard.install(applicationContext)
         setContent {
@@ -89,7 +93,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MecheriRootApp(
     vm: MecheriViewModel,
@@ -133,11 +137,11 @@ fun MecheriRootApp(
     var roleChosen by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable(role) { mutableStateOf(0) }
     var activeScanner by rememberSaveable { mutableStateOf(ActiveScanner.NONE) }
-    var showQuickLang by remember { mutableStateOf(false) }
-    var showBackupDialog by remember { mutableStateOf(false) }
-    var showCrashDialog by remember { mutableStateOf(false) }
-    var showSort by remember { mutableStateOf(false) }
-    var showFilter by remember { mutableStateOf(false) }
+    var showQuickLang by rememberSaveable { mutableStateOf(false) }
+    var showBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var showCrashDialog by rememberSaveable { mutableStateOf(false) }
+    var showSort by rememberSaveable { mutableStateOf(false) }
+    var showFilter by rememberSaveable { mutableStateOf(false) }
     val dualAxisCtx = androidx.compose.ui.platform.LocalContext.current
     val dualAxisPrefs = remember(dualAxisCtx) { dualAxisCtx.getSharedPreferences("mecheri_ui_prefs", android.content.Context.MODE_PRIVATE) }
     var sellerBrowseShopType by remember { mutableStateOf(com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE) }
@@ -147,7 +151,7 @@ fun MecheriRootApp(
     var buyerRailOpen by remember { mutableStateOf(dualAxisPrefs.getBoolean("buyer_side_rail_open", false)) }
     var buyerSyncedSubCat by remember { mutableStateOf<String?>(null) }
     var lastBuyerShopForDualAxis by remember { mutableStateOf<String?>(null) }
-    var showCustom by remember { mutableStateOf(false) }
+    var showCustom by rememberSaveable { mutableStateOf(false) }
     var simpleRateItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
     var variantMatrixItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
     var buyerVariantPickerItem by remember { mutableStateOf<CatalogDisplayItem?>(null) }
@@ -170,7 +174,7 @@ fun MecheriRootApp(
         ConsentAuditStore(appCtx, ConsentGateMode.EVERY_LAUNCH_ALL_CHECKBOXES)
     }
     var consentVerified by remember { mutableStateOf(!consentStore.requiresFullCheckboxGate()) }
-    var showLegalStatusSheet by remember { mutableStateOf(false) }
+    var showLegalStatusSheet by rememberSaveable { mutableStateOf(false) }
     var consentReceipt by remember { mutableStateOf(consentStore.getLastReceipt()) }
     LaunchedEffect(Unit) {
         if (consentReceipt.acceptedEpochMs == 0L) {
@@ -193,9 +197,16 @@ fun MecheriRootApp(
 
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     val scaledDensity = remember(baseDensity, textScalePct) {
-        androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * (textScalePct / 100f))
+        androidx.compose.ui.unit.Density(
+            baseDensity.density,
+            (baseDensity.fontScale * (textScalePct / 100f)).coerceIn(0.85f, 2.0f)
+        )
     }
-    LaunchedEffect(Unit) { PanIndiaProduceNames.init(appCtx) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            PanIndiaProduceNames.init(appCtx)
+        }
+    }
     val activeLangSpec = remember(indiaLangCode) { PanIndiaLanguageEngine.byCode(indiaLangCode) }
     val uiStr = remember(indiaLangCode) { PanIndiaStrings.forCode(indiaLangCode) }
     val simStr = remember(indiaLangCode) { PanIndiaStrings.simpleForCode(indiaLangCode) }
@@ -356,7 +367,7 @@ fun MecheriRootApp(
                             }
                         }
                     ) { pad ->
-                        Box(Modifier.fillMaxSize().padding(pad)) {
+                        Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
                             if (role == UserRole.SELLER) {
                                 val sellerNavPrefs = dualAxisPrefs
                                 val prof = sellerProfile
@@ -382,7 +393,7 @@ fun MecheriRootApp(
                                     )
                                 } else when (selectedTab) {
                                     0 -> Column(Modifier.fillMaxSize()) {
-                                        var showAddCustom by remember { mutableStateOf(false) }
+                                        var showAddCustom by rememberSaveable { mutableStateOf(false) }
                                         var sellerToolsOpen by remember { mutableStateOf(false) }
                                         val allPosDrafts by vm.allPosDrafts.collectAsStateWithLifecycle()
                                         val parkedBySlot = remember(allPosDrafts) {
@@ -626,7 +637,7 @@ fun MecheriRootApp(
                                         val bLbl = if (buyerCart.isNotEmpty()) "${uiStr.cart} ${CatalogFilterEngine.formatRs(bTot)} ($bCnt)" else null
                                         val buyerShopOpts = remember { com.mecheri636.offline.ui.catalog.ShopTypeOption.values().toList() }
                                         var buyerToolsOpen by remember { mutableStateOf(false) }
-                                        var showHiddenDialog by remember { mutableStateOf(false) }
+                                        var showHiddenDialog by rememberSaveable { mutableStateOf(false) }
                                         val buyerHiddenIds by vm.buyerHiddenIds.collectAsStateWithLifecycle()
                                         val shopFilteredBuyer = remember(rawBuyerItems, buyerShopType) {
                                             if (buyerShopType == com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.ALL_SHOP_TYPE) rawBuyerItems
@@ -752,7 +763,7 @@ fun MecheriRootApp(
                                                     FilterChip(
                                                         selected = sh.shopId == selectedShopId,
                                                         onClick = { vm.selectBuyerShop(sh.shopId) },
-                                                        label = { Text(sh.shopName.take(12), fontSize = 11.sp, maxLines = 1) }
+                                                        label = { Text(sh.shopName, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp)) }
                                                     )
                                                 }
                                             }
@@ -1104,7 +1115,7 @@ fun MecheriRootApp(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun RoleChoiceStartScreen(
     buyerLabel: String,
@@ -1123,7 +1134,7 @@ private fun RoleChoiceStartScreen(
                     IconButton(onClick = onOpenLegal) {
                         Text("🛡️", fontSize = 16.sp)
                     }
-                    OutlinedButton(onClick = onOpenLang, modifier = Modifier.padding(end = 8.dp).height(34.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
+                    OutlinedButton(onClick = onOpenLang, modifier = Modifier.padding(end = 8.dp).heightIn(min = 34.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
                         Text("🌐 ${PanIndiaStrings.biText("Language", "மொழி")}", fontSize = 12.sp)
                     }
                 }
@@ -1131,7 +1142,12 @@ private fun RoleChoiceStartScreen(
         }
     ) { pad ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(pad).padding(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(pad)
+                .consumeWindowInsets(pad)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -1141,7 +1157,7 @@ private fun RoleChoiceStartScreen(
                 fontSize = 16.sp,
                 color = MaterialTheme.colorScheme.primary
             )
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         PanIndiaStrings.biText("Scan Shop QR → Live Rates → Show Cart QR", "கடை QR ஸ்கேன் → நேரடி விலை → கூடை QR"),
@@ -1153,7 +1169,7 @@ private fun RoleChoiceStartScreen(
                     }
                 }
             }
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         PanIndiaStrings.biText("Set Today's Rates → Shop QR → Scan & Pack", "இன்றைய விலை → கடை QR → கூடை ஸ்கேன் & பேக்கிங்"),
