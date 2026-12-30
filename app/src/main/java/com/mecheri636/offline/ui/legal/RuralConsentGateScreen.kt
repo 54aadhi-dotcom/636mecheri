@@ -725,7 +725,8 @@ fun FullOfflineLegalBottomSheetContent(
         pinned + rest
     }
     val ctx = LocalContext.current
-    var previewUiMap by remember { mutableStateOf>(emptyMap()) }
+    val emptyPreviewMap: Map<String, String> = emptyMap()
+    var previewUiMap by remember { mutableStateOf(emptyPreviewMap) }
     var previewLoadedFor by remember { mutableStateOf("") }
     LaunchedEffect(selectedCode) {
         if (selectedCode == "en" || selectedCode == "ta") {
