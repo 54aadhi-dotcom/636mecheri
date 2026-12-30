@@ -808,14 +808,23 @@ internal fun ExpandedProductDetailPanel(
                             Text(titleTxt, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                    val isBuyerCardSpeaking = OfflineVoiceHelper.isSpeakingNow()
                     IconButton(
                         onClick = {
-                            val taSpeak = "$expDispName, ${activeSlot.label.ifBlank { slotUnit }}, ${SellerSlotEditorMath.formatPaiseCompact(effP)} ரூபாய்"
-                            val enSpeak = "${item.nameEn}, ${activeSlot.label.ifBlank { slotUnit }}, ${SellerSlotEditorMath.formatPaiseCompact(effP)} rupees"
-                            OfflineVoiceHelper.speak(ctx, taSpeak, enSpeak)
+                            if (isBuyerCardSpeaking) {
+                                OfflineVoiceHelper.stop(ctx)
+                            } else {
+                                OfflineVoiceHelper.speakCoreProductLine(
+                                    ctx = ctx,
+                                    displayName = expDispName,
+                                    slotLabel = activeSlot.label.ifBlank { slotUnit },
+                                    sellingPaise = effP,
+                                    forceSpeak = true
+                                )
+                            }
                         },
                         modifier = Modifier.size(32.dp)
-                    ) { Text("🔊", fontSize = 15.sp) }
+                    ) { Text(if (isBuyerCardSpeaking) "⏹️" else "🔊", fontSize = 15.sp) }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         FilledTonalButton({ setDraft(selKey, (curQ - slotStep).coerceAtLeast(0L)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(34.dp)) {
                             Text("−", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)

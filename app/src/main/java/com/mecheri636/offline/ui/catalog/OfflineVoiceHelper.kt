@@ -1,5 +1,7 @@
 package com.mecheri636.offline.ui.catalog
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +39,33 @@ object OfflineVoiceHelper {
         OfflineTtsManager.speedPreset = preset
     }
 
+    @Composable
+    fun isSpeakingNow(): Boolean = OfflineTtsManager.isSpeakingFlow.collectAsState().value
+
+    fun stop(ctx: Context? = null) {
+        OfflineSpeechEngine.stop(ctx)
+    }
+
+    fun toggleEnabled(ctx: Context? = null): Boolean {
+        enabled = !enabled
+        if (!enabled) {
+            OfflineSpeechEngine.stop(ctx)
+        }
+        return enabled
+    }
+
+    fun speakNow(
+        ctx: Context,
+        text: String,
+        langCode: String = activeLangCode,
+        safetyClass: Int = ZeroTrustCartValidator.SAFE_NONE
+    ) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val code = langCode.trim().lowercase().ifBlank { "ta" }
+        OfflineSpeechEngine.speakOfflineOrChime(ctx, clean, code, safetyClass)
+    }
+
     /**
      * Pure-JVM 23-language builder strictly for the 6 core fields:
      * Product Name, Seller Label, Selling ₹, Qty, Non-Edible Warning.
@@ -71,9 +100,10 @@ object OfflineVoiceHelper {
         slotLabel: String = "",
         sellingPaise: Long = 0L,
         qtyText: String = "",
-        isNonEdible: Boolean = false
+        isNonEdible: Boolean = false,
+        forceSpeak: Boolean = false
     ) {
-        if (!enabled) return
+        if (!enabled && !forceSpeak) return
         val code = activeLangCode.trim().lowercase().ifBlank { "ta" }
         val spoken = buildCoreSpokenLine(code, displayName, slotLabel, sellingPaise, qtyText, isNonEdible)
         val safety = if (isNonEdible) ZeroTrustCartValidator.SAFE_NON_EDIBLE_POOJA else ZeroTrustCartValidator.SAFE_NONE

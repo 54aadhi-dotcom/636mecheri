@@ -257,7 +257,7 @@ fun MecheriRootApp(
                         allowBackToLanguage = true,
                         onBackToLanguage = { showQuickLang = true },
                         onSpeak = { code, text ->
-                            OfflineTtsManager.speak(appCtx, text, code)
+                            com.mecheri636.offline.ui.screens.OfflineSpeechEngine.speakOfflineOrChime(appCtx, text, code)
                         },
                         onAllCheckboxesVerified = { keys ->
                             consentReceipt = consentStore.recordVerifiedConsent(indiaLangCode, keys)
@@ -318,8 +318,13 @@ fun MecheriRootApp(
                             val hasLocalCrash = remember(showCrashDialog) {
                                 !com.mecheri636.offline.security.OfflineCrashGuard.readLastCrash(topBarCtx).isNullOrBlank()
                             }
+                            val isVoiceOn = OfflineVoiceHelper.enabled
                             val toolItems = listOf(
                                 com.mecheri636.offline.ui.screens.TopBarToolItem("🌐", "Language") { showQuickLang = true },
+                                com.mecheri636.offline.ui.screens.TopBarToolItem(
+                                    icon = if (isVoiceOn) "🔊" else "🔇",
+                                    label = if (isVoiceOn) "Voice ON / Mute" else "Voice Muted"
+                                ) { OfflineVoiceHelper.toggleEnabled(topBarCtx) },
                                 com.mecheri636.offline.ui.screens.TopBarToolItem("🛡️", "Legal and DPDPA") { showLegalStatusSheet = true },
                                 com.mecheri636.offline.ui.screens.TopBarToolItem("🔐", "Backup and Restore") { showBackupDialog = true },
                                 com.mecheri636.offline.ui.screens.TopBarToolItem("🩺", "Offline Crash Log", showAlertDot = hasLocalCrash) { showCrashDialog = true }

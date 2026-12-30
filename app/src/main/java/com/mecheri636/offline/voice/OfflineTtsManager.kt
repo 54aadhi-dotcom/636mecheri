@@ -1,5 +1,6 @@
 package com.mecheri636.offline.voice
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -34,8 +35,12 @@ object OfflineTtsManager {
     @Volatile private var ready: Boolean = false
     @Volatile private var pausedForCall: Boolean = false
     @Volatile private var lastUtterance: Triple<String, String, Int>? = null
+    @Volatile private var speakGeneration: Int = 0
+    @Volatile private var activeUtteranceId: String = ""
     @Volatile var speedPreset: TtsSpeedPreset = TtsSpeedPreset.NORMAL
     @Volatile var discreetShopMode: Boolean = true
+
+    val isSpeakingFlow = MutableStateFlow(false)
 
     private var activeFocusRequest: AudioFocusRequest? = null
 
@@ -102,9 +107,17 @@ object OfflineTtsManager {
         return selectOfflineVoice(engine, langCode) != null
     }
 
+    fun stop(context: Context? = null) {
+        speakGeneration += 1
+        activeUtteranceId = ""
+        isSpeakingFlow.value = false
+        runCatching { tts?.stop() }
+        if (context != null) abandonFocus(context.applicationContext)
+    }
+
     fun pauseForCall() {
         pausedForCall = true
-        runCatching { tts?.stop() }
+        stop(null)
     }
 
     fun resumeAfterCall(context: Context) {
@@ -118,12 +131,19 @@ object OfflineTtsManager {
         rawText: String,
         langCode: String,
         safetyClass: Int = ZeroTrustCartValidator.SAFE_NONE,
-        onFallbackChime: (() -> Unit)? = null
+        onFallbackChime: (() -> Unit)? = null,
+        onVolumeMuted: (() -> Unit)? = null
     ) {
         if (pausedForCall) return
         val clean = rawText.trim()
         if (clean.isEmpty()) return
+        if (isMediaVolumeMuted(context)) {
+            onVolumeMuted?.invoke()
+        }
         lastUtterance = Triple(clean, langCode, safetyClass)
+        val myGen = speakGeneration + 1
+        speakGeneration = myGen
+        val uttId = "m636_tts_$myGen"
 
         val privateAudio = isPrivateAudioConnected(context)
         val masked = applyPrivacyMask(clean, safetyClass, langCode, privateAudio)
@@ -137,7 +157,8 @@ object OfflineTtsManager {
 
         val engine = tts
         if (engine != null && ready) {
-            if (!speakInternal(context, engine, normalized, langCode)) {
+            if (!speakInternal(context, engine, normalized, langCode, uttId)) {
+                isSpeakingFlow.value = false
                 onFallbackChime?.invoke()
             }
             return
@@ -152,28 +173,70 @@ object OfflineTtsManager {
                     tts = inst
                     ready = true
                     inst.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String?) {}
-                        override fun onDone(utteranceId: String?) { abandonFocus(appCtx) }
+                        override fun onStart(utteranceId: String?) {
+                            if (utteranceId == activeUtteranceId) {
+                                isSpeakingFlow.value = true
+                            }
+                        }
+                        override fun onDone(utteranceId: String?) {
+                            if (utteranceId == activeUtteranceId) {
+                                isSpeakingFlow.value = false
+                                abandonFocus(appCtx)
+                            }
+                        }
+                        override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                            if (utteranceId == activeUtteranceId) {
+                                isSpeakingFlow.value = false
+                                abandonFocus(appCtx)
+                            }
+                        }
                         @Deprecated("Deprecated in Java")
-                        override fun onError(utteranceId: String?) { abandonFocus(appCtx) }
+                        override fun onError(utteranceId: String?) {
+                            if (utteranceId == activeUtteranceId) {
+                                isSpeakingFlow.value = false
+                                abandonFocus(appCtx)
+                            }
+                        }
                     })
-                    if (!speakInternal(appCtx, inst, normalized, langCode)) {
-                        onFallbackChime?.invoke()
+                    if (speakGeneration == myGen) {
+                        if (!speakInternal(appCtx, inst, normalized, langCode, uttId)) {
+                            isSpeakingFlow.value = false
+                            onFallbackChime?.invoke()
+                        }
                     }
                 } else {
-                    onFallbackChime?.invoke()
+                    if (speakGeneration == myGen) {
+                        isSpeakingFlow.value = false
+                        onFallbackChime?.invoke()
+                    }
                 }
             }
-        }.onFailure { onFallbackChime?.invoke() }
+        }.onFailure {
+            if (speakGeneration == myGen) {
+                isSpeakingFlow.value = false
+                onFallbackChime?.invoke()
+            }
+        }
     }
 
-    private fun speakInternal(context: Context, engine: TextToSpeech, text: String, langCode: String): Boolean =
+    private fun speakInternal(
+        context: Context,
+        engine: TextToSpeech,
+        text: String,
+        langCode: String,
+        utteranceId: String
+    ): Boolean =
         runCatching {
-            val voice = selectOfflineVoice(engine, langCode) ?: return@runCatching false
-            val voiceLang = voice.locale.language.lowercase(Locale.US)
+            val voice = selectOfflineVoice(engine, langCode)
+            val voiceLang: String
+            if (voice != null) {
+                voiceLang = voice.locale.language.lowercase(Locale.US)
+                engine.voice = voice
+            } else {
+                voiceLang = selectOfflineLocaleFallback(engine, langCode) ?: return@runCatching false
+            }
             val bridged = BrahmiScriptBridge.bridgeForTts(text, voiceLang)
 
-            engine.voice = voice
             engine.setSpeechRate(speedPreset.rate)
             requestDuckFocus(context)
 
@@ -181,8 +244,34 @@ object OfflineTtsManager {
                 putString(TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS, "true")
                 putString(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS, "false")
             }
-            engine.speak(bridged, TextToSpeech.QUEUE_FLUSH, params, "m636_tts") == TextToSpeech.SUCCESS
+            activeUtteranceId = utteranceId
+            isSpeakingFlow.value = true
+            val ok = engine.speak(bridged, TextToSpeech.QUEUE_FLUSH, params, utteranceId) == TextToSpeech.SUCCESS
+            if (!ok) {
+                isSpeakingFlow.value = false
+            }
+            ok
         }.getOrDefault(false)
+
+    private fun selectOfflineLocaleFallback(engine: TextToSpeech, langCode: String): String? {
+        val primary = langCode.trim().lowercase(Locale.US)
+        val candidates = listOf(primary, fallbackLangFor(primary), "hi", "en").distinct()
+        for (code in candidates) {
+            val locIn = Locale(code, "IN")
+            val availIn = runCatching { engine.isLanguageAvailable(locIn) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+            if (availIn >= TextToSpeech.LANG_AVAILABLE) {
+                val res = runCatching { engine.setLanguage(locIn) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                if (res >= TextToSpeech.LANG_AVAILABLE) return code
+            }
+            val locAny = Locale(code)
+            val availAny = runCatching { engine.isLanguageAvailable(locAny) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+            if (availAny >= TextToSpeech.LANG_AVAILABLE) {
+                val res = runCatching { engine.setLanguage(locAny) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                if (res >= TextToSpeech.LANG_AVAILABLE) return code
+            }
+        }
+        return null
+    }
 
     private fun selectOfflineVoice(engine: TextToSpeech, langCode: String): Voice? {
         val voices = runCatching { engine.voices }.getOrNull().orEmpty()
@@ -259,6 +348,9 @@ object OfflineTtsManager {
     }
 
     fun shutdown() {
+        speakGeneration += 1
+        activeUtteranceId = ""
+        isSpeakingFlow.value = false
         runCatching {
             tts?.stop()
             tts?.shutdown()

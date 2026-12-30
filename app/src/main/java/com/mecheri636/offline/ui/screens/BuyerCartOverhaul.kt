@@ -389,16 +389,23 @@ internal fun BuyerCartEditDialog(
                         }
                         if (sum.isNotEmpty()) Text(sum, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (!isHomeList && effUnitP > 0L) {
-                        IconButton(
-                            onClick = {
-                                val taSpeak = "$prodDisplayName, ${activeSlot.label.ifBlank { slotUnit }}, ${SellerSlotEditorMath.formatPaiseCompact(effUnitP)} ரூபாய்"
-                                val enSpeak = "${prod?.nameEn ?: prodDisplayName}, ${activeSlot.label.ifBlank { slotUnit }}, ${SellerSlotEditorMath.formatPaiseCompact(effUnitP)} rupees"
-                                OfflineVoiceHelper.speak(ctx, taSpeak, enSpeak)
-                            },
-                            modifier = Modifier.size(32.dp)
-                        ) { Text("🔊", fontSize = 15.sp) }
-                    }
+                    val isCartEditSpeaking = OfflineVoiceHelper.isSpeakingNow()
+                    IconButton(
+                        onClick = {
+                            if (isCartEditSpeaking) {
+                                OfflineVoiceHelper.stop(ctx)
+                            } else {
+                                OfflineVoiceHelper.speakCoreProductLine(
+                                    ctx = ctx,
+                                    displayName = prodDisplayName,
+                                    slotLabel = if (isHomeList) slotUnit else activeSlot.label.ifBlank { slotUnit },
+                                    sellingPaise = if (isHomeList) 0L else effUnitP,
+                                    forceSpeak = true
+                                )
+                            }
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) { Text(if (isCartEditSpeaking) "⏹️" else "🔊", fontSize = 15.sp) }
                     if (isLooseSlot) {
                         FilterChip(inGrams, {
                             inGrams = !inGrams

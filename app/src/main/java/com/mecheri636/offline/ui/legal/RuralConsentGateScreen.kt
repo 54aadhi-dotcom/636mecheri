@@ -1,5 +1,7 @@
 package com.mecheri636.offline.ui.legal
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -399,30 +401,68 @@ fun RuralConsentGateScreen(
                             }
                         }
 
-                        Surface(
-                            shape = RuralShapes.Pill,
-                            color = RuralColors.VoiceMicBlue,
+                        val consentCtx = LocalContext.current
+                        val consentSpeaking = com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.isSpeakingNow()
+                        DisposableEffect(Unit) {
+                            onDispose { com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(consentCtx) }
+                        }
+                        Row(
                             modifier = Modifier
-                                .weight(0.58f, fill = false)
-                                .padding(start = 4.dp)
-                                .heightIn(min = RuralTouch.MinTapTarget)
-                                .semantics { contentDescription = pack.listenAllButton }
-                                .clickable(role = Role.Button) {
-                                    onSpeak(pack.langCode, pack.spokenMasterSummary)
-                                }
+                                .weight(0.62f, fill = false)
+                                .padding(start = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                shape = RuralShapes.Pill,
+                                color = RuralColors.VoiceMicBlue,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .heightIn(min = RuralTouch.MinTapTarget)
+                                    .semantics { contentDescription = pack.listenAllButton }
+                                    .clickable(role = Role.Button) {
+                                        onSpeak(pack.langCode, pack.spokenMasterSummary)
+                                    }
                             ) {
-                                Text(
-                                    text = pack.listenAllButton,
-                                    fontSize = 14.sp,
-                                    lineHeight = 1.35.em,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = RuralColors.TextOnDark,
-                                    textAlign = TextAlign.Center
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = pack.listenAllButton,
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 1.35.em,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = RuralColors.TextOnDark,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RuralShapes.Pill,
+                                color = if (consentSpeaking) RuralColors.WarningAmberText else RuralColors.CanvasWhite,
+                                border = BorderStroke(1.5.dp, if (consentSpeaking) RuralColors.WarningAmberText else RuralColors.CardBorder),
+                                modifier = Modifier
+                                    .heightIn(min = RuralTouch.MinTapTarget)
+                                    .widthIn(min = 44.dp)
+                                    .semantics { contentDescription = "Stop Voice" }
+                                    .clickable(role = Role.Button) {
+                                        com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(consentCtx)
+                                    }
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "🔇",
+                                        fontSize = 16.sp,
+                                        lineHeight = 1.35.em,
+                                        color = if (consentSpeaking) RuralColors.TextOnDark else RuralColors.TextPrimary
+                                    )
+                                }
                             }
                         }
                     }
@@ -728,7 +768,12 @@ fun FullOfflineLegalBottomSheetContent(
     val emptyPreviewMap: Map<String, String> = emptyMap()
     var previewUiMap by remember { mutableStateOf(emptyPreviewMap) }
     var previewLoadedFor by remember { mutableStateOf("") }
+    val policySpeaking = com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.isSpeakingNow()
+    DisposableEffect(Unit) {
+        onDispose { com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(ctx) }
+    }
     LaunchedEffect(selectedCode) {
+        com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(ctx)
         if (selectedCode == "en" || selectedCode == "ta") {
             previewUiMap = emptyMap()
             previewLoadedFor = selectedCode
@@ -800,15 +845,106 @@ fun FullOfflineLegalBottomSheetContent(
             }
         }
 
+        val legalSections = listOf(
+            legalStr("1. Pure Offline Data-Sharing Tool Only", "1. ஆஃப்லைன் தகவல் பகிர்வுக் கருவி மட்டுமே") to
+                legalStr(
+                    "636mecheri is a 100% free-forever, offline digital notepad and QR/text formatting utility. It is NOT a shop, seller, buyer, broker, e-commerce marketplace, Food Business Operator (FBO), delivery service, or payment platform.",
+                    "636மேச்சேரி வாழ்நாள் முழுவதும் 100% இலவசமான, இணையம் இல்லாமல் இயங்கும் டிஜிட்டல் குறிப்பேடு & கியூஆர் கருவி மட்டுமே. இது கடை, தரகர், டெலிவரி நிறுவனம், வங்கி அல்லது பணம் வாங்கும் செயலி அல்ல."
+                ),
+            legalStr("2. Complete Zero-Liability & 'AS IS' Disclaimer", "2. முழுப் பொறுப்புத் துறப்பு") to
+                legalStr(
+                    "Provided strictly 'AS IS' without any warranty. The developer has ZERO responsibility or liability for any financial, business, personal, health, food spoilage, allergen, Veg/Non-Veg, weight, pricing, Udhaar/credit, tax/GST, FSSAI, Legal Metrology, or fraud loss or gain.",
+                    "இந்தச் செயலி 'உள்ளபடியே' வழங்கப்படுகிறது. பண இழப்பு, தொழில் நஷ்டம், லாபம், கடன் பாக்கி, உணவுத் தரம், கலப்படம், ஒவ்வாமை, எடை குறைவு, சைவம்/அசைவம் தவறு, உணவுப் பாதுகாப்பு/ஜிஎஸ்டி விதிகள் அல்லது ஏமாற்றத்தால் ஏற்படும் எந்தப் பாதிப்புக்கும் செயலியை உருவாக்கியவருக்கு எவ்விதப் பொறுப்பும் இல்லை."
+                ),
+            legalStr("3. Mandatory Direct Verification Duty", "3. நேரடிச் சரிபார்ப்பு கடமை") to
+                legalStr(
+                    "Any QR code or WhatsApp text created in 636mecheri is an informal draft note only — NOT a binding contract, tax invoice, or payment receipt. Buyers and sellers must directly verify quality, ingredients, weight, and final price face-to-face.",
+                    "கியூஆர் அல்லது வாட்ஸ்அப் மூலம் பகிரப்படும் பட்டியல் ஒரு சாதாரண தகவல் குறிப்பு மட்டுமே (சட்ட ஒப்பந்தமோ வரி பில்லோ அல்ல). வாங்குபவரும் விற்பவரும் பொருளின் தரம், எடை, சைவம்/அசைவம் மற்றும் விலையை நேரடியாகப் பார்த்து உறுதி செய்ய வேண்டும்."
+                ),
+            legalStr("4. Catalog Reference & Non-Medical Disclaimer", "4. பொதுப் பட்டியல் & மூலிகை துறப்பு") to
+                legalStr(
+                    "Bundled product names, ORG1 origins, purity filters, extraction ratios, GI notes, and Siddha/traditional herb listings are general static educational references only — NOT lab tests, FSSAI/GI certifications, or medical advice.",
+                    "பட்டியல் பெயர்கள், மூலப்பொருள் தகவல்கள், வடிகட்டிகள், புவிசார் குறிப்புகள் மற்றும் சித்த/மூலிகை உணவுப் பெயர்கள் பொதுவான அறிமுகத் தகவல் மட்டுமே — ஆய்வகச் சான்றிதழோ மருத்துவ ஆலோசனையோ அல்ல."
+                ),
+            legalStr("5. 100% Offline Zero-Collection Privacy (DPDPA 2023)", "5. 100% ஆஃப்லைன் தனியுரிமை (தரவு சட்டம் 2023)") to
+                legalStr(
+                    "636mecheri has zero internet permission, zero servers, zero ads, and zero trackers. Zero personal data is collected or transmitted to the developer. Camera (QR) and Microphone (offline voice search) run strictly in transient RAM when tapped. You can permanently erase all local data in 1 tap or by uninstalling.",
+                    "இந்தச் செயலிக்கு இணைய அனுமதி இல்லை; சர்வர் இல்லை; விளம்பரம்/கண்காணிப்பு இல்லை. உங்கள் தரவு உங்கள் போனில் மட்டுமே இருக்கும். கேமரா (கியூஆர்) மற்றும் மைக் (குரல் தேடல்) அந்த பட்டனை அழுத்தும்போது மட்டுமே தற்காலிகமாகப் பயன்படுத்தப்படும். 1 தட்டில் அனைத்துத் தரவையும் நிரந்தரமாக அழிக்கலாம்."
+                ),
+            legalStr("6. Lawful Use, Age & Governing Jurisdiction", "6. வயது, சட்டப் பயன்பாடு & நீதிமன்ற வரம்பு") to
+                legalStr(
+                    "Use strictly for lawful local data sharing. Users under 18 require parent/guardian supervision. Any transaction dispute is strictly between physical buyer and physical seller alone. Governed by Indian law; jurisdiction: Salem, Tamil Nadu, India.",
+                    "18 வயதுக்குட்பட்டோர் பெற்றோர்/பாதுகாவலர் மேற்பார்வையில் மட்டுமே பயன்படுத்த வேண்டும். வாங்குபவர்–விற்பவர் தகராறுகள் அவர்களுக்குள் மட்டுமே தீர்க்கப்பட வேண்டும். சட்ட வரம்பு: சேலம், தமிழ்நாடு, இந்தியா."
+                )
+        )
+        val fullSpokenPolicy = legalSections.joinToString(". ") { "${it.first}. ${it.second}" }
+
         CompositionLocalProvider(LocalLayoutDirection provides sheetDir) {
         Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "📄 " + legalStr("Terms & Privacy Policy", "விதிமுறைகள் & தனியுரிமை"),
-            style = RuralTypography.SectionHeader,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "📄 " + legalStr("Terms & Privacy Policy", "விதிமுறைகள் & தனியுரிமை"),
+                style = RuralTypography.SectionHeader,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Surface(
+                shape = RuralShapes.Pill,
+                color = RuralColors.VoiceMicBlue,
+                modifier = Modifier
+                    .heightIn(min = 38.dp)
+                    .widthIn(min = 42.dp)
+                    .semantics { contentDescription = "Listen Policy" }
+                    .clickable(role = Role.Button) {
+                        if (policySpeaking) {
+                            com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(ctx)
+                        } else {
+                            com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.speakNow(ctx, fullSpokenPolicy, selectedCode)
+                        }
+                    }
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (policySpeaking) "⏹️" else "🔊",
+                        fontSize = 15.sp,
+                        lineHeight = 1.35.em,
+                        color = RuralColors.TextOnDark
+                    )
+                }
+            }
+            Surface(
+                shape = RuralShapes.Pill,
+                color = if (policySpeaking) RuralColors.WarningAmberText else RuralColors.WarmCanvas,
+                border = BorderStroke(1.5.dp, if (policySpeaking) RuralColors.WarningAmberText else RuralColors.CardBorder),
+                modifier = Modifier
+                    .heightIn(min = 38.dp)
+                    .widthIn(min = 42.dp)
+                    .semantics { contentDescription = "Stop Policy Voice" }
+                    .clickable(role = Role.Button) {
+                        com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(ctx)
+                    }
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "🔇",
+                        fontSize = 15.sp,
+                        lineHeight = 1.35.em,
+                        color = if (policySpeaking) RuralColors.TextOnDark else RuralColors.TextPrimary
+                    )
+                }
+            }
+        }
 
         val brandTxt = if (selectedCode == "en") "com.mecheri636.offline" else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.brandName(selectedCode)
         val cleanVer = if (selectedCode == "en") "v$policyVersion" else policyVersion.replace("v", "")
@@ -831,48 +967,15 @@ fun FullOfflineLegalBottomSheetContent(
                 .padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            LegalParagraph(
-                legalStr("1. Pure Offline Data-Sharing Tool Only", "1. ஆஃப்லைன் தகவல் பகிர்வுக் கருவி மட்டுமே"),
-                legalStr(
-                    "636mecheri is a 100% free-forever, offline digital notepad and QR/text formatting utility. It is NOT a shop, seller, buyer, broker, e-commerce marketplace, Food Business Operator (FBO), delivery service, or payment platform.",
-                    "636மேச்சேரி வாழ்நாள் முழுவதும் 100% இலவசமான, இணையம் இல்லாமல் இயங்கும் டிஜிட்டல் குறிப்பேடு & கியூஆர் கருவி மட்டுமே. இது கடை, தரகர், டெலிவரி நிறுவனம், வங்கி அல்லது பணம் வாங்கும் செயலி அல்ல."
+            legalSections.forEach { (heading, body) ->
+                LegalParagraph(
+                    heading = heading,
+                    body = body,
+                    onSpeak = {
+                        com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.speakNow(ctx, "$heading. $body", selectedCode)
+                    }
                 )
-            )
-            LegalParagraph(
-                legalStr("2. Complete Zero-Liability & 'AS IS' Disclaimer", "2. முழுப் பொறுப்புத் துறப்பு"),
-                legalStr(
-                    "Provided strictly 'AS IS' without any warranty. The developer has ZERO responsibility or liability for any financial, business, personal, health, food spoilage, allergen, Veg/Non-Veg, weight, pricing, Udhaar/credit, tax/GST, FSSAI, Legal Metrology, or fraud loss or gain.",
-                    "இந்தச் செயலி 'உள்ளபடியே' வழங்கப்படுகிறது. பண இழப்பு, தொழில் நஷ்டம், லாபம், கடன் பாக்கி, உணவுத் தரம், கலப்படம், ஒவ்வாமை, எடை குறைவு, சைவம்/அசைவம் தவறு, உணவுப் பாதுகாப்பு/ஜிஎஸ்டி விதிகள் அல்லது ஏமாற்றத்தால் ஏற்படும் எந்தப் பாதிப்புக்கும் செயலியை உருவாக்கியவருக்கு எவ்விதப் பொறுப்பும் இல்லை."
-                )
-            )
-            LegalParagraph(
-                legalStr("3. Mandatory Direct Verification Duty", "3. நேரடிச் சரிபார்ப்பு கடமை"),
-                legalStr(
-                    "Any QR code or WhatsApp text created in 636mecheri is an informal draft note only — NOT a binding contract, tax invoice, or payment receipt. Buyers and sellers must directly verify quality, ingredients, weight, and final price face-to-face.",
-                    "கியூஆர் அல்லது வாட்ஸ்அப் மூலம் பகிரப்படும் பட்டியல் ஒரு சாதாரண தகவல் குறிப்பு மட்டுமே (சட்ட ஒப்பந்தமோ வரி பில்லோ அல்ல). வாங்குபவரும் விற்பவரும் பொருளின் தரம், எடை, சைவம்/அசைவம் மற்றும் விலையை நேரடியாகப் பார்த்து உறுதி செய்ய வேண்டும்."
-                )
-            )
-            LegalParagraph(
-                legalStr("4. Catalog Reference & Non-Medical Disclaimer", "4. பொதுப் பட்டியல் & மூலிகை துறப்பு"),
-                legalStr(
-                    "Bundled product names, ORG1 origins, purity filters, extraction ratios, GI notes, and Siddha/traditional herb listings are general static educational references only — NOT lab tests, FSSAI/GI certifications, or medical advice.",
-                    "பட்டியல் பெயர்கள், மூலப்பொருள் தகவல்கள், வடிகட்டிகள், புவிசார் குறிப்புகள் மற்றும் சித்த/மூலிகை உணவுப் பெயர்கள் பொதுவான அறிமுகத் தகவல் மட்டுமே — ஆய்வகச் சான்றிதழோ மருத்துவ ஆலோசனையோ அல்ல."
-                )
-            )
-            LegalParagraph(
-                legalStr("5. 100% Offline Zero-Collection Privacy (DPDPA 2023)", "5. 100% ஆஃப்லைன் தனியுரிமை (தரவு சட்டம் 2023)"),
-                legalStr(
-                    "636mecheri has zero internet permission, zero servers, zero ads, and zero trackers. Zero personal data is collected or transmitted to the developer. Camera (QR) and Microphone (offline voice search) run strictly in transient RAM when tapped. You can permanently erase all local data in 1 tap or by uninstalling.",
-                    "இந்தச் செயலிக்கு இணைய அனுமதி இல்லை; சர்வர் இல்லை; விளம்பரம்/கண்காணிப்பு இல்லை. உங்கள் தரவு உங்கள் போனில் மட்டுமே இருக்கும். கேமரா (கியூஆர்) மற்றும் மைக் (குரல் தேடல்) அந்த பட்டனை அழுத்தும்போது மட்டுமே தற்காலிகமாகப் பயன்படுத்தப்படும். 1 தட்டில் அனைத்துத் தரவையும் நிரந்தரமாக அழிக்கலாம்."
-                )
-            )
-            LegalParagraph(
-                legalStr("6. Lawful Use, Age & Governing Jurisdiction", "6. வயது, சட்டப் பயன்பாடு & நீதிமன்ற வரம்பு"),
-                legalStr(
-                    "Use strictly for lawful local data sharing. Users under 18 require parent/guardian supervision. Any transaction dispute is strictly between physical buyer and physical seller alone. Governed by Indian law; jurisdiction: Salem, Tamil Nadu, India.",
-                    "18 வயதுக்குட்பட்டோர் பெற்றோர்/பாதுகாவலர் மேற்பார்வையில் மட்டுமே பயன்படுத்த வேண்டும். வாங்குபவர்–விற்பவர் தகராறுகள் அவர்களுக்குள் மட்டுமே தீர்க்கப்பட வேண்டும். சட்ட வரம்பு: சேலம், தமிழ்நாடு, இந்தியா."
-                )
-            )
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -883,7 +986,10 @@ fun FullOfflineLegalBottomSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = RuralTouch.MinTapTarget)
-                .clickable(role = Role.Button, onClick = onClose)
+                .clickable(role = Role.Button) {
+                    com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(ctx)
+                    onClose()
+                }
         ) {
             Box(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -902,15 +1008,44 @@ fun FullOfflineLegalBottomSheetContent(
 }
 
 @Composable
-private fun LegalParagraph(heading: String, body: String) {
+private fun LegalParagraph(heading: String, body: String, onSpeak: (() -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(
-            text = heading,
-            fontSize = 15.5.sp,
-            lineHeight = 1.38.em,
-            fontWeight = FontWeight.ExtraBold,
-            color = RuralColors.RetailPrimary
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = heading,
+                fontSize = 15.5.sp,
+                lineHeight = 1.38.em,
+                fontWeight = FontWeight.ExtraBold,
+                color = RuralColors.RetailPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            if (onSpeak != null) {
+                Surface(
+                    shape = RuralShapes.Pill,
+                    color = RuralColors.WarmCanvas,
+                    border = BorderStroke(1.dp, RuralColors.CardBorder),
+                    modifier = Modifier
+                        .heightIn(min = 32.dp)
+                        .widthIn(min = 36.dp)
+                        .clickable(role = Role.Button, onClick = onSpeak)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "🔊",
+                            fontSize = 13.sp,
+                            lineHeight = 1.35.em
+                        )
+                    }
+                }
+            }
+        }
         Text(
             text = body,
             fontSize = 14.sp,

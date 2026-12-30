@@ -158,11 +158,16 @@ fun SellerEditItemDialog(
             modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(0.96f).imePadding().heightIn(max = 690.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Header: Product Name + Active Selling ₹ Summary + Voice Toggle
+                val prodDispName = PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)
+                val isSellerSpeaking = OfflineVoiceHelper.isSpeakingNow()
+                DisposableEffect(Unit) {
+                    onDispose { OfflineVoiceHelper.stop(ctx) }
+                }
+                // Header: Product Name + Active Selling ₹ Summary + Speak (🔊/⏹️) + Mute (🔇)
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa),
+                            prodDispName,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             maxLines = 1,
@@ -179,10 +184,36 @@ fun SellerEditItemDialog(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    IconButton({ OfflineVoiceHelper.enabled = !OfflineVoiceHelper.enabled }, Modifier.size(32.dp)) {
-                        Text(if (OfflineVoiceHelper.enabled) "🔊" else "🔇", fontSize = 15.sp)
+                    IconButton(
+                        onClick = {
+                            if (isSellerSpeaking) {
+                                OfflineVoiceHelper.stop(ctx)
+                            } else {
+                                OfflineVoiceHelper.speakCoreProductLine(
+                                    ctx = ctx,
+                                    displayName = prodDispName,
+                                    slotLabel = selectedSlot.label.ifBlank { activeUnit },
+                                    sellingPaise = selectedSlot.directPaise,
+                                    forceSpeak = true
+                                )
+                            }
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Text(if (isSellerSpeaking) "⏹️" else "🔊", fontSize = 15.sp)
                     }
-                    IconButton(onDismiss, Modifier.size(30.dp)) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (!OfflineVoiceHelper.enabled) MaterialTheme.colorScheme.errorContainer else Color.Transparent
+                    ) {
+                        IconButton(
+                            onClick = { OfflineVoiceHelper.toggleEnabled(ctx) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Text("🔇", fontSize = 14.sp)
+                        }
+                    }
+                    IconButton({ OfflineVoiceHelper.stop(ctx); onDismiss() }, Modifier.size(30.dp)) {
                         Text("✕", fontSize = 14.sp)
                     }
                 }

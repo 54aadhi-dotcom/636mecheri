@@ -1,5 +1,9 @@
 package com.mecheri636.offline.ui.screens
 
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import com.mecheri636.offline.ui.catalog.PanIndiaStrings
 import android.content.Context
 import com.mecheri636.offline.qr.ZeroTrustCartValidator
 import com.mecheri636.offline.ui.catalog.LangMode
@@ -12,6 +16,19 @@ class LangModeStore(context: Context) {
 }
 
 object OfflineSpeechEngine {
+    private fun showToastMain(context: Context, msg: String) {
+        runCatching {
+            val appCtx = context.applicationContext
+            Handler(Looper.getMainLooper()).post {
+                runCatching { Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show() }
+            }
+        }
+    }
+
+    fun stop(context: Context? = null) {
+        OfflineTtsManager.stop(context)
+    }
+
     fun speakOfflineOrChime(
         context: Context,
         text: String,
@@ -23,7 +40,23 @@ object OfflineSpeechEngine {
             rawText = text,
             langCode = langCode,
             safetyClass = safetyClass,
-            onFallbackChime = { PosSoundFeedback.beepPaid() }
+            onVolumeMuted = {
+                val msg = PanIndiaStrings.bi(
+                    "Phone volume is 0 — raise media volume",
+                    "போன் ஒலி 0-இல் உள்ளது — வால்யூம் உயர்த்தவும்",
+                    langCode
+                )
+                showToastMain(context, msg)
+            },
+            onFallbackChime = {
+                PosSoundFeedback.beepPaid()
+                val msg = PanIndiaStrings.bi(
+                    "Offline voice not installed on phone — check Android TTS Settings",
+                    "போனில் ஆஃப்லைன் குரல் இல்லை — Android TTS அமைப்பைப் பார்க்கவும்",
+                    langCode
+                )
+                showToastMain(context, msg)
+            }
         )
     }
 }

@@ -1,5 +1,8 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,65 +61,24 @@ fun TopBarUtilityStrip(
     modifier: Modifier = Modifier,
     stripWidth: Dp = 100.dp
 ) {
-    val showAllInline = LocalConfiguration.current.screenWidthDp >= 540
-    if (showAllInline) {
-        Surface(
-            modifier = modifier
-                .padding(end = 4.dp)
-                .heightIn(min = 36.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                items.forEach { item ->
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = item.onClick)
-                            .semantics { contentDescription = item.label },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = item.icon,
-                            fontSize = 15.sp,
-                            lineHeight = 1.35.em,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        if (item.showAlertDot) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = 3.dp, end = 3.dp)
-                                    .size(6.dp)
-                                    .background(MaterialTheme.colorScheme.error, CircleShape)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        return
-    }
+    val isWideScreen = LocalConfiguration.current.screenWidthDp >= 540
+    val effectiveWidth = if (isWideScreen) 138.dp else stripWidth
+    val density = LocalDensity.current
+    val stepPx = with(density) { 38.dp.toPx() }.roundToInt().coerceAtLeast(1)
 
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val canScrollLeft by remember { derivedStateOf { scrollState.value > 0 } }
+    val canScrollLeft by remember { derivedStateOf { scrollState.value > 1 } }
     val canScrollRight by remember {
         derivedStateOf {
-            scrollState.maxValue in 1 until Int.MAX_VALUE && scrollState.value < scrollState.maxValue
+            scrollState.maxValue in 1 until Int.MAX_VALUE && scrollState.value < scrollState.maxValue - 1
         }
     }
-    LaunchedEffect(scrollState.isScrollInProgress) {
+    LaunchedEffect(scrollState.isScrollInProgress, stepPx) {
         if (!scrollState.isScrollInProgress && scrollState.maxValue in 1 until Int.MAX_VALUE) {
-            val snapped = if (scrollState.value <= scrollState.maxValue / 2) 0 else scrollState.maxValue
-            if (scrollState.value != snapped) {
+            val nearestSlot = (scrollState.value + stepPx / 2) / stepPx
+            val snapped = (nearestSlot * stepPx).coerceIn(0, scrollState.maxValue)
+            if (abs(scrollState.value - snapped) > 1) {
                 scrollState.animateScrollTo(snapped)
             }
         }
@@ -125,8 +87,8 @@ fun TopBarUtilityStrip(
     Surface(
         modifier = modifier
             .padding(end = 4.dp)
-            .width(stripWidth)
-            .heightIn(min = 40.dp),
+            .width(effectiveWidth)
+            .heightIn(min = if (isWideScreen) 36.dp else 40.dp),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -138,9 +100,15 @@ fun TopBarUtilityStrip(
             Box(
                 modifier = Modifier
                     .width(12.dp)
-                    .heightIn(min = 38.dp)
+                    .heightIn(min = if (isWideScreen) 34.dp else 38.dp)
                     .clickable(enabled = canScrollLeft) {
-                        scope.launch { scrollState.animateScrollTo(0) }
+                        scope.launch {
+                            if (scrollState.maxValue in 1 until Int.MAX_VALUE) {
+                                val curSlot = (scrollState.value + stepPx / 2) / stepPx
+                                val target = ((curSlot - 1).coerceAtLeast(0) * stepPx).coerceIn(0, scrollState.maxValue)
+                                scrollState.animateScrollTo(target)
+                            }
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -194,11 +162,13 @@ fun TopBarUtilityStrip(
             Box(
                 modifier = Modifier
                     .width(12.dp)
-                    .heightIn(min = 38.dp)
+                    .heightIn(min = if (isWideScreen) 34.dp else 38.dp)
                     .clickable(enabled = canScrollRight) {
                         scope.launch {
                             if (scrollState.maxValue in 1 until Int.MAX_VALUE) {
-                                scrollState.animateScrollTo(scrollState.maxValue)
+                                val curSlot = (scrollState.value + stepPx / 2) / stepPx
+                                val target = ((curSlot + 1) * stepPx).coerceIn(0, scrollState.maxValue)
+                                scrollState.animateScrollTo(target)
                             }
                         }
                     },
