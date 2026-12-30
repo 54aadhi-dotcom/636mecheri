@@ -355,18 +355,18 @@ fun RuralConsentGateScreen(
                                 color = RuralColors.CanvasWhite,
                                 border = BorderStroke(1.5.dp, RuralColors.WarningAmberText),
                                 modifier = Modifier
-                                    .weight(1f, fill = false)
+                                    .weight(0.42f, fill = false)
                                     .padding(end = 4.dp)
                                     .heightIn(min = 44.dp)
                                     .clickable(role = Role.Button, onClick = onBackToLanguage)
                             ) {
                                 Box(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "🌐 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Language", "மொழி மாற்று"),
-                                        fontSize = 14.5.sp,
+                                        fontSize = 13.5.sp,
                                         lineHeight = 1.35.em,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = RuralColors.WarningAmberText,
@@ -395,7 +395,7 @@ fun RuralConsentGateScreen(
                             shape = RuralShapes.Pill,
                             color = RuralColors.VoiceMicBlue,
                             modifier = Modifier
-                                .weight(1f, fill = false)
+                                .weight(0.58f, fill = false)
                                 .padding(start = 4.dp)
                                 .heightIn(min = RuralTouch.MinTapTarget)
                                 .semantics { contentDescription = pack.listenAllButton }
@@ -404,12 +404,12 @@ fun RuralConsentGateScreen(
                                 }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = pack.listenAllButton,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     lineHeight = 1.35.em,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = RuralColors.TextOnDark,
@@ -490,21 +490,25 @@ fun RuralConsentGateScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Verified", "சரிபார்த்தவை") + ": $checkedCount / $requiredCount",
-                                fontSize = 15.sp,
+                                fontSize = 14.5.sp,
                                 lineHeight = 1.35.em,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (allVerified) RuralColors.RetailPrimary else RuralColors.WarningAmberText,
-                                modifier = Modifier.weight(1f)
+                                maxLines = 1,
+                                softWrap = false
                             )
 
                             TextButton(
                                 onClick = { showFullLegalSheet = true },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                modifier = Modifier.heightIn(min = 40.dp)
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .padding(start = 8.dp)
+                                    .heightIn(min = 40.dp)
                             ) {
                                 Text(
                                     text = pack.fullTermsButton,
@@ -512,6 +516,7 @@ fun RuralConsentGateScreen(
                                     lineHeight = 1.35.em,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = RuralColors.WholesalePrimary,
+                                    textAlign = TextAlign.End,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )

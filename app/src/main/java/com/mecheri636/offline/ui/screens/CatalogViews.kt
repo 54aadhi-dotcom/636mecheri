@@ -915,16 +915,20 @@ fun MultiViewCatalogBrowser(
     }
 
     zoomedItem?.let { item ->
+        val zoomAdaptive = com.mecheri636.offline.ui.theme.rememberAdaptiveLayout()
+        val zoomIconDp = if (zoomAdaptive.isCompactHeight) 64 else if (customization.iconDensity == IconDensity.MEDIUM) 124 else 88
         Dialog({ zoomedItem = null }) {
-            Card(Modifier.fillMaxWidth()) {
-                ExpandedProductDetailPanel(
-                    item, role, if (customization.iconDensity == IconDensity.MEDIUM) 124 else 88,
-                    { id, en -> onSellerToggleEnable(id, en); zoomedItem = null },
-                    { zoomedItem = null; onSellerEditItem(it) },
-                    { id, m, p -> onBuyerSetQty(id, m, p); zoomedItem = null },
-                    { onBuyerHideItem(it); zoomedItem = null },
-                    { zoomedItem = null }
-                )
+            Card(Modifier.fillMaxWidth().imePadding()) {
+                Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    ExpandedProductDetailPanel(
+                        item, role, zoomIconDp,
+                        { id, en -> onSellerToggleEnable(id, en); zoomedItem = null },
+                        { zoomedItem = null; onSellerEditItem(it) },
+                        { id, m, p -> onBuyerSetQty(id, m, p); zoomedItem = null },
+                        { onBuyerHideItem(it); zoomedItem = null },
+                        { zoomedItem = null }
+                    )
+                }
             }
         }
     }
