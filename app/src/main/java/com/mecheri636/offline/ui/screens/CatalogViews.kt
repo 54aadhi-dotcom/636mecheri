@@ -972,7 +972,13 @@ fun MultiViewCatalogBrowser(
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 AnimatedVisibility(visible = isCompactLandscape && showAdvancedControls && items.isNotEmpty()) {
                     Row(Modifier.fillMaxHeight()) {
-                        Column(Modifier.width(296.dp).fillMaxHeight()) {
+                        Column(
+                            Modifier
+                                .width(304.dp)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(bottom = 8.dp)
+                        ) {
                             powerToolsContent()
                         }
                         VerticalDivider(thickness = 1.dp)
@@ -1009,7 +1015,13 @@ fun MultiViewCatalogBrowser(
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 AnimatedVisibility(visible = isCompactLandscape && showAdvancedControls && items.isNotEmpty()) {
                     Row(Modifier.fillMaxHeight()) {
-                        Column(Modifier.width(296.dp).fillMaxHeight()) {
+                        Column(
+                            Modifier
+                                .width(304.dp)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(bottom = 8.dp)
+                        ) {
                             powerToolsContent()
                         }
                         VerticalDivider(thickness = 1.dp)
