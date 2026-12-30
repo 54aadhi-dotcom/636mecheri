@@ -1,5 +1,6 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -195,10 +196,15 @@ fun FilterDialog(
     onActiveShopTypeChange: ((String) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val parentNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val safeBottomPadding = maxOf(parentNavBottom, 48.dp)
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
-    val sheetHeightDp = (screenHeightDp * 0.80f).dp.coerceIn(380.dp, 680.dp)
+    val isCompactLandscape = screenHeightDp < 500
+    val parentNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val safeBottomPadding = maxOf(parentNavBottom, if (isCompactLandscape) 8.dp else 48.dp)
+    val sheetHeightDp = if (isCompactLandscape) {
+        (screenHeightDp * 0.88f).dp.coerceIn(240.dp, 440.dp)
+    } else {
+        (screenHeightDp * 0.80f).dp.coerceIn(380.dp, 680.dp)
+    }
     val langCode = LocalIndiaLang.current.code
 
     var draft by remember(filter) { mutableStateOf(filter) }
@@ -1045,19 +1051,31 @@ fun VisualCustomizationDialog(
         onDismissRequest = onDismiss,
         title = { Text(PanIndiaStrings.biText("UI Customization", "காட்சி அமைப்பு")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(PanIndiaStrings.biText("Theme:", "தீம்:"), fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     FilterChip(selected = current.themeMode == AppThemeMode.SUNLIGHT_LIGHT, onClick = { onUpdate { it.copy(themeMode = AppThemeMode.SUNLIGHT_LIGHT) } }, label = { Text(PanIndiaStrings.biText("Light", "வெளிச்சம்")) })
                     FilterChip(selected = current.themeMode == AppThemeMode.OLED_DARK, onClick = { onUpdate { it.copy(themeMode = AppThemeMode.OLED_DARK) } }, label = { Text(PanIndiaStrings.biText("Dark", "இருள்")) })
                 }
                 Text(PanIndiaStrings.biText("Icon Size:", "ஐகான் அளவு:"), fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     FilterChip(selected = current.iconDensity == IconDensity.SMALL, onClick = { onUpdate { it.copy(iconDensity = IconDensity.SMALL) } }, label = { Text(PanIndiaStrings.biText("Small", "சிறியது")) })
                     FilterChip(selected = current.iconDensity == IconDensity.MEDIUM, onClick = { onUpdate { it.copy(iconDensity = IconDensity.MEDIUM) } }, label = { Text(PanIndiaStrings.biText("Medium", "பெரியது")) })
                 }
                 Text(PanIndiaStrings.biText("Card Style:", "அட்டை அமைப்பு:"), fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     FilterChip(selected = current.expandStyle == ExpandStyle.INLINE_EXPAND, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.INLINE_EXPAND) } }, label = { Text(PanIndiaStrings.biText("Inline", "உள்ளேயே")) })
                     FilterChip(selected = current.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.ZOOM_PREVIEW_CARD) } }, label = { Text(PanIndiaStrings.biText("Zoom Card", "பெரிய அட்டை")) })
                 }

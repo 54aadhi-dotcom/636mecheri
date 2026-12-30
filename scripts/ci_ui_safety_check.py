@@ -202,6 +202,77 @@ def check_pure_data_sharing():
                 errors.append(f"PanIndiaStrings.kt:{idx}: Regression — 'Pack & Pay' found (must stay 'Pack List')")
 
 
+def check_font_safety_gate0b():
+    """Gate 0B: Automated Font-Scaling, Tablet & Overlay Safety Ratchet."""
+    off_root = os.path.join(JAVA_ROOT, "com", "mecheri636", "offline")
+    if not os.path.isdir(off_root):
+        return (0, 0, 0)
+    fixed_h_rx = re.compile(r"\.height\(\s*([0-9.]+)\.dp\s*\)|\.height\(\s*(RuralTouch\.[A-Za-z0-9_]+)\s*\)")
+    ignore_h_rx = re.compile(r"\b(Spacer|HorizontalDivider|Divider|LinearProgressIndicator)\b")
+    lh_rx = re.compile(r"lineHeight\s*=\s*(\d+(?:\.\d+)?)\.(sp|em)")
+    fs_rx = re.compile(r"fontSize\s*=\s*(\d+(?:\.\d+)?)\.sp")
+
+    uncapped_wide_dialogs = 0
+    tight_lh_count = 0
+    fixed_h_count = 0
+
+    cleaned_no_fixed_h = {
+        "legal/LegalShareDisclaimerHelper.kt",
+        "ui/theme/RuralDesignTokens.kt",
+    }
+    cleaned_must_scroll = {
+        "ui/screens/QuickCustomItemDialog.kt",
+        "ui/screens/SimpleBackupVaultDialog.kt",
+    }
+
+    for dirpath, _, filenames in os.walk(off_root):
+        for fn in sorted(filenames):
+            if not fn.endswith(".kt"):
+                continue
+            full = os.path.join(dirpath, fn)
+            rel_off = os.path.relpath(full, off_root).replace("\\", "/")
+            if not (rel_off == "MainActivity.kt" or rel_off.startswith(("ui/", "qr/", "legal/"))):
+                continue
+            lns = open(full, "r", encoding="utf-8", errors="ignore").readlines()
+            full_src = "".join(lns)
+
+            if rel_off in cleaned_must_scroll and "verticalScroll(" not in full_src:
+                errors.append(f"Gate 0B [{rel_off}]: Cleaned IME dialog lost verticalScroll()")
+
+            for i, ln in enumerate(lns, 1):
+                s = ln.strip()
+                if s.startswith(("//", "*", "/*")):
+                    continue
+                if "usePlatformDefaultWidth = false" in s:
+                    win = "".join(lns[max(0, i - 1):min(len(lns), i + 12)])
+                    if not re.search(r"widthIn\([^)]*max\s*=", win):
+                        uncapped_wide_dialogs += 1
+                        errors.append(f"Gate 0B [{rel_off}:{i}]: Wide dialog missing tablet widthIn(max = 600.dp) cap")
+                if fixed_h_rx.search(s) and not ignore_h_rx.search(s):
+                    prev = lns[i - 2].strip() if i >= 2 else ""
+                    if "Spacer(" not in prev and "HorizontalDivider" not in prev:
+                        fixed_h_count += 1
+                        if rel_off in cleaned_no_fixed_h:
+                            errors.append(f"Gate 0B [{rel_off}:{i}]: Fixed .height() regression in cleaned file (use heightIn(min = ...))")
+                m_lh = lh_rx.search(s)
+                if m_lh:
+                    lh_v, lh_u = float(m_lh.group(1)), m_lh.group(2)
+                    win = " ".join(x.strip() for x in lns[max(0, i - 4):min(len(lns), i + 4)])
+                    m_fs = fs_rx.search(win)
+                    fs_v = float(m_fs.group(1)) if m_fs else None
+                    ratio = lh_v if lh_u == "em" else ((lh_v / fs_v) if (fs_v and fs_v > 0) else None)
+                    if ratio is not None and ratio < 1.35:
+                        tight_lh_count += 1
+                        if rel_off in cleaned_no_fixed_h:
+                            errors.append(f"Gate 0B [{rel_off}:{i}]: Tight lineHeight ratio {ratio:.2f}x < 1.35x in cleaned file")
+
+    if tight_lh_count > 12:
+        errors.append(f"Gate 0B Ratchet: tight lineHeight (<1.35x) count rose to {tight_lh_count} (ceiling <= 12)")
+    if fixed_h_count > 52:
+        errors.append(f"Gate 0B Ratchet: fixed .height() UI count rose to {fixed_h_count} (ceiling <= 52)")
+    return (uncapped_wide_dialogs, tight_lh_count, fixed_h_count)
+
+
 def main():
     kt_count = 0
     if os.path.isdir(JAVA_ROOT):
@@ -215,6 +286,8 @@ def main():
                     kt_count += 1
     check_manifest()
     check_pure_data_sharing()
+    g0b_wide, g0b_lh, g0b_fh = check_font_safety_gate0b()
+    print(f"[GATE 0B RATCHET] uncapped_wide_dialogs={g0b_wide}/0 | tight_lineHeight={g0b_lh}/12 | fixed_height_ui={g0b_fh}/52")
 
     if errors:
         print(f"[GATE 0A FAILED] {len(errors)} UI/safety issue(s) across {kt_count} Kotlin files:")

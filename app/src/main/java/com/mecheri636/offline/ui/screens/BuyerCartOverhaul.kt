@@ -373,7 +373,7 @@ internal fun BuyerCartEditDialog(
     val prodDisplayName = prod?.let { PanIndiaProduceNames.displayName(it.productId, it.nameEn, it.nameTa) } ?: "#${ci.productId}"
 
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(shape = RoundedCornerShape(18.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth(0.95f).imePadding().heightIn(max = 680.dp)) {
+        Surface(shape = RoundedCornerShape(18.dp), tonalElevation = 6.dp, modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(0.95f).imePadding().heightIn(max = 680.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Header: Product Name + Mixed Summary & ₹ + Voice + g/kg Toggle
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {

@@ -1,5 +1,6 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -206,7 +207,7 @@ fun SimpleBuyerCartScreen(
             val sv = shopVars.firstOrNull { it.variantCode == vl.variantCode }
             if (sv != null && VariantMigrationAndStockHelper.toSpec(sv).packMode.isPackagedFixed) {
                 val cnt = (vl.qtyMilli / 1000L).coerceAtLeast(1L)
-                return if (sv.displayLabel.isNotBlank()) "${cnt}× ${sv.displayLabel.take(10)}" else "${cnt}×"
+                return if (sv.displayLabel.isNotBlank()) "${cnt}× ${takeSafeGraphemes(sv.displayLabel, 10)}" else "${cnt}×"
             }
             return com.mecheri636.offline.ui.catalog.CatalogFilterEngine.formatQty(vl.qtyMilli, prod?.unit ?: "kg")
         }
@@ -620,7 +621,7 @@ fun SimpleSellerRateDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (isFrac && packBridge.size > 1) {
                     Text(C.enterPackPrice, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -675,8 +676,8 @@ fun SimpleSellerRateDialog(
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text(if (outToday) "⛔ ${C.outToday}" else "✅ ${C.inStock}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Text(if (outToday) "⛔ ${C.outToday}" else "✅ ${C.inStock}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Switch(checked = !outToday, onCheckedChange = { inStk -> outToday = !inStk })
                 }
                 if (onOpenAdvanced != null) {
@@ -694,6 +695,21 @@ fun SimpleSellerRateDialog(
             }) { Text("✅ ${L.save}") }
         }
     )
+}
+
+private fun takeSafeGraphemes(text: String, maxClusters: Int): String {
+    if (text.length <= maxClusters) return text
+    val bi = java.text.BreakIterator.getCharacterInstance()
+    bi.setText(text)
+    var end = bi.first()
+    var count = 0
+    while (count < maxClusters) {
+        val next = bi.next()
+        if (next == java.text.BreakIterator.DONE) return text
+        end = next
+        count++
+    }
+    return if (end < text.length) text.substring(0, end) + "…" else text
 }
 
 @Composable

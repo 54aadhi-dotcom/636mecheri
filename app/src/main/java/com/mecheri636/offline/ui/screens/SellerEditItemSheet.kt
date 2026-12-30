@@ -29,7 +29,7 @@ private fun SlotNumberBadge(slotKey: String, soldOut: Boolean = false, sizeDp: D
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(sizeDp)
+            .defaultMinSize(minWidth = sizeDp, minHeight = sizeDp)
             .clip(CircleShape)
             .background(baseColor)
     ) {
@@ -38,7 +38,8 @@ private fun SlotNumberBadge(slotKey: String, soldOut: Boolean = false, sizeDp: D
             color = Color.White,
             fontSize = if (idx >= 10) 9.sp else 11.sp,
             fontWeight = FontWeight.ExtraBold,
-            maxLines = 1
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 3.dp)
         )
     }
 }
@@ -154,7 +155,7 @@ fun SellerEditItemDialog(
         Surface(
             shape = RoundedCornerShape(18.dp),
             tonalElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth(0.96f).imePadding().heightIn(max = 690.dp)
+            modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(0.96f).imePadding().heightIn(max = 690.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Header: Product Name + Active Selling ₹ Summary + Voice Toggle
@@ -186,6 +187,11 @@ fun SellerEditItemDialog(
                     }
                 }
 
+                // Unified Scrollable Body (keeps header + Cancel/Save pinned while preventing Landscape 0dp collapse)
+                Column(
+                    Modifier.weight(1f, false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                 // 10-Slot Variation Strip (A..J) + 1-Tap Add
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -246,7 +252,7 @@ fun SellerEditItemDialog(
                                 selectSlot(nextK)
                             },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.height(54.dp)
+                            modifier = Modifier.heightIn(min = 54.dp)
                         ) {
                             Text("+ ${C.addOption}", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
@@ -278,16 +284,12 @@ fun SellerEditItemDialog(
 
                 // Compact Module Tabs: Selling ₹ (Default) | Bulk ₹ ↔ %
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(openTab == "PRICE", { openTab = "PRICE" }, { Text("🏷️ ${C.sellingRs}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
-                    FilterChip(openTab == "BULK", { openTab = "BULK" }, { Text("📦 ${C.bulkOffer}", fontSize = 11.sp, maxLines = 1) }, modifier = Modifier.weight(1f))
+                    FilterChip(openTab == "PRICE", { openTab = "PRICE" }, { Text("🏷️ ${C.sellingRs}", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f))
+                    FilterChip(openTab == "BULK", { openTab = "BULK" }, { Text("📦 ${C.bulkOffer}", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f))
                 }
 
                 // Active Panel
-                Column(
-                    Modifier.weight(1f, false).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    when (openTab) {
+                when (openTab) {
                         "PRICE" -> Surface(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             shape = RoundedCornerShape(14.dp),
@@ -663,12 +665,11 @@ fun SellerEditItemDialog(
                             }
                         }
                     }
-                }
 
                 if (onOpenVariantMatrix != null) {
                     FilledTonalButton(
                         onClick = onOpenVariantMatrix,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                     ) {
                         Text(
                             text = PanIndiaStrings.biText(
@@ -679,11 +680,13 @@ fun SellerEditItemDialog(
                         )
                     }
                 }
+                }
 
-                // Bottom Action Row
+                // Bottom Action Row (always pinned and tappable)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    TextButton(onDismiss) { Text(L.cancel) }
+                    TextButton(onDismiss, modifier = Modifier.heightIn(min = 44.dp)) { Text(L.cancel) }
                     Button(
+                        modifier = Modifier.heightIn(min = 44.dp),
                         onClick = {
                             val cleanSlots = slots.map { it.copy(stockMilli = 0L) }
                             val encoded = EmojiVisualCodec.encodeV2(

@@ -36,7 +36,7 @@ import kotlin.math.roundToLong
         else listOf("1", "2", "5", "10").map { SuggestChip("$it ${line.unit}", it) }
     }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth(0.94f).imePadding().heightIn(max = 580.dp)) {
+        Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 6.dp, modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(0.94f).imePadding().heightIn(max = 580.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text("${line.nameTa} • ${line.nameEn}", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))

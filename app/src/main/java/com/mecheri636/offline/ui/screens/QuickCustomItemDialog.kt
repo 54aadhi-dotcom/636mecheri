@@ -1,5 +1,7 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +35,7 @@ fun QuickCustomItemDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = nameEn,
                     onValueChange = { nameEn = it },
@@ -69,7 +71,7 @@ fun QuickCustomItemDialog(
                         FilterChip(
                             selected = unit == code,
                             onClick = { unit = code },
-                            label = { Text(lbl, fontSize = 11.sp, maxLines = 1) }
+                            label = { Text(lbl, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         )
                     }
                 }

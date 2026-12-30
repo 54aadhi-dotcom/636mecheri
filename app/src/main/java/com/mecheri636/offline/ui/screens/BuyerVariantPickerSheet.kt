@@ -1,5 +1,7 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -127,7 +129,9 @@ fun BuyerVariantPickerDialog(
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             modifier = Modifier
+                .widthIn(max = 600.dp)
                 .fillMaxWidth(0.95f)
+                .imePadding()
                 .heightIn(max = 690.dp),
             shape = RoundedCornerShape(16.dp),
             tonalElevation = 4.dp

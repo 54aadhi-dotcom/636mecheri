@@ -1,5 +1,7 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -106,7 +108,7 @@ fun SimpleBackupVaultDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     PanIndiaStrings.biText(
                         "Save or restore all shop rates, brands & sizes offline (AES-256 encrypted).",
