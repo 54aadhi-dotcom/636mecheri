@@ -313,49 +313,91 @@ fun MecheriRootApp(
                     Scaffold(
                         snackbarHost = { SnackbarHost(snack) },
                         topBar = {
-                            TopAppBar(
-                                title = {
-                                    Column {
-                                        Text(com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.brandText(), fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                                        Text(
-                                            if (role == UserRole.SELLER) uiStr.seller else uiStr.buyer,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                },
-                                actions = {
-                                    val topBarCtx = androidx.compose.ui.platform.LocalContext.current
-                                    val hasLocalCrash = remember(showCrashDialog) {
-                                        !com.mecheri636.offline.security.OfflineCrashGuard.readLastCrash(topBarCtx).isNullOrBlank()
-                                    }
-                                    com.mecheri636.offline.ui.screens.TopBarUtilityStrip(
-                                        items = listOf(
-                                            com.mecheri636.offline.ui.screens.TopBarToolItem("🌐", "Language") { showQuickLang = true },
-                                            com.mecheri636.offline.ui.screens.TopBarToolItem("🛡️", "Legal and DPDPA") { showLegalStatusSheet = true },
-                                            com.mecheri636.offline.ui.screens.TopBarToolItem("🔐", "Backup and Restore") { showBackupDialog = true },
-                                            com.mecheri636.offline.ui.screens.TopBarToolItem("🩺", "Offline Crash Log", showAlertDot = hasLocalCrash) { showCrashDialog = true }
-                                        )
-                                    )
-                                    FilledTonalButton(
-                                        onClick = { vm.toggleRole(); selectedTab = 0 },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                        modifier = Modifier.heightIn(min = 34.dp).widthIn(max = 148.dp).padding(end = 4.dp)
+                            val adaptiveTop = com.mecheri636.offline.ui.theme.rememberAdaptiveLayout()
+                            val topBarCtx = androidx.compose.ui.platform.LocalContext.current
+                            val hasLocalCrash = remember(showCrashDialog) {
+                                !com.mecheri636.offline.security.OfflineCrashGuard.readLastCrash(topBarCtx).isNullOrBlank()
+                            }
+                            val toolItems = listOf(
+                                com.mecheri636.offline.ui.screens.TopBarToolItem("🌐", "Language") { showQuickLang = true },
+                                com.mecheri636.offline.ui.screens.TopBarToolItem("🛡️", "Legal and DPDPA") { showLegalStatusSheet = true },
+                                com.mecheri636.offline.ui.screens.TopBarToolItem("🔐", "Backup and Restore") { showBackupDialog = true },
+                                com.mecheri636.offline.ui.screens.TopBarToolItem("🩺", "Offline Crash Log", showAlertDot = hasLocalCrash) { showCrashDialog = true }
+                            )
+                            val roleLabel = if (role == UserRole.SELLER) uiStr.seller else uiStr.buyer
+                            val nextRoleLabel = if (role == UserRole.SELLER) uiStr.buyer else uiStr.seller
+                            if (adaptiveTop.isCompactHeight) {
+                                Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                                            .heightIn(min = 42.dp)
+                                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Icon(Icons.Default.SwapHoriz, null, Modifier.size(14.dp))
-                                        Spacer(Modifier.width(3.dp))
                                         Text(
-                                            text = if (role == UserRole.SELLER) uiStr.buyer else uiStr.seller,
-                                            fontSize = 11.sp,
+                                            text = "${com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.brandText()} • $roleLabel",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.5.sp,
                                             maxLines = 1,
                                             softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
+                                        com.mecheri636.offline.ui.screens.TopBarUtilityStrip(items = toolItems)
+                                        FilledTonalButton(
+                                            onClick = { vm.toggleRole(); selectedTab = 0 },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            modifier = Modifier.heightIn(min = 32.dp).widthIn(max = 148.dp)
+                                        ) {
+                                            Icon(Icons.Default.SwapHoriz, null, Modifier.size(14.dp))
+                                            Spacer(Modifier.width(3.dp))
+                                            Text(
+                                                text = nextRoleLabel,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
-                            )
+                            } else {
+                                TopAppBar(
+                                    title = {
+                                        Column {
+                                            Text(com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.brandText(), fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                roleLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    },
+                                    actions = {
+                                        com.mecheri636.offline.ui.screens.TopBarUtilityStrip(items = toolItems)
+                                        FilledTonalButton(
+                                            onClick = { vm.toggleRole(); selectedTab = 0 },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.heightIn(min = 34.dp).widthIn(max = 148.dp).padding(end = 4.dp)
+                                        ) {
+                                            Icon(Icons.Default.SwapHoriz, null, Modifier.size(14.dp))
+                                            Spacer(Modifier.width(3.dp))
+                                            Text(
+                                                text = nextRoleLabel,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                )
+                            }
                         },
                         bottomBar = {
                             val adaptiveNav = com.mecheri636.offline.ui.theme.rememberAdaptiveLayout()

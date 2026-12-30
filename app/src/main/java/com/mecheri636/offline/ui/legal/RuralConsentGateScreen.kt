@@ -1,5 +1,13 @@
 package com.mecheri636.offline.ui.legal
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -666,7 +674,7 @@ private fun ConsentCheckboxCard(
                 Text(
                     text = clause.body,
                     fontSize = 14.sp,
-                    lineHeight = 19.sp,
+                    lineHeight = 1.38.em,
                     fontWeight = FontWeight.Medium,
                     color = RuralColors.TextPrimary
                 )
@@ -702,20 +710,49 @@ fun FullOfflineLegalBottomSheetContent(
 ) {
     val activeSpec = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current
     val activeCode = activeSpec.code.lowercase()
-    val isAppEnglish = activeCode == "en"
-    var viewEnglish by remember(activeCode, initialTamil) { mutableStateOf(isAppEnglish && !initialTamil) }
-    val showTamilOnly = !viewEnglish && (activeCode == "ta" || (isAppEnglish && initialTamil))
+    val initCode = remember(activeCode, initialTamil) {
+        if (activeCode == "en" && initialTamil) "ta" else activeCode
+    }
+    var selectedCode by remember(initCode) { mutableStateOf(initCode) }
+    val selectedSpec = remember(selectedCode) {
+        com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(selectedCode)
+    }
+    val orderedLangs = remember(activeCode) {
+        val all = com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.ALL_LANGUAGES
+        val pinnedCodes = listOf(activeCode, "ta", "en").distinct()
+        val pinned = pinnedCodes.mapNotNull { code -> all.firstOrNull { it.code.equals(code, ignoreCase = true) } }
+        val rest = all.filter { spec -> pinnedCodes.none { it.equals(spec.code, ignoreCase = true) } }
+        pinned + rest
+    }
+    val ctx = LocalContext.current
+    var previewUiMap by remember { mutableStateOf>(emptyMap()) }
+    var previewLoadedFor by remember { mutableStateOf("") }
+    LaunchedEffect(selectedCode) {
+        if (selectedCode == "en" || selectedCode == "ta") {
+            previewUiMap = emptyMap()
+            previewLoadedFor = selectedCode
+        } else {
+            val loaded = withContext(Dispatchers.IO) {
+                com.mecheri636.offline.ui.catalog.PanIndiaI18nStore.readUiMapForPreview(ctx, selectedCode)
+            }
+            previewUiMap = loaded
+            previewLoadedFor = selectedCode
+        }
+    }
 
-    fun legalStr(en: String, ta: String): String =
-        if (viewEnglish) en
-        else if (showTamilOnly) ta
-        else com.mecheri636.offline.ui.catalog.PanIndiaStrings.bi(en, ta, activeCode)
+    fun legalStr(en: String, ta: String): String = when {
+        selectedCode == "en" -> en
+        selectedCode == "ta" -> ta
+        else -> {
+            val fromPreview = if (previewLoadedFor == selectedCode) previewUiMap[en]?.takeIf { it.isNotBlank() } else null
+            fromPreview ?: com.mecheri636.offline.ui.catalog.PanIndiaStrings.bi(en, ta, selectedCode)
+        }
+    }
 
     val rev = com.mecheri636.offline.ui.catalog.PanIndiaI18nStore.currentRevision()
     if (rev < 0) return
 
-    val primaryTabLabel = if (isAppEnglish) "தமிழ்" else activeSpec.nativeName
-    val englishTabLabel = if (isAppEnglish) "English" else com.mecheri636.offline.ui.catalog.PanIndiaStrings.bi("English", "ஆங்கிலம்", activeCode)
+    val sheetDir = if (selectedSpec.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
     Column(
         modifier = Modifier
@@ -724,69 +761,63 @@ fun FullOfflineLegalBottomSheetContent(
             .padding(bottom = RuralTouch.SpaceXL)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "📄 " + legalStr("Terms & Privacy Policy", "விதிமுறைகள் & தனியுரிமை"),
-                style = RuralTypography.SectionHeader,
-                maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            orderedLangs.forEach { spec ->
+                val isSel = selectedCode.equals(spec.code, ignoreCase = true)
+                val isEn = spec.code.equals("en", ignoreCase = true)
+                val accent = if (isEn) RuralColors.WholesalePrimary else RuralColors.RetailPrimary
                 Surface(
                     shape = RuralShapes.Pill,
-                    color = if (!viewEnglish) RuralColors.RetailPrimary else RuralColors.WarmCanvas,
-                    border = BorderStroke(1.5.dp, RuralColors.RetailPrimary),
+                    color = if (isSel) accent else RuralColors.WarmCanvas,
+                    border = BorderStroke(if (isSel) 1.5.dp else 1.dp, if (isSel) accent else RuralColors.CardBorder),
                     modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .clickable(role = Role.Tab) { viewEnglish = false }
+                        .heightIn(min = 38.dp)
+                        .clickable(role = Role.Tab) { selectedCode = spec.code.lowercase() }
                 ) {
-                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = primaryTabLabel,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            text = spec.nativeName,
+                            fontSize = 12.5.sp,
+                            lineHeight = 1.35.em,
+                            fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            color = if (!viewEnglish) RuralColors.TextOnDark else RuralColors.RetailPrimary
-                        )
-                    }
-                }
-                Surface(
-                    shape = RuralShapes.Pill,
-                    color = if (viewEnglish) RuralColors.WholesalePrimary else RuralColors.WarmCanvas,
-                    border = BorderStroke(1.5.dp, RuralColors.WholesalePrimary),
-                    modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .clickable(role = Role.Tab) { viewEnglish = true }
-                ) {
-                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = englishTabLabel,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            color = if (viewEnglish) RuralColors.TextOnDark else RuralColors.WholesalePrimary
+                            overflow = TextOverflow.Ellipsis,
+                            color = if (isSel) RuralColors.TextOnDark else RuralColors.TextPrimary
                         )
                     }
                 }
             }
         }
 
-        val brandTxt = if (viewEnglish) "com.mecheri636.offline" else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.brandName(if (showTamilOnly) "ta" else activeCode)
-        val cleanVer = if (viewEnglish) "v$policyVersion" else policyVersion.replace("v", "")
+        CompositionLocalProvider(LocalLayoutDirection provides sheetDir) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "📄 " + legalStr("Terms & Privacy Policy", "விதிமுறைகள் & தனியுரிமை"),
+            style = RuralTypography.SectionHeader,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        val brandTxt = if (selectedCode == "en") "com.mecheri636.offline" else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.brandName(selectedCode)
+        val cleanVer = if (selectedCode == "en") "v$policyVersion" else policyVersion.replace("v", "")
         Text(
             text = "$brandTxt • " + legalStr("Policy Version", "கொள்கை பதிப்பு") + ": $cleanVer",
             fontSize = 12.5.sp,
+            lineHeight = 1.35.em,
             fontWeight = FontWeight.Bold,
             color = RuralColors.TextSecondary,
-            modifier = Modifier.padding(top = 6.dp, bottom = 8.dp)
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
         )
 
         HorizontalDivider(color = RuralColors.CardBorder)
@@ -850,15 +881,21 @@ fun FullOfflineLegalBottomSheetContent(
             color = RuralColors.RetailPrimary,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(RuralTouch.MinTapTarget)
+                .heightIn(min = RuralTouch.MinTapTarget)
                 .clickable(role = Role.Button, onClick = onClose)
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     text = legalStr("Close", "மூடு"),
-                    style = RuralTypography.PrimaryCtaLabel
+                    style = RuralTypography.PrimaryCtaLabel,
+                    textAlign = TextAlign.Center
                 )
             }
+        }
+        }
         }
     }
 }
@@ -869,13 +906,14 @@ private fun LegalParagraph(heading: String, body: String) {
         Text(
             text = heading,
             fontSize = 15.5.sp,
+            lineHeight = 1.38.em,
             fontWeight = FontWeight.ExtraBold,
             color = RuralColors.RetailPrimary
         )
         Text(
             text = body,
             fontSize = 14.sp,
-            lineHeight = 20.sp,
+            lineHeight = 1.40.em,
             color = RuralColors.TextPrimary
         )
     }

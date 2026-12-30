@@ -1,5 +1,11 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.em
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,13 +56,69 @@ data class TopBarToolItem(
 fun TopBarUtilityStrip(
     items: List<TopBarToolItem>,
     modifier: Modifier = Modifier,
-    stripWidth: Dp = 96.dp
+    stripWidth: Dp = 100.dp
 ) {
+    val showAllInline = LocalConfiguration.current.screenWidthDp >= 540
+    if (showAllInline) {
+        Surface(
+            modifier = modifier
+                .padding(end = 4.dp)
+                .heightIn(min = 36.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                items.forEach { item ->
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = item.onClick)
+                            .semantics { contentDescription = item.label },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = item.icon,
+                            fontSize = 15.sp,
+                            lineHeight = 1.35.em,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        if (item.showAlertDot) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 3.dp, end = 3.dp)
+                                    .size(6.dp)
+                                    .background(MaterialTheme.colorScheme.error, CircleShape)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
     val canScrollLeft by remember { derivedStateOf { scrollState.value > 0 } }
     val canScrollRight by remember {
         derivedStateOf {
             scrollState.maxValue in 1 until Int.MAX_VALUE && scrollState.value < scrollState.maxValue
+        }
+    }
+    LaunchedEffect(scrollState.isScrollInProgress) {
+        if (!scrollState.isScrollInProgress && scrollState.maxValue in 1 until Int.MAX_VALUE) {
+            val snapped = if (scrollState.value <= scrollState.maxValue / 2) 0 else scrollState.maxValue
+            if (scrollState.value != snapped) {
+                scrollState.animateScrollTo(snapped)
+            }
         }
     }
 
@@ -63,26 +126,29 @@ fun TopBarUtilityStrip(
         modifier = modifier
             .padding(end = 4.dp)
             .width(stripWidth)
-            .height(40.dp),
+            .heightIn(min = 40.dp),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .width(10.dp)
-                    .fillMaxHeight(),
+                    .width(12.dp)
+                    .heightIn(min = 38.dp)
+                    .clickable(enabled = canScrollLeft) {
+                        scope.launch { scrollState.animateScrollTo(0) }
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 if (canScrollLeft) {
                     Text(
                         text = "‹",
-                        fontSize = 12.sp,
-                        lineHeight = 14.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 1.35.em,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
@@ -93,7 +159,6 @@ fun TopBarUtilityStrip(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
                     .horizontalScroll(scrollState),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -110,7 +175,7 @@ fun TopBarUtilityStrip(
                         Text(
                             text = item.icon,
                             fontSize = 15.sp,
-                            lineHeight = 18.sp,
+                            lineHeight = 1.35.em,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -128,15 +193,22 @@ fun TopBarUtilityStrip(
             }
             Box(
                 modifier = Modifier
-                    .width(10.dp)
-                    .fillMaxHeight(),
+                    .width(12.dp)
+                    .heightIn(min = 38.dp)
+                    .clickable(enabled = canScrollRight) {
+                        scope.launch {
+                            if (scrollState.maxValue in 1 until Int.MAX_VALUE) {
+                                scrollState.animateScrollTo(scrollState.maxValue)
+                            }
+                        }
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 if (canScrollRight) {
                     Text(
                         text = "›",
-                        fontSize = 12.sp,
-                        lineHeight = 14.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 1.35.em,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,

@@ -61,11 +61,20 @@ fun CatalogToolbar(
         filter.availabilityFilter == AvailabilityFilter.IN_CART_ONLY
     }
     val L = PanIndiaStrings.current()
+    val isCompactLandscape = com.mecheri636.offline.ui.theme.rememberAdaptiveLayout().isCompactHeight
+    val toolsLabel = buildString {
+        append(L.tools)
+        if (activeFilterCount > 0) append(" ($activeFilterCount)")
+        append(if (effectiveToolsOpen) " ▴" else " ▾")
+    }
 
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = if (compactCollapsed && !searchOpen) 1.dp else 2.dp),
+            .padding(
+                horizontal = 8.dp,
+                vertical = if (isCompactLandscape || (compactCollapsed && !searchOpen)) 1.dp else 2.dp
+            ),
         verticalArrangement = Arrangement.spacedBy(if (compactCollapsed && !searchOpen) 2.dp else 4.dp)
     ) {
         if (searchOpen) {
@@ -82,23 +91,189 @@ fun CatalogToolbar(
             }
         }
 
+        if (isCompactLandscape) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (hasQ) Color(0xFF1B5E20) else MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 38.dp)
+                        .heightIn(min = 32.dp)
+                        .clickable { searchOpen = !searchOpen }
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = if (hasQ) Color.White else MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                if (role == UserRole.SELLER) {
+                    if (onOpenVoice != null) {
+                        AssistChip(
+                            onClick = onOpenVoice,
+                            modifier = Modifier.heightIn(min = 32.dp),
+                            label = { Text("🎤", fontSize = 12.sp, maxLines = 1) }
+                        )
+                    }
+                    FilterChip(
+                        selected = filter.sellerShowAddedOnly,
+                        onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } },
+                        modifier = Modifier.heightIn(min = 32.dp),
+                        label = { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 10.5.sp, fontWeight = if (filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                    )
+                    FilterChip(
+                        selected = !filter.sellerShowAddedOnly,
+                        onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } },
+                        modifier = Modifier.heightIn(min = 32.dp),
+                        label = { Text("${PanIndiaStrings.biText("All", "அனைத்தும்")} (${allItems.size})", fontSize = 10.5.sp, fontWeight = if (!filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                    )
+                } else {
+                    buyerMiddleSlot?.invoke(this)
+                }
+                FilterChip(
+                    selected = effectiveToolsOpen || activeFilterCount > 0,
+                    onClick = toggleTools,
+                    modifier = Modifier.heightIn(min = 32.dp),
+                    leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(14.dp)) },
+                    label = { Text(toolsLabel, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                )
+                if (showSideRailToggle && onToggleSideRail != null) {
+                    FilterChip(
+                        selected = sideRailOpen,
+                        onClick = onToggleSideRail,
+                        modifier = Modifier.heightIn(min = 32.dp),
+                        label = { Text(if (sideRailOpen) "◀" else "◧", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                    )
+                }
+                FilterChip(
+                    selected = activeFacetCount > 0,
+                    onClick = onOpenFilterSheet,
+                    modifier = Modifier.heightIn(min = 32.dp),
+                    leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(14.dp)) },
+                    label = {
+                        Text(
+                            if (activeFacetCount > 0) "${com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Filter")} ($activeFacetCount)"
+                            else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Filter"),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                )
+                FilterChip(
+                    selected = filter.sortOption != SortOption.CATALOG_ID_ASC,
+                    onClick = onOpenSortSheet,
+                    modifier = Modifier.heightIn(min = 32.dp),
+                    leadingIcon = { Icon(Icons.Default.Sort, null, Modifier.size(14.dp)) },
+                    label = {
+                        Text(
+                            if (filter.sortOption == SortOption.CATALOG_ID_ASC) com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Sort")
+                            else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickTextOrFallback(filter.sortOption.labelEn, filter.sortOption.labelTa),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                )
+                FilterChip(
+                    selected = isVegOn,
+                    onClick = {
+                        onUpdateFilter { cur ->
+                            val nextDiets = if (DietFilter.VEG in cur.selectedDiets) cur.selectedDiets - DietFilter.VEG else cur.selectedDiets + DietFilter.VEG
+                            cur.copy(selectedDiets = nextDiets)
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 32.dp),
+                    label = { Text("🟢 ${com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Veg")}", fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                )
+                FilterChip(
+                    selected = isAvailQuickOn,
+                    onClick = {
+                        onUpdateFilter { cur ->
+                            val target = if (role == UserRole.SELLER) AvailabilityFilter.ON_ONLY else AvailabilityFilter.IN_CART_ONLY
+                            cur.copy(availabilityFilter = if (cur.availabilityFilter == target) AvailabilityFilter.ALL else target)
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 32.dp),
+                    label = {
+                        Text(
+                            if (role == UserRole.SELLER) com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("ON Only")
+                            else com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("In Cart"),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                )
+                FilterChip(
+                    selected = isPriceAsc,
+                    onClick = {
+                        onUpdateFilter { cur ->
+                            cur.copy(sortOption = if (cur.sortOption == SortOption.PRICE_LOW_HIGH) SortOption.CATALOG_ID_ASC else SortOption.PRICE_LOW_HIGH)
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 32.dp),
+                    label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("₹ Low"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                )
+                if (activeFilterCount > 0) {
+                    AssistChip(
+                        onClick = { onUpdateFilter { it.resetFacets().copy(sortOption = SortOption.CATALOG_ID_ASC) } },
+                        modifier = Modifier.heightIn(min = 32.dp),
+                        label = { Text("✕ ${L.reset}", fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
+                AssistChip(
+                    onClick = {
+                        val m = ViewMode.values()
+                        onUpdateFilter { it.copy(viewMode = m[(it.viewMode.ordinal + 1) % m.size]) }
+                    },
+                    modifier = Modifier.heightIn(min = 32.dp),
+                    leadingIcon = { Icon(Icons.Default.GridView, null, Modifier.size(14.dp)) },
+                    label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickTextOrFallback(filter.viewMode.labelEn, filter.viewMode.labelTa), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                )
+                AssistChip(
+                    onClick = onOpenCustomizeDialog,
+                    modifier = Modifier.heightIn(min = 32.dp),
+                    leadingIcon = { Icon(Icons.Default.Palette, null, Modifier.size(14.dp)) },
+                    label = { Text(com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("UI"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                )
+            }
+            return@Column
+        }
+
         // Stage 1 (Expanded Header Row): Search + Role Shop Tabs + Tools toggle
         AnimatedVisibility(visible = !compactCollapsed || searchOpen) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = if (hasQ) Color(0xFF1B5E20) else MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 42.dp)
-                        .height(36.dp)
+                        .defaultMinSize(minWidth = 38.dp)
+                        .heightIn(min = 36.dp)
                         .clickable { searchOpen = !searchOpen }
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 10.dp),
+                        Modifier.padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -154,7 +329,7 @@ fun CatalogToolbar(
                                 borderWidth = 1.dp,
                                 selectedBorderWidth = 2.dp
                             ),
-                            label = { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 10.5.sp, fontWeight = if (filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                            label = { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 10.sp, fontWeight = if (filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                         )
                         FilterChip(
                             selected = !filter.sellerShowAddedOnly,
@@ -168,23 +343,17 @@ fun CatalogToolbar(
                                 borderWidth = 1.dp,
                                 selectedBorderWidth = 2.dp
                             ),
-                            label = { Text("${PanIndiaStrings.biText("All", "அனைத்தும்")} (${allItems.size})", fontSize = 10.5.sp, fontWeight = if (!filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                            label = { Text("${PanIndiaStrings.biText("All", "அனைத்தும்")} (${allItems.size})", fontSize = 10.sp, fontWeight = if (!filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                         )
-                        Spacer(Modifier.width(4.dp))
                     } else {
                         buyerMiddleSlot?.invoke(this)
                     }
                 }
-                val toolsLabel = buildString {
-                    append(L.tools)
-                    if (activeFilterCount > 0) append(" ($activeFilterCount)")
-                    append(if (effectiveToolsOpen) " ▴" else " ▾")
-                }
                 FilterChip(
                     selected = effectiveToolsOpen || activeFilterCount > 0,
                     onClick = toggleTools,
-                    leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(15.dp)) },
-                    label = { Text(toolsLabel, fontSize = 11.sp, maxLines = 1) }
+                    leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(14.dp)) },
+                    label = { Text(toolsLabel, fontSize = 10.5.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 )
             }
         }
@@ -202,7 +371,7 @@ fun CatalogToolbar(
                     shape = RoundedCornerShape(10.dp),
                     color = if (hasQ) Color(0xFF1B5E20) else MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
-                        .height(32.dp)
+                        .heightIn(min = 32.dp)
                         .clickable { searchOpen = true }
                 ) {
                     Row(
@@ -601,57 +770,62 @@ fun MultiViewCatalogBrowser(
         }
     }
 
+    val isCompactLandscape = com.mecheri636.offline.ui.theme.rememberAdaptiveLayout().isCompactHeight
+    val powerToolsContent: @Composable () -> Unit = {
+        val wheelDispLang = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code
+        MozhiMuthalWheelPanel(
+            items,
+            LocalIndiaLang.current.code == "ta",
+            true,
+            volumeKeyStepEnabled,
+            onToggleVolumeKeyStep,
+            volumeStepEvent,
+            { it.nameTa },
+            { it.nameEn },
+            { it.categoryCode },
+            { it.shapeCode },
+            { wheelFiltered = it },
+            ::stepPage,
+            if (role == UserRole.SELLER) "sellerWheelExpanded" else "buyerWheelExpanded",
+            false,
+            onStatusToast,
+            displayLabel = { com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode(wheelDispLang, it.productId, it.nameEn, it.nameTa) }
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            Arrangement.SpaceBetween,
+            Alignment.CenterVertically
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(
+                    azOpen || azLetter != null,
+                    { azOpen = !azOpen },
+                    { val azRng = com.mecheri636.offline.ui.catalog.MozhiMuthalEngine.scriptRangeLabel(com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code); Text(if (azLetter != null) "$azRng: $azLetter ${if (azOpen) "▴" else "▾"}" else if (azOpen) "$azRng ▴" else "$azRng ▾", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                )
+                if (azLetter != null) {
+                    AssistChip({ azLetter = null }, { Text(PanIndiaStrings.biText("✕ All", "✕ அனை"), fontSize = 10.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                }
+            }
+            FilterChip(
+                filter.viewMode == ViewMode.ACCORDION_HEADERS,
+                { onUpdateViewMode(if (filter.viewMode == ViewMode.ACCORDION_HEADERS) ViewMode.ADAPTIVE_GRID else ViewMode.ACCORDION_HEADERS) },
+                { Text("📁 ${PanIndiaStrings.biText("Items", "பொருட்கள்")} (${displayItems.size})", fontSize = 10.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+            )
+        }
+        if (azOpen && azLetters.isNotEmpty()) {
+            Box(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
+                CompactAZLetterGrid(azLetters, azLetter, { sel -> azLetter = sel; if (sel != null) azOpen = false })
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
-        // Power tools (MozhiMuthal Wheel + A-Z Strip) stay cleanly hidden until user taps Tools
-        AnimatedVisibility(visible = showAdvancedControls && items.isNotEmpty()) {
+        // Power tools (MozhiMuthal Wheel + A-Z Strip) stay above list in Portrait, side-by-side in Landscape
+        AnimatedVisibility(visible = !isCompactLandscape && showAdvancedControls && items.isNotEmpty()) {
             Column(Modifier.fillMaxWidth()) {
-                val wheelDispLang = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code
-                MozhiMuthalWheelPanel(
-                    items,
-                    LocalIndiaLang.current.code == "ta",
-                    true,
-                    volumeKeyStepEnabled,
-                    onToggleVolumeKeyStep,
-                    volumeStepEvent,
-                    { it.nameTa },
-                    { it.nameEn },
-                    { it.categoryCode },
-                    { it.shapeCode },
-                    { wheelFiltered = it },
-                    ::stepPage,
-                    if (role == UserRole.SELLER) "sellerWheelExpanded" else "buyerWheelExpanded",
-                    false,
-                    onStatusToast
-                ,
-                    displayLabel = { com.mecheri636.offline.ui.catalog.PanIndiaProduceNames.nameForCode(wheelDispLang, it.productId, it.nameEn, it.nameTa) })
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                    Arrangement.SpaceBetween,
-                    Alignment.CenterVertically
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(
-                            azOpen || azLetter != null,
-                            { azOpen = !azOpen },
-                            { val azRng = com.mecheri636.offline.ui.catalog.MozhiMuthalEngine.scriptRangeLabel(com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code); Text(if (azLetter != null) "$azRng: $azLetter ${if (azOpen) "▴" else "▾"}" else if (azOpen) "$azRng ▴" else "$azRng ▾", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
-                        )
-                        if (azLetter != null) {
-                            AssistChip({ azLetter = null }, { Text(PanIndiaStrings.biText("✕ All", "✕ அனை"), fontSize = 10.sp) })
-                        }
-                    }
-                    FilterChip(
-                        filter.viewMode == ViewMode.ACCORDION_HEADERS,
-                        { onUpdateViewMode(if (filter.viewMode == ViewMode.ACCORDION_HEADERS) ViewMode.ADAPTIVE_GRID else ViewMode.ACCORDION_HEADERS) },
-                        { Text("📁 ${PanIndiaStrings.biText("Items", "பொருட்கள்")} (${displayItems.size})", fontSize = 10.sp) }
-                    )
-                }
-                if (azOpen && azLetters.isNotEmpty()) {
-                    Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
-                        CompactAZLetterGrid(azLetters, azLetter, { sel -> azLetter = sel; if (sel != null) azOpen = false })
-                    }
-                }
+                powerToolsContent()
             }
         }
 
@@ -795,27 +969,37 @@ fun MultiViewCatalogBrowser(
         }
 
         if (safeDisplayItems.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        if (role == UserRole.SELLER && filter.sellerShowAddedOnly && items.isEmpty())
-                            PanIndiaStrings.biText("No items added yet.", "பொருட்கள் இல்லை.")
-                        else
-                            PanIndiaStrings.biText("No matching items found.", "பொருந்தும் பொருட்கள் இல்லை."),
-                        textAlign = TextAlign.Center
-                    )
-                    if (onResetAllFilters != null) {
-                        FilledTonalButton(
-                            onClick = onResetAllFilters,
-                            modifier = Modifier.heightIn(min = 36.dp)
-                        ) {
-                            Text(
-                                com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Show All"),
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                AnimatedVisibility(visible = isCompactLandscape && showAdvancedControls && items.isNotEmpty()) {
+                    Row(Modifier.fillMaxHeight()) {
+                        Column(Modifier.width(296.dp).fillMaxHeight()) {
+                            powerToolsContent()
+                        }
+                        VerticalDivider(thickness = 1.dp)
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            if (role == UserRole.SELLER && filter.sellerShowAddedOnly && items.isEmpty())
+                                PanIndiaStrings.biText("No items added yet.", "பொருட்கள் இல்லை.")
+                            else
+                                PanIndiaStrings.biText("No matching items found.", "பொருந்தும் பொருட்கள் இல்லை."),
+                            textAlign = TextAlign.Center
+                        )
+                        if (onResetAllFilters != null) {
+                            FilledTonalButton(
+                                onClick = onResetAllFilters,
+                                modifier = Modifier.heightIn(min = 36.dp)
+                            ) {
+                                Text(
+                                    com.mecheri636.offline.ui.catalog.PanIndiaUnitStrings.quickText("Show All"),
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -823,6 +1007,14 @@ fun MultiViewCatalogBrowser(
         } else {
             val showRailNow = sideRailOpen && canShowRail
             Row(Modifier.weight(1f).fillMaxWidth()) {
+                AnimatedVisibility(visible = isCompactLandscape && showAdvancedControls && items.isNotEmpty()) {
+                    Row(Modifier.fillMaxHeight()) {
+                        Column(Modifier.width(296.dp).fillMaxHeight()) {
+                            powerToolsContent()
+                        }
+                        VerticalDivider(thickness = 1.dp)
+                    }
+                }
                 AnimatedVisibility(visible = showRailNow) {
                     Row(Modifier.fillMaxHeight()) {
                         CategorySideRail(

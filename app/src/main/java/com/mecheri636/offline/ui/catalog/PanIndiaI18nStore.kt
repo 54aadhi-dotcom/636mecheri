@@ -117,6 +117,18 @@ object PanIndiaI18nStore {
         return null
     }
 
+    /**
+     * Read-only preview loader for multi-language legal sheets.
+     * Reads ui_<lang>.tsv(.gz) without overwriting active catalog/UI language RAM state.
+     */
+    fun readUiMapForPreview(ctx: Context, langCode: String): Map<String, String> {
+        val clean = langCode.trim().lowercase()
+        if (clean.isBlank() || clean == "en") return emptyMap()
+        val base = PanIndiaStrings.resolveBaseLang(clean)
+        val candidates = if (clean != base) listOf(clean, base) else listOf(clean)
+        return loadUiAssetForCandidates(ctx, candidates) ?: emptyMap()
+    }
+
     fun readAutoStreamText(raw: InputStream): String {
         val bis = BufferedInputStream(raw)
         bis.mark(4)
