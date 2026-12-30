@@ -1,5 +1,6 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -103,6 +104,10 @@ fun BuyerCartAndQrScreen(
     onToggleIncludeIdentity: (Boolean) -> Unit = {},
     onSaveBuyerContact: (String, String) -> Unit = { _, _ -> }
 ) {
+    val buyerCartVoiceCtx = LocalContext.current
+    DisposableEffect(Unit) {
+        onDispose { OfflineVoiceHelper.stop(buyerCartVoiceCtx) }
+    }
     val ctxB = androidx.compose.ui.platform.LocalContext.current
     var gradeTick by remember { mutableIntStateOf(0) }
     val storeVer by BuyerMultiTierCartStore.version.collectAsState()
@@ -193,8 +198,37 @@ fun BuyerCartAndQrScreen(
             var showQrOpts by remember { mutableStateOf(false) }
             Card(Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 com.mecheri636.offline.qr.MultiFrameQrBox(qrFrames, "Cart QR", 200.dp, { "" }, { c, t -> "$c/$t" }, 512, 8.dp)
+                val isBuyerCartSpeaking = OfflineVoiceHelper.isSpeakingNow()
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text(CatalogFilterEngine.formatRs(estTotal), fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            CatalogFilterEngine.formatRs(estTotal),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 19.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (estTotal > 0L) {
+                            IconButton(
+                                onClick = {
+                                    if (isBuyerCartSpeaking) {
+                                        OfflineVoiceHelper.stop(buyerCartVoiceCtx)
+                                    } else {
+                                        val lbl = PanIndiaStrings.bi("Cart Total", "மொத்த தொகை", OfflineVoiceHelper.activeLangCode)
+                                        OfflineVoiceHelper.speakAmount(buyerCartVoiceCtx, lbl, estTotal, forceSpeak = true)
+                                    }
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) { Text(if (isBuyerCartSpeaking) "⏹️" else "🔊", fontSize = 15.sp) }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) { Text("🛍️ $activeTierLinesCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)) }
                         FilledTonalButton({ showQrOpts = !showQrOpts }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(28.dp)) { Text(if (showQrOpts) "⚙️ ▴" else "⚙️ ▾", fontSize = 12.sp) }

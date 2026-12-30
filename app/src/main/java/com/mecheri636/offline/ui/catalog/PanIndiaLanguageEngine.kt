@@ -1,5 +1,7 @@
 package com.mecheri636.offline.ui.catalog
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -164,17 +166,39 @@ fun PanIndiaLanguagePickerDialog(
     val ctx = LocalContext.current
     val active = remember(activeCode) { PanIndiaLanguageEngine.byCode(activeCode) }
     var openRegion by remember(activeCode) { mutableStateOf<IndiaRegion?>(active.region) }
-    Dialog(onDismissRequest = onDismiss) {
+    val isLangSpeaking = OfflineVoiceHelper.isSpeakingNow()
+    DisposableEffect(Unit) {
+        onDispose { OfflineVoiceHelper.stop(ctx) }
+    }
+    Dialog(onDismissRequest = { OfflineVoiceHelper.stop(ctx); onDismiss() }) {
         Surface(shape = RoundedCornerShape(18.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 580.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text("🌐 " + PanIndiaStrings.biText("22 India Languages + EN", "22 இந்திய மொழிகள் + EN"), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    TextButton(onDismiss) { Text("✕") }
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isLangSpeaking) MaterialTheme.colorScheme.errorContainer else Color.Transparent
+                    ) {
+                        IconButton(
+                            onClick = { OfflineVoiceHelper.stop(ctx) },
+                            modifier = Modifier.size(32.dp)
+                        ) { Text("🔇", fontSize = 14.sp) }
+                    }
+                    TextButton({ OfflineVoiceHelper.stop(ctx); onDismiss() }) { Text("✕") }
                 }
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    FilledTonalButton({ val nxt = PanIndiaLanguageEngine.stepCode(activeCode, -1); onSelect(nxt.code); openRegion = nxt.region }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("←", fontWeight = FontWeight.Bold) }
-                    Text("${active.nativeName} (${active.enName})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-                    FilledTonalButton({ val nxt = PanIndiaLanguageEngine.stepCode(activeCode, 1); onSelect(nxt.code); openRegion = nxt.region }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("→", fontWeight = FontWeight.Bold) }
+                    FilledTonalButton({ OfflineVoiceHelper.stop(ctx); val nxt = PanIndiaLanguageEngine.stepCode(activeCode, -1); onSelect(nxt.code); openRegion = nxt.region }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("←", fontWeight = FontWeight.Bold) }
+                    Text(
+                        "${active.nativeName} (${active.enName})",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
+                    )
+                    FilledTonalButton({ OfflineVoiceHelper.stop(ctx); val nxt = PanIndiaLanguageEngine.stepCode(activeCode, 1); onSelect(nxt.code); openRegion = nxt.region }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { Text("→", fontWeight = FontWeight.Bold) }
                 }
                 FilterChip(bilingualEn, onToggleBilingualEn, { Text(if (bilingualEn) "✓ " + PanIndiaStrings.biText("+ English Bilingual ON", "+ ஆங்கில இருமொழி ஆன்") else PanIndiaStrings.biText("+ English Bilingual OFF", "+ ஆங்கில இருமொழி ஆஃப்"), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
                 Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -195,7 +219,9 @@ fun PanIndiaLanguagePickerDialog(
                                                     selected = lg.code == activeCode,
                                                     onClick = {
                                                         onSelect(lg.code)
-                                                        OfflineVoiceHelper.speak(ctx, lg.nativeName, lg.enName, preferTamil = lg.code == "ta")
+                                                        if (OfflineVoiceHelper.enabled) {
+                                                            OfflineVoiceHelper.speakNow(ctx, lg.nativeName, lg.code)
+                                                        }
                                                     },
                                                     label = { Text("${lg.nativeName} • ${lg.enName}", fontSize = 10.5.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                                                     modifier = Modifier.weight(1f)

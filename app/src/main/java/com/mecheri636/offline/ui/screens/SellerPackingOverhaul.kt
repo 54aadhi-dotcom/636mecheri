@@ -1,5 +1,7 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +21,11 @@ import kotlin.math.roundToLong
 @Composable internal fun SellerPackingEditLineDialog(
     line: CounterPackingLine, onSave: (Long, Long) -> Unit, onOutOfStock: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit
 ) {
+    val packEditCtx = LocalContext.current
+    val lineDispName = PanIndiaProduceNames.displayName(line.productId, line.nameEn, line.nameTa)
+    DisposableEffect(Unit) {
+        onDispose { OfflineVoiceHelper.stop(packEditCtx) }
+    }
     val isKg = line.unit == "kg"
     var useG by remember(line) { mutableStateOf(isKg) }
     var showSliders by remember { mutableStateOf(true) }
@@ -55,15 +62,42 @@ import kotlin.math.roundToLong
                     SmartSuggestTextField(pStr, { pStr = it }, "Unit Rate ₹ / ${line.unit}", keyboardOptions = numKb, forceShowControls = showSliders, sliderSlot = {
                         CenteredOffsetSlider("Rate Trim", baseP, 50.0, 2.0, "₹") { v -> pStr = PillSliderMath.formatCleanDecimal(v) }
                     })
-                    Text("Live Line Total: ${CatalogFilterEngine.formatRs(totP)}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    val isLineEditSpeaking = OfflineVoiceHelper.isSpeakingNow()
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Text(
+                            "Live Line Total: ${CatalogFilterEngine.formatRs(totP)}",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                if (isLineEditSpeaking) {
+                                    OfflineVoiceHelper.stop(packEditCtx)
+                                } else {
+                                    val qtyTxt = TamilNaduUnitEngine.formatQty(qM, line.unit, OfflineVoiceHelper.activeLangCode)
+                                    OfflineVoiceHelper.speakCoreProductLine(
+                                        ctx = packEditCtx,
+                                        displayName = lineDispName,
+                                        qtyText = qtyTxt,
+                                        sellingPaise = totP,
+                                        forceSpeak = true
+                                    )
+                                }
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) { Text(if (isLineEditSpeaking) "⏹️" else "🔊", fontSize = 15.sp) }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton({ onOutOfStock(); onDismiss() }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Out (0g)", "Out (0g)"), fontSize = 11.sp) }
                         OutlinedButton({ onDelete(); onDismiss() }, Modifier.weight(1f)) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Delete", "Delete"), fontSize = 11.sp, color = MaterialTheme.colorScheme.error) }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), Arrangement.End) {
-                    TextButton(onDismiss) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) }; Spacer(Modifier.width(8.dp))
-                    Button({ onSave(qM, uP); onDismiss() }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save", "Save")) }
+                    TextButton({ OfflineVoiceHelper.stop(packEditCtx); onDismiss() }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Cancel", "Cancel")) }; Spacer(Modifier.width(8.dp))
+                    Button({ OfflineVoiceHelper.stop(packEditCtx); onSave(qM, uP); onDismiss() }) { Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Save", "Save")) }
                 }
             }
         }

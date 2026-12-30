@@ -60,6 +60,10 @@ fun SimpleBuyerCartScreen(
     onSetVariantCartQty: ((Int, Int, Long, Long, Int, VariantBillingLock, Long) -> Unit)? = null,
     onOpenVariantPicker: ((CatalogDisplayItem) -> Unit)? = null
 ) {
+    val simpleCartVoiceCtx = LocalContext.current
+    DisposableEffect(Unit) {
+        onDispose { OfflineVoiceHelper.stop(simpleCartVoiceCtx) }
+    }
     val ctx = LocalContext.current
     val L = PanIndiaStrings.current()
     val S = PanIndiaStrings.simpleCurrent()
@@ -323,10 +327,33 @@ fun SimpleBuyerCartScreen(
                                 if (isHomeList) "$activeLineCount" else "${S.total}: ${CatalogFilterEngine.formatRs(estTotal)} ($activeLineCount)",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 18.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        val isSimpleCartSpeaking = OfflineVoiceHelper.isSpeakingNow()
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if ((!isHomeList && estTotal > 0L) || (isHomeList && activeLineCount > 0)) {
+                                IconButton(
+                                    onClick = {
+                                        if (isSimpleCartSpeaking) {
+                                            OfflineVoiceHelper.stop(simpleCartVoiceCtx)
+                                        } else if (isHomeList) {
+                                            val code = OfflineVoiceHelper.activeLangCode
+                                            val msg = PanIndiaStrings.bi("$activeLineCount items", "$activeLineCount பொருட்கள்", code)
+                                            OfflineVoiceHelper.speakNow(simpleCartVoiceCtx, msg, code)
+                                        } else {
+                                            val lbl = PanIndiaStrings.bi("Total", "மொத்தம்", OfflineVoiceHelper.activeLangCode)
+                                            OfflineVoiceHelper.speakAmount(simpleCartVoiceCtx, lbl, estTotal, forceSpeak = true)
+                                        }
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) { Text(if (isSimpleCartSpeaking) "⏹️" else "🔊", fontSize = 15.sp) }
+                            }
                             FilledTonalButton({ showAddPicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
                                 Text("+ ${S.add}", fontSize = 12.sp, maxLines = 1)
                             }

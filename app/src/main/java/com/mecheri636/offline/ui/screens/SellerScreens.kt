@@ -1,5 +1,6 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -119,6 +120,10 @@ fun SellerCounterPackingScreen(
     val hazardLines = remember(summary.lines) {
         summary.lines.filter { it.status != LineStatus.SOLD_OUT_OR_HIDDEN && (it.nameEn.contains("⚠") || it.nameTa.contains("⚠")) }
     }
+    val packVoiceCtx = LocalContext.current
+    DisposableEffect(Unit) {
+        onDispose { OfflineVoiceHelper.stop(packVoiceCtx) }
+    }
     LaunchedEffect(summary.sessionId, hazardLines.size) {
         if (hazardLines.isNotEmpty()) {
             com.mecheri636.offline.voice.OfflineTtsManager.playHazardDoubleBeep()
@@ -226,9 +231,23 @@ fun SellerCounterPackingScreen(
             val okTotal = summary.lines.count { it.status != LineStatus.SOLD_OUT_OR_HIDDEN }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    val isPackBillSpeaking = OfflineVoiceHelper.isSpeakingNow()
                     Text("${L.packing} (${packedKeys.size}/$okTotal)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(CatalogFilterEngine.formatRs(summary.activeBillPaise), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false)
+                    if (summary.activeBillPaise > 0L) {
+                        IconButton(
+                            onClick = {
+                                if (isPackBillSpeaking) {
+                                    OfflineVoiceHelper.stop(packVoiceCtx)
+                                } else {
+                                    val lbl = PanIndiaStrings.bi("Total Bill", "மொத்த தொகை", OfflineVoiceHelper.activeLangCode)
+                                    OfflineVoiceHelper.speakAmount(packVoiceCtx, lbl, summary.activeBillPaise, forceSpeak = true)
+                                }
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) { Text(if (isPackBillSpeaking) "⏹️" else "🔊", fontSize = 15.sp) }
+                    }
                 }
                 if (receiptQr == null) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -446,7 +465,50 @@ fun SellerCounterPackingScreen(
                 renderPackingLine(line)
             }
         }
-        item { Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween) { Text("${L.liveBill}:", fontWeight = FontWeight.Bold); Text(CatalogFilterEngine.formatRs(summary.activeBillPaise), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) } } }
+        item {
+            val isBottomBillSpeaking = OfflineVoiceHelper.isSpeakingNow()
+            Card(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    Arrangement.SpaceBetween,
+                    Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${L.liveBill}:",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            CatalogFilterEngine.formatRs(summary.activeBillPaise),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        if (summary.activeBillPaise > 0L) {
+                            IconButton(
+                                onClick = {
+                                    if (isBottomBillSpeaking) {
+                                        OfflineVoiceHelper.stop(packVoiceCtx)
+                                    } else {
+                                        val lbl = PanIndiaStrings.bi("Total Bill", "மொத்த தொகை", OfflineVoiceHelper.activeLangCode)
+                                        OfflineVoiceHelper.speakAmount(packVoiceCtx, lbl, summary.activeBillPaise, forceSpeak = true)
+                                    }
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) { Text(if (isBottomBillSpeaking) "⏹️" else "🔊", fontSize = 15.sp) }
+                        }
+                    }
+                }
+            }
+        }
         item(key = "seller_pure_data_done") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Surface(

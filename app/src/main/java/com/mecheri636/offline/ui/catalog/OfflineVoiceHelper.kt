@@ -14,6 +14,8 @@ import com.mecheri636.offline.voice.TtsSpeedPreset
 object OfflineVoiceHelper {
     var enabled: Boolean by mutableStateOf(true)
     var activeLangCode: String by mutableStateOf("ta")
+    var speedPreset: TtsSpeedPreset by mutableStateOf(OfflineTtsManager.speedPreset)
+    @Volatile private var speedPrefsLoaded: Boolean = false
 
     private val RUPEE_WORD_23: Map<String, String> = mapOf(
         "en" to "rupees", "ta" to "ரூபாய்", "te" to "రూపాయలు", "kn" to "ರೂಪಾಯಿ",
@@ -35,8 +37,33 @@ object OfflineVoiceHelper {
         "mni" to "চানবা নত্তে", "sat" to "जॉम लागित बाङ"
     )
 
-    fun setSpeed(preset: TtsSpeedPreset) {
+    fun ensureSpeedLoaded(ctx: Context) {
+        if (speedPrefsLoaded) return
+        speedPrefsLoaded = true
+        runCatching {
+            val sp = ctx.applicationContext.getSharedPreferences("mecheri_ui_prefs", Context.MODE_PRIVATE)
+            val saved = sp.getString("tts_speed_preset", null)
+            val match = TtsSpeedPreset.values().firstOrNull { it.name == saved }
+            if (match != null) {
+                speedPreset = match
+                OfflineTtsManager.speedPreset = match
+            }
+        }
+    }
+
+    fun setSpeed(preset: TtsSpeedPreset, ctx: Context? = null) {
+        speedPreset = preset
         OfflineTtsManager.speedPreset = preset
+        if (ctx != null) {
+            speedPrefsLoaded = true
+            runCatching {
+                ctx.applicationContext
+                    .getSharedPreferences("mecheri_ui_prefs", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("tts_speed_preset", preset.name)
+                    .apply()
+            }
+        }
     }
 
     @Composable
@@ -60,10 +87,45 @@ object OfflineVoiceHelper {
         langCode: String = activeLangCode,
         safetyClass: Int = ZeroTrustCartValidator.SAFE_NONE
     ) {
+        ensureSpeedLoaded(ctx)
         val clean = text.trim()
         if (clean.isEmpty()) return
         val code = langCode.trim().lowercase().ifBlank { "ta" }
         OfflineSpeechEngine.speakOfflineOrChime(ctx, clean, code, safetyClass)
+    }
+
+    fun buildAmountLine(
+        langCode: String,
+        label: String,
+        amountPaise: Long,
+        speakZero: Boolean = false
+    ): String {
+        val code = langCode.trim().lowercase().ifBlank { "ta" }
+        val parts = ArrayList<String>(2)
+        if (label.isNotBlank()) parts.add(label.trim())
+        val absPaise = kotlin.math.abs(amountPaise)
+        if (absPaise > 0L || speakZero) {
+            val rsTxt = if (absPaise == 0L) "0" else SellerSlotEditorMath.formatPaiseCompact(absPaise)
+            val rupeeWord = RUPEE_WORD_23[code] ?: RUPEE_WORD_23["en"]!!
+            parts.add("$rsTxt $rupeeWord")
+        }
+        return parts.joinToString(", ")
+    }
+
+    fun speakAmount(
+        ctx: Context,
+        label: String,
+        amountPaise: Long,
+        speakZero: Boolean = false,
+        forceSpeak: Boolean = true
+    ) {
+        if (!enabled && !forceSpeak) return
+        ensureSpeedLoaded(ctx)
+        val code = activeLangCode.trim().lowercase().ifBlank { "ta" }
+        val spoken = buildAmountLine(code, label, amountPaise, speakZero)
+        if (spoken.isNotBlank()) {
+            OfflineSpeechEngine.speakOfflineOrChime(ctx, spoken, code, ZeroTrustCartValidator.SAFE_NONE)
+        }
     }
 
     /**
@@ -104,6 +166,7 @@ object OfflineVoiceHelper {
         forceSpeak: Boolean = false
     ) {
         if (!enabled && !forceSpeak) return
+        ensureSpeedLoaded(ctx)
         val code = activeLangCode.trim().lowercase().ifBlank { "ta" }
         val spoken = buildCoreSpokenLine(code, displayName, slotLabel, sellingPaise, qtyText, isNonEdible)
         val safety = if (isNonEdible) ZeroTrustCartValidator.SAFE_NON_EDIBLE_POOJA else ZeroTrustCartValidator.SAFE_NONE
@@ -118,6 +181,7 @@ object OfflineVoiceHelper {
         safetyClass: Int = ZeroTrustCartValidator.SAFE_NONE
     ) {
         if (!enabled) return
+        ensureSpeedLoaded(ctx)
         val spec = PanIndiaLanguageEngine.byCode(activeLangCode)
         val useTa = activeLangCode == "ta" && preferTamil && textTa.isNotBlank()
         val spoken = if (useTa) textTa else textEn.ifBlank { textTa }

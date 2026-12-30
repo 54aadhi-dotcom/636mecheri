@@ -1,5 +1,6 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,22 +50,47 @@ internal fun SellerTierPopPanel(
     LaunchedEffect(curMilli, inGrams) { if (toMilli(exactStr) != curMilli) exactStr = toDisp(curMilli) }
     val dPct = (discPctStr.toIntOrNull() ?: 0).coerceIn(0, 100)
     val effRate = baseRateD * (1.0 - dPct / 100.0)
+    val tierDispName = L.tierName(tierKey)
+    val isTierSpeaking = OfflineVoiceHelper.isSpeakingNow()
+    DisposableEffect(Unit) {
+        onDispose { OfflineVoiceHelper.stop(ctx) }
+    }
 
     Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
                     FilledTonalButton({ val i = keys.indexOf(tierKey); onSwitchTier(keys[(i + 3) % 4]) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("←", fontWeight = FontWeight.Bold) }
                     TierCanvasBadge(tierKey, soldOut = !isLive, sizeDp = 22.dp)
-                    Column {
-                        Text(L.tierName(tierKey), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        if (baseRateD > 0.0) Text("₹${PillSliderMath.formatCleanDecimal(effRate)}/$unit${if (dPct > 0) " (-$dPct%)" else ""}", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        Text(tierDispName, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (baseRateD > 0.0) Text("₹${PillSliderMath.formatCleanDecimal(effRate)}/$unit${if (dPct > 0) " (-$dPct%)" else ""}", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     FilledTonalButton({ val i = keys.indexOf(tierKey); onSwitchTier(keys[(i + 1) % 4]) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("→", fontWeight = FontWeight.Bold) }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = {
+                            if (isTierSpeaking) {
+                                OfflineVoiceHelper.stop(ctx)
+                            } else {
+                                OfflineVoiceHelper.speakCoreProductLine(
+                                    ctx = ctx,
+                                    displayName = tierDispName,
+                                    slotLabel = unit,
+                                    sellingPaise = (effRate * 100.0).roundToLong().coerceAtLeast(0L),
+                                    forceSpeak = true
+                                )
+                            }
+                        },
+                        modifier = Modifier.size(28.dp)
+                    ) { Text(if (isTierSpeaking) "⏹️" else "🔊", fontSize = 14.sp) }
                     FilterChip(isLive, onToggleLive, { Text(if (isLive) "✓" else "⛔", fontSize = 11.sp) })
-                    IconButton(onClose, Modifier.size(28.dp)) { Text("✕", fontSize = 12.sp) }
+                    IconButton({ OfflineVoiceHelper.stop(ctx); onClose() }, Modifier.size(28.dp)) { Text("✕", fontSize = 12.sp) }
                 }
             }
 
@@ -89,7 +115,11 @@ internal fun SellerTierPopPanel(
                     if (dM > 0L) {
                         val nxt = if (isSub) (curMilli - dM).coerceAtLeast(0L) else curMilli + dM
                         onSetStock(nxt)
-                        OfflineVoiceHelper.speak(ctx, "${tu.taName} ${CatalogFilterEngine.formatQty(nxt, unit)}", tu.enName)
+                        OfflineVoiceHelper.speakCoreProductLine(
+                            ctx = ctx,
+                            displayName = tierDispName,
+                            qtyText = TamilNaduUnitEngine.formatQty(nxt, unit, OfflineVoiceHelper.activeLangCode)
+                        )
                     }
                     mode = "EDIT"
                 }, Modifier.fillMaxWidth()) { Text(if (isSub) "✅ − ${PillSliderMath.formatCleanDecimal(dKg)} $unit" else "✅ + ${PillSliderMath.formatCleanDecimal(dKg)} $unit") }
@@ -109,7 +139,15 @@ internal fun SellerTierPopPanel(
                 TenStopCapsuleSlider("⇄ Move", mvKg, 0.0, maxMv, if (isKg) 0.25 else 1.0, 0.0, " $unit", { mvKg = it })
                 val mvM = (mvKg * 1000.0).roundToLong().coerceIn(0L, curMilli)
                 Button({
-                    if (mvM > 0L) { onMoveTo(tgt, mvM); OfflineVoiceHelper.speak(ctx, "${CatalogFilterEngine.formatQty(mvM, unit)} மாற்றப்பட்டது", "Moved") }
+                    if (mvM > 0L) {
+                        onMoveTo(tgt, mvM)
+                        if (OfflineVoiceHelper.enabled) {
+                            val code = OfflineVoiceHelper.activeLangCode
+                            val qtyTxt = TamilNaduUnitEngine.formatQty(mvM, unit, code)
+                            val movedLbl = PanIndiaStrings.bi("moved", "மாற்றப்பட்டது", code)
+                            OfflineVoiceHelper.speakNow(ctx, "$qtyTxt $movedLbl", code)
+                        }
+                    }
                     mode = "EDIT"
                 }, Modifier.fillMaxWidth(), enabled = mvM > 0L) { Text("✅ Move ${CatalogFilterEngine.formatQty(mvM, unit)}") }
             } else {

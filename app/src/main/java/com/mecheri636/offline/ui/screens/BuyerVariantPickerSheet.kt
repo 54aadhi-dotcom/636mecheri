@@ -1,5 +1,8 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import com.mecheri636.offline.ui.catalog.OfflineVoiceHelper
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.background
@@ -142,6 +145,17 @@ fun BuyerVariantPickerDialog(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val vpCtx = LocalContext.current
+                val vpDispName = PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa)
+                val vpSpeaking = OfflineVoiceHelper.isSpeakingNow()
+                val vpNonEdible = remember(specs, selectedSubType) {
+                    selectedSubType == VariantSubType.POOJA_NON_EDIBLE ||
+                        selectedSubType == VariantSubType.COSMETIC_BATH ||
+                        (specs.isNotEmpty() && specs.all { it.subType == VariantSubType.POOJA_NON_EDIBLE || it.subType == VariantSubType.COSMETIC_BATH })
+                }
+                DisposableEffect(Unit) {
+                    onDispose { OfflineVoiceHelper.stop(vpCtx) }
+                }
                 // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -150,7 +164,7 @@ fun BuyerVariantPickerDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = PanIndiaProduceNames.displayName(item.productId, item.nameEn, item.nameTa),
+                            text = vpDispName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -162,10 +176,37 @@ fun BuyerVariantPickerDialog(
                                 "கடை வகைகள் (${specs.size}) • பிராண்ட் & எடை தேர்வு"
                             ),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    IconButton(
+                        onClick = {
+                            if (vpSpeaking) {
+                                OfflineVoiceHelper.stop(vpCtx)
+                            } else {
+                                val speakPaise = if (totalSelectedPaise > 0L) totalSelectedPaise else (specs.firstOrNull()?.sellingPricePaise ?: 0L)
+                                val slotLbl = if (totalSelectedPaise > 0L) {
+                                    PanIndiaStrings.bi("Total", "மொத்தம்", OfflineVoiceHelper.activeLangCode)
+                                } else {
+                                    specs.firstOrNull()?.let { ProductVariantEngine.formatPackSpecLabel(it) } ?: ""
+                                }
+                                OfflineVoiceHelper.speakCoreProductLine(
+                                    ctx = vpCtx,
+                                    displayName = vpDispName,
+                                    slotLabel = slotLbl,
+                                    sellingPaise = speakPaise,
+                                    isNonEdible = vpNonEdible,
+                                    forceSpeak = true
+                                )
+                            }
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Text(if (vpSpeaking) "⏹️" else "🔊", fontSize = 15.sp)
+                    }
+                    IconButton(onClick = { OfflineVoiceHelper.stop(vpCtx); onDismiss() }, modifier = Modifier.size(32.dp)) {
                         Text("✕", fontWeight = FontWeight.Bold)
                     }
                 }

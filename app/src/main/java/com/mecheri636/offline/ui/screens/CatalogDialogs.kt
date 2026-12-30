@@ -1,5 +1,7 @@
 package com.mecheri636.offline.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
+import com.mecheri636.offline.voice.TtsSpeedPreset
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -1047,8 +1049,15 @@ fun VisualCustomizationDialog(
     onUpdate: ((VisualCustomization) -> VisualCustomization) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val vcCtx = LocalContext.current
+    val curSpeed = OfflineVoiceHelper.speedPreset
+    val isSpeedSpeaking = OfflineVoiceHelper.isSpeakingNow()
+    LaunchedEffect(Unit) { OfflineVoiceHelper.ensureSpeedLoaded(vcCtx) }
+    DisposableEffect(Unit) {
+        onDispose { OfflineVoiceHelper.stop(vcCtx) }
+    }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { OfflineVoiceHelper.stop(vcCtx); onDismiss() },
         title = { Text(PanIndiaStrings.biText("UI Customization", "காட்சி அமைப்பு")) },
         text = {
             Column(
@@ -1079,8 +1088,53 @@ fun VisualCustomizationDialog(
                     FilterChip(selected = current.expandStyle == ExpandStyle.INLINE_EXPAND, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.INLINE_EXPAND) } }, label = { Text(PanIndiaStrings.biText("Inline", "உள்ளேயே")) })
                     FilterChip(selected = current.expandStyle == ExpandStyle.ZOOM_PREVIEW_CARD, onClick = { onUpdate { it.copy(expandStyle = ExpandStyle.ZOOM_PREVIEW_CARD) } }, label = { Text(PanIndiaStrings.biText("Zoom Card", "பெரிய அட்டை")) })
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        PanIndiaStrings.biText("Voice Speed:", "குரல் வேகம்:"),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = {
+                            if (isSpeedSpeaking) {
+                                OfflineVoiceHelper.stop(vcCtx)
+                            } else {
+                                val code = OfflineVoiceHelper.activeLangCode
+                                val sample = PanIndiaStrings.bi("Voice speed test", "குரல் வேக சோதனை", code)
+                                OfflineVoiceHelper.speakNow(vcCtx, sample, code)
+                            }
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) { Text(if (isSpeedSpeaking) "⏹️" else "🔊", fontSize = 15.sp) }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = curSpeed == TtsSpeedPreset.SLOW,
+                        onClick = { OfflineVoiceHelper.setSpeed(TtsSpeedPreset.SLOW, vcCtx) },
+                        label = { Text("0.85× " + PanIndiaStrings.biText("Slow", "மெதுவாக"), maxLines = 1, softWrap = false) }
+                    )
+                    FilterChip(
+                        selected = curSpeed == TtsSpeedPreset.NORMAL,
+                        onClick = { OfflineVoiceHelper.setSpeed(TtsSpeedPreset.NORMAL, vcCtx) },
+                        label = { Text("1.0× " + PanIndiaStrings.biText("Normal", "சாதாரணம்"), maxLines = 1, softWrap = false) }
+                    )
+                    FilterChip(
+                        selected = curSpeed == TtsSpeedPreset.FAST,
+                        onClick = { OfflineVoiceHelper.setSpeed(TtsSpeedPreset.FAST, vcCtx) },
+                        label = { Text("1.15× " + PanIndiaStrings.biText("Fast", "வேகம்"), maxLines = 1, softWrap = false) }
+                    )
+                }
             }
         },
-        confirmButton = { Button(onClick = onDismiss) { Text(PanIndiaStrings.biText("Done", "முடிந்தது")) } }
+        confirmButton = { Button(onClick = { OfflineVoiceHelper.stop(vcCtx); onDismiss() }) { Text(PanIndiaStrings.biText("Done", "முடிந்தது")) } }
     )
 }

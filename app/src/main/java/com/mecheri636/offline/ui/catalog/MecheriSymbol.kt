@@ -1,5 +1,7 @@
 package com.mecheri636.offline.ui.catalog
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -135,12 +137,32 @@ fun TapToExplainDialog(onDismiss: () -> Unit) {
         )
     }
     var active by remember { mutableStateOf(items.first()) }
-    Dialog(onDismissRequest = onDismiss) {
+    val isSymSpeaking = OfflineVoiceHelper.isSpeakingNow()
+    DisposableEffect(Unit) {
+        onDispose { OfflineVoiceHelper.stop(ctx) }
+    }
+    Dialog(onDismissRequest = { OfflineVoiceHelper.stop(ctx); onDismiss() }) {
         Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth().heightIn(max = 580.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text(com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔊👁️ Tap Any Symbol / தொட்டு கேளுங்கள்", "🔊👁️ Tap Any Symbol / தொட்டு கேளுங்கள்"), fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    TextButton(onDismiss) { Text("✕") }
+                    Text(
+                        com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("🔊👁️ Tap Any Symbol / தொட்டு கேளுங்கள்", "🔊👁️ Tap Any Symbol / தொட்டு கேளுங்கள்"),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isSymSpeaking) MaterialTheme.colorScheme.errorContainer else Color.Transparent
+                    ) {
+                        IconButton(
+                            onClick = { OfflineVoiceHelper.stop(ctx) },
+                            modifier = Modifier.size(32.dp)
+                        ) { Text("🔇", fontSize = 14.sp) }
+                    }
+                    TextButton({ OfflineVoiceHelper.stop(ctx); onDismiss() }) { Text("✕") }
                 }
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -155,8 +177,14 @@ fun TapToExplainDialog(onDismiss: () -> Unit) {
                             color = if (sel) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth().clickable {
-                                active = itx
-                                OfflineVoiceHelper.speak(ctx, itx.speakTa, itx.titleEn)
+                                if (sel && isSymSpeaking) {
+                                    OfflineVoiceHelper.stop(ctx)
+                                } else {
+                                    active = itx
+                                    val code = OfflineVoiceHelper.activeLangCode
+                                    val spoken = if (code == "ta") itx.speakTa else PanIndiaStrings.bi(itx.titleEn, itx.speakTa, code)
+                                    OfflineVoiceHelper.speakNow(ctx, spoken, code)
+                                }
                             }
                         ) {
                             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
