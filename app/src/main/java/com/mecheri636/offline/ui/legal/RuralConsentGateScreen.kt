@@ -11,8 +11,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,13 +47,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.mecheri636.offline.legal.CURRENT_LEGAL_POLICY_VERSION
 import com.mecheri636.offline.ui.theme.RuralColors
 import com.mecheri636.offline.ui.theme.RuralShapes
 import com.mecheri636.offline.ui.theme.RuralTouch
 import com.mecheri636.offline.ui.theme.RuralTypography
+import com.mecheri636.offline.ui.theme.rememberAdaptiveLayout
 
 @Immutable
 data class ConsentCheckboxClause(
@@ -314,8 +324,11 @@ fun RuralConsentGateScreen(
         }
     }
 
+    val adaptive = rememberAdaptiveLayout()
+
     Scaffold(
         containerColor = RuralColors.WarmCanvas,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Surface(
                 color = RuralColors.WarningAmberBg,
@@ -325,7 +338,11 @@ fun RuralConsentGateScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = RuralTouch.SpaceLG, vertical = RuralTouch.SpaceMD)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .padding(
+                            horizontal = RuralTouch.SpaceLG,
+                            vertical = if (adaptive.isCompactHeight) RuralTouch.SpaceSM else RuralTouch.SpaceMD
+                        )
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -338,18 +355,22 @@ fun RuralConsentGateScreen(
                                 color = RuralColors.CanvasWhite,
                                 border = BorderStroke(1.5.dp, RuralColors.WarningAmberText),
                                 modifier = Modifier
-                                    .height(44.dp)
+                                    .weight(1f, fill = false)
+                                    .padding(end = 4.dp)
+                                    .heightIn(min = 44.dp)
                                     .clickable(role = Role.Button, onClick = onBackToLanguage)
                             ) {
                                 Box(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "🌐 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Language", "மொழி மாற்று"),
                                         fontSize = 14.5.sp,
+                                        lineHeight = 1.35.em,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = RuralColors.WarningAmberText
+                                        color = RuralColors.WarningAmberText,
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                             }
@@ -357,7 +378,8 @@ fun RuralConsentGateScreen(
                             Surface(
                                 shape = RuralShapes.Badge,
                                 color = RuralColors.CanvasWhite,
-                                border = BorderStroke(1.dp, RuralColors.WarningAmberText)
+                                border = BorderStroke(1.dp, RuralColors.WarningAmberText),
+                                modifier = Modifier.padding(end = 8.dp)
                             ) {
                                 Text(
                                     text = "v$policyVersion",
@@ -373,43 +395,51 @@ fun RuralConsentGateScreen(
                             shape = RuralShapes.Pill,
                             color = RuralColors.VoiceMicBlue,
                             modifier = Modifier
-                                .height(RuralTouch.MinTapTarget)
+                                .weight(1f, fill = false)
+                                .padding(start = 4.dp)
+                                .heightIn(min = RuralTouch.MinTapTarget)
                                 .semantics { contentDescription = pack.listenAllButton }
                                 .clickable(role = Role.Button) {
                                     onSpeak(pack.langCode, pack.spokenMasterSummary)
                                 }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = pack.listenAllButton,
                                     fontSize = 15.sp,
+                                    lineHeight = 1.35.em,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = RuralColors.TextOnDark
+                                    color = RuralColors.TextOnDark,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(if (adaptive.isCompactHeight) 4.dp else 10.dp))
 
                     Text(
                         text = "🛡️ ${pack.screenTitle}",
-                        fontSize = 20.sp,
-                        lineHeight = 25.sp,
+                        fontSize = if (adaptive.isCompactHeight) 16.sp else 20.sp,
+                        lineHeight = 1.38.em,
                         fontWeight = FontWeight.ExtraBold,
-                        color = RuralColors.TextPrimary
+                        color = RuralColors.TextPrimary,
+                        maxLines = if (adaptive.isCompactHeight) 1 else 3,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = pack.screenSubtitle,
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = RuralColors.WarningAmberText,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
+                    if (!adaptive.isCompactHeight) {
+                        Text(
+                            text = pack.screenSubtitle,
+                            fontSize = 14.sp,
+                            lineHeight = 1.38.em,
+                            fontWeight = FontWeight.SemiBold,
+                            color = RuralColors.WarningAmberText,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
                 }
             }
         },
@@ -423,31 +453,69 @@ fun RuralConsentGateScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = RuralTouch.SpaceLG, vertical = RuralTouch.SpaceMD),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .padding(
+                            horizontal = RuralTouch.SpaceLG,
+                            vertical = if (adaptive.isCompactHeight) RuralTouch.SpaceSM else RuralTouch.SpaceMD
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(if (adaptive.isCompactHeight) 6.dp else 8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Verified", "சரிபார்த்தவை") + ": $checkedCount / $requiredCount",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (allVerified) RuralColors.RetailPrimary else RuralColors.WarningAmberText
-                        )
-
-                        TextButton(
-                            onClick = { showFullLegalSheet = true },
-                            modifier = Modifier.height(40.dp)
+                    if (adaptive.isLargeFont && !adaptive.isCompactHeight) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = pack.fullTermsButton,
-                                fontSize = 13.5.sp,
+                                text = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Verified", "சரிபார்த்தவை") + ": $checkedCount / $requiredCount",
+                                fontSize = 15.sp,
+                                lineHeight = 1.35.em,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = RuralColors.WholesalePrimary
+                                color = if (allVerified) RuralColors.RetailPrimary else RuralColors.WarningAmberText
                             )
+                            TextButton(
+                                onClick = { showFullLegalSheet = true },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 40.dp)
+                            ) {
+                                Text(
+                                    text = pack.fullTermsButton,
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 1.35.em,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = RuralColors.WholesalePrimary
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Verified", "சரிபார்த்தவை") + ": $checkedCount / $requiredCount",
+                                fontSize = 15.sp,
+                                lineHeight = 1.35.em,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (allVerified) RuralColors.RetailPrimary else RuralColors.WarningAmberText,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            TextButton(
+                                onClick = { showFullLegalSheet = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 40.dp)
+                            ) {
+                                Text(
+                                    text = pack.fullTermsButton,
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 1.35.em,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = RuralColors.WholesalePrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
 
@@ -456,7 +524,7 @@ fun RuralConsentGateScreen(
                         color = if (allVerified) RuralColors.RetailPrimary else RuralColors.CardBorder,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(RuralTouch.PrimaryCtaHeight)
+                            .heightIn(min = if (adaptive.isCompactHeight) RuralTouch.MinTapTarget else RuralTouch.PrimaryCtaHeight)
                             .clickable(
                                 enabled = allVerified,
                                 role = Role.Button
@@ -466,7 +534,10 @@ fun RuralConsentGateScreen(
                                 }
                             }
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
                                 text = if (allVerified) {
                                     pack.agreeCtaUnlocked
@@ -474,8 +545,10 @@ fun RuralConsentGateScreen(
                                     "${pack.agreeCtaLocked} ($checkedCount/$requiredCount)"
                                 },
                                 fontSize = 17.sp,
+                                lineHeight = 1.35.em,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (allVerified) RuralColors.TextOnDark else RuralColors.TextSecondary
+                                color = if (allVerified) RuralColors.TextOnDark else RuralColors.TextSecondary,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -580,7 +653,7 @@ private fun ConsentCheckboxCard(
                 Text(
                     text = "${clause.icon} ${clause.id}. ${clause.title}",
                     fontSize = 16.sp,
-                    lineHeight = 21.sp,
+                    lineHeight = 1.38.em,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (checked) RuralColors.RetailPrimary else RuralColors.TextPrimary
                 )
@@ -663,10 +736,10 @@ fun FullOfflineLegalBottomSheetContent(
                     color = if (!viewEnglish) RuralColors.RetailPrimary else RuralColors.WarmCanvas,
                     border = BorderStroke(1.5.dp, RuralColors.RetailPrimary),
                     modifier = Modifier
-                        .height(36.dp)
+                        .heightIn(min = 36.dp)
                         .clickable(role = Role.Tab) { viewEnglish = false }
                 ) {
-                    Box(modifier = Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = primaryTabLabel,
                             fontSize = 12.sp,
@@ -683,10 +756,10 @@ fun FullOfflineLegalBottomSheetContent(
                     color = if (viewEnglish) RuralColors.WholesalePrimary else RuralColors.WarmCanvas,
                     border = BorderStroke(1.5.dp, RuralColors.WholesalePrimary),
                     modifier = Modifier
-                        .height(36.dp)
+                        .heightIn(min = 36.dp)
                         .clickable(role = Role.Tab) { viewEnglish = true }
                 ) {
-                    Box(modifier = Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = englishTabLabel,
                             fontSize = 12.sp,

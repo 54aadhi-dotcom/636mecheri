@@ -197,10 +197,14 @@ fun MecheriRootApp(
 
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     val scaledDensity = remember(baseDensity, textScalePct) {
-        androidx.compose.ui.unit.Density(
-            baseDensity.density,
-            (baseDensity.fontScale * (textScalePct / 100f)).coerceIn(0.85f, 2.0f)
-        )
+        if (textScalePct == 100 && baseDensity.fontScale in 0.85f..2.0f) {
+            baseDensity
+        } else {
+            androidx.compose.ui.unit.Density(
+                baseDensity.density,
+                (baseDensity.fontScale * (textScalePct / 100f)).coerceIn(0.85f, 2.0f)
+            )
+        }
     }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -337,8 +341,8 @@ fun MecheriRootApp(
                                     )
                                     FilledTonalButton(
                                         onClick = { vm.toggleRole(); selectedTab = 0 },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                        modifier = Modifier.height(34.dp).widthIn(max = 114.dp).padding(end = 4.dp)
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.heightIn(min = 34.dp).widthIn(max = 148.dp).padding(end = 4.dp)
                                     ) {
                                         Icon(Icons.Default.SwapHoriz, null, Modifier.size(14.dp))
                                         Spacer(Modifier.width(3.dp))
@@ -354,15 +358,38 @@ fun MecheriRootApp(
                             )
                         },
                         bottomBar = {
-                            NavigationBar {
-                                if (role == UserRole.SELLER) {
-                                    NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text(simStr.rates, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                                    NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { Icon(Icons.Default.QrCode, null) }, label = { Text(uiStr.shopQr, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                                    NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingBag, null) }, label = { Text(simStr.packAndPay, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                                } else {
-                                    NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text(simStr.rates, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                                    NavigationBarItem(false, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { Icon(Icons.Default.QrCodeScanner, null) }, label = { Text(uiStr.scanShop, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
-                                    NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { MarketBagCanvasIcon(22.dp) }, label = { Text("${uiStr.cart} (${buyerCart.size})", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                            val adaptiveNav = com.mecheri636.offline.ui.theme.rememberAdaptiveLayout()
+                            if (adaptiveNav.isCompactHeight) {
+                                Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (role == UserRole.SELLER) {
+                                            CompactLandscapeNavTab(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null, Modifier.size(18.dp)) }, simStr.rates)
+                                            CompactLandscapeNavTab(selectedTab == 1, { selectedTab = 1 }, { Icon(Icons.Default.QrCode, null, Modifier.size(18.dp)) }, uiStr.shopQr)
+                                            CompactLandscapeNavTab(selectedTab == 2, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingBag, null, Modifier.size(18.dp)) }, simStr.packAndPay)
+                                        } else {
+                                            CompactLandscapeNavTab(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null, Modifier.size(18.dp)) }, simStr.rates)
+                                            CompactLandscapeNavTab(false, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { Icon(Icons.Default.QrCodeScanner, null, Modifier.size(18.dp)) }, uiStr.scanShop)
+                                            CompactLandscapeNavTab(selectedTab == 1, { selectedTab = 1 }, { MarketBagCanvasIcon(18.dp) }, "${uiStr.cart} (${buyerCart.size})")
+                                        }
+                                    }
+                                }
+                            } else {
+                                NavigationBar {
+                                    if (role == UserRole.SELLER) {
+                                        NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text(simStr.rates, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                                        NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { Icon(Icons.Default.QrCode, null) }, label = { Text(uiStr.shopQr, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                                        NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingBag, null) }, label = { Text(simStr.packAndPay, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                                    } else {
+                                        NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null) }, label = { Text(simStr.rates, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                                        NavigationBarItem(false, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { Icon(Icons.Default.QrCodeScanner, null) }, label = { Text(uiStr.scanShop, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+                                        NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, { MarketBagCanvasIcon(22.dp) }, label = { Text("${uiStr.cart} (${buyerCart.size})", maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                                    }
                                 }
                             }
                         }
@@ -1110,6 +1137,41 @@ fun MecheriRootApp(
                     },
                     vm::toggleBilingualEn
                 ) { showQuickLang = false }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.CompactLandscapeNavTab(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+    label: String
+) {
+    val bg = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    val fg = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        onClick = onClick,
+        color = bg,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.weight(1f).heightIn(min = 40.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CompositionLocalProvider(LocalContentColor provides fg) {
+                icon()
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

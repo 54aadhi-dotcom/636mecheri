@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -28,13 +29,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.mecheri636.offline.ui.legal.FullOfflineLegalBottomSheetContent
 import com.mecheri636.offline.ui.theme.RuralColors
 import com.mecheri636.offline.ui.theme.RuralShapes
 import com.mecheri636.offline.ui.theme.RuralTouch
 import com.mecheri636.offline.ui.theme.RuralTypography
+import com.mecheri636.offline.ui.theme.rememberAdaptiveLayout
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -128,7 +132,7 @@ fun RuralLegalAndPrivacyStatusSheet(
                                 "0 சர்வர் • 0 இணைய அனுமதி • 0 விளம்பரம் • 0 பணப் பரிமாற்றம். உங்கள் தரவு உங்கள் போனில் மட்டுமே உள்ளது."
                             ),
                             fontSize = 13.5.sp,
-                            lineHeight = 18.sp,
+                            lineHeight = 1.40.em,
                             color = RuralColors.TextPrimary
                         )
                     }
@@ -183,13 +187,17 @@ fun RuralLegalAndPrivacyStatusSheet(
                     color = RuralColors.WholesalePrimary,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(RuralTouch.PrimaryCtaHeight)
+                        .heightIn(min = RuralTouch.PrimaryCtaHeight)
                         .clickable(role = Role.Button) { showFullLegalDoc = true }
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
                             text = "📄 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Read Full Terms & Privacy Policy", "முழு விதிமுறைகள் & தனியுரிமைப் படி"),
-                            style = RuralTypography.PrimaryCtaLabel
+                            style = RuralTypography.PrimaryCtaLabel,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -200,18 +208,23 @@ fun RuralLegalAndPrivacyStatusSheet(
                     border = BorderStroke(1.8.dp, RuralColors.RetailPrimary),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(RuralTouch.MinTapTarget)
+                        .heightIn(min = RuralTouch.MinTapTarget)
                         .clickable(role = Role.Button) {
                             onDismiss()
                             onReverifyConsentNow()
                         }
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
                             text = "🔁 " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Re-Verify 5 Agreement Boxes Now", "5 உறுதிமொழிப் பெட்டிகளை மீண்டும் சரிபார்"),
                             fontSize = 15.sp,
+                            lineHeight = 1.38.em,
                             fontWeight = FontWeight.ExtraBold,
-                            color = RuralColors.RetailPrimary
+                            color = RuralColors.RetailPrimary,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -225,15 +238,20 @@ fun RuralLegalAndPrivacyStatusSheet(
                         border = BorderStroke(1.8.dp, RuralColors.DangerRed),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(RuralTouch.PrimaryCtaHeight)
+                            .heightIn(min = RuralTouch.PrimaryCtaHeight)
                             .clickable(role = Role.Button) { confirmingErase = true }
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
                                 text = "🗑️ " + com.mecheri636.offline.ui.catalog.PanIndiaStrings.biText("Erase All Local Data (DPDPA 2023)", "அனைத்து உள்ளூர் தரவையும் அழி (DPDPA)"),
                                 fontSize = 16.sp,
+                                lineHeight = 1.38.em,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = RuralColors.DangerRed
+                                color = RuralColors.DangerRed,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -254,7 +272,7 @@ fun RuralLegalAndPrivacyStatusSheet(
                                     "சேமித்த பட்டியல்கள், கடை விலைகள் & உறுதிமொழிப் பதிவுகள் அனைத்தும் இந்த போனிலிருந்து நிரந்தரமாக அழியும். தொடரவா?"
                                 ),
                                 fontSize = 14.sp,
-                                lineHeight = 19.sp,
+                                lineHeight = 1.38.em,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = RuralColors.DangerRed
                             )
@@ -268,15 +286,20 @@ fun RuralLegalAndPrivacyStatusSheet(
                                     border = BorderStroke(1.5.dp, RuralColors.TextPrimary),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(RuralTouch.MinTapTarget)
+                                        .heightIn(min = RuralTouch.MinTapTarget)
                                         .clickable(role = Role.Button) { confirmingErase = false }
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
                                             text = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biAuto("No, Cancel", "இல்லை (ரத்து)"),
                                             fontSize = 15.sp,
+                                            lineHeight = 1.35.em,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = RuralColors.TextPrimary
+                                            color = RuralColors.TextPrimary,
+                                            textAlign = TextAlign.Center
                                         )
                                     }
                                 }
@@ -285,19 +308,24 @@ fun RuralLegalAndPrivacyStatusSheet(
                                     color = RuralColors.DangerRed,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(RuralTouch.MinTapTarget)
+                                        .heightIn(min = RuralTouch.MinTapTarget)
                                         .clickable(role = Role.Button) {
                                             confirmingErase = false
                                             onEraseAllLocalAppData()
                                             onDismiss()
                                         }
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
                                             text = com.mecheri636.offline.ui.catalog.PanIndiaStrings.biAuto("Yes, Erase All", "ஆம், அழி"),
                                             fontSize = 15.sp,
+                                            lineHeight = 1.35.em,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = RuralColors.TextOnDark
+                                            color = RuralColors.TextOnDark,
+                                            textAlign = TextAlign.Center
                                         )
                                     }
                                 }
@@ -312,23 +340,50 @@ fun RuralLegalAndPrivacyStatusSheet(
 
 @Composable
 private fun LegalReceiptRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = RuralColors.TextSecondary
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = value,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = RuralColors.TextPrimary
-        )
+    val adaptive = rememberAdaptiveLayout()
+    if (adaptive.isLargeFont) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = 13.5.sp,
+                lineHeight = 1.38.em,
+                fontWeight = FontWeight.SemiBold,
+                color = RuralColors.TextSecondary
+            )
+            Text(
+                text = value,
+                fontSize = 14.sp,
+                lineHeight = 1.38.em,
+                fontWeight = FontWeight.ExtraBold,
+                color = RuralColors.TextPrimary
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                fontSize = 13.5.sp,
+                lineHeight = 1.38.em,
+                fontWeight = FontWeight.SemiBold,
+                color = RuralColors.TextSecondary,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = value,
+                fontSize = 14.sp,
+                lineHeight = 1.38.em,
+                fontWeight = FontWeight.ExtraBold,
+                color = RuralColors.TextPrimary,
+                textAlign = TextAlign.End
+            )
+        }
     }
 }

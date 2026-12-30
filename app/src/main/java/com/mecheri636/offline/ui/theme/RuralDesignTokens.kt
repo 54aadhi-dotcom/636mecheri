@@ -1,10 +1,15 @@
 package com.mecheri636.offline.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
@@ -74,30 +79,31 @@ object RuralShapes {
 object RuralTypography {
     val ScreenTitle = TextStyle(
         fontSize = 21.sp,
-        lineHeight = 26.sp,
+        lineHeight = 1.38.em,
         fontWeight = FontWeight.ExtraBold,
         color = RuralColors.TextPrimary
     )
     val SectionHeader = TextStyle(
         fontSize = 18.sp,
-        lineHeight = 23.sp,
+        lineHeight = 1.38.em,
         fontWeight = FontWeight.ExtraBold,
         color = RuralColors.TextPrimary
     )
     val ProductNameTamil = TextStyle(
         fontSize = 16.sp,
-        lineHeight = 21.sp,
+        lineHeight = 1.40.em,
         fontWeight = FontWeight.ExtraBold,
         color = RuralColors.TextPrimary
     )
     val ProductNameEnglish = TextStyle(
         fontSize = 13.sp,
-        lineHeight = 16.sp,
+        lineHeight = 1.38.em,
         fontWeight = FontWeight.Medium,
         color = RuralColors.TextSecondary
     )
     val PrimaryCtaLabel = TextStyle(
         fontSize = 17.sp,
+        lineHeight = 1.38.em,
         fontWeight = FontWeight.ExtraBold,
         color = RuralColors.TextOnDark
     )
@@ -110,5 +116,23 @@ object RuralTypography {
         fontSize = 12.sp,
         fontWeight = FontWeight.ExtraBold,
         color = RuralColors.TextSecondary
+    )
+}
+
+@Immutable
+data class AdaptiveLayoutState(
+    val isCompactHeight: Boolean,
+    val isLargeFont: Boolean,
+    val isTabletWidth: Boolean
+)
+
+@Composable
+fun rememberAdaptiveLayout(): AdaptiveLayoutState {
+    val cfg = LocalConfiguration.current
+    val density = LocalDensity.current
+    return AdaptiveLayoutState(
+        isCompactHeight = cfg.screenHeightDp < 500,
+        isLargeFont = density.fontScale >= 1.35f,
+        isTabletWidth = cfg.screenWidthDp >= 600
     )
 }

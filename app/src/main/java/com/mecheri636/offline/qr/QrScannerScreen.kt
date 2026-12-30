@@ -25,6 +25,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import com.mecheri636.offline.ui.theme.rememberAdaptiveLayout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -446,7 +448,11 @@ fun OfflineQrScannerScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val adaptive = rememberAdaptiveLayout()
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(if (adaptive.isCompactHeight) 8.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (adaptive.isCompactHeight) 4.dp else 8.dp)
+    ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
             OutlinedButton({ launchSystemCamera() }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
@@ -531,12 +537,18 @@ fun OfflineQrScannerScreen(
             val ringActive = activeLens.isFront && torchOn
             Box(
                 modifier = Modifier.fillMaxWidth().weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
                     .border(if (ringActive) 16.dp else 2.dp, if (ringActive) Color.White else MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
-                    factory = { ctx -> PreviewView(ctx).also { it.post { previewViewRef = it } } }
+                    factory = { ctx ->
+                        PreviewView(ctx).apply {
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            post { previewViewRef = this }
+                        }
+                    }
                 )
                 if (isPaused) {
                     Box(
