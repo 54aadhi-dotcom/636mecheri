@@ -120,7 +120,7 @@ private fun CategoryRailTile(
     ) {
         Box(
             modifier = Modifier
-                .width(4.dp)
+                .width(3.dp)
                 .height(38.dp)
                 .background(
                     if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
@@ -130,7 +130,7 @@ private fun CategoryRailTile(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 3.dp),
+                .padding(horizontal = 1.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -143,7 +143,7 @@ private fun CategoryRailTile(
             )
             Text(
                 text = label,
-                fontSize = 9.5.sp,
+                fontSize = 9.sp,
                 lineHeight = 12.5.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,

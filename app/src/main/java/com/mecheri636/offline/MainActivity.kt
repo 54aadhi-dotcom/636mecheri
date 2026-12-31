@@ -487,7 +487,7 @@ fun MecheriRootApp(
                                         val parkedBySlot = remember(allPosDrafts) {
                                             allPosDrafts.filter { it.productId > 0 && it.qtyMilli > 0L }.groupBy { it.slotId }.toSortedMap()
                                         }
-                                        if (parkedBySlot.isNotEmpty()) {
+                                        if (parkedBySlot.isNotEmpty() && !(isCompactLandRoot && (sellerSearchOpen || isImeOpenRoot))) {
                                             val orgStr = com.mecheri636.offline.ui.catalog.PanIndiaStrings.orgCurrent()
                                             Row(
                                                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()),

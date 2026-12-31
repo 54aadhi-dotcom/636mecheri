@@ -96,6 +96,7 @@ fun CatalogToolbar(
 
         if (isCompactLandscape && searchOpen) {
             // Compact Landscape Search Focus Mode: maximize room for Search + Suggestions + Product Cards
+            return@Column
         } else if (isCompactLandscape) {
             Row(
                 Modifier
@@ -322,34 +323,58 @@ fun CatalogToolbar(
                                 label = { Text("🎤", fontSize = 12.sp, maxLines = 1) }
                             )
                         }
-                        FilterChip(
-                            selected = filter.sellerShowAddedOnly,
+                        Surface(
                             onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = true) } },
-                            modifier = Modifier.heightIn(min = 32.dp),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = filter.sellerShowAddedOnly,
-                                borderColor = MaterialTheme.colorScheme.outline,
-                                selectedBorderColor = MaterialTheme.colorScheme.onSurface,
-                                borderWidth = 1.dp,
-                                selectedBorderWidth = 2.dp
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (filter.sellerShowAddedOnly) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                            border = BorderStroke(
+                                width = if (filter.sellerShowAddedOnly) 2.dp else 1.dp,
+                                color = if (filter.sellerShowAddedOnly) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
                             ),
-                            label = { Text(PanIndiaStrings.biText("My Shop", "என் கடை"), fontSize = 10.sp, fontWeight = if (filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                        )
-                        FilterChip(
-                            selected = !filter.sellerShowAddedOnly,
+                            modifier = Modifier.heightIn(min = 32.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    PanIndiaStrings.biText("My Shop", "என் கடை"),
+                                    fontSize = 10.sp,
+                                    lineHeight = 1.35.em,
+                                    color = if (filter.sellerShowAddedOnly) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Surface(
                             onClick = { onUpdateFilter { it.copy(sellerShowAddedOnly = false) } },
-                            modifier = Modifier.heightIn(min = 32.dp),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = !filter.sellerShowAddedOnly,
-                                borderColor = MaterialTheme.colorScheme.outline,
-                                selectedBorderColor = MaterialTheme.colorScheme.onSurface,
-                                borderWidth = 1.dp,
-                                selectedBorderWidth = 2.dp
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (!filter.sellerShowAddedOnly) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                            border = BorderStroke(
+                                width = if (!filter.sellerShowAddedOnly) 2.dp else 1.dp,
+                                color = if (!filter.sellerShowAddedOnly) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
                             ),
-                            label = { Text("${PanIndiaStrings.biText("All", "அனைத்தும்")} (${allItems.size})", fontSize = 10.sp, fontWeight = if (!filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                        )
+                            modifier = Modifier.heightIn(min = 32.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "${PanIndiaStrings.biText("All", "அனைத்தும்")} (${allItems.size})",
+                                    fontSize = 10.sp,
+                                    lineHeight = 1.35.em,
+                                    color = if (!filter.sellerShowAddedOnly) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (!filter.sellerShowAddedOnly) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     } else {
                         buyerMiddleSlot?.invoke(this)
                     }
