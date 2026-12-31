@@ -14,6 +14,9 @@ import androidx.compose.ui.unit.*
     buyerCartLabel: String? = null, buyerOverBudget: Boolean = false, onOpenCart: (() -> Unit)? = null,
     undoLabel: String? = null, onUndo: (() -> Unit)? = null
 ) {
+    val isCompactLandFooter = com.mecheri636.offline.ui.theme.rememberAdaptiveLayout().isCompactHeight
+    val isImeOpenFooter = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    if (isCompactLandFooter && isImeOpenFooter) return
     val showLeft = undoLabel != null || buyerCartLabel != null
     if (!showPager && !showLeft) return
     Column(Modifier.fillMaxWidth()) {

@@ -406,23 +406,29 @@ fun MecheriRootApp(
                         },
                         bottomBar = {
                             val adaptiveNav = com.mecheri636.offline.ui.theme.rememberAdaptiveLayout()
+                            val isImeOpenNav = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
                             if (adaptiveNav.isCompactHeight) {
-                                Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        if (role == UserRole.SELLER) {
-                                            CompactLandscapeNavTab(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null, Modifier.size(18.dp)) }, simStr.rates)
-                                            CompactLandscapeNavTab(selectedTab == 1, { selectedTab = 1 }, { Icon(Icons.Default.QrCode, null, Modifier.size(18.dp)) }, uiStr.shopQr)
-                                            CompactLandscapeNavTab(selectedTab == 2, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingBag, null, Modifier.size(18.dp)) }, simStr.packAndPay)
-                                        } else {
-                                            CompactLandscapeNavTab(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null, Modifier.size(18.dp)) }, simStr.rates)
-                                            CompactLandscapeNavTab(false, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { Icon(Icons.Default.QrCodeScanner, null, Modifier.size(18.dp)) }, uiStr.scanShop)
-                                            CompactLandscapeNavTab(selectedTab == 1, { selectedTab = 1 }, { MarketBagCanvasIcon(18.dp) }, "${uiStr.cart} (${buyerCart.size})")
+                                if (!isImeOpenNav) {
+                                    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .windowInsetsPadding(
+                                                    WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+                                                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                                                )
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            if (role == UserRole.SELLER) {
+                                                CompactLandscapeNavTab(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null, Modifier.size(18.dp)) }, simStr.rates)
+                                                CompactLandscapeNavTab(selectedTab == 1, { selectedTab = 1 }, { Icon(Icons.Default.QrCode, null, Modifier.size(18.dp)) }, uiStr.shopQr)
+                                                CompactLandscapeNavTab(selectedTab == 2, { selectedTab = 2 }, { Icon(Icons.Default.ShoppingBag, null, Modifier.size(18.dp)) }, simStr.packAndPay)
+                                            } else {
+                                                CompactLandscapeNavTab(selectedTab == 0, { selectedTab = 0 }, { Icon(Icons.Default.Storefront, null, Modifier.size(18.dp)) }, simStr.rates)
+                                                CompactLandscapeNavTab(false, { activeScanner = ActiveScanner.BUYER_SCAN_SHOP }, { Icon(Icons.Default.QrCodeScanner, null, Modifier.size(18.dp)) }, uiStr.scanShop)
+                                                CompactLandscapeNavTab(selectedTab == 1, { selectedTab = 1 }, { MarketBagCanvasIcon(18.dp) }, "${uiStr.cart} (${buyerCart.size})")
+                                            }
                                         }
                                     }
                                 }
@@ -442,6 +448,14 @@ fun MecheriRootApp(
                         }
                     ) { pad ->
                         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+                            val isCompactLandRoot = com.mecheri636.offline.ui.theme.rememberAdaptiveLayout().isCompactHeight
+                            val isImeOpenRoot = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+                            var sellerSearchOpen by remember { mutableStateOf(false) }
+                            var buyerSearchOpen by remember { mutableStateOf(false) }
+                            LaunchedEffect(role, selectedTab) {
+                                sellerSearchOpen = false
+                                buyerSearchOpen = false
+                            }
                             if (role == UserRole.SELLER) {
                                 val sellerNavPrefs = dualAxisPrefs
                                 val prof = sellerProfile
@@ -512,7 +526,7 @@ fun MecheriRootApp(
                                             sellerStripState.animateScrollToItem((idx - 1).coerceAtLeast(0))
                                         }
                                         val sellerRailAllowed = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.shouldAllowSideRail(filter.viewMode)
-                                        androidx.compose.animation.AnimatedVisibility(visible = !sellerHeaderCollapsed) {
+                                        androidx.compose.animation.AnimatedVisibility(visible = !sellerHeaderCollapsed && !(isCompactLandRoot && (sellerSearchOpen || isImeOpenRoot))) {
                                             androidx.compose.foundation.lazy.LazyRow(
                                                 state = sellerStripState,
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
@@ -615,7 +629,7 @@ fun MecheriRootApp(
                                             }
                                         }
                                         if (showAddCustom) QuickCustomItemDialog(onSave = { en, ta, u, p -> vm.upsertCustomPosItem(null, en, ta, u, p, 0.0); showAddCustom = false }, onDismiss = { showAddCustom = false })
-                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }, compactCollapsed = sellerHeaderCollapsed, showSideRailToggle = sellerRailAllowed, sideRailOpen = sellerRailOpen, onToggleSideRail = { val next = !sellerRailOpen; sellerRailOpen = next; sellerNavPrefs.edit().putBoolean("seller_side_rail_open", next).apply() }) { it -> simpleRateItem = it }
+                                        CatalogToolbar(UserRole.SELLER, filter, vm::updateFilter, { showSort = true }, { showFilter = true }, { showCustom = true }, shopFilteredSeller, sellerScores, indiaLangCode == "ta", toolsOpen = sellerToolsOpen, onToggleTools = { sellerToolsOpen = !sellerToolsOpen }, compactCollapsed = sellerHeaderCollapsed, showSideRailToggle = sellerRailAllowed, sideRailOpen = sellerRailOpen, onToggleSideRail = { val next = !sellerRailOpen; sellerRailOpen = next; sellerNavPrefs.edit().putBoolean("seller_side_rail_open", next).apply() }, onSearchOpenChange = { sellerSearchOpen = it }) { it -> simpleRateItem = it }
                                         val vis = remember(shopFilteredSeller, filter) { CatalogFilterEngine.apply(shopFilteredSeller, UserRole.SELLER, filter) }
                                         MultiViewCatalogBrowser(
                                             vis, UserRole.SELLER, filter, customization,
@@ -727,7 +741,7 @@ fun MecheriRootApp(
                                             buyerStripState.animateScrollToItem((idx - 1).coerceAtLeast(0))
                                         }
                                         val buyerRailAllowed = com.mecheri636.offline.ui.catalog.DualAxisNavigationEngine.shouldAllowSideRail(filter.viewMode)
-                                        androidx.compose.animation.AnimatedVisibility(visible = !buyerHeaderCollapsed) {
+                                        androidx.compose.animation.AnimatedVisibility(visible = !buyerHeaderCollapsed && !(isCompactLandRoot && (buyerSearchOpen || isImeOpenRoot))) {
                                             androidx.compose.foundation.lazy.LazyRow(
                                                 state = buyerStripState,
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
@@ -821,6 +835,7 @@ fun MecheriRootApp(
                                             showSideRailToggle = buyerRailAllowed,
                                             sideRailOpen = buyerRailOpen,
                                             onToggleSideRail = { val next = !buyerRailOpen; buyerRailOpen = next; buyerNavPrefs.edit().putBoolean("buyer_side_rail_open", next).apply() },
+                                            onSearchOpenChange = { buyerSearchOpen = it },
                                             buyerMiddleSlot = {
                                                 FilterChip(
                                                     selected = isHomeList,

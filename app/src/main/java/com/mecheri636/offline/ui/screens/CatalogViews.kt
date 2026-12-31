@@ -43,9 +43,12 @@ fun CatalogToolbar(
     showSideRailToggle: Boolean = false,
     sideRailOpen: Boolean = false,
     onToggleSideRail: (() -> Unit)? = null,
+    onSearchOpenChange: ((Boolean) -> Unit)? = null,
     onPickSuggestion: (CatalogDisplayItem) -> Unit = {}
 ) {
     var searchOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(searchOpen) { onSearchOpenChange?.invoke(searchOpen) }
+    DisposableEffect(Unit) { onDispose { onSearchOpenChange?.invoke(false) } }
     var localToolsOpen by remember { mutableStateOf(false) }
     val effectiveToolsOpen = if (onToggleTools != null) toolsOpen else localToolsOpen
     val toggleTools: () -> Unit = { if (onToggleTools != null) onToggleTools() else localToolsOpen = !localToolsOpen }
@@ -91,7 +94,9 @@ fun CatalogToolbar(
             }
         }
 
-        if (isCompactLandscape) {
+        if (isCompactLandscape && searchOpen) {
+            // Compact Landscape Search Focus Mode: maximize room for Search + Suggestions + Product Cards
+        } else if (isCompactLandscape) {
             Row(
                 Modifier
                     .fillMaxWidth()
