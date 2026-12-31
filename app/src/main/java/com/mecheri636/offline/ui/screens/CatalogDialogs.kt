@@ -1049,6 +1049,7 @@ fun VisualCustomizationDialog(
     val vcCtx = LocalContext.current
     val curSpeed = OfflineVoiceHelper.speedPreset
     val isSpeedSpeaking = OfflineVoiceHelper.isSpeakingNow()
+    var showVoicePicker by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { OfflineVoiceHelper.ensureSpeedLoaded(vcCtx) }
     DisposableEffect(Unit) {
         onDispose { OfflineVoiceHelper.stop(vcCtx) }
@@ -1130,8 +1131,24 @@ fun VisualCustomizationDialog(
                         label = { Text("1.15× " + PanIndiaStrings.biText("Fast", "வேகம்"), maxLines = 1, softWrap = false) }
                     )
                 }
+                OutlinedButton(
+                    onClick = { OfflineVoiceHelper.stop(vcCtx); showVoicePicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "🎙️ " + PanIndiaStrings.biText("Offline Voice & Quality", "ஆஃப்லைன் குரல் & தரம்"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         },
         confirmButton = { Button(onClick = { OfflineVoiceHelper.stop(vcCtx); onDismiss() }) { Text(PanIndiaStrings.biText("Done", "முடிந்தது")) } }
     )
+    if (showVoicePicker) {
+        OfflineVoicePickerDialog(
+            langCode = OfflineVoiceHelper.activeLangCode,
+            onDismiss = { showVoicePicker = false }
+        )
+    }
 }

@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mecheri636.offline.qr.ZeroTrustCartValidator
 import com.mecheri636.offline.ui.screens.OfflineSpeechEngine
+import com.mecheri636.offline.voice.IndianSpokenNormalizer
 import com.mecheri636.offline.voice.OfflineTtsManager
 import com.mecheri636.offline.voice.TtsSpeedPreset
 
@@ -38,6 +39,7 @@ object OfflineVoiceHelper {
     )
 
     fun ensureSpeedLoaded(ctx: Context) {
+        OfflineTtsManager.ensureVoicePrefsLoaded(ctx)
         if (speedPrefsLoaded) return
         speedPrefsLoaded = true
         runCatching {
@@ -94,20 +96,44 @@ object OfflineVoiceHelper {
         OfflineSpeechEngine.speakOfflineOrChime(ctx, clean, code, safetyClass)
     }
 
+    fun sampleShopSentence(langCode: String): String = when (OfflineTtsManager.normalizeLangCode(langCode)) {
+        "ta" -> "நாட்டு தக்காளி, அரை கிலோ, 25 ரூபாய்"
+        "te" -> "నాటు టమాటా, అర కిలో, 25 రూపాయలు"
+        "kn" -> "ನಾಟಿ ಟೊಮೆಟೊ, ಅರ್ಧ ಕಿಲೋ, 25 ರೂಪಾಯಿ"
+        "ml" -> "നാടൻ തക്കാളി, അര കിലോ, 25 രൂപ"
+        "hi" -> "देशी टमाटर, आधा किलो, 25 रुपये"
+        "pa" -> "ਦੇਸੀ ਟਮਾਟਰ, ਅੱਧਾ ਕਿਲੋ, 25 ਰੁਪਏ"
+        "ur" -> "دیسی ٹماٹر، آدھا کلو، 25 روپے"
+        "mai" -> "देशी टमाटर, आधा किलो, 25 टाका"
+        "doi" -> "देशी टमाटर, अद्धा किलो, 25 रुपये"
+        "ks" -> "ٹماٹر، اوٚد کلو، 25 روپیہ"
+        "sa" -> "रक्तफलम्, अर्ध किलोग्राम, 25 रूप्यकाणि"
+        "mr" -> "देशी टोमॅटो, अर्धा किलो, 25 रुपये"
+        "gu" -> "દેશી ટામેટા, અડધો કિલો, 25 રૂપિયા"
+        "kok" -> "टोमॅटो, अर्द किलो, 25 रुपया"
+        "sd" -> "ٽماٽو، اڌ ڪلو، 25 رپيا"
+        "bn" -> "দেশি টমেটো, হাফ কিলো, 25 টাকা"
+        "or" -> "ଦେଶୀ ବିଲାତି, ଅଧା କିଲୋ, 25 ଟଙ୍କା"
+        "as" -> "থলুৱা বিলাহী, আধা কিলো, 25 টকা"
+        "ne" -> "लोकल गोलभेडा, आधा किलो, 25 रुपैयाँ"
+        "brx" -> "टमाटर, 500 ग्राम, 25 रां"
+        "mni" -> "খামেন অসিনবা, তংখাই কিলো, 25 লুপা"
+        "sat" -> "टमाटर, 500 ग्राम, 25 टाका"
+        else -> "Country Tomato, half kilo, 25 rupees"
+    }
+
     fun buildAmountLine(
         langCode: String,
         label: String,
         amountPaise: Long,
         speakZero: Boolean = false
     ): String {
-        val code = langCode.trim().lowercase().ifBlank { "ta" }
+        val code = OfflineTtsManager.normalizeLangCode(langCode)
         val parts = ArrayList<String>(2)
         if (label.isNotBlank()) parts.add(label.trim())
         val absPaise = kotlin.math.abs(amountPaise)
         if (absPaise > 0L || speakZero) {
-            val rsTxt = if (absPaise == 0L) "0" else SellerSlotEditorMath.formatPaiseCompact(absPaise)
-            val rupeeWord = RUPEE_WORD_23[code] ?: RUPEE_WORD_23["en"]!!
-            parts.add("$rsTxt $rupeeWord")
+            parts.add(IndianSpokenNormalizer.formatRupeesPaise(absPaise, code))
         }
         return parts.joinToString(", ")
     }
@@ -146,9 +172,7 @@ object OfflineVoiceHelper {
         if (slotLabel.isNotBlank()) parts.add(slotLabel.trim())
         if (qtyText.isNotBlank()) parts.add(qtyText.trim())
         if (sellingPaise > 0L) {
-            val rsTxt = SellerSlotEditorMath.formatPaiseCompact(sellingPaise)
-            val rupeeWord = RUPEE_WORD_23[code] ?: RUPEE_WORD_23["en"]!!
-            parts.add("$rsTxt $rupeeWord")
+            parts.add(IndianSpokenNormalizer.formatRupeesPaise(sellingPaise, code))
         }
         if (isNonEdible) {
             parts.add(NON_EDIBLE_WARN_23[code] ?: NON_EDIBLE_WARN_23["en"]!!)
@@ -185,7 +209,7 @@ object OfflineVoiceHelper {
         val spec = PanIndiaLanguageEngine.byCode(activeLangCode)
         val useTa = activeLangCode == "ta" && preferTamil && textTa.isNotBlank()
         val spoken = if (useTa) textTa else textEn.ifBlank { textTa }
-        val tag = if (useTa) "ta" else if (activeLangCode == "en") "en" else spec.ttsTag
+        val tag = if (useTa) "ta" else if (activeLangCode == "en") "en" else spec.code
         OfflineSpeechEngine.speakOfflineOrChime(ctx, spoken, tag, safetyClass)
     }
 }

@@ -167,6 +167,7 @@ fun PanIndiaLanguagePickerDialog(
     val active = remember(activeCode) { PanIndiaLanguageEngine.byCode(activeCode) }
     var openRegion by remember(activeCode) { mutableStateOf<IndiaRegion?>(active.region) }
     val isLangSpeaking = OfflineVoiceHelper.isSpeakingNow()
+    var showVoicePicker by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         onDispose { OfflineVoiceHelper.stop(ctx) }
     }
@@ -175,6 +176,10 @@ fun PanIndiaLanguagePickerDialog(
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text("🌐 " + PanIndiaStrings.biText("22 India Languages + EN", "22 இந்திய மொழிகள் + EN"), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    IconButton(
+                        onClick = { OfflineVoiceHelper.stop(ctx); showVoicePicker = true },
+                        modifier = Modifier.size(32.dp)
+                    ) { Text("🎙️", fontSize = 14.sp) }
                     Surface(
                         shape = CircleShape,
                         color = if (isLangSpeaking) MaterialTheme.colorScheme.errorContainer else Color.Transparent
@@ -237,5 +242,11 @@ fun PanIndiaLanguagePickerDialog(
                 }
             }
         }
+    }
+    if (showVoicePicker) {
+        com.mecheri636.offline.ui.screens.OfflineVoicePickerDialog(
+            langCode = activeCode,
+            onDismiss = { showVoicePicker = false }
+        )
     }
 }

@@ -50,9 +50,10 @@ object OfflineSpeechEngine {
             },
             onFallbackChime = {
                 PosSoundFeedback.beepPaid()
+                val spec = com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(langCode)
                 val msg = PanIndiaStrings.bi(
-                    "Offline voice not installed on phone — check Android TTS Settings",
-                    "போனில் ஆஃப்லைன் குரல் இல்லை — Android TTS அமைப்பைப் பார்க்கவும்",
+                    "${spec.nativeName}: Offline voice not installed — open 🎙️ Voice & Quality → TTS Settings",
+                    "${spec.nativeName}: ஆஃப்லைன் குரல் இல்லை — 🎙️ குரல் & தரம் → Android TTS அமைப்பைத் திறக்கவும்",
                     langCode
                 )
                 showToastMain(context, msg)

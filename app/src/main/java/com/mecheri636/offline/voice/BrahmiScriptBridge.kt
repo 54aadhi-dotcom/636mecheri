@@ -1,9 +1,11 @@
 package com.mecheri636.offline.voice
 
 /**
- * Lightweight (< 20 KB, 0 trademarks, 0 ML) Mixed-Script Transliteration Bridge:
+ * Lightweight (< 25 KB, 0 trademarks, 0 ML) Mixed-Script Transliteration Bridge:
  * Converts Seller-typed Tamil/Indic/Latin brands & custom 10001+ names into the
  * worker's single active TTS script so Android TTS never goes silent mid-sentence.
+ * Preserves Arabic-script languages (Urdu, Kashmiri, Sindhi) and speaks acronyms in
+ * each language's own script (zero Hindi Devanagari leak into South/East/West voices).
  */
 object BrahmiScriptBridge {
 
@@ -17,6 +19,7 @@ object BrahmiScriptBridge {
         TELUGU(0x0C00),
         KANNADA(0x0C80),
         MALAYALAM(0x0D00),
+        ARABIC(0x0600),
         LATIN(0x0000)
     }
 
@@ -41,25 +44,79 @@ object BrahmiScriptBridge {
         'S' to "एस", 'T' to "टी", 'U' to "यू", 'V' to "वी", 'W' to "डब्ल्यू", 'X' to "एक्स",
         'Y' to "वाई", 'Z' to "ज़ेड"
     )
+    private val ACRONYM_TE = mapOf(
+        'A' to "ఏ", 'B' to "బి", 'C' to "సి", 'D' to "డి", 'E' to "ఇ", 'F' to "ఎఫ్",
+        'G' to "జి", 'H' to "హెచ్", 'I' to "ఐ", 'J' to "జె", 'K' to "కె", 'L' to "ఎల్",
+        'M' to "ఎమ్", 'N' to "ఎన్", 'O' to "ఓ", 'P' to "పి", 'Q' to "క్యూ", 'R' to "ఆర్",
+        'S' to "ఎస్", 'T' to "టి", 'U' to "యూ", 'V' to "వి", 'W' to "డబ్ల్యూ", 'X' to "ఎక్స్",
+        'Y' to "వై", 'Z' to "జెడ్"
+    )
+    private val ACRONYM_KN = mapOf(
+        'A' to "ಎ", 'B' to "ಬಿ", 'C' to "ಸಿ", 'D' to "ಡಿ", 'E' to "ಇ", 'F' to "ಎಫ್",
+        'G' to "ಜಿ", 'H' to "ಎಚ್", 'I' to "ಐ", 'J' to "ಜೆ", 'K' to "ಕೆ", 'L' to "ಎಲ್",
+        'M' to "ಎಂ", 'N' to "ಎನ್", 'O' to "ಓ", 'P' to "ಪಿ", 'Q' to "ಕ್ಯೂ", 'R' to "ಆರ್",
+        'S' to "ಎಸ್", 'T' to "ಟಿ", 'U' to "ಯು", 'V' to "ವಿ", 'W' to "ಡಬ್ಲ್ಯೂ", 'X' to "ಎಕ್ಸ್",
+        'Y' to "ವೈ", 'Z' to "ಝೆಡ್"
+    )
+    private val ACRONYM_ML = mapOf(
+        'A' to "എ", 'B' to "ബി", 'C' to "സി", 'D' to "ഡി", 'E' to "ഇ", 'F' to "എഫ്",
+        'G' to "ജി", 'H' to "എച്ച്", 'I' to "ഐ", 'J' to "ജെ", 'K' to "കെ", 'L' to "എൽ",
+        'M' to "എം", 'N' to "എൻ", 'O' to "ഒ", 'P' to "പി", 'Q' to "ക്യൂ", 'R' to "ആർ",
+        'S' to "എസ്", 'T' to "ടി", 'U' to "യു", 'V' to "വി", 'W' to "ഡബ്ല്യു", 'X' to "എക്സ്",
+        'Y' to "വൈ", 'Z' to "സെഡ്"
+    )
+    private val ACRONYM_BN = mapOf(
+        'A' to "এ", 'B' to "বি", 'C' to "সি", 'D' to "ডি", 'E' to "ই", 'F' to "এফ",
+        'G' to "জি", 'H' to "এইচ", 'I' to "আই", 'J' to "জে", 'K' to "কে", 'L' to "এল",
+        'M' to "এম", 'N' to "এন", 'O' to "ও", 'P' to "পি", 'Q' to "কিউ", 'R' to "আর",
+        'S' to "এস", 'T' to "টি", 'U' to "ইউ", 'V' to "ভি", 'W' to "ডব্লিউ", 'X' to "এক্স",
+        'Y' to "ওয়াই", 'Z' to "জেড"
+    )
+    private val ACRONYM_GU = mapOf(
+        'A' to "એ", 'B' to "બી", 'C' to "સી", 'D' to "ડી", 'E' to "ઈ", 'F' to "એફ",
+        'G' to "જી", 'H' to "એચ", 'I' to "આઈ", 'J' to "જે", 'K' to "કે", 'L' to "એલ",
+        'M' to "એમ", 'N' to "એન", 'O' to "ઓ", 'P' to "પી", 'Q' to "ક્યુ", 'R' to "આર",
+        'S' to "એસ", 'T' to "ટી", 'U' to "યુ", 'V' to "વી", 'W' to "ડબલ્યુ", 'X' to "એક્સ",
+        'Y' to "વાય", 'Z' to "ઝેડ"
+    )
+    private val ACRONYM_PA = mapOf(
+        'A' to "ਏ", 'B' to "ਬੀ", 'C' to "ਸੀ", 'D' to "ਡੀ", 'E' to "ਈ", 'F' to "ਐਫ",
+        'G' to "ਜੀ", 'H' to "ਐਚ", 'I' to "ਆਈ", 'J' to "ਜੇ", 'K' to "ਕੇ", 'L' to "ਐਲ",
+        'M' to "ਐਮ", 'N' to "ਐਨ", 'O' to "ਓ", 'P' to "ਪੀ", 'Q' to "ਕਿਊ", 'R' to "ਆਰ",
+        'S' to "ਐਸ", 'T' to "ਟੀ", 'U' to "ਯੂ", 'V' to "ਵੀ", 'W' to "ਡਬਲਯੂ", 'X' to "ਐਕਸ",
+        'Y' to "ਵਾਈ", 'Z' to "ਜ਼ੈਡ"
+    )
+    private val ACRONYM_OR = mapOf(
+        'A' to "ଏ", 'B' to "ବି", 'C' to "ସି", 'D' to "ଡି", 'E' to "ଇ", 'F' to "ଏଫ୍",
+        'G' to "ଜି", 'H' to "ଏଚ୍", 'I' to "ଆଇ", 'J' to "ଜେ", 'K' to "କେ", 'L' to "ଏଲ୍",
+        'M' to "ଏମ୍", 'N' to "ଏନ୍", 'O' to "ଓ", 'P' to "ପି", 'Q' to "କ୍ୟୁ", 'R' to "ଆର୍",
+        'S' to "ଏସ୍", 'T' to "ଟି", 'U' to "ୟୁ", 'V' to "ଭି", 'W' to "ଡବ୍ଲ୍ୟୁ", 'X' to "ଏକ୍ସ",
+        'Y' to "ୱାଇ", 'Z' to "ଜେଡ୍"
+    )
+    private val ACRONYM_UR = mapOf(
+        'A' to "اے", 'B' to "بی", 'C' to "سی", 'D' to "ڈی", 'E' to "ای", 'F' to "ایف",
+        'G' to "جی", 'H' to "ایچ", 'I' to "آئی", 'J' to "جے", 'K' to "کے", 'L' to "ایل",
+        'M' to "ایم", 'N' to "این", 'O' to "او", 'P' to "پی", 'Q' to "کیو", 'R' to "آر",
+        'S' to "ایس", 'T' to "ٹی", 'U' to "یو", 'V' to "وی", 'W' to "ڈبلیو", 'X' to "ایکس",
+        'Y' to "وائی", 'Z' to "زیڈ"
+    )
 
-    // Canonical Brahmi offsets (0x05..0x4D)
     private val TAMIL_COLLAPSE_MAP = mapOf(
-        0x16 to 0x15, 0x17 to 0x15, 0x18 to 0x15, // kh/g/gh -> k
-        0x1B to 0x1A, 0x1D to 0x1C,               // ch -> c, jh -> j
-        0x20 to 0x1F, 0x21 to 0x1F, 0x22 to 0x1F, // Th/D/Dh -> T
-        0x25 to 0x24, 0x26 to 0x24, 0x27 to 0x24, // th/d/dh -> t
-        0x2B to 0x2A, 0x2C to 0x2A, 0x2D to 0x2A, // ph/b/bh -> p
-        0x36 to 0x38                               // sh -> s
+        0x16 to 0x15, 0x17 to 0x15, 0x18 to 0x15,
+        0x1B to 0x1A, 0x1D to 0x1C,
+        0x20 to 0x1F, 0x21 to 0x1F, 0x22 to 0x1F,
+        0x25 to 0x24, 0x26 to 0x24, 0x27 to 0x24,
+        0x2B to 0x2A, 0x2C to 0x2A, 0x2D to 0x2A,
+        0x36 to 0x38
     )
 
     private val DEVA_FALLBACK_MAP = mapOf(
-        0x0E to 0x0F, 0x12 to 0x13, // short e/o -> long e/o
-        0x46 to 0x47, 0x4A to 0x4B, // short e/o matra -> long
-        0x29 to 0x28, 0x31 to 0x30, // Tamil n2 -> n, R -> r
-        0x34 to 0x33                 // zh -> L
+        0x0E to 0x0F, 0x12 to 0x13,
+        0x46 to 0x47, 0x4A to 0x4B,
+        0x29 to 0x28, 0x31 to 0x30,
+        0x34 to 0x33
     )
 
-    // Latin -> Brahmi phonetic offset tables
     private val LATIN_VOWELS = listOf(
         "aa" to (0x06 to 0x3E),
         "ee" to (0x08 to 0x40),
@@ -84,75 +141,100 @@ object BrahmiScriptBridge {
         "h" to 0x39, "f" to 0x2A, "z" to 0x1C, "q" to 0x15, "x" to 0x15
     )
 
-    fun targetScriptForLang(langCode: String): ScriptBlock = when (langCode.trim().lowercase()) {
-        "ta" -> ScriptBlock.TAMIL
-        "hi", "mr", "ne", "kok", "mai", "doi", "brx", "sa", "sat", "sd" -> ScriptBlock.DEVANAGARI
-        "te" -> ScriptBlock.TELUGU
-        "kn" -> ScriptBlock.KANNADA
-        "ml" -> ScriptBlock.MALAYALAM
-        "bn", "as", "mni" -> ScriptBlock.BENGALI
-        "gu" -> ScriptBlock.GUJARATI
-        "pa" -> ScriptBlock.GURMUKHI
-        "or" -> ScriptBlock.ODIA
-        "ur", "ks" -> ScriptBlock.DEVANAGARI
-        else -> ScriptBlock.LATIN
+    private fun isArabicCodePoint(cp: Int): Boolean =
+        cp in 0x0600..0x06FF || cp in 0x0750..0x077F || cp in 0x08A0..0x08FF ||
+            cp in 0xFB50..0xFDFF || cp in 0xFE70..0xFEFF
+
+    fun targetScriptForLang(langCode: String): ScriptBlock {
+        val norm = langCode.trim().lowercase().substringBefore('-').substringBefore('_')
+        return when (norm) {
+            "ta" -> ScriptBlock.TAMIL
+            "hi", "mr", "ne", "kok", "mai", "doi", "brx", "sa", "sat" -> ScriptBlock.DEVANAGARI
+            "te" -> ScriptBlock.TELUGU
+            "kn" -> ScriptBlock.KANNADA
+            "ml" -> ScriptBlock.MALAYALAM
+            "bn", "as", "mni" -> ScriptBlock.BENGALI
+            "gu" -> ScriptBlock.GUJARATI
+            "pa" -> ScriptBlock.GURMUKHI
+            "or" -> ScriptBlock.ODIA
+            "ur", "ks", "sd" -> ScriptBlock.ARABIC
+            else -> ScriptBlock.LATIN
+        }
     }
 
     fun detectScript(word: String): ScriptBlock {
         for (ch in word) {
             val cp = ch.code
+            if (isArabicCodePoint(cp)) return ScriptBlock.ARABIC
             ScriptBlock.entries.forEach { sb ->
-                if (sb != ScriptBlock.LATIN && cp in sb.base until (sb.base + 0x80)) return sb
+                if (sb != ScriptBlock.LATIN && sb != ScriptBlock.ARABIC && cp in sb.base until (sb.base + 0x80)) {
+                    return sb
+                }
             }
         }
         return ScriptBlock.LATIN
     }
 
-    /**
-     * Bridges any mixed-script text (e.g. Seller Brand "ஆச்சி" or "Sakthi" or "MTR" or
-     * Custom 10001+ "மேச்சேரி கருப்பட்டி அல்வா") into the target active language script.
-     */
     fun bridgeForTts(text: String, targetLangCode: String): String {
         val clean = text.trim()
         if (clean.isEmpty()) return ""
-        val targetLang = targetLangCode.trim().lowercase()
+        val targetLang = targetLangCode.trim().lowercase().substringBefore('-').substringBefore('_')
         val targetScript = targetScriptForLang(targetLang)
 
-        return clean.split(Regex("\\s+")).joinToString(" ") { token ->
-            bridgeWord(token, targetLang, targetScript)
+        return clean.split(Regex("\s+")).joinToString(" ") { token ->
+            bridgeWord(token, targetScript)
         }
     }
 
-    private fun bridgeWord(word: String, targetLang: String, targetScript: ScriptBlock): String {
+    private fun acronymMapFor(targetScript: ScriptBlock): Map<Char, String> = when (targetScript) {
+        ScriptBlock.TAMIL -> ACRONYM_TA
+        ScriptBlock.TELUGU -> ACRONYM_TE
+        ScriptBlock.KANNADA -> ACRONYM_KN
+        ScriptBlock.MALAYALAM -> ACRONYM_ML
+        ScriptBlock.BENGALI -> ACRONYM_BN
+        ScriptBlock.GUJARATI -> ACRONYM_GU
+        ScriptBlock.GURMUKHI -> ACRONYM_PA
+        ScriptBlock.ODIA -> ACRONYM_OR
+        ScriptBlock.ARABIC -> ACRONYM_UR
+        ScriptBlock.LATIN -> ACRONYM_EN
+        ScriptBlock.DEVANAGARI -> ACRONYM_HI
+    }
+
+    private fun bridgeWord(word: String, targetScript: ScriptBlock): String {
         if (word.isBlank()) return word
-        // Pure digits or punctuation pass through unchanged
         if (word.all { !it.isLetter() }) return word
 
-        // 1. All-caps short acronyms (2..5 Latin letters: MTR, LG, RO, XL, XXL)
-        if (word.length in 2..5 && word.all { it in 'A'..'Z' }) {
-            val map = when (targetScript) {
-                ScriptBlock.TAMIL -> ACRONYM_TA
-                ScriptBlock.LATIN -> ACRONYM_EN
-                else -> ACRONYM_HI
-            }
-            return word.map { map[it] ?: it.toString() }.joinToString(" ")
+        var lead = 0
+        while (lead < word.length && !word[lead].isLetterOrDigit()) lead++
+        var trail = word.length
+        while (trail > lead && !word[trail - 1].isLetterOrDigit()) trail--
+        if (lead >= trail) return word
+        val prefix = word.substring(0, lead)
+        val core = word.substring(lead, trail)
+        val suffix = word.substring(trail)
+
+        if (core.length in 2..5 && core.all { it in 'A'..'Z' }) {
+            val map = acronymMapFor(targetScript)
+            val spoken = core.map { map[it] ?: it.toString() }.joinToString(" ")
+            return "$prefix$spoken$suffix"
         }
 
-        val srcScript = detectScript(word)
+        val srcScript = detectScript(core)
         if (srcScript == targetScript) return word
 
-        // 2. Indic -> Latin (for English TTS reading Tamil/Hindi brands)
+        if (srcScript == ScriptBlock.ARABIC || targetScript == ScriptBlock.ARABIC) {
+            return word
+        }
+
         if (targetScript == ScriptBlock.LATIN && srcScript != ScriptBlock.LATIN) {
-            return brahmiToLatin(word, srcScript)
+            return "$prefix${brahmiToLatin(core, srcScript)}$suffix"
         }
 
-        // 3. Latin -> Indic (e.g., "Sakthi" -> "சக்தி" for Tamil, "सक्ति" for Hindi)
         if (srcScript == ScriptBlock.LATIN && targetScript != ScriptBlock.LATIN) {
-            return latinToBrahmi(word, targetScript)
+            return "$prefix${latinToBrahmi(core, targetScript)}$suffix"
         }
 
-        // 4. Brahmi -> Brahmi offset transliteration (e.g., Tamil "ஆச்சி" -> Devanagari "आच्चि")
-        return brahmiToBrahmi(word, srcScript, targetScript)
+        return "$prefix${brahmiToBrahmi(core, srcScript, targetScript)}$suffix"
     }
 
     private fun brahmiToBrahmi(word: String, src: ScriptBlock, dst: ScriptBlock): String {
@@ -178,7 +260,7 @@ object BrahmiScriptBridge {
     }
 
     private fun isValidBrahmiOffset(off: Int, dst: ScriptBlock): Boolean {
-        if (off == 0x4D) return true // Virama / Pulli
+        if (off == 0x4D) return true
         if (off in 0x05..0x14 || off in 0x15..0x39 || off in 0x3E..0x4C) {
             if (dst == ScriptBlock.TAMIL && off in setOf(0x0B, 0x0C, 0x0D, 0x11, 0x16, 0x17, 0x18, 0x1B, 0x1D, 0x20, 0x21, 0x22, 0x25, 0x26, 0x27, 0x2B, 0x2C, 0x2D, 0x36)) {
                 return false
@@ -203,7 +285,6 @@ object BrahmiScriptBridge {
             val consMatch = LATIN_CONSONANTS.firstOrNull { (k, _) -> s.startsWith(k, i) }
             if (consMatch != null) {
                 var cOff = consMatch.second
-                // Everyday Tamil uses ச (0x1A) for initial 's' (e.g., Sakthi -> சக்தி)
                 if (dst == ScriptBlock.TAMIL && cOff == 0x38 && i == 0) {
                     cOff = 0x1A
                 } else if (dst == ScriptBlock.TAMIL) {
@@ -212,7 +293,6 @@ object BrahmiScriptBridge {
                 sb.append((dst.base + cOff).toChar())
                 i += consMatch.first.length
 
-                // Check following vowel for matra; otherwise append virama/pulli
                 val vowMatch = LATIN_VOWELS.firstOrNull { (k, _) -> i < n && s.startsWith(k, i) }
                 if (vowMatch != null) {
                     val matra = vowMatch.second.second
