@@ -42,15 +42,14 @@ fun SortDialog(
     onDismiss: () -> Unit,
     role: UserRole = UserRole.BUYER
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isCompactLandscape = LocalConfiguration.current.screenHeightDp < 500
     val parentNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val safeBottomPadding = maxOf(parentNavBottom, 48.dp)
+    val safeBottomPadding = maxOf(parentNavBottom, if (isCompactLandscape) 12.dp else 48.dp)
     val options = remember(role) {
         SortOption.values().filter { role == UserRole.SELLER || !it.sellerOnly }
     }
-    ModalBottomSheet(
+    RotationSafeModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         windowInsets = WindowInsets(0, 0, 0, 0),
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
@@ -197,7 +196,6 @@ fun FilterDialog(
     activeShopType: String = DualAxisNavigationEngine.ALL_SHOP_TYPE,
     onActiveShopTypeChange: ((String) -> Unit)? = null
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val isCompactLandscape = screenHeightDp < 500
     val parentNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -343,9 +341,8 @@ fun FilterDialog(
         FilterFacetTab.TYPE -> if (draft.freshnessFilter != FreshnessFilter.ALL) 1 else 0
     }
 
-    ModalBottomSheet(
+    RotationSafeModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         windowInsets = WindowInsets(0, 0, 0, 0),
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {

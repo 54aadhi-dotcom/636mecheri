@@ -1,5 +1,7 @@
 package com.mecheri636.offline.legal
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,13 +80,23 @@ fun RuralLegalAndPrivacyStatusSheet(
     onEraseAllLocalAppData: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val legalCtx = LocalContext.current
+    val activeCodeNow = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code.lowercase()
+    val initLegalCode = remember(activeCodeNow, isTamil) {
+        if (activeCodeNow == "en" && isTamil) "ta" else activeCodeNow
+    }
     var showFullLegalDoc by remember { mutableStateOf(false) }
     var confirmingErase by remember { mutableStateOf(false) }
+    var hoistedLegalCode by remember(initLegalCode) { mutableStateOf(initLegalCode) }
+    DisposableEffect(Unit) {
+        onDispose { com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(legalCtx) }
+    }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
+    com.mecheri636.offline.ui.screens.RotationSafeModalBottomSheet(
+        onDismissRequest = {
+            com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(legalCtx)
+            onDismiss()
+        },
         shape = RuralShapes.Sheet,
         containerColor = RuralColors.CanvasWhite
     ) {
@@ -92,7 +104,13 @@ fun RuralLegalAndPrivacyStatusSheet(
             FullOfflineLegalBottomSheetContent(
                 initialTamil = isTamil,
                 policyVersion = CURRENT_LEGAL_POLICY_VERSION,
-                onClose = { showFullLegalDoc = false }
+                onClose = {
+                    com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(legalCtx)
+                    showFullLegalDoc = false
+                },
+                selectedCodeOverride = hoistedLegalCode,
+                onSelectedCodeChange = { hoistedLegalCode = it },
+                stopVoiceOnDispose = false
             )
         } else {
             Column(

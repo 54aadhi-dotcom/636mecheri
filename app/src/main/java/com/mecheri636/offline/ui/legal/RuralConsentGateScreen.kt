@@ -1,5 +1,6 @@
 package com.mecheri636.offline.ui.legal
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.horizontalScroll
@@ -648,17 +649,33 @@ fun RuralConsentGateScreen(
     }
 
     if (showFullLegalSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { showFullLegalSheet = false },
-            sheetState = sheetState,
+        val legalSheetCtx = LocalContext.current
+        val activeCodeNow = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current.code.lowercase()
+        val initLegalCode = remember(activeCodeNow, isTamil) {
+            if (activeCodeNow == "en" && isTamil) "ta" else activeCodeNow
+        }
+        var hoistedLegalCode by remember(initLegalCode) { mutableStateOf(initLegalCode) }
+        DisposableEffect(Unit) {
+            onDispose { com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(legalSheetCtx) }
+        }
+        com.mecheri636.offline.ui.screens.RotationSafeModalBottomSheet(
+            onDismissRequest = {
+                com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(legalSheetCtx)
+                showFullLegalSheet = false
+            },
             shape = RuralShapes.Sheet,
             containerColor = RuralColors.CanvasWhite
         ) {
             FullOfflineLegalBottomSheetContent(
                 initialTamil = isTamil,
                 policyVersion = policyVersion,
-                onClose = { showFullLegalSheet = false }
+                onClose = {
+                    com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(legalSheetCtx)
+                    showFullLegalSheet = false
+                },
+                selectedCodeOverride = hoistedLegalCode,
+                onSelectedCodeChange = { hoistedLegalCode = it },
+                stopVoiceOnDispose = false
             )
         }
     }
@@ -746,14 +763,23 @@ private fun ConsentCheckboxCard(
 fun FullOfflineLegalBottomSheetContent(
     initialTamil: Boolean,
     policyVersion: String = CURRENT_LEGAL_POLICY_VERSION,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    selectedCodeOverride: String? = null,
+    onSelectedCodeChange: ((String) -> Unit)? = null,
+    stopVoiceOnDispose: Boolean = true
 ) {
     val activeSpec = com.mecheri636.offline.ui.catalog.LocalIndiaLang.current
     val activeCode = activeSpec.code.lowercase()
     val initCode = remember(activeCode, initialTamil) {
         if (activeCode == "en" && initialTamil) "ta" else activeCode
     }
-    var selectedCode by remember(initCode) { mutableStateOf(initCode) }
+    var internalSelectedCode by remember(initCode) { mutableStateOf(initCode) }
+    val selectedCode = selectedCodeOverride ?: internalSelectedCode
+    val updateSelectedCode: (String) -> Unit = { next ->
+        val clean = next.lowercase()
+        internalSelectedCode = clean
+        onSelectedCodeChange?.invoke(clean)
+    }
     val selectedSpec = remember(selectedCode) {
         com.mecheri636.offline.ui.catalog.PanIndiaLanguageEngine.byCode(selectedCode)
     }
@@ -769,11 +795,12 @@ fun FullOfflineLegalBottomSheetContent(
     var previewUiMap by remember { mutableStateOf(emptyPreviewMap) }
     var previewLoadedFor by remember { mutableStateOf("") }
     val policySpeaking = com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.isSpeakingNow()
-    DisposableEffect(Unit) {
-        onDispose { com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(ctx) }
+    if (stopVoiceOnDispose) {
+        DisposableEffect(Unit) {
+            onDispose { com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(ctx) }
+        }
     }
     LaunchedEffect(selectedCode) {
-        com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(ctx)
         if (selectedCode == "en" || selectedCode == "ta") {
             previewUiMap = emptyMap()
             previewLoadedFor = selectedCode
@@ -800,17 +827,18 @@ fun FullOfflineLegalBottomSheetContent(
 
     val sheetDir = if (selectedSpec.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
+    val isCompactLandscape = LocalConfiguration.current.screenHeightDp < 500
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = RuralTouch.SpaceLG)
-            .padding(bottom = RuralTouch.SpaceXL)
+            .padding(bottom = if (isCompactLandscape) RuralTouch.SpaceSM else RuralTouch.SpaceXL)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(bottom = 8.dp),
+                .padding(bottom = if (isCompactLandscape) 4.dp else 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -823,8 +851,14 @@ fun FullOfflineLegalBottomSheetContent(
                     color = if (isSel) accent else RuralColors.WarmCanvas,
                     border = BorderStroke(if (isSel) 1.5.dp else 1.dp, if (isSel) accent else RuralColors.CardBorder),
                     modifier = Modifier
-                        .heightIn(min = 38.dp)
-                        .clickable(role = Role.Tab) { selectedCode = spec.code.lowercase() }
+                        .heightIn(min = if (isCompactLandscape) 34.dp else 38.dp)
+                        .clickable(role = Role.Tab) {
+                            val nextCode = spec.code.lowercase()
+                            if (!nextCode.equals(selectedCode, ignoreCase = true)) {
+                                com.mecheri636.offline.ui.catalog.OfflineVoiceHelper.stop(ctx)
+                                updateSelectedCode(nextCode)
+                            }
+                        }
                 ) {
                     Box(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -954,7 +988,10 @@ fun FullOfflineLegalBottomSheetContent(
             lineHeight = 1.35.em,
             fontWeight = FontWeight.Bold,
             color = RuralColors.TextSecondary,
-            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+            modifier = Modifier.padding(
+                top = if (isCompactLandscape) 2.dp else 4.dp,
+                bottom = if (isCompactLandscape) 4.dp else 8.dp
+            )
         )
 
         HorizontalDivider(color = RuralColors.CardBorder)
@@ -964,8 +1001,8 @@ fun FullOfflineLegalBottomSheetContent(
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(vertical = if (isCompactLandscape) 6.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isCompactLandscape) 8.dp else 12.dp)
         ) {
             legalSections.forEach { (heading, body) ->
                 LegalParagraph(
