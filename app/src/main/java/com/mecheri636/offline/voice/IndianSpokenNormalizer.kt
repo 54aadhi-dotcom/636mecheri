@@ -12,19 +12,19 @@ import kotlin.math.roundToLong
  */
 object IndianSpokenNormalizer {
 
-    private val PACK_SPLIT_RE = Regex("(\d+)\s*[xX×]\s*(\d+)\s*(kg|gms|gm|g|ml|ltr|l|L)\b")
-    private val RUPEE_RE = Regex("₹\s*(\d+)(?:\.(\d{1,2}))?")
-    private val RATIO_RE = Regex("\b(\d{2}):(\d{2})\b")
-    private val STAGE_RE = Regex("\bStage\s*(\d)\s*(?:\(?(\d+)-(\d+)[mM]\)?)?", RegexOption.IGNORE_CASE)
-    private val SIZE_PACK_RE = Regex("\b(XXL|XL|NB|[SML])\s*(\d+)s\b", RegexOption.IGNORE_CASE)
-    private val WEIGHT_TOKEN_RE = Regex("\b(\d+(?:\.\d+)?)\s*(kg|gms|gm|g|ml|ltr|L)\b")
+    private val PACK_SPLIT_RE = Regex("""(\d+)\s*[xX×]\s*(\d+)\s*(kg|gms|gm|g|ml|ltr|l|L)\b""")
+    private val RUPEE_RE = Regex("""₹\s*(\d+)(?:\.(\d{1,2}))?""")
+    private val RATIO_RE = Regex("""\b(\d{2}):(\d{2})\b""")
+    private val STAGE_RE = Regex("""\bStage\s*(\d)\s*(?:\(?(\d+)-(\d+)[mM]\)?)?""", RegexOption.IGNORE_CASE)
+    private val SIZE_PACK_RE = Regex("""\b(XXL|XL|NB|[SML])\s*(\d+)s\b""", RegexOption.IGNORE_CASE)
+    private val WEIGHT_TOKEN_RE = Regex("""\b(\d+(?:\.\d+)?)\s*(kg|gms|gm|g|ml|ltr|L)\b""")
     private val COUNT_UNIT_TOKEN_RE = Regex(
-        "\b(\d+(?:\.\d+)?)\s*(pcs|pc|packs|pack|pkt|pouch|bunch|bn|dozen|doz|box|bottle|btl|tray|set|sack|bag|tin|roll|pair|sheet)\b",
+        """\b(\d+(?:\.\d+)?)\s*(pcs|pc|packs|pack|pkt|pouch|bunch|bn|dozen|doz|box|bottle|btl|tray|set|sack|bag|tin|roll|pair|sheet)\b""",
         RegexOption.IGNORE_CASE
     )
-    private val DECORATIVE_SYMBOLS_RE = Regex("[•·—–✕✓✔★⭐🟢🔴🟡🟤🏪🏠🔊⏹🔇🛡🌿⏸▸▾→←|]+")
-    private val MULTI_COMMA_RE = Regex("\s*,\s*,+\s*")
-    private val MULTI_SPACE_RE = Regex("\s{2,}")
+    private val DECORATIVE_SYMBOLS_RE = Regex("""[•·—–✕✓✔★⭐🟢🔴🟡🟤🏪🏠🔊⏹🔇🛡🌿⏸▸▾→←|]+""")
+    private val MULTI_COMMA_RE = Regex("""\s*,\s*,+\s*""")
+    private val MULTI_SPACE_RE = Regex("""\s{2,}""")
 
     private fun normLang(langCode: String): String =
         langCode.trim().lowercase().substringBefore('-').substringBefore('_').ifBlank { "en" }

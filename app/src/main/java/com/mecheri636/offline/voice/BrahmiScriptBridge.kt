@@ -181,7 +181,7 @@ object BrahmiScriptBridge {
         val targetLang = targetLangCode.trim().lowercase().substringBefore('-').substringBefore('_')
         val targetScript = targetScriptForLang(targetLang)
 
-        return clean.split(Regex("\s+")).joinToString(" ") { token ->
+        return clean.split(Regex("\\s+")).joinToString(" ") { token ->
             bridgeWord(token, targetScript)
         }
     }
