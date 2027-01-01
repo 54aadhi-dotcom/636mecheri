@@ -200,14 +200,20 @@ object BrahmiScriptBridge {
         ScriptBlock.DEVANAGARI -> ACRONYM_HI
     }
 
+    private fun isWordChar(ch: Char): Boolean =
+        ch.isLetterOrDigit() ||
+            ch.category == CharCategory.NON_SPACING_MARK ||
+            ch.category == CharCategory.COMBINING_SPACING_MARK ||
+            ch.category == CharCategory.ENCLOSING_MARK
+
     private fun bridgeWord(word: String, targetScript: ScriptBlock): String {
         if (word.isBlank()) return word
         if (word.all { !it.isLetter() }) return word
 
         var lead = 0
-        while (lead < word.length && !word[lead].isLetterOrDigit()) lead++
+        while (lead < word.length && !isWordChar(word[lead])) lead++
         var trail = word.length
-        while (trail > lead && !word[trail - 1].isLetterOrDigit()) trail--
+        while (trail > lead && !isWordChar(word[trail - 1])) trail--
         if (lead >= trail) return word
         val prefix = word.substring(0, lead)
         val core = word.substring(lead, trail)
